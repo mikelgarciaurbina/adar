@@ -4,6 +4,8 @@
 // terminal's output (its title, a bell, what an agent says about itself) and the rules that turn them into the
 // state a tab's dot shows: working, needs you or finished.
 
+import type { ReminderSeen, TerminalReminder } from './reminders'
+
 /** What the agent in a terminal is doing; null when nothing says so (a plain shell, or already seen). */
 export type AgentRunState = 'working' | 'needs-you' | 'finished'
 
@@ -50,6 +52,8 @@ export interface TerminalInfo {
   state: AgentRunState | null
   /** What it asked, while it needs you. */
   message: string
+  /** What the agent in it has set for later (a reminder, a task that repeats): gone with the terminal. */
+  reminders: TerminalReminder[]
   startedAt: number
 }
 
@@ -193,6 +197,8 @@ export type TerminalSignal =
   | { kind: 'cwd'; cwd: string }
   /** The shell started what was typed (what Adar adds to zsh says so); '' when it is back at its prompt. */
   | { kind: 'command'; command: string }
+  /** What the agent's session has set for later, all of it, as it says when a turn ends (Claude Code's Stop hook). */
+  | { kind: 'reminders'; reminders: ReminderSeen[] }
 
 const NORMAL = 0
 const ESCAPE = 1

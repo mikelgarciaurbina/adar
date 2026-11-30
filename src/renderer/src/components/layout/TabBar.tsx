@@ -6,7 +6,7 @@ import { flushSync } from 'react-dom'
 import { ArrowLeft, ArrowRight, ChevronDown, CircleArrowUp, Copy, Download, FolderGit2, FolderInput, FolderOpen, FolderPlus, GitBranch, Layers, Plus, RefreshCw, SquareTerminal, Terminal, X } from 'lucide-react'
 import { isElectron, isMac, platform } from '@renderer/api/client'
 import * as git from '@renderer/actions/git'
-import { closeGroup, fetchGroup, newGroup, openGroup, renameGroup, setGroupColor } from '@renderer/actions/groups'
+import { closeGroup, fetchGroup, forgetGroup, newGroup, openGroup, renameGroup, setGroupColor } from '@renderer/actions/groups'
 import { showContextMenu, showMenuBelow, type MenuItem } from '@renderer/components/common/ContextMenu'
 import { getCommand } from '@renderer/commands'
 import { useUpdates } from '@renderer/components/update/updateStore'
@@ -377,7 +377,7 @@ export function TabBar() {
         onClick: () => void fetchGroup(group.id)
       },
       { type: 'separator' },
-      { label: 'Ungroup', onClick: () => st.deleteGroup(group.id) },
+      { label: 'Ungroup', onClick: () => void forgetGroup(group.id) },
       { label: 'Close Group', icon: <X size={14} />, onClick: () => void closeGroup(group.id) }
     ])
   }

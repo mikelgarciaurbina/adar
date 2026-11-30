@@ -42,7 +42,7 @@ import {
 import { accentStep, type AccentMenu } from './accents'
 import { findPaths, linkTarget, type LinkTarget } from './links'
 import { openMarkdown } from '@renderer/components/markdown/markdownStore'
-import { noticeFor, shouldNotify } from './model'
+import { closeQuestion, noticeFor, shouldNotify } from './model'
 
 export interface TermTab {
   id: string
@@ -673,17 +673,18 @@ export async function openTerminal(owner: string, cwd: string, opts: OpenOptions
   return info.id
 }
 
-/** Close a terminal; asks first when a program runs in it (unless told not to). */
+/** What to ask before these terminals are closed ('' for nothing), by what the main process knows of them now. */
+function askToClose(terminals: readonly TerminalInfo[], running: (busy: TerminalInfo[]) => string): string {
+  return closeQuestion(terminals, useApp.getState().settings.terminalConfirmClose, running, Date.now())
+}
+
+/** Close a terminal; asks first when a program runs in it or an agent set something for later there (unless told not to). */
 export async function closeTerminal(id: string, opts: { ask?: boolean } = {}): Promise<boolean> {
-  const settings = useApp.getState().settings
-  if (opts.ask !== false && settings.terminalConfirmClose) {
+  if (opts.ask !== false) {
     // What is in front right now, not what was when its info last changed.
-    const live = (await api.terminalList().catch(() => [])).find((t) => t.id === id)
-    if (live?.busy) {
-      const what = live.name || live.process || 'A program'
-      const ok = await confirm({ title: 'Close this terminal?', message: `${what} is still running in it and will be stopped.`, confirmLabel: 'Close', danger: true })
-      if (!ok) return false
-    }
+    const live = (await api.terminalList().catch(() => [])).filter((t) => t.id === id)
+    const message = askToClose(live, ([t]) => `${t.name || t.process || 'A program'} is still running in it and will be stopped.`)
+    if (message && !(await confirm({ title: 'Close this terminal?', message, confirmLabel: 'Close', danger: true }))) return false
   }
   await api.terminalClose(id).catch(() => undefined)
   // Its 'terminal-exit' event follows; the pane goes now so the layout does not wait for it.
@@ -697,35 +698,25 @@ export async function closeTermTab(owner: string, tabId: string): Promise<void> 
   const tab = workspaceOf(owner).tabs.find((t) => t.id === tabId)
   if (!tab) return
   const ids = panesOf(tab.tree)
-  if (useApp.getState().settings.terminalConfirmClose) {
-    const live = await api.terminalList().catch(() => [])
-    const busy = live.filter((t) => ids.includes(t.id) && t.busy)
-    if (busy.length) {
-      const what = busy.length === 1 ? `${busy[0].name || busy[0].process || 'A program'} is` : `${busy.length} programs are`
-      const ok = await confirm({ title: 'Close this terminal tab?', message: `${what} still running in it and will be stopped.`, confirmLabel: 'Close', danger: true })
-      if (!ok) return
-    }
-  }
+  const live = (await api.terminalList().catch(() => [])).filter((t) => ids.includes(t.id))
+  const message = askToClose(live, (busy) => `${busy.length === 1 ? `${busy[0].name || busy[0].process || 'A program'} is` : `${busy.length} programs are`} still running in it and will be stopped.`)
+  if (message && !(await confirm({ title: 'Close this terminal tab?', message, confirmLabel: 'Close', danger: true }))) return
   for (const id of ids) await closeTerminal(id, { ask: false })
 }
 
-/** Every terminal of an owner goes (its tab or group was closed); asks first when programs run in them. False: keep them. */
-export async function closeOwner(owner: string, what = 'this tab'): Promise<boolean> {
+/**
+ * Every terminal of an owner goes (its tab or group was closed); asks first when programs run in them or an agent set
+ * something for later there. False: keep them.
+ */
+export async function closeOwner(owner: string, title = 'Close this tab and its terminals?'): Promise<boolean> {
   const ids = workspaceOf(owner).tabs.flatMap((t) => panesOf(t.tree))
   if (!ids.length) return true
-  if (useApp.getState().settings.terminalConfirmClose) {
-    const busy = (await api.terminalList().catch(() => [])).filter((t) => ids.includes(t.id) && t.busy)
-    if (busy.length) {
-      const names = [...new Set(busy.map((t) => t.name || t.process || 'a program'))].join(', ')
-      const ok = await confirm({
-        title: `Close ${what} and its terminals?`,
-        message: `${busy.length === 1 ? 'A terminal is' : `${busy.length} terminals are`} still running ${names}, and will be stopped.`,
-        confirmLabel: 'Close',
-        danger: true
-      })
-      if (!ok) return false
-    }
-  }
+  const live = (await api.terminalList().catch(() => [])).filter((t) => ids.includes(t.id))
+  const message = askToClose(live, (busy) => {
+    const names = [...new Set(busy.map((t) => t.name || t.process || 'a program'))].join(', ')
+    return `${busy.length === 1 ? 'A terminal is' : `${busy.length} terminals are`} still running ${names}, and will be stopped.`
+  })
+  if (message && !(await confirm({ title, message, confirmLabel: 'Close', danger: true }))) return false
   for (const id of ids) void closeTerminal(id, { ask: false })
   return true
 }
@@ -733,7 +724,7 @@ export async function closeOwner(owner: string, what = 'this tab'): Promise<bool
 // A repository's terminals go with its tab.
 addCloseGuard((path) => closeOwner(path))
 
-// A group that no longer exists takes its terminals, and its view, with it.
+// A group that no longer exists takes its terminals, and its view, with it (forgetGroup in actions/groups asks first).
 useApp.subscribe((state, prev) => {
   if (state.settings.tabGroups === prev.settings.tabGroups) return
   const alive = new Set(state.settings.tabGroups.map((g) => `group:${g.id}`))

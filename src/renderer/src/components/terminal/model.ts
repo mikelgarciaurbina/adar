@@ -3,6 +3,7 @@
 
 import type { AppSettings, TabGroup, WorkingStatus } from '@shared/types'
 import { isGroupOwner, topState, type AgentRunState, type TerminalInfo, type TerminalNotice } from '@shared/terminal'
+import { lostReminders } from '@shared/reminders'
 import { pluralize } from '@renderer/lib/format'
 import { groupOf } from '@renderer/lib/tabGroups'
 
@@ -111,6 +112,16 @@ export function shouldNotify(info: TerminalInfo, s: Pick<AppSettings, 'notifyTer
   if (info.state === 'needs-you') return s.notifyTerminalNeedsYou
   if (info.state === 'finished') return s.notifyTerminalFinished
   return false
+}
+
+/**
+ * What to ask before terminals are closed, '' when there is nothing to ask. `running` says which programs would be
+ * stopped, for those who want to be asked about that (`askRunning`: Settings › Terminal); what an agent set for later
+ * in them is named whatever the setting says, since nothing on screen shows it going.
+ */
+export function closeQuestion(terminals: readonly TerminalInfo[], askRunning: boolean, running: (busy: TerminalInfo[]) => string, now: number, locale?: string): string {
+  const busy = askRunning ? terminals.filter((t) => t.busy) : []
+  return [busy.length ? running(busy) : '', lostReminders(terminals, now, locale)].filter(Boolean).join(' ')
 }
 
 /** "3 files changed, not committed yet", from a repository's status. */

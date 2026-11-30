@@ -10,8 +10,10 @@ import { confirm } from '@renderer/components/common/dialogs'
 import { toast } from '@renderer/components/common/toast'
 import { unsavedConflictEdits } from '@renderer/components/conflicts/editorCache'
 import { unsavedFileLines } from '@renderer/actions/editor'
+import { whereOf } from '@renderer/components/terminal/model'
 import { basename, pluralize } from '@renderer/lib/format'
 import { useApp, type AppState } from '@renderer/store/appStore'
+import { reminderLines, RESUME_HINT } from '@shared/reminders'
 import type { ManualInstall } from '@shared/update'
 import { useUpdates } from './updateStore'
 
@@ -29,18 +31,24 @@ export function workLostOnRestart(state: Pick<AppState, 'busy' | 'tabs'>, confli
   return lines
 }
 
-/** Terminals end with Adar: a line for those with a program still running (none in the browser, which has no terminals). */
-async function terminalsLost(): Promise<string[]> {
-  if (!isElectron) return []
-  const busy = (await api.terminalList().catch(() => [])).filter((t) => t.busy)
-  if (!busy.length) return []
+/**
+ * Terminals end with Adar: a line for those with a program still running, and one for what an agent set for later
+ * in each, `reminders` (none in the browser, which has no terminals).
+ */
+async function terminalsLost(): Promise<{ lines: string[]; reminders: boolean }> {
+  if (!isElectron) return { lines: [], reminders: false }
+  const all = await api.terminalList().catch(() => [])
+  const busy = all.filter((t) => t.busy)
   const names = [...new Set(busy.map((t) => t.name || t.process || 'a program'))].join(', ')
-  return [`${busy.length === 1 ? 'A terminal' : `${pluralize(busy.length, 'terminal')}`} running ${names}`]
+  const app = useApp.getState()
+  const set = reminderLines(all, (owner) => whereOf(owner, app.tabs, app.settings.tabGroups), Date.now())
+  return { lines: [...(busy.length ? [`${busy.length === 1 ? 'A terminal' : `${pluralize(busy.length, 'terminal')}`} running ${names}`] : []), ...set], reminders: set.length > 0 }
 }
 
 /** True when it is fine to restart now: nothing would be lost, or the user agreed. */
 export async function confirmRestartForUpdate(): Promise<boolean> {
-  const lost = [...workLostOnRestart(useApp.getState(), unsavedConflictEdits()), ...unsavedFileLines(), ...(await terminalsLost())]
+  const terminals = await terminalsLost()
+  const lost = [...workLostOnRestart(useApp.getState(), unsavedConflictEdits()), ...unsavedFileLines(), ...terminals.lines]
   if (!lost.length) return true
   return confirm({
     title: 'Restart Adar to update?',
@@ -52,6 +60,7 @@ export async function confirmRestartForUpdate(): Promise<boolean> {
             <li key={i}>{line}</li>
           ))}
         </ul>
+        {terminals.reminders && <p>{RESUME_HINT}</p>}
         <p>Finish or save your work first, or restart anyway.</p>
       </>
     ),
@@ -126,7 +135,8 @@ export async function startUpdate(): Promise<void> {
 
 /** Cmd+Q / quitting: ask before interrupting running git operations or losing unsaved work. */
 export async function confirmQuit(): Promise<boolean> {
-  const lost = [...workLostOnRestart(useApp.getState(), unsavedConflictEdits()), ...unsavedFileLines(), ...(await terminalsLost())]
+  const terminals = await terminalsLost()
+  const lost = [...workLostOnRestart(useApp.getState(), unsavedConflictEdits()), ...unsavedFileLines(), ...terminals.lines]
   if (!lost.length) return true
   return confirm({
     title: 'Quit Adar?',
@@ -138,6 +148,7 @@ export async function confirmQuit(): Promise<boolean> {
             <li key={i}>{line}</li>
           ))}
         </ul>
+        {terminals.reminders && <p>{RESUME_HINT}</p>}
       </>
     ),
     confirmLabel: 'Quit anyway',

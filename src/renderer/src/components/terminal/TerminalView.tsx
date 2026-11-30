@@ -13,7 +13,7 @@ import { agentOfCommand, SHELL_LAUNCHER, STATE_LABEL, type AgentRunState, type T
 import { hasPane, neighbour, panesOf, sideAt, type Direction, type PaneTree, type SplitPath } from './layout'
 import { labelText, shortFolder, tabLabels, terminalLabel, type TabLabel } from './model'
 import type { AccentMenu } from './accents'
-import { StateDot } from './parts'
+import { ReminderMark, StateDot } from './parts'
 import {
   clearTerminal,
   closeTerminal,
@@ -276,6 +276,8 @@ function TabButton({ owner, tab, label, active, infos, place, next, drop, onOver
   }, null)
   const full = labelText(label)
   const folder = infos[tab.focused]?.cwd
+  // What any of its panes has set for later.
+  const waiting = ids.flatMap((id) => (infos[id]?.reminders.length ? [infos[id]] : []))
   return (
     <div
       className={`tm-tab${active ? ' tm-tab-active' : ''}${drop ? ` tm-tab-drop-${drop}` : ''}`}
@@ -327,6 +329,7 @@ function TabButton({ owner, tab, label, active, infos, place, next, drop, onOver
         <span className="tm-tab-name">{label.text}</span>
         {label.detail && <span className="tm-tab-task">{label.detail}</span>}
         {ids.length > 1 && <span className="tm-tab-count">{ids.length} panes</span>}
+        <ReminderMark reminders={waiting.flatMap((t) => t.reminders)} who={[...new Set(waiting.map((t) => t.name || 'an agent'))].join(', ')} />
       </button>
       <button className="tm-tab-close" title="Close tab" aria-label={`Close ${full}`} onClick={() => void closeTermTab(owner, tab.id)}>
         <X size={12} />
@@ -499,6 +502,7 @@ function Pane({ owner, cwd, tab, id, only }: { owner: string; cwd: string; tab: 
         <span className="tm-pane-cwd" title={info?.cwd}>
           {info ? shortFolder(info.cwd) : ''}
         </span>
+        {info && <ReminderMark reminders={info.reminders} who={info.name} words />}
         {state && (
           <span className={`tm-pane-state tm-state-${state}`} title={info?.message || undefined}>
             {STATE_LABEL[state]}

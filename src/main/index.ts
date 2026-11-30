@@ -17,7 +17,7 @@ import { cliStatus, installCli, uninstallCli } from './cli'
 import { MenuBar } from './menuBar'
 import { Notices, WindowGate, type NoticeTarget, type NoticeText } from './notices'
 import { endOpenRequests, pauseOpenRequests, requestOpen, resumeOpenRequests, takeOpenRequests } from './openRequests'
-import { bypassQuitGuard, isQuitGuardBypassed } from './quitGuard'
+import { bypassQuitGuard, isQuitGuardBypassed, quitQuestion } from './quitGuard'
 import { Updater } from './updater'
 
 /** The installed app's bundle id on macOS (`appId` in electron-builder.yml). */
@@ -757,6 +757,30 @@ app.on('before-quit', (e) => {
         if (ok) {
           bypassQuitGuard()
           app.quit()
+        }
+      })
+    return
+  }
+  // No window to ask in: what an agent set for later in a terminal would be lost with nobody looking.
+  const question = isQuitGuardBypassed() ? '' : quitQuestion(backend?.terminals?.list() ?? [], Date.now())
+  if (question) {
+    e.preventDefault()
+    if (quitCheckRunning) return
+    quitCheckRunning = true
+    void dialog
+      .showMessageBox({ type: 'warning', message: 'Quit Adar?', detail: question, buttons: ['Quit Anyway', 'Cancel'], defaultId: 1, cancelId: 1 })
+      .then(
+        ({ response }) => response === 0,
+        () => true
+      )
+      .then((ok) => {
+        quitCheckRunning = false
+        if (ok) {
+          bypassQuitGuard()
+          app.quit()
+        } else if (process.platform !== 'darwin' && BrowserWindow.getAllWindows().length === 0) {
+          // Elsewhere than macOS Adar was quitting because its window closed: it goes on, so it gets one again.
+          createWindow()
         }
       })
     return

@@ -4,7 +4,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { CornerDownLeft, Download, FolderGit2, FolderOpen, FolderPlus, Layers, Search, TriangleAlert, UserRound, X } from 'lucide-react'
 import { api, isElectron } from '@renderer/api/client'
 import * as git from '@renderer/actions/git'
-import { openGroup, renameGroup } from '@renderer/actions/groups'
+import { forgetGroup, openGroup, renameGroup } from '@renderer/actions/groups'
 import { Button, Kbd } from '@renderer/components/common/Button'
 import { showContextMenu } from '@renderer/components/common/ContextMenu'
 import { toast } from '@renderer/components/common/toast'
@@ -344,7 +344,7 @@ function GroupList({ groups, homeDir }: { groups: TabGroup[]; homeDir: string | 
       setOpening(null)
     }
   }
-  const forget = (g: TabGroup) => useApp.getState().deleteGroup(g.id)
+  const forget = (g: TabGroup) => void forgetGroup(g.id)
   return (
     <section className="wl-card wl-recent">
       <div className="wl-recent-head">

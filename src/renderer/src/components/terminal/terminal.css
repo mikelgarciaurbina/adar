@@ -69,7 +69,7 @@
 /* Columns, so that the narrowest a tab can get leaves out the task and nothing else. */
 .tm-tab-main {
   display: grid;
-  grid-template-columns: [dot] max-content [name] max-content [task] minmax(0, max-content) [count] max-content;
+  grid-template-columns: [dot] max-content [name] max-content [task] minmax(0, max-content) [count] max-content [reminder] max-content;
   align-items: center;
   padding: 0 4px 0 12px;
   border: 0;
@@ -126,6 +126,33 @@
   font-size: var(--fs-xs);
   font-weight: 400;
   color: var(--text-3);
+}
+/* An agent in it has something set for later (a reminder, a task that repeats): gone with the terminal. */
+.tm-reminder {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--text-3);
+}
+.tm-reminder > svg {
+  flex: none;
+}
+.tm-tab-main > .tm-reminder {
+  grid-area: 1 / reminder;
+  margin-left: 8px;
+}
+.tm-tab-active .tm-reminder,
+.tm-pane-focused .tm-reminder {
+  color: var(--text-2);
+}
+.tm-pane-head > .tm-reminder {
+  flex: 0 1 auto;
+  min-width: 0;
+}
+.tm-reminder-when {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .tm-tab-close {
   flex: none;

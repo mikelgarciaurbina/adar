@@ -21,6 +21,10 @@ private hosts). Clean-room implementation: never copy GitKraken code, assets or 
   `OSC 7717;adar;…` —, the rules that turn them into the state a tab's dot shows: `afterSignal`, `afterInput` (focus and
   mouse reports are nobody's typing: `typedOf`), `afterSeen`, `topState`,
   and what files dropped on a terminal type: `typedPaths`, their paths as its shell reads them back whole),
+  `reminders.ts` (what an agent in a terminal has set for later — a reminder for a time, a task that repeats: Claude
+  Code's CronCreate, ScheduleWakeup and /loop —, which lives in the agent's process and is lost with its terminal:
+  `parseReminders` reads the list a hook passes on, `nextCronTime` says when a five-field cron expression next comes
+  due in this machine's time, and `remindersText`, `reminderTitle`, `lostReminders`, `reminderLines` put it in words),
   `review.ts` (reviewing a pull request in Adar, whatever the service: threads, reviews, Viewed marks, the timeline,
   an agent's work before its pull request — `WorkReviewRange`, `WorkReviewMark`, `WORK_FEATURES` —,
   `ReviewFeatures` — what each service lets a review do: Viewed marks of its own or kept by Adar, comments on several
@@ -40,7 +44,9 @@ private hosts). Clean-room implementation: never copy GitKraken code, assets or 
   colours: hex parsing, HSV for the picker, and each theme's version of a colour — same hue and chroma in OKLCH, lightness
   moved into the range the Basoa group colours use, so names stay readable).
 - `src/main/` — Electron main process.
-  - `index.ts` window, native menu, IPC (`dispatch.ts`), dev/e2e hooks; `quitGuard.ts` asks the renderer before quitting.
+  - `index.ts` window, native menu, IPC (`dispatch.ts`), dev/e2e hooks; `quitGuard.ts` asks the renderer before quitting
+    (and, with no window to ask in, shows a dialog of the system's own when an agent in a terminal has something set
+    for later: `quitQuestion`).
   - `backend.ts` composes the read side (`git/read/*`, parsers in `git/parsers/*`), the write side (`git/write/*`) and
     `hosting/` (pull requests).
   - `git/runner.ts` spawns git (argument arrays only, deterministic env); `git/context.ts` (`GitContext`: `git`,
@@ -65,7 +71,10 @@ private hosts). Clean-room implementation: never copy GitKraken code, assets or 
     recent output is kept for a UI that starts drawing later and sent on in batches, held back when far ahead of the
     window; the output is read for signals and the state sent as 'terminal-info' events; Claude Code is started with
     `--settings <userData>/terminal/claude-hooks.json`, hooks that append a line to `<userData>/terminal/signals`
-    (`$ADAR_SIGNALS`: a hook has no terminal to print to), which the manager watches, and Codex with its terminal
+    (`$ADAR_SIGNALS`: a hook has no terminal to print to), which the manager watches (its Stop hook also passes on
+    `session_crons`, what the session has set for later, without what each reminder will ask or anything else the hook
+    was handed: `TerminalInfo.reminders`, each with the moment Adar first heard of it, emptied when the agent's program
+    is gone), and Codex with its terminal
     notifications on (Codex also tells its state with OSC 7501, which is what the dot follows; its bell then counts
     for nothing; a launcher's tab keeps the program's name while the login shell starts it); a terminal's environment never carries an agent session Adar itself was started from), `shell.ts` (what Adar adds to zsh: `$ZDOTDIR` points at start-up files of
     Adar's own that run the user's first and give `$ZDOTDIR` back, then report the folder with OSC 7 and the command
@@ -178,7 +187,8 @@ private hosts). Clean-room implementation: never copy GitKraken code, assets or 
     pull request), removing with undo, and `finishWorktree` after its pull request is merged. Local branches checked out
     in another worktree carry `Ref.worktree`; a linked worktree's tab has `RepoInfo.mainWorktree`. Backend:
     `git/read/worktrees.ts`, `git/write/worktrees.ts`.
-  - `actions/groups.tsx` — tab groups (open/close a group, group a folder's repositories, the grouping suggestion);
+  - `actions/groups.tsx` — tab groups (open/close a group, group a folder's repositories, the grouping suggestion,
+    forgetting one — `forgetGroup`: its own terminals end with it, so it asks first as closing a tab does);
     groups are saved in `settings.tabGroups`, pure helpers in `lib/tabGroups.ts`
     (dragging a group's label, or Move Group Left/Right on its menu, moves the whole group: `moveGroupTabs`).
   - `actions/pulls.tsx` — pull request actions (turn on, create after pushing, check out, merge, clean up, bring the base
@@ -220,8 +230,13 @@ private hosts). Clean-room implementation: never copy GitKraken code, assets or 
     typed first gives way to the one chosen — while the Mac's own press and hold is on, `AppInfo.pressAndHold`, and
     `settings.terminalPressAndHold` too), `GroupView.tsx` (a tab group's own view: its terminals in the folder its
     repositories share — `groupFolder`, or `TabGroup.folder` — with the group's repositories on the left) and
-    `parts.tsx` (`StateDot`, the status bar's word). The tab bar, the toolbar's Graph / Both / Terminal switch and the
-    worktrees section show the state too. While a terminal has the keyboard, ⌘W, ⌘F and ⌘K mean close pane, find and
+    `parts.tsx` (`StateDot`, the status bar's word, and `ReminderMark`: the clock on a terminal's tab and in its pane's
+    header while its agent has something set for later, with when). The tab bar, the toolbar's Graph / Both / Terminal
+    switch and the worktrees section show the state too. Closing a pane, a terminal tab, a project's tab or a group
+    (`forgetGroup`) and quitting ask first about a program that runs there (`settings.terminalConfirmClose`) and,
+    whatever that setting says, about what an agent set for later (`closeQuestion` in `model.ts`): nothing on screen
+    shows a reminder going. The question says how it is had back (`claude --resume` restores a session's reminders,
+    a single time only before it passed). While a terminal has the keyboard, ⌘W, ⌘F and ⌘K mean close pane, find and
     clear (`commands.ts`: `IN_TERMINAL`); elsewhere than macOS the native menu's shortcuts are turned off meanwhile
     (`terminalFocusChanged`), since Ctrl belongs to the shell.
   - `actions/review.tsx` — reviewing in Adar and keeping up: `openReview` (GitHub, GitLab, Bitbucket and Azure DevOps),
@@ -341,7 +356,9 @@ private hosts). Clean-room implementation: never copy GitKraken code, assets or 
 - Terminals are the user's own shell: only the main window may start or write to one (never the menu bar panel, never
   the HTTP bridge), a launcher's command comes from the settings and nowhere else, and nothing read from a repository
   or from a terminal's output is ever run or typed (signals only change a dot or a tab's words; their text is cleaned
-  before it is shown, and a command line is never logged or saved). Files the user drops on a terminal type their
+  before it is shown, and a command line is never logged or saved). Of what an agent set for later Adar keeps when and
+  whether it repeats: what the reminder will ask, and the agent's last message beside it in the hook's input, never
+  leave the hook. Files the user drops on a terminal type their
   paths and nothing else: quoted for its shell, never a line end, and not at all when a path has control characters.
   A link in a terminal only ever shows a picture, opens a web page, a PDF or a picture with its app, shows a Markdown
   document's preview, opens a file of text in Adar's editor, or shows a file in its folder (`terminal/files.ts`):
@@ -383,7 +400,8 @@ private hosts). Clean-room implementation: never copy GitKraken code, assets or 
 - Terminals in a scripted run: a view of terminals starts empty, so click a `.tm-empty-button` first (the first starts
   a shell, the others the launchers); `window.__adar.api.terminalList()` / `terminalWrite(id, 'echo hi\\r')` drive a
   terminal (it runs the developer's own login shell); appending `"$ADAR_TERMINAL" working` (or `asks <text>`, `notify <text>`,
-  `finished`, `idle`) as a line to `"$ADAR_SIGNALS"` there is what Claude Code's hooks do. Started from inside an agent's
+  `finished`, `idle`, `reminders [{"id":"a1","schedule":"0 9 * * *","recurring":false}]` for what the session has set
+  for later: the whole list each time, `[]` for none) as a line to `"$ADAR_SIGNALS"` there is what Claude Code's hooks do. Started from inside an agent's
   session, a scripted run cannot sign the agents in its terminals in: check their hooks with the hooks file and a clean
   environment instead. A build made outside the project finds node-pty in the working
   directory. `npm install` runs `scripts/fix-node-pty.cjs`, which restores the execute bit node-pty's macOS prebuilds lack.

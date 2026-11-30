@@ -32,6 +32,7 @@ import {
   type TerminalOpen,
   type TerminalSignal
 } from '@shared/terminal'
+import { parseReminders, type ReminderSeen } from '@shared/reminders'
 import type { AdarEvent, AppSettings } from '@shared/types'
 import { wslExecutable, wslTarget } from '../git/wsl'
 import { writeJsonAtomic } from '../system/settings'
@@ -145,9 +146,25 @@ function sayWith(what: string, key: string, prefix = ''): string {
 }
 
 /**
+ * The end of a turn, and with it what the session has set for later: Claude Code hands this hook `session_crons`, a
+ * list of `{ id, schedule, recurring, prompt }`. The list goes on as it is, from its first bracket to the end of the
+ * line, for Adar to read (parseReminders); what each reminder will ask is taken out first, and nothing that comes
+ * before the list (the agent's last message) is passed on. A Claude Code that hands over no list says nothing of it.
+ */
+function sayStop(): string {
+  return (
+    `[ -n "$ADAR_SIGNALS" ] || exit 0; ` +
+    String.raw`c=$({ tr -d '\n'; echo; } | LC_ALL=C sed -E 's/"prompt"[[:space:]]*:[[:space:]]*"([^"\\]|\\.)*"/"prompt":""/g' | ` +
+    String.raw`LC_ALL=C sed -n 's/.*"session_crons"[[:space:]]*:[[:space:]]*\[/[/p' | head -c 8000 | tr -d '\000-\037'); ` +
+    String.raw`[ -n "$c" ] && printf '%s reminders %s\n' "$ADAR_TERMINAL" "$c" >> "$ADAR_SIGNALS"; ` +
+    String.raw`printf '%s finished\n' "$ADAR_TERMINAL" >> "$ADAR_SIGNALS"; true`
+  )
+}
+
+/**
  * Claude Code settings that make it say what it is doing: hooks for when a prompt is sent, when it asks for a
- * permission or a question, when a tool is done and when its turn ends. Loaded with `claude --settings <file>`,
- * on top of the user's own settings; they do nothing outside Adar's terminals.
+ * permission or a question, when a tool is done and when its turn ends (and what it has then set for later). Loaded
+ * with `claude --settings <file>`, on top of the user's own settings; they do nothing outside Adar's terminals.
  */
 export function claudeHooks(): unknown {
   const hook = (command: string, matcher?: string) => [{ ...(matcher ? { matcher } : {}), hooks: [{ type: 'command', command }] }]
@@ -162,7 +179,7 @@ export function claudeHooks(): unknown {
       // A tool ran: whatever it was waiting for was answered.
       PostToolUse: hook(sayLine('working')),
       PostToolUseFailure: hook(sayLine('working')),
-      Stop: hook(sayLine('finished')),
+      Stop: hook(sayStop()),
       StopFailure: hook(sayLine('finished')),
       SessionEnd: hook(sayLine('idle'))
     }
@@ -171,8 +188,12 @@ export function claudeHooks(): unknown {
 
 /** One line of the signals file: "<terminal> <what> [text]". */
 export function parseSignalLine(line: string): { id: string; signal: TerminalSignal } | null {
-  const m = /^(\S{1,64}) (working|asks|notify|finished|idle)(?: (.*))?$/.exec(line)
+  const m = /^(\S{1,64}) (working|asks|notify|finished|idle|reminders)(?: (.*))?$/.exec(line)
   if (!m) return null
+  if (m[2] === 'reminders') {
+    const reminders = parseReminders(m[3] ?? '')
+    return reminders && { id: m[1], signal: { kind: 'reminders', reminders } }
+  }
   return { id: m[1], signal: { kind: 'agent', what: m[2] as 'working' | 'asks' | 'notify' | 'finished' | 'idle', message: cleanText(m[3] ?? '') } }
 }
 
@@ -413,6 +434,7 @@ export class TerminalManager {
         busy: !!launcher,
         state: null,
         message: '',
+        reminders: [],
         startedAt: Date.now()
       },
       pty: proc,
@@ -578,6 +600,8 @@ export class TerminalManager {
       if (path.isAbsolute(sig.cwd) && sig.cwd !== s.info.cwd) this.change(s, { cwd: sig.cwd })
     } else if (sig.kind === 'command') {
       this.onCommand(s, sig.command)
+    } else if (sig.kind === 'reminders') {
+      this.setReminders(s, sig.reminders)
     } else {
       // The shell beeps at what was just typed (nothing to complete, the start of the line): that asks for nothing.
       if (sig.kind === 'attention' && !sig.message && Date.now() - s.lastInput < (this.deps.typingBellMs ?? TYPING_BELL_MS)) return
@@ -609,6 +633,15 @@ export class TerminalManager {
     // The program in front changes with it: the shell again at a prompt, the command once it had time to start.
     if (command) setTimeout(() => this.readProcess(s), COMMAND_LOOK_MS).unref?.()
     else this.readProcess(s)
+  }
+
+  /** What the agent's session has set for later, as it just said: each one keeps the moment Adar first heard of it. */
+  private setReminders(s: Session, list: readonly ReminderSeen[]): void {
+    const had = s.info.reminders
+    const now = Date.now()
+    const reminders = list.map((r) => had.find((k) => k.id === r.id && k.schedule === r.schedule && k.recurring === r.recurring) ?? { ...r, since: now })
+    if (reminders.length === had.length && reminders.every((r, i) => r === had[i])) return
+    this.change(s, { reminders })
   }
 
   private setRun(s: Session, run: RunState): void {
@@ -650,9 +683,10 @@ export class TerminalManager {
     }
     const busy = name !== s.shell
     if (name !== s.info.process || busy !== s.info.busy) {
-      // Back at the shell: whatever ran there said its last word.
+      // Back at the shell: whatever ran there said its last word, and what it had set for later went with it.
       if (!busy && s.run !== IDLE_RUN && s.run.by === 'agent') s.run = IDLE_RUN
-      this.change(s, { process: name, busy, state: s.run.state, message: s.run.message, ...(busy ? {} : { name: s.launcherName }) })
+      const gone = busy ? {} : { name: s.launcherName, ...(s.info.reminders.length ? { reminders: [] } : {}) }
+      this.change(s, { process: name, busy, state: s.run.state, message: s.run.message, ...gone })
     }
   }
 

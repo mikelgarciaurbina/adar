@@ -2,8 +2,11 @@
 // operations, commit drafts or unsaved merge-tool edits, and explains how to install
 // by hand when Adar could not replace itself.
 
+import type { ReactNode } from 'react'
+import { renderToStaticMarkup } from 'react-dom/server'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { RepoTab } from '@renderer/store/appStore'
+import type { TerminalInfo } from '@shared/terminal'
 import type { ManualInstall, UpdateStatus } from '@shared/update'
 
 const updatesMock = vi.hoisted(() => ({
@@ -12,10 +15,10 @@ const updatesMock = vi.hoisted(() => ({
   updateShowDownload: vi.fn(async () => undefined)
 }))
 const dialogs = vi.hoisted(() => ({
-  confirm: vi.fn(async (_opts: { title: string; danger?: boolean; confirmLabel?: string; cancelLabel?: string }) => false)
+  confirm: vi.fn(async (_opts: { title: string; message?: ReactNode; danger?: boolean; confirmLabel?: string; cancelLabel?: string }) => false)
 }))
 /** The terminals the main process says are running. */
-const terminals = vi.hoisted(() => ({ terminalList: vi.fn(async (): Promise<Array<{ id: string; busy: boolean; name: string; process: string }>> => []) }))
+const terminals = vi.hoisted(() => ({ terminalList: vi.fn(async (): Promise<Array<Pick<TerminalInfo, 'id' | 'owner' | 'busy' | 'name' | 'process' | 'reminders'>>> => []) }))
 const toasts = vi.hoisted(() => ({ error: vi.fn(), success: vi.fn(), info: vi.fn(), loading: vi.fn(() => 7), dismiss: vi.fn() }))
 
 vi.mock('@renderer/api/client', () => ({
@@ -112,16 +115,31 @@ describe('"Restart to update"', () => {
   })
 
   it('asks while a terminal still runs a program, not for idle shells', async () => {
-    terminals.terminalList.mockResolvedValueOnce([{ id: 't1', busy: false, name: '', process: 'zsh' }])
+    terminals.terminalList.mockResolvedValueOnce([{ id: 't1', owner: '/r/app', busy: false, name: '', process: 'zsh', reminders: [] }])
     await installUpdate()
     expect(dialogs.confirm).not.toHaveBeenCalled()
 
     terminals.terminalList.mockResolvedValueOnce([
-      { id: 't1', busy: true, name: 'Claude Code', process: 'claude' },
-      { id: 't2', busy: true, name: '', process: 'node' }
+      { id: 't1', owner: '/r/app', busy: true, name: 'Claude Code', process: 'claude', reminders: [] },
+      { id: 't2', owner: '/r/app', busy: true, name: '', process: 'node', reminders: [] }
     ])
     await installUpdate()
     expect(dialogs.confirm).toHaveBeenCalledTimes(1)
+  })
+
+  it('names what an agent set for later in a terminal, which ends with Adar', async () => {
+    // A time Adar could not read is said without one, whatever the day these tests run on.
+    terminals.terminalList.mockResolvedValueOnce([
+      { id: 't1', owner: '/r/app', busy: true, name: 'Claude Code', process: 'claude', reminders: [{ id: 'a1', schedule: '', recurring: false, since: 0 }] },
+      { id: 't2', owner: '/r/app', busy: false, name: '', process: 'zsh', reminders: [] }
+    ])
+    await installUpdate()
+    expect(dialogs.confirm).toHaveBeenCalledTimes(1)
+    const html = renderToStaticMarkup(<>{dialogs.confirm.mock.calls[0][0].message}</>)
+    expect(html).toContain('<li>A terminal running Claude Code</li><li>A reminder, set by Claude Code in app</li>')
+    // And how it is had back, which a restart for an update leaves room for.
+    expect(html).toContain('<p>What an agent set for later comes back when its session is resumed in time (claude --resume).</p>')
+    expect(updatesMock.updateInstall).not.toHaveBeenCalled()
   })
 
   it('does not ask for "Open installer" (Adar is not restarted)', async () => {

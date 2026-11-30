@@ -3,7 +3,7 @@
 import { describe, expect, it } from 'vitest'
 import { DEFAULT_SETTINGS, type WorkingStatus } from '@shared/types'
 import type { TerminalInfo } from '@shared/terminal'
-import { changesText, labelText, noticeFor, ownerCount, ownerState, shortFolder, shouldNotify, tabLabel, tabLabels, taskOf, terminalLabel, whereOf } from './model'
+import { changesText, closeQuestion, labelText, noticeFor, ownerCount, ownerState, shortFolder, shouldNotify, tabLabel, tabLabels, taskOf, terminalLabel, whereOf } from './model'
 
 const info = (over: Partial<TerminalInfo> = {}): TerminalInfo => ({
   id: 't1',
@@ -17,6 +17,7 @@ const info = (over: Partial<TerminalInfo> = {}): TerminalInfo => ({
   busy: true,
   state: null,
   message: '',
+  reminders: [],
   startedAt: 0,
   ...over
 })
@@ -145,5 +146,21 @@ describe('terminals in the UI', () => {
     expect(shouldNotify(info({ state: 'needs-you' }), { ...DEFAULT_SETTINGS, notifyTerminalNeedsYou: false })).toBe(false)
     expect(shouldNotify(info({ state: 'finished' }), { ...DEFAULT_SETTINGS, notifyTerminalFinished: false })).toBe(false)
     expect(shouldNotify(info({ state: 'working' }), DEFAULT_SETTINGS)).toBe(false)
+  })
+
+  it('asks before closing what an agent left set for later, whatever the setting says about programs', () => {
+    // Monday 30 November 2026, 18:31.
+    const now = new Date(2026, 10, 30, 18, 31).getTime()
+    const running = (busy: TerminalInfo[]) => `${busy.length} running.`
+    const waits = info({ reminders: [{ id: 'a1', schedule: '0 9 1 12 *', recurring: false, since: now }] })
+    const shell = info({ id: 't2', launcher: 'shell', name: '', process: 'zsh', busy: false })
+    expect(closeQuestion([info()], true, running, now, 'en-GB')).toBe('1 running.')
+    const lost = 'A reminder for tomorrow at 9:00 will be lost with it, unless that session is resumed before then (claude --resume).'
+    expect(closeQuestion([waits, info({ id: 't3' }), shell], true, running, now, 'en-GB')).toBe(`2 running. ${lost}`)
+    // Not asked about programs: only what would go unseen.
+    expect(closeQuestion([waits, shell], false, running, now, 'en-GB')).toBe(lost)
+    expect(closeQuestion([info(), shell], false, running, now, 'en-GB')).toBe('')
+    expect(closeQuestion([shell], true, running, now, 'en-GB')).toBe('')
+    expect(closeQuestion([], true, running, now, 'en-GB')).toBe('')
   })
 })

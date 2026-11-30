@@ -1,6 +1,7 @@
 // Terminals, main side: how one is started on each system, the environment it gets, the hooks an agent is given,
 // and a real shell followed from start to end (output, resize, what it says about itself, closing).
 
+import { execFileSync } from 'node:child_process'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
@@ -66,7 +67,10 @@ describe('starting a terminal', () => {
       'UserPromptSubmit'
     ])
     // A hook has no terminal to print to: it appends a line, with the terminal it is about.
-    expect(hooks.Stop[0].hooks[0]).toEqual({ type: 'command', command: `[ -n "$ADAR_SIGNALS" ] && printf '%s finished\\n' "$ADAR_TERMINAL" >> "$ADAR_SIGNALS"; true` })
+    expect(hooks.StopFailure[0].hooks[0]).toEqual({ type: 'command', command: `[ -n "$ADAR_SIGNALS" ] && printf '%s finished\\n' "$ADAR_TERMINAL" >> "$ADAR_SIGNALS"; true` })
+    // The end of a turn also says what the session has set for later.
+    expect(hooks.Stop[0].hooks[0].command).toContain(`printf '%s finished\\n' "$ADAR_TERMINAL" >> "$ADAR_SIGNALS"`)
+    expect(hooks.Stop[0].hooks[0].command).toContain('"session_crons"')
     expect(hooks.PreToolUse[0].matcher).toBe('AskUserQuestion|ExitPlanMode')
     expect(hooks.Notification[0].matcher).toBe('permission_prompt|elicitation_dialog')
     expect(hooks.PermissionRequest[0].hooks[0].command).toContain('Permission to use ')
@@ -80,6 +84,70 @@ describe('starting a terminal', () => {
     expect(parseSignalLine('t3-abc dance')).toBeNull()
     expect(parseSignalLine('working')).toBeNull()
     expect(parseSignalLine('')).toBeNull()
+    // What the agent has set for later: a list, and no line at all when it is not one.
+    expect(parseSignalLine('t3-abc reminders [{"id":"a1","schedule":"0 9 * * *","recurring":true,"prompt":""}]}')).toEqual({
+      id: 't3-abc',
+      signal: { kind: 'reminders', reminders: [{ id: 'a1', schedule: '0 9 * * *', recurring: true }] }
+    })
+    expect(parseSignalLine('t3-abc reminders []}')).toEqual({ id: 't3-abc', signal: { kind: 'reminders', reminders: [] } })
+    expect(parseSignalLine('t3-abc reminders')).toBeNull()
+    expect(parseSignalLine('t3-abc reminders nonsense')).toBeNull()
+  })
+
+  it.skipIf(process.platform === 'win32')('says at the end of a turn what the session has set for later, and nothing of what was said', () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'adar-hook-'))
+    try {
+      const signals = path.join(dir, 'signals')
+      const stop = (claudeHooks() as { hooks: Record<string, Array<{ hooks: Array<{ command: string }> }>> }).hooks.Stop[0].hooks[0].command
+      /** Run the hook as Claude Code does: its input on stdin, Adar's variables in the environment. */
+      const run = (input: string, env: Record<string, string> = { ADAR_SIGNALS: signals, ADAR_TERMINAL: 't1-x' }): string | null => {
+        fs.rmSync(signals, { force: true })
+        execFileSync('/bin/sh', ['-c', stop], { input, env: { PATH: process.env.PATH ?? '/usr/bin:/bin', ...env } })
+        return fs.existsSync(signals) ? fs.readFileSync(signals, 'utf8') : null
+      }
+      // What Claude Code hands its Stop hook: the last message first, the session's reminders last.
+      const input = {
+        session_id: 's1',
+        transcript_path: '/t.jsonl',
+        cwd: '/p/landing',
+        permission_mode: 'default',
+        hook_event_name: 'Stop',
+        stop_hook_active: false,
+        last_assistant_message: 'A secret of mine. I set "session_crons":[{"id":"fake","schedule":"1 1 1 1 *"}] with "prompt":"nothing"\nand more ]}',
+        background_tasks: [],
+        session_crons: [
+          { id: 'a1b2c3d4', schedule: '33 18 30 11 *', recurring: false, prompt: 'Reply "PONG" \\ and [nothing] else }]\nline two — ñ 日本' },
+          { id: 'e5f6a7b8', schedule: '7 9 * * *', recurring: true, prompt: 'Look at the "session_crons":[ of the build' }
+        ]
+      }
+      const said = run(JSON.stringify(input))
+      expect(said).toBe(
+        't1-x reminders [{"id":"a1b2c3d4","schedule":"33 18 30 11 *","recurring":false,"prompt":""},{"id":"e5f6a7b8","schedule":"7 9 * * *","recurring":true,"prompt":""}]}\nt1-x finished\n'
+      )
+      const expected = [
+        { id: 'a1b2c3d4', schedule: '33 18 30 11 *', recurring: false },
+        { id: 'e5f6a7b8', schedule: '7 9 * * *', recurring: true }
+      ]
+      expect(parseSignalLine(said!.split('\n')[0])?.signal).toEqual({ kind: 'reminders', reminders: expected })
+      // The same input written over several lines.
+      const pretty = run(JSON.stringify(input, null, 2))!
+      expect(pretty.split('\n')).toHaveLength(3)
+      expect(pretty).not.toMatch(/PONG|secret|build/)
+      expect(parseSignalLine(pretty.split('\n')[0])?.signal).toEqual({ kind: 'reminders', reminders: expected })
+      // Nothing set: an empty list, which takes the earlier ones away.
+      expect(run(JSON.stringify({ ...input, session_crons: [] }))).toBe('t1-x reminders []}\nt1-x finished\n')
+      // A Claude Code that hands over no list: only the end of the turn.
+      const { session_crons: _none, ...older } = input
+      expect(run(JSON.stringify(older))).toBe('t1-x finished\n')
+      // As many as a session holds, each with all it may ask: every one arrives.
+      const many = Array.from({ length: 50 }, (_, i) => ({ id: `id${String(i).padStart(6, '0')}`, schedule: `${i} 9 * * 1-5`, recurring: true, prompt: `"${'x'.repeat(990)}"` }))
+      const full = run(JSON.stringify({ ...input, session_crons: many }))!
+      expect(parseSignalLine(full.split('\n')[0])?.signal).toMatchObject({ reminders: many.map(({ id, schedule }) => ({ id, schedule, recurring: true })) })
+      // Outside Adar's terminals it writes nothing.
+      expect(run(JSON.stringify(input), {})).toBeNull()
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true })
+    }
   })
 
   it('keeps an agent session Adar was started from out of the agents run in its terminals', () => {
@@ -417,6 +485,42 @@ describe.skipIf(process.platform === 'win32')('TerminalManager, with a stand-in 
     expect(now().state).toBe('needs-you')
     m.write(info.id, 'y')
     expect(now().state).toBe('working')
+  })
+
+  it('keeps what an agent set for later until it says otherwise, or is gone', async () => {
+    const { m, proc, info, now } = await open()
+    const signals = path.join(dir, 'terminal', 'signals')
+    /** The end of a turn, as Claude Code's hook writes it. */
+    const turnEnds = async (list: unknown[]) => {
+      fs.appendFileSync(signals, `${info.id} reminders ${JSON.stringify(list)}}\n${info.id} finished\n`)
+      await m.readSignalsNow()
+    }
+    const once = { id: 'a1', schedule: '0 9 1 12 *', recurring: false, prompt: '' }
+    const loop = { id: 'b2', schedule: '*/5 * * * *', recurring: true, prompt: '' }
+    proc.process = 'claude'
+    expect(now()).toMatchObject({ busy: true, reminders: [] })
+    const before = Date.now()
+    await turnEnds([once])
+    expect(now()).toMatchObject({ name: 'Claude Code', state: 'finished', reminders: [{ id: 'a1', schedule: '0 9 1 12 *', recurring: false }] })
+    const since = now().reminders[0].since
+    expect(since).toBeGreaterThanOrEqual(before)
+    // Every turn ends with the whole list: one already known keeps the moment Adar first heard of it.
+    await new Promise((r) => setTimeout(r, 5))
+    await turnEnds([once, loop])
+    expect(now().reminders.map((r) => [r.id, r.since === since])).toEqual([
+      ['a1', true],
+      ['b2', false]
+    ])
+    // It ran, or the agent took it away.
+    await turnEnds([loop])
+    expect(now().reminders.map((r) => r.id)).toEqual(['b2'])
+    // A line that is no list changes nothing.
+    fs.appendFileSync(signals, `${info.id} reminders nonsense\n`)
+    await m.readSignalsNow()
+    expect(now().reminders.map((r) => r.id)).toEqual(['b2'])
+    // The agent ended: what it had set went with it.
+    proc.process = 'sh'
+    expect(now()).toMatchObject({ busy: false, state: null, reminders: [] })
   })
 
   it('takes a bell after a focus report for one of its own, and after a key for the shell’s', async () => {

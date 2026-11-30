@@ -6,12 +6,14 @@ import { api } from '@renderer/api/client'
 import { choose, form, prompt } from '@renderer/components/common/dialogs'
 import { toast } from '@renderer/components/common/toast'
 import { GroupTrayPreview } from '@renderer/components/layout/GroupTray'
+import { closeOwner } from '@renderer/components/terminal/terminalStore'
 import { summarizeList } from '@renderer/lib/format'
 import { GROUP_COLOR_LABELS, rememberGroupColor } from '@renderer/lib/groupColors'
 import { folderName, groupForFolder, groupOf, groupSuggestion, nextGroupColor, parentFolder } from '@renderer/lib/tabGroups'
 import { useApp } from '@renderer/store/appStore'
 import { AdarError } from '@shared/errors'
 import { isCustomGroupColor, normalizeHexColor } from '@shared/groupColor'
+import { groupOwner } from '@shared/terminal'
 import { TAB_GROUP_COLORS, type FoundRepo, type GroupColor } from '@shared/types'
 import { fetchAll, initRepoAt, trustAndOpen } from './git'
 
@@ -82,6 +84,15 @@ export async function closeGroup(id: string): Promise<void> {
   const group = store().settings.tabGroups.find((g) => g.id === id)
   if (!group) return
   for (const t of store().tabs.filter((x) => group.repos.includes(x.path))) await store().closeTab(t.path)
+}
+
+/**
+ * Forget a group: its open tabs stay, ungrouped. The group's own terminals end with it, so that is asked first when
+ * a program runs in one or an agent set something for later there.
+ */
+export async function forgetGroup(id: string): Promise<void> {
+  if (!(await closeOwner(groupOwner(id), 'Ungroup and close the group’s terminals?'))) return
+  store().deleteGroup(id)
 }
 
 /** Default name for a group started from a repository: its parent folder (the project). */
