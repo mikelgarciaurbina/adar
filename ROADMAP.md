@@ -76,7 +76,9 @@ the file while an agent writes it, opened from the Finder (Open With), `adar not
 terminal or Preview on a changed file's diff · an editor for the small fix: a Files view with the repository's tree
 (ignored files too), the file and the changes panel, opened from Edit on a diff, a file's name in the palette, ⌘-click
 on a path in a terminal (at the line written after it) or the Finder's Open With; it follows what an agent writes and
-never writes over it without telling, and it is an editor, not an IDE.
+never writes over it without telling, and it is an editor, not an IDE · a clock on the terminal where Claude Code has a
+reminder or a repeating task set ("tomorrow morning, look at the build"), with when, and a question before closing that
+terminal or quitting loses it.
 
 ---
 
