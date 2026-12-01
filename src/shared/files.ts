@@ -22,8 +22,79 @@ export interface FileListing {
   folders: string[]
   /** Other repositories inside this one (submodules, a clone git does not track), by name only as well. */
   repositories: string[]
+  /** Folders with nothing in them: git tracks no folder, so they are found apart (one just made in the tree). */
+  empty: string[]
   /** There were more than the limits above: some are missing. */
   truncated: boolean
+}
+
+/** The most empty folders listed of a repository, and the most folders looked into to find them. */
+export const MAX_LISTED_EMPTY = 500
+
+/**
+ * A draft: a file with no place yet (a note, some lines to keep for a while), which Adar keeps in a folder of its
+ * own, never inside a repository, until it is saved somewhere or discarded. It belongs to the repository's tab it
+ * was started in.
+ */
+export interface DraftInfo {
+  /** Its file in Adar's folder: what the editor reads and writes. */
+  path: string
+  /** Its first line with something on it ('' for one that says nothing yet): what names it. */
+  title: string
+  /** Its size (bytes). */
+  size: number
+}
+
+/** The most drafts kept for one repository. */
+export const MAX_DRAFTS = 200
+/** How much of a draft is read to name it (bytes). */
+export const DRAFT_TITLE_BYTES = 4096
+const DRAFT_TITLE_LENGTH = 80
+
+/** The first line of a text with something on it, as a draft's name: without control characters, cut short. */
+export function draftTitle(text: string): string {
+  for (const line of text.split(/\r\n|\r|\n/, 200)) {
+    // Control characters and the marks that turn text around (they could make a name read as another).
+    const clean = line.replace(/[\u0000-\u001f\u007f-\u009f\u200e\u200f\u202a-\u202e\u2066-\u2069]/g, ' ').trim()
+    if (clean) return clean.length > DRAFT_TITLE_LENGTH ? `${clean.slice(0, DRAFT_TITLE_LENGTH - 1).trimEnd()}…` : clean
+  }
+  return ''
+}
+
+/** A file name to offer when a draft is saved, from its name: "Check the rate rounding.txt"; "untitled.txt" for none. */
+export function draftFileName(title: string): string {
+  const name = title
+    .replace(/…$/, '')
+    // What a file name cannot hold on some system, and what would read as a folder or an option.
+    .replace(/[\\/:*?"<>|]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .replace(/^[\s.-]+|[\s.]+$/g, '')
+    .slice(0, 60)
+    .trim()
+  return `${name || 'untitled'}.txt`
+}
+
+/**
+ * Why what was typed for a new file or folder cannot be its name; null when it can. The name is relative to the
+ * folder it is made in and may hold "/" for the folders on the way ("notes/todo.md").
+ */
+export function checkNewPath(typed: string): string | null {
+  const name = typed.trim()
+  if (!name) return 'Type a name'
+  if (/[\u0000-\u001f\u007f]/.test(name)) return 'A name cannot hold control characters'
+  // Characters that do not show: some file systems drop them, so that a name could be another one (.git) in disguise.
+  if (/[\u200b-\u200f\u202a-\u202e\u2060-\u206f\ufeff]/.test(name)) return 'A name cannot hold characters that do not show'
+  if (name.includes('\\')) return 'Write folders with /, not \\'
+  if (name.startsWith('/') || /^[a-zA-Z]:/.test(name) || name.startsWith('~/')) return 'Give a name inside this folder, not a full path'
+  const parts = name.replace(/\/+$/, '').split('/')
+  for (const part of parts) {
+    if (!part.trim()) return 'A folder on the way has no name'
+    if (part === '.' || part === '..') return 'A name cannot be . or ..'
+    if (isGitInternal(part)) return 'Adar does not create Git’s own files (.git)'
+    if (new TextEncoder().encode(part).length > 255) return 'That name is too long'
+  }
+  if (parts.length > 32) return 'That is too many folders deep'
+  return null
 }
 
 /** What is in a folder whose content was not listed. */

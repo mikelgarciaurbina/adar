@@ -6,18 +6,26 @@
 //    sheet over the window, as Markdown documents are read.
 // Leaving the Files view keeps its text, saved or not: it is there when the view is opened again. Closing the tab,
 // the sheet or Adar asks first.
+//
+// A draft is a file with no place yet: it is started here, kept by Adar as it is typed (in a folder of its own,
+// outside the repository) and listed in the tree of the tab it was started in, until it is saved somewhere, which
+// makes a file of it, or discarded. Nothing is asked when a draft is left: it is still there.
 
 import { api } from '@renderer/api/client'
-import { choose } from '@renderer/components/common/dialogs'
+import { choose, confirm } from '@renderer/components/common/dialogs'
 import { toast } from '@renderer/components/common/toast'
-import { closeDoc, closeRepoDocs, keepMine, openDoc, saveDoc, unsavedDocs, useEditor } from '@renderer/components/editor/editorStore'
-import { forgetFiles } from '@renderer/components/editor/fileList'
+import { draftsOf, dropDraft, forgetDrafts, isDraft, startDraft } from '@renderer/components/editor/drafts'
+import { closeDoc, closeRepoDocs, keepDraft, keepDrafts, keepMine, labelOf, openDoc, saveDoc, textOf, unsavedDocs, useEditor, viewOf as editorViewOf } from '@renderer/components/editor/editorStore'
+import { forgetFiles, loadFiles } from '@renderer/components/editor/fileList'
+import { tildify } from '@renderer/components/layout/chrome'
 import { closeMarkdown, openMarkdown } from '@renderer/components/markdown/markdownStore'
 import { focusTerminal, onTerminalFile } from '@renderer/components/terminal/terminalStore'
+import { pluralize } from '@renderer/lib/format'
 import { addCloseGuard, getActiveTab, useApp, type CenterView } from '@renderer/store/appStore'
-import { baseName, type FilePosition, type PathKind } from '@shared/files'
+import { describeError } from '@shared/errors'
+import { baseName, draftFileName, type FilePosition, type PathKind } from '@shared/files'
 import { isMarkdownPath } from '@shared/markdown'
-import { absPath, openRepoAt } from './git'
+import { absPath, copyText, openRepoAt } from './git'
 import { viewOf } from './terminal'
 
 const slashes = (p: string): string => p.replace(/\\/g, '/').replace(/\/+$/, '')
@@ -66,11 +74,44 @@ export async function settle(key: string): Promise<boolean> {
   return saveDoc(key)
 }
 
-/** The file a repository's Files view is on, or was on when it was last shown. */
-function fileOf(repo: string): string | undefined {
+/** What a repository's Files view is on (a file of it, or a draft), or was on when it was last shown. */
+function showingOf(repo: string): string | undefined {
   const tab = useApp.getState().tabs.find((t) => t.path === repo)
-  if (tab?.center.kind === 'files' && tab.center.path) return absPath(repo, tab.center.path)
+  if (tab?.center.kind === 'files') {
+    if (tab.center.draft) return tab.center.draft
+    if (tab.center.path) return absPath(repo, tab.center.path)
+  }
   return useEditor.getState().last[repo]
+}
+
+/** A draft that says nothing, as far as its text is known here. */
+function saysNothing(repo: string, key: string): boolean {
+  const text = textOf(key)
+  if (text !== null) return !text.trim()
+  return draftsOf(repo).find((d) => d.path === key)?.size === 0
+}
+
+/**
+ * Leave what a Files view shows, to show something else in its place. A draft is written and stays in its list (one
+ * that says nothing is deleted); a file with changes that were not saved asks first. False when the user stays.
+ */
+async function leave(repo: string, key: string): Promise<boolean> {
+  if (useEditor.getState().docs[key]?.draft) {
+    await tidyDraft(repo, key)
+    return true
+  }
+  if (!(await settle(key))) return false
+  // Given up, or saved and left: its text is not kept (a file it is opened again from disk).
+  if (useEditor.getState().docs[key]?.dirty) closeDoc(key)
+  return true
+}
+
+/** Write a draft that is being left; one that says nothing is deleted, as if it had never been started. */
+async function tidyDraft(repo: string, key: string): Promise<void> {
+  await keepDraft(key)
+  if (!saysNothing(repo, key)) return
+  closeDoc(key)
+  await dropDraft(repo, key).catch(() => undefined)
 }
 
 /** The view to go back to from the Files view: where it was opened from, unless that was the graph. */
@@ -79,13 +120,13 @@ function backOf(center: CenterView): CenterView | undefined {
   return center.kind === 'graph' ? undefined : center
 }
 
-function showFilesView(repo: string, rel: string | undefined): void {
+function showFilesView(repo: string, what: { rel?: string; draft?: string }): void {
   const s = useApp.getState()
   const tab = s.tabs.find((t) => t.path === repo)
   if (!tab) return
   // Opened from the terminal alone: the terminal stays, under the file.
   const terminalOnly = viewOf(repo) === 'terminal'
-  s.setCenter(repo, { kind: 'files', ...(rel ? { path: rel } : {}), ...(backOf(tab.center) ? { back: backOf(tab.center) } : {}) })
+  s.setCenter(repo, { kind: 'files', ...(what.draft ? { draft: what.draft } : what.rel ? { path: what.rel } : {}), ...(backOf(tab.center) ? { back: backOf(tab.center) } : {}) })
   // Set as the setting it is, not through `setTerminalView`: that would hand the keyboard back to the terminal.
   if (terminalOnly) void s.updateSettings({ terminalViews: { ...useApp.getState().settings.terminalViews, [repo]: 'both' } })
   if (s.activePath !== repo || s.groupView) s.setActive(repo)
@@ -98,17 +139,147 @@ function showFilesView(repo: string, rel: string | undefined): void {
 export async function editFile(repo: string, rel: string, at?: FilePosition): Promise<boolean> {
   if (!useApp.getState().tabs.some((t) => t.path === repo)) return false
   const key = absPath(repo, rel)
-  const showing = fileOf(repo)
-  if (showing && showing !== key) {
-    if (!(await settle(showing))) return false
-    // Given up, or saved and left: its text is not kept (a file it is opened again from disk).
-    if (useEditor.getState().docs[showing]?.dirty) closeDoc(showing)
-  }
+  const showing = showingOf(repo)
+  if (showing && showing !== key && !(await leave(repo, showing))) return false
   useEditor.setState((s) => ({ last: { ...s.last, [repo]: key } }))
-  showFilesView(repo, rel)
+  showFilesView(repo, { rel })
   await openDoc(key, repo, at)
   trim(repo, key)
   return true
+}
+
+/** Show a draft of a repository in its tab's Files view. False when the user chose to stay on a file with changes. */
+export async function openDraft(repo: string, path: string): Promise<boolean> {
+  if (!useApp.getState().tabs.some((t) => t.path === repo)) return false
+  const showing = showingOf(repo)
+  if (showing && showing !== path && !(await leave(repo, showing))) return false
+  useEditor.setState((s) => ({ last: { ...s.last, [repo]: path } }))
+  showFilesView(repo, { draft: path })
+  await openDoc(path, repo, undefined, { draft: true })
+  trim(repo, path)
+  return true
+}
+
+/** Start a draft in a repository's tab and show it, ready to type in. */
+export async function newDraft(repo: string): Promise<void> {
+  const showing = showingOf(repo)
+  const tab = useApp.getState().tabs.find((t) => t.path === repo)
+  // Asked for again on a draft that says nothing yet: that one is the new draft.
+  if (showing && tab?.center.kind === 'files' && tab.center.draft === showing && useEditor.getState().docs[showing]?.phase === 'ready' && saysNothing(repo, showing)) {
+    return void editorViewOf(showing)?.focus()
+  }
+  // What is shown is settled first: a draft started and then not shown would be left behind.
+  if (showing && !(await leave(repo, showing))) return
+  try {
+    const draft = await startDraft(repo)
+    await openDraft(repo, draft.path)
+  } catch (err) {
+    toast.error(describeError(err))
+  }
+}
+
+/** Take a draft away: out of the view if it is there, out of its list, and its file deleted. */
+async function removeDraft(repo: string, path: string): Promise<void> {
+  const s = useApp.getState()
+  const tab = s.tabs.find((t) => t.path === repo)
+  if (tab?.center.kind === 'files' && tab.center.draft === path) s.setCenter(repo, { kind: 'files', ...(tab.center.back ? { back: tab.center.back } : {}) })
+  closeDoc(path)
+  await dropDraft(repo, path)
+}
+
+/** Discard a draft. One with text asks first: nothing keeps a copy of it. False when the user kept it. */
+export async function discardDraft(repo: string, path: string): Promise<boolean> {
+  if (!saysNothing(repo, path)) {
+    const doc = useEditor.getState().docs[path]
+    const title = (doc ? labelOf(doc) : draftsOf(repo).find((d) => d.path === path)?.title) || 'Untitled'
+    const text = textOf(path)
+    const ok = await confirm({
+      title: 'Discard this draft?',
+      message: `“${title}”${text !== null ? ` has ${pluralize(text.split('\n').length, 'line')}` : ''}. Adar deletes its text and keeps no copy: this cannot be undone.`,
+      confirmLabel: 'Discard',
+      danger: true
+    })
+    if (!ok) return false
+  }
+  try {
+    await removeDraft(repo, path)
+    return true
+  } catch (err) {
+    toast.error(describeError(err))
+    return false
+  }
+}
+
+/** A draft's text, read from its file when it is not open here. */
+async function draftText(path: string): Promise<string> {
+  const open = textOf(path)
+  if (open !== null) return open
+  return (await api.readTextFile(path))?.text ?? ''
+}
+
+/** Copy all of a draft's text. */
+export async function copyDraft(path: string): Promise<void> {
+  try {
+    await copyText(await draftText(path), 'Draft copied')
+  } catch (err) {
+    toast.error(describeError(err))
+  }
+}
+
+/**
+ * Save a draft as a file, where the system's own dialog says (it starts in the repository's folder and asks itself
+ * before a file that is there is replaced). The draft is then a file like another: it leaves its list and the file
+ * is what is open. False when it was not saved.
+ */
+export async function saveDraftAs(repo: string, path: string): Promise<boolean> {
+  await keepDraft(path)
+  let text: string
+  try {
+    text = await draftText(path)
+  } catch (err) {
+    toast.error(describeError(err))
+    return false
+  }
+  const doc = useEditor.getState().docs[path]
+  const title = doc?.title ?? draftsOf(repo).find((d) => d.path === path)?.title ?? ''
+  const target = await api.pickSaveFile({ defaultPath: absPath(repo, draftFileName(title)) }).catch(() => null)
+  if (!target) return false
+  const inTab = tabOf(target)
+  const root = inTab ? { root: inTab.repo } : {}
+  try {
+    const kind = await api.pathKind(target)
+    if (kind === 'folder') throw new Error(`${baseName(target)} is a folder`)
+    // A file that is there: the dialog asked before replacing it, and Adar reads it first, as before any save.
+    const there = kind === 'missing' ? null : await api.readTextFile(target, inTab ? root : undefined)
+    await api.saveTextFile(target, { text, expected: there?.version ?? null, ...root })
+  } catch (err) {
+    toast.error(describeError(err))
+    return false
+  }
+  await removeDraft(repo, path).catch(() => undefined)
+  if (inTab) {
+    void useApp.getState().refresh(inTab.repo, ['status'])
+    await loadFiles(inTab.repo)
+  }
+  await openFile(target)
+  toast.success(`Saved as ${inTab ? inTab.rel : tildify(target, useApp.getState().appInfo?.homeDir)}`)
+  return true
+}
+
+/**
+ * Make an empty file or a folder in a repository, where the tree was asked for one. What went wrong, in words to show
+ * beside the name, or null when it is made (and listed).
+ */
+export async function createInRepo(repo: string, rel: string, what: 'file' | 'folder'): Promise<string | null> {
+  try {
+    if (what === 'file') await api.createFile(repo, rel)
+    else await api.createFolder(repo, rel)
+  } catch (err) {
+    return describeError(err)
+  }
+  void useApp.getState().refresh(repo, ['status'])
+  await loadFiles(repo)
+  return null
 }
 
 /** Files kept open without changes, so going back to one finds it where it was: only the last few. */
@@ -117,11 +288,12 @@ function trim(repo: string, current: string): void {
   for (const doc of kept.slice(0, Math.max(0, kept.length - 8))) closeDoc(doc.key)
 }
 
-/** Show a repository's Files view, on the file it was last on. */
+/** Show a repository's Files view, on what it was last on (a file, or a draft). */
 export function showFiles(repo: string): void {
   const last = useEditor.getState().last[repo]
-  showFilesView(repo, last ? relOf(repo, last) : undefined)
-  if (last) void openDoc(last, repo)
+  const draft = !!last && (useEditor.getState().docs[last]?.draft || isDraft(repo, last))
+  showFilesView(repo, !last ? {} : draft ? { draft: last } : { rel: relOf(repo, last) })
+  if (last) void openDoc(last, repo, undefined, { draft })
 }
 
 /** Leave the Files view for where it was opened from. Its text stays, saved or not. */
@@ -129,7 +301,9 @@ export function closeFiles(repo: string): void {
   const s = useApp.getState()
   const tab = s.tabs.find((t) => t.path === repo)
   if (tab?.center.kind !== 'files') return
+  const draft = tab.center.draft
   s.setCenter(repo, tab.center.back ?? { kind: 'graph' })
+  if (draft) void tidyDraft(repo, draft)
 }
 
 export function toggleFiles(repo: string): void {
@@ -174,13 +348,25 @@ export function unsavedFileLines(): string[] {
   return [names.length === 1 ? `Unsaved changes to ${names[0]}` : `Unsaved changes to ${names.length} files (${names.slice(0, 3).join(', ')}${names.length > 3 ? '…' : ''})`]
 }
 
-// A tab that closes takes its files with it, and asks first about text that was not saved.
+/** One line for the drafts whose text could not be written, after trying: what quitting Adar would lose of them. */
+export async function draftsNotKept(repo?: string): Promise<string[]> {
+  const failed = await keepDrafts(repo)
+  if (!failed.length) return []
+  const names = failed.map((d) => `“${labelOf(d)}”`)
+  return [names.length === 1 ? `The draft ${names[0]}, which could not be written to disk` : `${names.length} drafts that could not be written to disk`]
+}
+
+// A tab that closes takes its files with it, and asks first about text that was not saved. Its drafts are written
+// and stay where Adar keeps them.
 addCloseGuard(async (repo) => {
   for (const doc of unsavedDocs(repo)) {
     if (!(await settle(doc.key))) return false
   }
+  const lost = await draftsNotKept(repo)
+  if (lost.length && !(await confirm({ title: 'Close this tab?', message: `This would be lost: ${lost[0]}.`, confirmLabel: 'Close Anyway', danger: true }))) return false
   closeRepoDocs(repo)
   forgetFiles(repo)
+  forgetDrafts(repo)
   return true
 })
 

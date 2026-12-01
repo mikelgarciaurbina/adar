@@ -56,9 +56,10 @@ export type CenterView =
   | { kind: 'inbox' }
   /**
    * The repository's files, to edit one in Adar: the tree, and the file at `path` (relative to the repository) when
-   * one is open. `back` is the view it was opened from (a diff), which closing it returns to.
+   * one is open, or the draft at `draft` (its full path in Adar's folder: a draft is in no repository). `back` is the
+   * view it was opened from (a diff), which closing it returns to.
    */
-  | { kind: 'files'; path?: string; back?: CenterView }
+  | { kind: 'files'; path?: string; draft?: string; back?: CenterView }
 
 export type ReviewMode = 'all' | 'since'
 export type ReviewTab = 'files' | 'conversation' | 'commits'

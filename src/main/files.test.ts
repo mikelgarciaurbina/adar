@@ -1,10 +1,11 @@
-// The files Adar edits itself: a repository's files listed, one read for the editor, its text written back.
+// The files Adar edits itself: a repository's files listed, one read for the editor, its text written back, a file
+// or a folder made in the repository, and the drafts Adar keeps outside every repository.
 
 import fs from 'node:fs'
 import path from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { MAX_EDIT_BYTES, contentOf } from '@shared/files'
-import { createFileOps, listFiles, listFolder, pathKind, readTextFile, saveTextFile } from './files'
+import { createDraft, createFile, createFileOps, createFolder, deleteDraft, draftsFolder, listDrafts, listFiles, listFolder, pathKind, readTextFile, saveTextFile } from './files'
 import { cleanupTmp, commitFile, expectCode, fakePlatform, git, initRepo, isolateGitConfig, testContext, tmpDir, write } from './git/write/__tests__/helpers'
 import { createGitContext } from './git/context'
 
@@ -275,6 +276,198 @@ describe('saving a file', () => {
     release()
     await Promise.all([busy, saving])
     expect(order).toEqual(['checkout', 'save'])
+  })
+})
+
+describe('a folder with nothing in it', () => {
+  it('is listed apart, however deep, without what git ignores or another repository holds', async () => {
+    const dir = project()
+    fs.mkdirSync(path.join(dir, 'src/hollow'))
+    fs.mkdirSync(path.join(dir, 'new/deeper/still'), { recursive: true })
+    fs.mkdirSync(path.join(dir, 'mixed/sub'), { recursive: true })
+    write(dir, 'mixed/u.txt', 'u\n')
+    write(dir, 'onlylogs/y.log', 'ignored\n')
+    fs.mkdirSync(path.join(dir, 'node_modules/pkg/void'))
+    fs.mkdirSync(path.join(dir, 'vendor/lib/void'))
+    const list = await listFiles(testContext(), dir)
+    expect([...list.empty].sort()).toEqual(['mixed/sub', 'new/deeper/still', 'src/hollow'])
+    expect(list.files).toContain('mixed/u.txt')
+    expect(list.repositories).toEqual(['vendor/lib'])
+  })
+
+  it('is none of them in a repository that has none', async () => {
+    expect((await listFiles(testContext(), project())).empty).toEqual([])
+  })
+})
+
+describe('making a file or a folder in a repository', () => {
+  it('makes an empty file, with the folders on the way, and never replaces anything', async () => {
+    const dir = project()
+    const ctx = testContext()
+    await createFile(ctx, dir, 'src/lib/format.ts')
+    expect(read(path.join(dir, 'src/lib/format.ts')).length).toBe(0)
+    await createFile(ctx, dir, '  notes/todo.md ')
+    expect(fs.statSync(path.join(dir, 'notes/todo.md')).isFile()).toBe(true)
+    expect((await listFiles(ctx, dir)).files).toEqual(expect.arrayContaining(['src/lib/format.ts', 'notes/todo.md']))
+    expect((await expectCode(createFile(ctx, dir, 'README.md'), 'INVALID_ARGUMENT')).message).toBe('README.md is already in the repository’s folder')
+    expect((await expectCode(createFile(ctx, dir, 'src/main.ts'), 'INVALID_ARGUMENT')).message).toBe('main.ts is already in src')
+    expect((await expectCode(createFile(ctx, dir, 'src'), 'INVALID_ARGUMENT')).message).toBe('src is already in the repository’s folder')
+    expect((await expectCode(createFile(ctx, dir, 'README.md/x.txt'), 'INVALID_ARGUMENT')).message).toBe('README.md is a file, not a folder')
+    expect(read(path.join(dir, 'README.md')).toString()).toBe('# Hello\n')
+    expect(read(path.join(dir, 'src/main.ts')).toString()).toBe('export const a = 1\n')
+  })
+
+  it('makes a folder, which is listed while it is empty', async () => {
+    const dir = project()
+    const ctx = testContext()
+    await createFolder(ctx, dir, 'src/money/eur/')
+    expect(fs.statSync(path.join(dir, 'src/money/eur')).isDirectory()).toBe(true)
+    expect((await listFiles(ctx, dir)).empty).toEqual(['src/money/eur'])
+    expect((await expectCode(createFolder(ctx, dir, 'src/money'), 'INVALID_ARGUMENT')).message).toBe('money is already in src')
+    await expectCode(createFolder(ctx, dir, 'README.md'), 'INVALID_ARGUMENT')
+    await createFile(ctx, dir, 'src/money/eur/rates.ts')
+    expect((await listFiles(ctx, dir)).empty).toEqual([])
+  })
+
+  it('refuses what is no name, Git’s own files and what is outside the repository', async () => {
+    const dir = project()
+    const ctx = testContext()
+    for (const name of ['', '   ', '../x', 'a/../../x', '/etc/x', 'C:\\x', 'a\\b', 'a//b', 'x/./y', 'a\nb', '.git/hooks/pre-commit', 'sub/.git/config', '.GIT/x', 42, null, undefined]) {
+      await expectCode(createFile(ctx, dir, name), 'INVALID_ARGUMENT')
+      await expectCode(createFolder(ctx, dir, name), 'INVALID_ARGUMENT')
+    }
+    // Nothing was made beside the repository (where '../x' would be), nor in it.
+    expect(fs.existsSync(path.join(path.dirname(dir), 'x'))).toBe(false)
+    expect(fs.existsSync(path.join(dir, 'x'))).toBe(false)
+    expect(fs.existsSync(path.join(dir, 'a'))).toBe(false)
+    expect(fs.existsSync(path.join(dir, '.git/hooks/pre-commit'))).toBe(false)
+    expect(fs.existsSync(path.join(dir, 'sub'))).toBe(false)
+    await expectCode(createFile(ctx, tmpDir(), 'a.txt'), 'NOT_A_REPO')
+    await expectCode(createFolder(ctx, 'relative', 'a'), 'NOT_A_REPO')
+  })
+
+  it.skipIf(windows)('does not go out of the repository through a link, and goes through one that stays inside', async () => {
+    const dir = project()
+    const ctx = testContext()
+    const outside = tmpDir()
+    fs.symlinkSync(outside, path.join(dir, 'out'))
+    fs.symlinkSync(path.join(dir, 'src'), path.join(dir, 'inside'))
+    expect((await expectCode(createFile(ctx, dir, 'out/x.txt'), 'INVALID_ARGUMENT')).message).toMatch(/leads out of the repository/)
+    await expectCode(createFolder(ctx, dir, 'out/sub/deeper'), 'INVALID_ARGUMENT')
+    expect(fs.readdirSync(outside)).toEqual([])
+    await createFile(ctx, dir, 'inside/through.ts')
+    expect(fs.existsSync(path.join(dir, 'src/through.ts'))).toBe(true)
+    // A link where the file would be is something that is there: nothing is written through it.
+    fs.symlinkSync(path.join(outside, 'target.txt'), path.join(dir, 'dangling'))
+    expect((await expectCode(createFile(ctx, dir, 'dangling'), 'INVALID_ARGUMENT')).message).toMatch(/already in/)
+    expect(fs.readdirSync(outside)).toEqual([])
+  })
+
+  it('waits for what Adar is doing in the repository', async () => {
+    const dir = project()
+    const ctx = testContext()
+    const order: string[] = []
+    let release = () => {}
+    const busy = ctx.exclusive(dir, () => new Promise<void>((done) => (release = () => (order.push('checkout'), done()))))
+    const making = createFile(ctx, dir, 'later.txt').then(() => order.push('made'))
+    await new Promise((r) => setTimeout(r, 30))
+    expect(order).toEqual([])
+    expect(fs.existsSync(path.join(dir, 'later.txt'))).toBe(false)
+    release()
+    await Promise.all([busy, making])
+    expect(order).toEqual(['checkout', 'made'])
+  })
+})
+
+describe('drafts', () => {
+  const desktop = () => createGitContext({ ...fakePlatform, isElectron: true, userDataDir: tmpDir() }, () => undefined)
+
+  it('are kept in a folder of Adar’s own, never in the repository, oldest first and named by their first line', async () => {
+    const dir = project()
+    const ctx = desktop()
+    const status = git(dir, ['status', '--porcelain'])
+    expect(await listDrafts(ctx, dir)).toEqual([])
+    const a = await createDraft(ctx, dir)
+    const b = await createDraft(ctx, dir)
+    expect(a).toMatchObject({ title: '', size: 0 })
+    expect(path.dirname(a.path)).toBe(draftsFolder(ctx.platform.userDataDir, dir))
+    expect(path.relative(dir, a.path).startsWith('..')).toBe(true)
+    // Read and written as any file is, by its path.
+    const opened = await readTextFile(a.path)
+    expect(opened?.text).toBe('')
+    await saveTextFile(a.path, { text: '\n\n  Check the rate rounding  \n- with Ane\n', expected: opened!.version })
+    const list = await listDrafts(ctx, dir)
+    expect(list.map((d) => d.path)).toEqual([a.path, b.path])
+    expect(list[0]).toMatchObject({ title: 'Check the rate rounding', size: 41 })
+    expect(list[1].title).toBe('')
+    // Git never hears of them, and another repository has its own.
+    expect(git(dir, ['status', '--porcelain'])).toBe(status)
+    expect(await listDrafts(ctx, project())).toEqual([])
+  })
+
+  it('have a folder named after the repository’s path, whatever it is called', () => {
+    const one = draftsFolder('/data', '/home/me/Projects/My Repo!')
+    expect(path.dirname(one)).toBe(path.join('/data', 'drafts'))
+    expect(path.basename(one)).toMatch(/^My-Repo--[0-9a-f]{16}$/)
+    expect(draftsFolder('/data', '/home/me/Projects/My Repo!/')).toBe(one)
+    expect(draftsFolder('/data', '/home/other/My Repo!')).not.toBe(one)
+    expect(path.basename(draftsFolder('/data', '/home/me/..git'))).toMatch(/^git-[0-9a-f]{16}$/)
+    expect(path.basename(draftsFolder('/data', '/'))).toMatch(/^repository-[0-9a-f]{16}$/)
+  })
+
+  it('are deleted one at a time, and nothing else is', async () => {
+    const dir = project()
+    const other = project()
+    const ctx = desktop()
+    const a = await createDraft(ctx, dir)
+    const folder = path.dirname(a.path)
+    fs.writeFileSync(path.join(folder, 'notes.txt'), 'not a draft\n')
+    await expectCode(deleteDraft(ctx, dir, path.join(dir, 'README.md')), 'INVALID_ARGUMENT')
+    await expectCode(deleteDraft(ctx, dir, path.join(folder, 'notes.txt')), 'INVALID_ARGUMENT')
+    await expectCode(deleteDraft(ctx, dir, path.join(folder, '..', path.basename(a.path))), 'INVALID_ARGUMENT')
+    await expectCode(deleteDraft(ctx, dir, path.basename(a.path)), 'INVALID_ARGUMENT')
+    await expectCode(deleteDraft(ctx, dir, 42), 'INVALID_ARGUMENT')
+    // A draft of this repository is not one of another.
+    await expectCode(deleteDraft(ctx, other, a.path), 'INVALID_ARGUMENT')
+    expect((await listDrafts(ctx, dir)).length).toBe(1)
+    expect(read(path.join(dir, 'README.md')).toString()).toBe('# Hello\n')
+    expect(fs.existsSync(path.join(folder, 'notes.txt'))).toBe(true)
+    await deleteDraft(ctx, dir, a.path)
+    expect(await listDrafts(ctx, dir)).toEqual([])
+    // Gone already: nothing to do.
+    await deleteDraft(ctx, dir, a.path)
+  })
+
+  it.skipIf(windows)('are plain files: a link put among them is neither listed nor followed', async () => {
+    const dir = project()
+    const ctx = desktop()
+    const a = await createDraft(ctx, dir)
+    const secret = path.join(tmpDir(), 'secret.txt')
+    fs.writeFileSync(secret, 'TOKEN=abc\n')
+    const link = path.join(path.dirname(a.path), 'zzzzzzzz-00000000.txt')
+    fs.symlinkSync(secret, link)
+    expect((await listDrafts(ctx, dir)).map((d) => d.path)).toEqual([a.path])
+    await expectCode(deleteDraft(ctx, dir, link), 'INVALID_ARGUMENT')
+    expect(fs.readFileSync(secret, 'utf8')).toBe('TOKEN=abc\n')
+  })
+
+  it('are the desktop app’s, as making files is', async () => {
+    const dir = project()
+    const web = createFileOps(createGitContext(fakePlatform, () => undefined))
+    for (const refused of [web.listDrafts(dir), web.createDraft(dir), web.deleteDraft(dir, '/x'), web.createFile(dir, 'a.txt'), web.createFolder(dir, 'a'), web.pickSaveFile()]) {
+      expect((await expectCode(refused, 'INVALID_ARGUMENT')).message).toMatch(/desktop app/)
+    }
+    expect(fs.existsSync(path.join(dir, 'a.txt'))).toBe(false)
+    const asked: Array<string | undefined> = []
+    const platform = { ...fakePlatform, isElectron: true, userDataDir: tmpDir(), pickSaveFile: async (o: { defaultPath?: string }) => (asked.push(o.defaultPath), '/chosen/place.txt') }
+    const app = createFileOps(createGitContext(platform, () => undefined))
+    expect(await app.pickSaveFile({ defaultPath: path.join(dir, 'untitled.txt') })).toBe('/chosen/place.txt')
+    expect(await app.pickSaveFile({ defaultPath: 'not/a/full/path' })).toBe('/chosen/place.txt')
+    expect(asked).toEqual([path.join(dir, 'untitled.txt'), undefined])
+    // No dialog to ask in: nothing is chosen.
+    expect(await createFileOps(createGitContext({ ...fakePlatform, isElectron: true }, () => undefined)).pickSaveFile()).toBeNull()
+    await app.createFile(dir, 'made.txt')
+    expect(fs.existsSync(path.join(dir, 'made.txt'))).toBe(true)
   })
 })
 

@@ -252,6 +252,18 @@ const platform: PlatformAdapter = {
     const res = mainWindow ? await dialog.showOpenDialog(mainWindow, options) : await dialog.showOpenDialog(options)
     return res.canceled || res.filePaths.length === 0 ? null : res.filePaths[0]
   },
+  async pickSaveFile(opts) {
+    // Scripted runs have nobody to answer a dialog: they name the answer themselves (ADAR_CAPTURE_SAVE_AS).
+    if (CAPTURE_MODE) {
+      const answer = process.env['ADAR_CAPTURE_SAVE_AS'] || null
+      console.log(`[capture] save dialog → ${answer ?? 'cancelled'}`)
+      return answer
+    }
+    // The dialog itself asks before a file that is there is replaced (Linux only when told to).
+    const options: Electron.SaveDialogOptions = { title: opts.title, defaultPath: opts.defaultPath, properties: ['createDirectory', 'showOverwriteConfirmation'] }
+    const res = mainWindow ? await dialog.showSaveDialog(mainWindow, options) : await dialog.showSaveDialog(options)
+    return res.canceled || !res.filePath ? null : res.filePath
+  },
   // The installed app is what the system opens files with; a development build is Electron's own bundle.
   bundleId: process.platform === 'darwin' && app.isPackaged ? APP_BUNDLE_ID : undefined,
   async openExternal(url) {
@@ -526,6 +538,7 @@ function buildMenu(): void {
         item('Clone Repository…', 'clone-repo', 'CmdOrCtrl+Shift+N'),
         item('Init Repository…', 'init-repo', 'CmdOrCtrl+Alt+N'),
         { type: 'separator' },
+        item('New Draft', 'new-draft', 'CmdOrCtrl+N'),
         item('Open File…', 'open-file'),
         item('Open Markdown File…', 'open-markdown'),
         { type: 'separator' },

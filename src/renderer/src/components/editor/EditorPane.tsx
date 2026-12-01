@@ -1,11 +1,12 @@
 // One file open to edit, wherever it is shown (a repository's Files view, or the sheet over the window): its bar
 // (name, Save, what else can be done with the file), what there is to say about it (it changed on disk under the
-// text, it cannot be changed here) and the editor.
+// text, it cannot be changed here) and the editor. A draft is shown the same way: it has a name of its own (its
+// first line), Save… asks where it goes, and nothing says "not saved", since Adar keeps it as it is typed.
 
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { ClipboardCopy, Copy, Ellipsis, ExternalLink, Eye, FileWarning, FolderOpen, RotateCcw, RotateCcwClock, Save, ScanText, Search, TriangleAlert, WrapText, X } from 'lucide-react'
+import { ClipboardCopy, Copy, Ellipsis, ExternalLink, Eye, FileWarning, FolderOpen, NotepadTextDashed, RotateCcw, RotateCcwClock, Save, ScanText, Search, Trash2, TriangleAlert, WrapText, X } from 'lucide-react'
 import * as git from '@renderer/actions/git'
-import { relOf } from '@renderer/actions/editor'
+import { copyDraft, discardDraft, relOf, saveDraftAs } from '@renderer/actions/editor'
 import { isMac } from '@renderer/api/client'
 import { Button, EmptyState, IconButton, Spinner } from '@renderer/components/common/Button'
 import { showMenuBelow, type MenuItem } from '@renderer/components/common/ContextMenu'
@@ -16,7 +17,7 @@ import { shortcutLabel } from '@renderer/lib/keys'
 import { useApp } from '@renderer/store/appStore'
 import { isMarkdownPath } from '@shared/markdown'
 import { CodeEditor, type CodeEditorHandle } from './CodeEditor'
-import { checkDisk, keepMine, openDoc, reloadDoc, saveDoc, setWrap, useEditor } from './editorStore'
+import { checkDisk, keepMine, labelOf, openDoc, reloadDoc, saveDoc, setWrap, useEditor } from './editorStore'
 
 const FOLDER = isMac ? 'Show in Finder' : 'Show in folder'
 
@@ -64,11 +65,14 @@ export function EditorPane({ docKey, onClose, lead, autoFocus }: EditorPaneProps
 
   if (!doc) return null
   const repo = doc.repo
-  const rel = repo ? relOf(repo, docKey) : null
-  const shown = rel ?? tildify(docKey, home)
+  const draft = !!doc.draft && !!repo
+  const called = labelOf(doc)
+  const rel = repo && !draft ? relOf(repo, docKey) : null
+  const shown = draft ? '' : (rel ?? tildify(docKey, home))
   const cut = shown.lastIndexOf('/')
   const folder = cut > 0 ? shown.slice(0, cut) : ''
   const failed = (err: unknown): void => void err
+  const saveAs = (): void => void (repo && saveDraftAs(repo, docKey))
 
   const discard = async (): Promise<void> => {
     const ok = await confirm({
@@ -81,11 +85,23 @@ export function EditorPane({ docKey, onClose, lead, autoFocus }: EditorPaneProps
   }
 
   const more = (el: HTMLElement): void => {
-    const items: MenuItem[] = [
+    const text: MenuItem[] = [
       { label: 'Find…', icon: <Search size={14} />, shortcut: shortcutLabel('Mod+F'), disabled: !ready, onClick: () => editor.current?.find(false) },
       { label: 'Replace…', icon: <Search size={14} />, shortcut: shortcutLabel('Mod+Alt+F'), disabled: !ready || !!doc.readOnly, onClick: () => editor.current?.find(true) },
       { label: 'Wrap long lines', icon: <WrapText size={14} />, checked: wrap, onClick: () => setWrap(!wrap) },
-      { type: 'separator' },
+      { type: 'separator' }
+    ]
+    if (draft && repo) {
+      return showMenuBelow(el, [
+        ...text,
+        { label: 'Save…', icon: <Save size={14} />, shortcut: shortcutLabel('Mod+S'), disabled: !ready, onClick: saveAs },
+        { label: 'Copy text', icon: <Copy size={14} />, disabled: !ready, onClick: () => void copyDraft(docKey) },
+        { type: 'separator' },
+        { label: 'Discard draft…', icon: <Trash2 size={14} />, danger: true, onClick: () => void discardDraft(repo, docKey) }
+      ])
+    }
+    const items: MenuItem[] = [
+      ...text,
       { label: 'Discard my changes…', icon: <RotateCcw size={14} />, disabled: !doc.dirty, danger: true, onClick: () => void discard() },
       { type: 'separator' },
       ...(repo && rel
@@ -112,25 +128,38 @@ export function EditorPane({ docKey, onClose, lead, autoFocus }: EditorPaneProps
     <div className="ed-pane">
       <div className="ed-bar">
         {lead}
-        <div className="ed-bar-file" title={docKey}>
-          {doc.dirty && <span className="ed-bar-dot" role="img" aria-label="Not saved" title="Not saved" />}
-          {folder && (
-            <>
-              <span className="ed-bar-folder">{folder}</span>
-              <span className="ed-bar-sep">/</span>
-            </>
-          )}
-          <span className="ed-bar-name">{doc.name}</span>
-        </div>
+        {draft ? (
+          <div className="ed-bar-file" title="A draft: a file with no place yet. Adar keeps it, outside the repository, until you save or discard it.">
+            <NotepadTextDashed size={14} className="ed-bar-draft" />
+            <span className={`ed-bar-name${doc.title ? '' : ' ed-bar-untitled'}`}>{called}</span>
+          </div>
+        ) : (
+          <div className="ed-bar-file" title={docKey}>
+            {doc.dirty && <span className="ed-bar-dot" role="img" aria-label="Not saved" title="Not saved" />}
+            {folder && (
+              <>
+                <span className="ed-bar-folder">{folder}</span>
+                <span className="ed-bar-sep">/</span>
+              </>
+            )}
+            <span className="ed-bar-name">{doc.name}</span>
+          </div>
+        )}
+        {draft && <span className="ed-badge">Draft</span>}
         {updated && <span className="ed-badge ed-badge-news">Updated</span>}
         {doc.readOnly && <span className="ed-badge">Read only</span>}
         <span className="ed-bar-fill" />
-        {ready && isMarkdownPath(docKey) && (
+        {ready && !draft && isMarkdownPath(docKey) && (
           <Button size="sm" variant="ghost" icon={<Eye size={14} />} title={doc.dirty ? 'Preview the document as it was last saved' : 'Preview: the document as it reads'} onClick={() => openMarkdown(docKey)}>
             Preview
           </Button>
         )}
-        {ready && !doc.readOnly && (
+        {ready && draft && (
+          <Button size="sm" variant="ghost" className="ed-save" icon={<Save size={14} />} title={`Save it as a file, in the project or anywhere (${shortcutLabel('Mod+S')})`} onClick={saveAs}>
+            Save…
+          </Button>
+        )}
+        {ready && !draft && !doc.readOnly && (
           <Button
             size="sm"
             variant={canSave ? 'primary' : 'ghost'}
@@ -155,7 +184,7 @@ export function EditorPane({ docKey, onClose, lead, autoFocus }: EditorPaneProps
         <div className="ed-notice ed-notice-warn" role="alert">
           <TriangleAlert size={15} />
           <span className="ed-notice-text">
-            <strong>{doc.name} changed on disk</strong> while you were editing it. Saving would write your text over what is there now.
+            <strong>{called} changed on disk</strong> while you were editing it. Saving would write your text over what is there now.
           </span>
           <Button size="sm" onClick={() => void reloadDoc(docKey)} title="Give up your changes and take the file as it is now">
             Reload from disk
@@ -169,7 +198,7 @@ export function EditorPane({ docKey, onClose, lead, autoFocus }: EditorPaneProps
         <div className="ed-notice ed-notice-warn" role="alert">
           <TriangleAlert size={15} />
           <span className="ed-notice-text">
-            <strong>{doc.name} was deleted</strong> while it was open here.
+            <strong>{called} was deleted</strong> while it was open here.
           </span>
           <Button size="sm" onClick={onClose}>
             Close it
@@ -191,10 +220,14 @@ export function EditorPane({ docKey, onClose, lead, autoFocus }: EditorPaneProps
 
       {doc.phase === 'failed' ? (
         <div className="ed-failed">
-          <EmptyState icon={<FileWarning size={28} />} title={doc.missing ? 'This file is not there' : 'Adar cannot edit this file'}>
+          <EmptyState icon={<FileWarning size={28} />} title={draft ? 'This draft is not there any more' : doc.missing ? 'This file is not there' : 'Adar cannot edit this file'}>
             <p className="ed-failed-why">{doc.error}</p>
             <div className="ed-failed-actions">
-              {doc.missing ? (
+              {draft ? (
+                <Button size="sm" onClick={onClose}>
+                  Close it
+                </Button>
+              ) : doc.missing ? (
                 <Button size="sm" onClick={() => void openDoc(docKey, repo)}>
                   Look again
                 </Button>
@@ -212,7 +245,7 @@ export function EditorPane({ docKey, onClose, lead, autoFocus }: EditorPaneProps
           </EmptyState>
         </div>
       ) : (
-        <CodeEditor ref={editor} docKey={docKey} autoFocus={autoFocus} onEscape={() => (onClose(), true)} />
+        <CodeEditor ref={editor} docKey={docKey} autoFocus={autoFocus} onEscape={() => (onClose(), true)} onSave={draft ? saveAs : undefined} />
       )}
     </div>
   )

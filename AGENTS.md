@@ -39,8 +39,10 @@ private hosts). Clean-room implementation: never copy GitKraken code, assets or 
   dev.azure.com, ssh.dev.azure.com and <org>.visualstudio.com, all as https://dev.azure.com/<org>), `markdown.ts` (the Markdown documents Adar
   previews: which files they are — `isMarkdownPath` — and what the main process reads of one), `files.ts` (the files
   Adar edits itself: what the main process lists of a repository — `FileListing` —, reads of one file — `TextFile`,
-  with the version a save names — and is sent to save; `isGitInternal`, `splitPosition` for `index.ts:120:7`, and
-  `parsePathArgs`: the files Windows and Linux start Adar with), `groupColor.ts` (custom tab group
+  with the version a save names — and is sent to save; `isGitInternal`, `splitPosition` for `index.ts:120:7`,
+  `parsePathArgs`: the files Windows and Linux start Adar with; `checkNewPath`: why what was typed for a new file or
+  folder cannot be its name; and the drafts — `DraftInfo`, `draftTitle`: a draft is named by its first line, cleaned;
+  `draftFileName`: the file name offered when one is saved), `groupColor.ts` (custom tab group
   colours: hex parsing, HSV for the picker, and each theme's version of a colour — same hue and chroma in OKLCH, lightness
   moved into the range the Basoa group colours use, so names stay readable).
 - `src/main/` — Electron main process.
@@ -144,7 +146,9 @@ private hosts). Clean-room implementation: never copy GitKraken code, assets or 
     folder, and the renderer shows its preview instead of opening a tab. Windows' installer registers nothing yet.
   - `files.ts` — the files Adar edits itself (`createFileOps`): `listFiles` (a repository's working tree as git
     knows it: tracked files that are there, untracked ones, ignored files — a .env — and, by name only, ignored
-    folders and repositories inside), `listFolder` (one of those folders, read when the tree opens it),
+    folders and repositories inside; and the folders with nothing in them, `empty`, which git lists none of: it
+    names the folders it does not track, and which of those hold nothing is looked up, without following a link or
+    going into another repository), `listFolder` (one of those folders, read when the tree opens it),
     `readTextFile` / `saveTextFile` (a file by its full path, anywhere, or inside the repository given as `root`;
     the desktop app only), `pathKind` (what a path handed to Adar is: a folder, a Markdown document, another file)
     and `pickFile`. A version is `<hash>.<size>.<time>`: asked again with it, a file with the same size and time is
@@ -154,7 +158,14 @@ private hosts). Clean-room implementation: never copy GitKraken code, assets or 
     the system knows as text, by extension for the rest — a .ts is a video to macOS —, rank Alternate, so it is listed
     under Open With and never takes a file from the app it opens with); Linux and Windows register nothing for them
     (on some Linux desktops the last app installed for text/plain becomes every text file's), and such a file
-    arrives as a Markdown one does.
+    arrives as a Markdown one does. It also makes what the tree asks for, `createFile` / `createFolder` (an empty
+    file or a folder in the repository, with the folders on the way: `placeFor` — nothing is ever replaced, a
+    folder on the way that is a link must still lead inside, and it waits its turn in `ctx.exclusive`), keeps the
+    drafts (`listDrafts`, `createDraft`, `deleteDraft`: files with no place yet, one folder per repository under
+    `<userData>/drafts/` named after the repository's path — `draftsFolder` —, never inside a repository; they are
+    read and written by their path as any file is, and only a file named as Adar names its drafts, in that folder,
+    is ever deleted) and asks where a draft is saved (`pickSaveFile`: the system's own dialog, which itself asks
+    before replacing a file). All of it is the desktop app's.
   - `cli.ts` / `cliPath.ts` — install/uninstall the `adar` command (symlink to `resources/bin/adar`, shipped in the
     bundle as `Contents/Resources/bin/adar`; `adar <folder>` opens its repository, `adar <file>` the file itself);
     `openRequests.ts` queues folders and files to open from the CLI/Dock (`open-file`), `--open-repo=<path>` launch
@@ -274,6 +285,13 @@ private hosts). Clean-room implementation: never copy GitKraken code, assets or 
     file of the review of the worktree's own work (not of a pull request, whose branch may not be the one checked
     out) and on the file menus, ⌘-click on a path in a terminal (`links.ts`: kind 'code', with its `:line:column`), a file
     opened with Adar, File → Open File…, Edit in the Markdown reader.
+    Drafts are here too: a file with no place yet (a note, a list of things to do), started with File → New Draft
+    (⌘N), the tree's + or the palette (`newDraft`), shown in the Files view like a file (`openDraft`; the centre
+    view is then `{ kind: 'files', draft }`, the draft's full path), kept by Adar as it is typed and listed above
+    the tree of the tab it was started in, until it is saved (`saveDraftAs`: where the system's dialog says, after
+    which it is a file like another and leaves the list) or discarded (`discardDraft`, which asks when it has
+    text). Nothing is asked when a draft is left, since it is still there; one that says nothing is deleted when it
+    is left (`tidyDraft`). `createInRepo` makes the file or folder the tree asked for, and lists the files again.
     `components/editor/` — `cm.ts` (all of CodeMirror that Adar uses, a lazy chunk: the state of a file's text, the
     theme and the token colours written with Adar's tokens — the diff's colours, `HighlightStyle` —, languages by
     file name from `@codemirror/language-data` plus Adar's own parser for KEY=value files, find and replace driven
@@ -282,11 +300,18 @@ private hosts). Clean-room implementation: never copy GitKraken code, assets or 
     kept while the file is open whether or not it is on screen; `openDoc`, `saveDoc`, `checkDisk` — a file is looked
     at on disk every 1.5 s while shown: text without changes follows what an agent wrote, text with changes is kept
     and says the file changed under it, `keepMine` / `reloadDoc` —; line endings and a byte order mark are given
-    back on save; text that was not saved lives in memory only), `fileList.ts` (each repository's listing, listed
+    back on save; text that was not saved lives in memory only, except a draft's — `EditorDoc.draft`, named by
+    `title` —, which is written a moment after it was last typed in, `keepSoon`, and at once before it is left or
+    Adar quits: `keepDraft`, `keepDrafts`), `drafts.ts` (which drafts each repository has: listed when its files are
+    first shown, the ones that say nothing deleted that first time, an open one named by what is typed rather than
+    by its file, which is a moment behind), `fileList.ts` (each repository's listing, listed
     again when the working tree gains or loses a file), `model.ts` (pure: the tree — `buildTree`, `visibleRows` —,
-    `findFiles`, `detectIndent`, `lineOfChange`), `FileTree.tsx` (the tree: it finds and opens, it does not create,
-    rename or move), `FilesView.tsx`, `EditorPane.tsx` (one file: its bar, what there is to say about it, the
-    editor) and `CodeEditor.tsx`. While an editor has the keyboard, ⌘F, ⌘D, ⌘] and ⌘[ are its own (CodeMirror takes
+    the rows it shows — `shownRows`: the drafts under their heading, then the files, or what was found, and the row
+    where a new name is typed; `folderFor`: where something new goes —, `findFiles`, `detectIndent`,
+    `lineOfChange`), `FileTree.tsx` (the tree: it finds and opens, shows the drafts above the files, and makes a
+    file or a folder whose name is typed where it goes — New File… / New Folder… on a row's menu, on the empty
+    part of the tree and on the +; it does not rename, move or delete), `FilesView.tsx`, `EditorPane.tsx` (one
+    file, or one draft: its bar, what there is to say about it, the editor) and `CodeEditor.tsx`. While an editor has the keyboard, ⌘F, ⌘D, ⌘] and ⌘[ are its own (CodeMirror takes
     them before the menu; `IN_EDITOR` in `commands.ts` is for when the menu does), and ⌘W closes the sheet or the
     Files view before the tab.
   - `commands.ts` — command registry shared by the native menu, shortcuts and the command palette.
@@ -371,6 +396,14 @@ private hosts). Clean-room implementation: never copy GitKraken code, assets or 
   written over without the editor having seen it; reading and saving are the desktop app's, never the HTTP bridge or
   the menu bar panel. A file's text is never logged, and text that was not saved is never written anywhere
   (localStorage included): a .env is a file like another. The editor shows and writes text: it never runs a file.
+  The one text written without being saved is a draft's, which is what a draft is for: a file the user started
+  with no place yet, kept in Adar's own folder (`<userData>/drafts/…`), never inside a repository and never in
+  localStorage. The unsaved changes of any real file stay in memory only, as before. A draft's text is not logged
+  either, and its name (its first line) is cleaned of control characters before it is shown.
+  What the tree makes in a repository (`createFile`, `createFolder`) is made inside it and replaces nothing: the
+  name is checked on both sides (`checkNewPath`: no `..`, no full path, nothing of Git's own), a folder on the
+  way that is a link must still lead inside the repository, and a file is made only where nothing is. Only a draft
+  is ever deleted from here, and only from the folder Adar keeps them in.
 
 - Markdown documents are untrusted text: the preview is built from Adar's own tree (`parse.ts`), never from the
   document's HTML (no `dangerouslySetInnerHTML`), a link never becomes an `href` (the web opens in the browser, another
@@ -416,6 +449,11 @@ private hosts). Clean-room implementation: never copy GitKraken code, assets or 
   steps; `.ed-find` is the find bar, `.ed-notice` what the file says (it changed on disk), `.ed-bar-dot` text that
   was not saved. `api.saveTextFile` from a step stands in for an agent writing the file. A run keeps the settings
   it ends with: a step that closes the tab leaves the next run without one, so seed `settings.json` again.
+  Drafts and new files: `.ed-tree-new` is the tree's + (then `e2e.menuItem('New Draft')`), `.ed-row-draft` a
+  draft's row and `.ed-row-drop` its ×, `.ed-row-field` the field a new name is typed in (`Input.insertText`, then
+  Enter through a `cdp` step) and `.ed-row-problem` what is wrong with it; `api.listDrafts(repo)` says what is on
+  disk. Nobody answers the system's save dialog in a scripted run: `ADAR_CAPTURE_SAVE_AS=/abs/file` is its answer
+  (unset, it is cancelled). `window.__adarConfirmQuit()` is what quitting asks, drafts written first.
 - Fixtures: `scripts/make-fixture-repo.sh <dir> [--conflict]` (demo repo + bare origin),
   `node scripts/make-big-repo.mjs <dir> [commits] [branches]` (performance).
 - Website: `cd site && npm install && npm run dev` (http://localhost:4321/), or `npm run build && npm run preview`

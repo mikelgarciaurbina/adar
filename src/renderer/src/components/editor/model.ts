@@ -2,7 +2,7 @@
 // what the find bar asks. Nothing here touches the page or CodeMirror, so all of it is tested in node.
 
 import { fuzzyMatch } from '@renderer/components/palette/fuzzy'
-import type { FileListing, FolderEntry } from '@shared/files'
+import type { DraftInfo, FileListing, FolderEntry } from '@shared/files'
 import type { DiffHunk, FileStatusCode, WorkingStatus } from '@shared/types'
 
 // ── The tree ───────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -79,6 +79,8 @@ export function buildTree(listing: FileListing, loaded: Readonly<Record<string, 
   }
   for (const path of listing.folders) unlisted(path, true)
   for (const path of listing.repositories) unlisted(path, false)
+  // Folders with nothing in them (git lists none): there, and empty.
+  for (const path of listing.empty) folder(path, false)
   const sort = (node: TreeNode): void => {
     if (!node.children) return
     node.children.sort(order)
@@ -181,6 +183,110 @@ export function findFiles(listing: Pick<FileListing, 'files' | 'ignored'>, query
   for (const path of listing.ignored) see(path, true)
   found.sort((a, b) => b.score - a.score || a.path.length - b.path.length || (a.path < b.path ? -1 : 1))
   return found.length > limit ? found.slice(0, limit) : found
+}
+
+// ── What the tree shows ────────────────────────────────────────────────────────────────────────────────────────────
+
+/** A file or a folder being made in the tree: where, and what was typed for its name so far. */
+export interface Naming {
+  what: 'file' | 'folder'
+  /** The folder it goes in ('' for the repository's own). */
+  dir: string
+  value: string
+  /** Why the name will not do. */
+  problem?: string
+  busy?: boolean
+}
+
+/**
+ * A row of the tree: a file or a folder (`node`), a file found by name (`found`), a draft with the letters of its
+ * name that were asked for, and what is no file at all: the heading of the drafts, the line under them, the row where
+ * a new name is typed and what is wrong with it.
+ */
+export type ShownRow =
+  | { kind: 'node'; row: TreeRow }
+  | { kind: 'found'; file: FoundFile }
+  | { kind: 'drafts'; count: number }
+  | { kind: 'draft'; draft: DraftInfo; indexes: number[] }
+  | { kind: 'rule' }
+  | { kind: 'naming'; depth: number }
+  | { kind: 'problem'; depth: number; message: string }
+
+/** What names a row: a file's path in the repository, or something no such path can be. */
+export function rowId(r: ShownRow): string {
+  switch (r.kind) {
+    case 'node':
+      return r.row.node.path
+    case 'found':
+      return r.file.path
+    case 'draft':
+      return draftRowId(r.draft.path)
+    default:
+      return `//${r.kind}`
+  }
+}
+export const draftRowId = (path: string): string => `//draft:${path}`
+
+/** The rows the arrow keys stop on, and a click does something with. */
+export function isChosen(r: ShownRow | null | undefined): r is Extract<ShownRow, { kind: 'node' | 'found' | 'draft' }> {
+  return !!r && (r.kind === 'node' || r.kind === 'found' || r.kind === 'draft')
+}
+
+/**
+ * The folder something new goes in when it is asked for on a row: the folder itself, or the one a file is in ('' for
+ * the repository's own, which is also where it goes when no row was meant). Null where nothing is made: a folder that
+ * was not listed (an ignored one, another repository), and what was read of it, are not this tree's to add to.
+ */
+export function folderFor(r: ShownRow | null | undefined, root?: TreeNode | null): string | null {
+  if (!r || (r.kind !== 'node' && r.kind !== 'found')) return ''
+  const above = (path: string): string => path.slice(0, Math.max(0, path.lastIndexOf('/')))
+  if (r.kind === 'found') return above(r.file.path)
+  const node = r.row.node
+  if (node.kind === 'folder') return node.lazy ? null : node.path
+  const dir = above(node.path)
+  return dir && root && nodeAt(root, dir)?.lazy ? null : dir
+}
+
+/**
+ * The rows of the tree, top to bottom: the drafts first (under their heading, with a line after them), then the
+ * files. With something asked for in the field, the drafts whose name has those words and the files found by name.
+ * While a name is typed for something new, its row is the first of the folder it goes in, with what is wrong under it.
+ */
+export function shownRows(input: {
+  listing: FileListing | null
+  root: TreeNode | null
+  open: ReadonlySet<string>
+  query: string
+  drafts: readonly DraftInfo[]
+  naming: Pick<Naming, 'dir' | 'problem'> | null
+}): ShownRow[] {
+  const { listing, root, open, drafts, naming } = input
+  const out: ShownRow[] = []
+  const q = input.query.trim()
+  // A draft is found by the words of its name, as they are written (a file's name is matched more loosely).
+  const words = q.toLowerCase()
+  const shown: ShownRow[] = []
+  for (const draft of drafts) {
+    const at = q ? draft.title.toLowerCase().indexOf(words) : 0
+    if (at >= 0) shown.push({ kind: 'draft', draft, indexes: q ? Array.from(words, (_, i) => at + i) : [] })
+  }
+  if (shown.length) out.push({ kind: 'drafts', count: shown.length }, ...shown, { kind: 'rule' })
+  if (!listing || !root) return out
+  if (q) {
+    for (const file of findFiles(listing, q, 200)) out.push({ kind: 'found', file })
+    return out
+  }
+  const named = (depth: number): void => {
+    if (!naming) return
+    out.push({ kind: 'naming', depth })
+    if (naming.problem) out.push({ kind: 'problem', depth, message: naming.problem })
+  }
+  if (naming?.dir === '') named(0)
+  for (const row of visibleRows(root, open)) {
+    out.push({ kind: 'node', row })
+    if (naming?.dir && row.node.kind === 'folder' && row.node.path === naming.dir) named(row.depth + 1)
+  }
+  return out
 }
 
 // ── A file's text ──────────────────────────────────────────────────────────────────────────────────────────────────

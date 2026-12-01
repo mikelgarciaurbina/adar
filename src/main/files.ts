@@ -1,5 +1,6 @@
 // The files Adar edits itself: a repository's files listed for the tree and the palette, one file read for the
-// editor and its text written back. Rules that hold whatever asks:
+// editor and its text written back, a file or a folder made in the repository, and the drafts (files with no place
+// yet) kept in a folder of Adar's own. Rules that hold whatever asks:
 //  - Only a regular file is read or written, never through a link: a link is refused and names the file it leads to.
 //    The folders above it may be links (/tmp is one on a Mac), and with a repository given the file behind them must
 //    still be inside it.
@@ -7,21 +8,29 @@
 //  - A save names the version it started from and is refused when the file is another one now (an agent wrote it
 //    meanwhile): nothing is written over without the editor having seen it.
 //  - Reading and saving are the desktop app's: never the HTTP bridge, which would hand any text file of the machine to
-//    whoever holds its token.
+//    whoever holds its token. So are making files and keeping drafts.
+//  - What is made in a repository never replaces anything, and is made inside it: a folder on the way that is a link
+//    must still lead inside. Only a draft is ever deleted here, and only from the folder Adar keeps them in.
 // Nothing here runs a file, and a file's text is never logged.
 
-import { createHash } from 'node:crypto'
+import { createHash, randomBytes } from 'node:crypto'
 import { constants as fsConstants, promises as fs, type Stats } from 'node:fs'
 import path from 'node:path'
 import type { AdarApi } from '@shared/api'
 import { AdarError } from '@shared/errors'
 import {
+  DRAFT_TITLE_BYTES,
+  MAX_DRAFTS,
   MAX_EDIT_BYTES,
   MAX_FOLDER_ENTRIES,
+  MAX_LISTED_EMPTY,
   MAX_LISTED_FILES,
   MAX_LISTED_IGNORED,
+  checkNewPath,
   contentOf,
+  draftTitle,
   isGitInternal,
+  type DraftInfo,
   type FileListing,
   type FolderEntry,
   type PathKind,
@@ -226,11 +235,12 @@ export async function listFiles(ctx: GitContext, repo: unknown): Promise<FileLis
   await assertRepo(ctx, repo)
   const root = repo as string
   const run = (args: string[]) => ctx.git(root, ['ls-files', '-z', ...args], { env: { GIT_OPTIONAL_LOCKS: '0' } })
-  const [tracked, deleted, others, ignored] = await Promise.all([
+  const [tracked, deleted, others, ignored, dirs] = await Promise.all([
     run(['--stage']),
     run(['--deleted']),
     run(['--others', '--exclude-standard']),
-    run(['--others', '--ignored', '--exclude-standard', '--directory'])
+    run(['--others', '--ignored', '--exclude-standard', '--directory']),
+    run(['--others', '--exclude-standard', '--directory'])
   ])
   const missing = new Set(names(deleted.stdout))
   const files = new Set<string>()
@@ -268,7 +278,220 @@ export async function listFiles(ctx: GitContext, repo: unknown): Promise<FileLis
     truncated = true
   }
   const named = (set: Set<string>): string[] => [...set].filter((f) => !isGitInternal(f))
-  return { files: list, ignored: ignoredFiles, folders: named(folders), repositories: named(repositories).filter((f) => !folders.has(f)), truncated }
+  // Git names the folders it does not track, empty ones among them; which hold nothing at all is looked up here.
+  const untracked = names(dirs.stdout)
+    .filter((d) => d.endsWith('/'))
+    .map((d) => d.slice(0, -1))
+    .filter((d) => !repositories.has(d) && !folders.has(d) && !isGitInternal(d))
+  const empty = await emptyFolders(root, untracked)
+  return { files: list, ignored: ignoredFiles, folders: named(folders), repositories: named(repositories).filter((f) => !folders.has(f)), empty, truncated }
+}
+
+/**
+ * The folders with nothing in them, among `candidates` and what they hold. No link is followed and another
+ * repository's folder is never looked into; a very large tree is given up on after a while.
+ */
+async function emptyFolders(root: string, candidates: readonly string[]): Promise<string[]> {
+  const out: string[] = []
+  const queue = [...candidates]
+  let looked = 0
+  while (queue.length && out.length < MAX_LISTED_EMPTY && looked < MAX_LISTED_EMPTY * 4) {
+    const rel = queue.shift()!
+    looked++
+    const entries = await fs.readdir(path.join(root, rel), { withFileTypes: true }).catch(() => null)
+    if (!entries) continue
+    if (!entries.length) {
+      out.push(rel)
+      continue
+    }
+    if (entries.some((e) => isGitInternal(e.name))) continue
+    for (const entry of entries) if (entry.isDirectory()) queue.push(`${rel}/${entry.name}`)
+  }
+  return out
+}
+
+// ── Making a file or a folder ───────────────────────────────────────────────────────────────────────────────────────
+
+const cannotMake = (err: unknown, name: string): AdarError | null => {
+  const code = (err as NodeJS.ErrnoException)?.code
+  if (code === 'EACCES' || code === 'EPERM' || code === 'EROFS') return invalid(`${name} cannot be made here: you do not have permission`)
+  if (code === 'ENAMETOOLONG') return invalid('That name is too long')
+  if (code === 'ENOSPC') return invalid('The disk is full')
+  return null
+}
+
+/**
+ * The folder something new goes in, and what it is to be called. The folders on the way that are not there are made
+ * (plain folders); the ones that are must be folders, and one that is a link must still lead inside the repository.
+ */
+async function placeFor(ctx: GitContext, repo: unknown, p: unknown, what: 'file' | 'folder'): Promise<{ folder: string; name: string; shown: string }> {
+  await assertRepo(ctx, repo)
+  const root = repo as string
+  const why = typeof p === 'string' ? checkNewPath(p) : 'Type a name'
+  if (why) throw invalid(why)
+  const rel = validateRelPath((p as string).trim().replace(/\/+$/, ''), what)
+  if (isGitInternal(rel)) throw invalid("Adar does not create Git's own files (what is inside a .git folder)")
+  const realRoot = await fs.realpath(root)
+  const parts = rel.split('/')
+  const name = parts.pop()!
+  let folder = realRoot
+  for (const part of parts) {
+    const next = path.join(folder, part)
+    let stat = await fs.lstat(next).catch((err: unknown) => {
+      if (gone(err)) return null
+      throw err
+    })
+    if (!stat) {
+      try {
+        await fs.mkdir(next)
+      } catch (err) {
+        if ((err as NodeJS.ErrnoException).code !== 'EEXIST') throw cannotMake(err, part) ?? err
+      }
+      stat = await fs.lstat(next)
+    }
+    if (stat.isSymbolicLink()) {
+      const target = await fs.realpath(next).catch(() => null)
+      if (!target || !isInside(realRoot, target)) throw invalid(`${part} is a link that leads out of the repository`)
+      if (!(await fs.stat(target)).isDirectory()) throw invalid(`${part} is not a folder`)
+      folder = target
+    } else if (stat.isDirectory()) {
+      folder = next
+    } else {
+      throw invalid(`${part} is a file, not a folder`)
+    }
+    if (isGitInternal(path.relative(realRoot, folder))) throw invalid("Adar does not create Git's own files (what is inside a .git folder)")
+  }
+  return { folder, name, shown: parts.length ? parts.join('/') : 'the repository’s folder' }
+}
+
+/** Make an empty file in a repository, with the folders on the way. Refused when something has that name already. */
+export async function createFile(ctx: GitContext, repo: unknown, p: unknown): Promise<void> {
+  const make = async (): Promise<void> => {
+    const { folder, name, shown } = await placeFor(ctx, repo, p, 'file')
+    const taken = invalid(`${name} is already in ${shown}`)
+    // Whatever is there (a file, a folder, a link) is something that is there.
+    const there = await fs.lstat(path.join(folder, name)).catch((err: unknown) => {
+      if (gone(err)) return null
+      throw err
+    })
+    if (there) throw taken
+    try {
+      // Made only where nothing is, should something have come to be there since.
+      const handle = await fs.open(path.join(folder, name), fsConstants.O_WRONLY | fsConstants.O_CREAT | fsConstants.O_EXCL | O_NOFOLLOW, 0o666)
+      await handle.close()
+    } catch (err) {
+      const code = (err as NodeJS.ErrnoException).code
+      if (code === 'EEXIST' || code === 'EISDIR') throw taken
+      throw cannotMake(err, name) ?? err
+    }
+  }
+  // After whatever Adar is doing in the repository (a checkout, a stash).
+  return typeof repo === 'string' && repo ? ctx.exclusive(repo, make) : make()
+}
+
+/** Make a folder in a repository, with the folders on the way. Refused when something has that name already. */
+export async function createFolder(ctx: GitContext, repo: unknown, p: unknown): Promise<void> {
+  const make = async (): Promise<void> => {
+    const { folder, name, shown } = await placeFor(ctx, repo, p, 'folder')
+    try {
+      await fs.mkdir(path.join(folder, name))
+    } catch (err) {
+      if ((err as NodeJS.ErrnoException).code === 'EEXIST') throw invalid(`${name} is already in ${shown}`)
+      throw cannotMake(err, name) ?? err
+    }
+  }
+  return typeof repo === 'string' && repo ? ctx.exclusive(repo, make) : make()
+}
+
+// ── Drafts ──────────────────────────────────────────────────────────────────────────────────────────────────────────
+// Files with no place yet. They are kept in a folder of Adar's own, one per repository, and never inside a
+// repository: git never sees one, and none can slip into a commit. This is the one text Adar writes without being
+// asked to save (it is what a draft is for); the files of a repository are still only written when saved.
+
+/** "mgx3k2a1-9f3c5e7a.txt": when it was started (which is also its place in the list) and something random. */
+const DRAFT_NAME = /^[0-9a-z]{6,12}-[0-9a-f]{8}\.txt$/
+let lastDraftAt = 0
+
+/** The folder that keeps a repository's drafts: named after the repository's path, and never inside it. */
+export function draftsFolder(userData: string, repo: string): string {
+  const real = path.resolve(repo)
+  const label =
+    path
+      .basename(real)
+      .replace(/[^A-Za-z0-9._-]+/g, '-')
+      .replace(/^[.-]+/, '')
+      .slice(0, 40) || 'repository'
+  return path.join(userData, 'drafts', `${label}-${createHash('sha256').update(real).digest('hex').slice(0, 16)}`)
+}
+
+/** What a draft's file says of it; null when what is there is not a plain file. */
+async function draftAt(file: string): Promise<DraftInfo | null> {
+  let handle
+  try {
+    handle = await fs.open(file, fsConstants.O_RDONLY | O_NOFOLLOW | O_NONBLOCK)
+  } catch {
+    return null
+  }
+  try {
+    const stat = await handle.stat()
+    if (!stat.isFile()) return null
+    const start = Buffer.alloc(Math.min(stat.size, DRAFT_TITLE_BYTES))
+    const { bytesRead } = await handle.read(start, 0, start.length, 0)
+    return { path: file, title: draftTitle(new TextDecoder('utf-8').decode(start.subarray(0, bytesRead))), size: stat.size }
+  } finally {
+    await handle.close()
+  }
+}
+
+async function draftNames(folder: string): Promise<string[]> {
+  try {
+    return (await fs.readdir(folder)).filter((name) => DRAFT_NAME.test(name)).sort()
+  } catch (err) {
+    if (gone(err)) return []
+    throw err
+  }
+}
+
+/** A repository's drafts, oldest first. */
+export async function listDrafts(ctx: GitContext, repo: unknown): Promise<DraftInfo[]> {
+  await assertRepo(ctx, repo)
+  const folder = draftsFolder(ctx.platform.userDataDir, repo as string)
+  const out: DraftInfo[] = []
+  for (const name of (await draftNames(folder)).slice(0, MAX_DRAFTS)) {
+    const info = await draftAt(path.join(folder, name))
+    if (info) out.push(info)
+  }
+  return out
+}
+
+/** Start a draft: an empty file of the user's own in Adar's folder. */
+export async function createDraft(ctx: GitContext, repo: unknown): Promise<DraftInfo> {
+  await assertRepo(ctx, repo)
+  const folder = draftsFolder(ctx.platform.userDataDir, repo as string)
+  await fs.mkdir(folder, { recursive: true, mode: 0o700 })
+  if ((await draftNames(folder)).length >= MAX_DRAFTS) throw invalid(`There are ${MAX_DRAFTS} drafts here already: save or discard some first`)
+  // Its name starts with when it was made, so the list is in that order (two made at once still differ).
+  lastDraftAt = Math.max(Date.now(), lastDraftAt + 1)
+  const file = path.join(folder, `${lastDraftAt.toString(36)}-${randomBytes(4).toString('hex')}.txt`)
+  const handle = await fs.open(file, fsConstants.O_WRONLY | fsConstants.O_CREAT | fsConstants.O_EXCL | O_NOFOLLOW, 0o600)
+  await handle.close()
+  return { path: file, title: '', size: 0 }
+}
+
+/** Delete a draft. Only a draft of that repository, named as Adar names them: nothing else is deleted this way. */
+export async function deleteDraft(ctx: GitContext, repo: unknown, p: unknown): Promise<void> {
+  await assertRepo(ctx, repo)
+  if (!absolute(p)) throw invalid('A draft is named by its full path')
+  const folder = draftsFolder(ctx.platform.userDataDir, repo as string)
+  const file = path.resolve(p)
+  if (path.dirname(file) !== folder || !DRAFT_NAME.test(path.basename(file))) throw invalid('That is not a draft of this repository')
+  const stat = await fs.lstat(file).catch((err: unknown) => {
+    if (gone(err)) return null
+    throw err
+  })
+  if (!stat) return
+  if (!stat.isFile()) throw invalid('That is not a draft')
+  await fs.unlink(file)
 }
 
 /** What is in a folder of a repository whose content was not listed (an ignored one): names only, no link followed. */
@@ -296,7 +519,10 @@ export async function listFolder(ctx: GitContext, repo: unknown, dir: unknown): 
   return out
 }
 
-type FileOps = Pick<AdarApi, 'listFiles' | 'listFolder' | 'readTextFile' | 'saveTextFile' | 'pathKind' | 'pickFile'>
+type FileOps = Pick<
+  AdarApi,
+  'listFiles' | 'listFolder' | 'readTextFile' | 'saveTextFile' | 'pathKind' | 'pickFile' | 'pickSaveFile' | 'createFile' | 'createFolder' | 'listDrafts' | 'createDraft' | 'deleteDraft'
+>
 
 export function createFileOps(ctx: GitContext): FileOps {
   const desktop = (what: string): void => {
@@ -321,6 +547,31 @@ export function createFileOps(ctx: GitContext): FileOps {
       desktop('Opening a file')
       if (!ctx.platform.pickFile) return null
       return ctx.platform.pickFile({ title: 'Open a file', defaultPath: typeof opts?.defaultPath === 'string' ? opts.defaultPath : undefined, filters: [] })
+    },
+    async pickSaveFile(opts) {
+      desktop('Saving a file')
+      if (!ctx.platform.pickSaveFile) return null
+      return ctx.platform.pickSaveFile({ title: 'Save', defaultPath: absolute(opts?.defaultPath) ? opts.defaultPath : undefined })
+    },
+    async createFile(repo, p) {
+      desktop('Making a file')
+      return createFile(ctx, repo, p)
+    },
+    async createFolder(repo, p) {
+      desktop('Making a folder')
+      return createFolder(ctx, repo, p)
+    },
+    async listDrafts(repo) {
+      desktop('Keeping drafts')
+      return listDrafts(ctx, repo)
+    },
+    async createDraft(repo) {
+      desktop('Keeping drafts')
+      return createDraft(ctx, repo)
+    },
+    async deleteDraft(repo, p) {
+      desktop('Keeping drafts')
+      return deleteDraft(ctx, repo, p)
     }
   }
 }

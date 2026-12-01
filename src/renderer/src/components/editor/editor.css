@@ -81,6 +81,14 @@
   background: var(--bg-3);
   color: var(--text-0);
 }
+/* New draft, file or folder: a + that opens its menu. */
+.ed-tree-new {
+  width: auto;
+  display: inline-flex;
+  align-items: center;
+  padding: 0 3px 0 4px;
+  color: var(--text-1);
+}
 
 .ed-tree-rows {
   flex: 1;
@@ -113,6 +121,11 @@
   font-size: var(--fs-xs);
   white-space: nowrap;
   overflow: hidden;
+}
+.ed-tree-doing {
+  overflow: hidden;
+  color: var(--text-2);
+  text-overflow: ellipsis;
 }
 
 .ed-row {
@@ -225,6 +238,124 @@
 .ed-row-unsaved {
   margin-left: 2px;
 }
+/* A folder with nothing in it. */
+.ed-row-hollow {
+  flex: none;
+  margin-left: auto;
+  padding-left: 6px;
+  color: var(--text-3);
+  font-size: var(--fs-xs);
+}
+
+/* The drafts, above the files: files with no place yet, which Adar keeps. */
+.ed-tree-part,
+.ed-tree-rule,
+.ed-row-problem {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 100%;
+}
+.ed-tree-part {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 10px 0 12px;
+  color: var(--text-3);
+  font-size: 10px;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  white-space: nowrap;
+  cursor: default;
+}
+.ed-tree-count {
+  font-family: var(--font-mono);
+  font-size: var(--fs-xs);
+  letter-spacing: 0;
+}
+.ed-tree-rule::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 4px;
+  height: 1px;
+  background: var(--border);
+}
+.ed-row-draft {
+  gap: 7px;
+  padding-left: 12px;
+  padding-right: 6px;
+}
+.ed-row-draft .ed-row-name {
+  flex: 1 1 0;
+}
+.ed-row-untitled,
+.ed-bar-untitled {
+  color: var(--text-2);
+  font-style: italic;
+}
+.ed-row-drop {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  display: none;
+  place-items: center;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: var(--bg-4);
+  color: var(--text-1);
+  cursor: pointer;
+}
+.ed-row-draft:hover .ed-row-drop,
+.ed-row-drop:focus-visible {
+  display: grid;
+}
+.ed-row-current .ed-row-drop {
+  background: var(--bg-3);
+}
+.ed-row-drop:hover {
+  color: var(--text-0);
+}
+
+/* The name of a new file or folder, typed where it goes. */
+.ed-row-naming,
+.ed-row-naming:hover {
+  padding-right: 8px;
+  background: var(--bg-3);
+}
+.ed-row-naming .ed-row-icon {
+  color: var(--accent);
+}
+.ed-row-field {
+  flex: 1;
+  min-width: 0;
+  height: 20px;
+  padding: 0 5px;
+  border: 0;
+  border-radius: 4px;
+  outline: 0;
+  background: var(--bg-0);
+  box-shadow: 0 0 0 1px var(--focus);
+  color: var(--text-0);
+  font: inherit;
+}
+.ed-row-wrong .ed-row-icon {
+  color: var(--danger);
+}
+.ed-row-wrong .ed-row-field {
+  box-shadow: 0 0 0 1px var(--danger);
+}
+.ed-row-problem {
+  padding-right: 10px;
+  overflow: hidden;
+  background: var(--danger-soft);
+  color: var(--danger);
+  font-size: var(--fs-sm);
+  line-height: 26px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
 
 /* ── One file open to edit ───────────────────────────────────────────────────────────────────────────────────── */
 
@@ -285,6 +416,11 @@
 
 .ed-bar-fill {
   flex: 1;
+}
+.ed-bar-draft {
+  flex: none;
+  margin-right: 8px;
+  color: var(--accent);
 }
 
 .ed-badge {
@@ -361,6 +497,16 @@
 .ed-hint {
   color: var(--text-3);
 }
+.ed-link {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent);
+  font: inherit;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
 
 /* ── The editor ──────────────────────────────────────────────────────────────────────────────────────────────── */
 
@@ -429,6 +575,14 @@
 }
 .ed-status-fill {
   flex: 1;
+}
+/* What a draft is, in the place of the gap. */
+.ed-status-kept {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--text-2);
 }
 
 /* ── Find and replace ────────────────────────────────────────────────────────────────────────────────────────── */

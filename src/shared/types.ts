@@ -962,7 +962,8 @@ export const MENU_COMMANDS = [
   'about',
   'whats-new',
   'show-files',
-  'open-file'
+  'open-file',
+  'new-draft'
 ] as const
 
 export type MenuCommand = (typeof MENU_COMMANDS)[number]

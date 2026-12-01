@@ -38,9 +38,11 @@ export interface CodeEditorProps {
   autoFocus?: boolean
   /** Esc with nothing of the editor's to dismiss; true when it was taken. */
   onEscape(): boolean
+  /** What saving means for this file when it is not writing it where it is (a draft asks where it goes). */
+  onSave?(): void
 }
 
-export const CodeEditor = forwardRef<CodeEditorHandle, CodeEditorProps>(function CodeEditor({ docKey, autoFocus, onEscape }, ref) {
+export const CodeEditor = forwardRef<CodeEditorHandle, CodeEditorProps>(function CodeEditor({ docKey, autoFocus, onEscape, onSave }, ref) {
   const ready = useEditor((s) => s.docs[docKey]?.phase === 'ready')
   const doc = useEditor((s) => s.docs[docKey])
   const [cm, setCm] = useState(() => loadedCodeMirror())
@@ -51,6 +53,8 @@ export const CodeEditor = forwardRef<CodeEditorHandle, CodeEditorProps>(function
   const [tick, setTick] = useState(0)
   const escape = useRef(onEscape)
   escape.current = onEscape
+  const save = useRef(onSave)
+  save.current = onSave
   const findOpen = useRef(false)
   findOpen.current = !!finding
 
@@ -89,7 +93,8 @@ export const CodeEditor = forwardRef<CodeEditorHandle, CodeEditorProps>(function
       onCursor: (state) => {
         setCursor(cursorOf(state))
         setTick((t) => t + 1)
-      }
+      },
+      ...(onSave ? { onSave: () => save.current?.() } : {})
     })
     if (view && autoFocus) view.focus()
     return () => {
@@ -110,12 +115,12 @@ export const CodeEditor = forwardRef<CodeEditorHandle, CodeEditorProps>(function
       {doc && ready && (
         <div className="ed-status" aria-label="About this file">
           <span className="ed-status-at">{cursor ? positionLabel(cursor.line, cursor.column, cursor.selected, cursor.lines) : ''}</span>
-          <span className="ed-status-fill" />
+          {doc.draft ? <span className="ed-status-kept">Kept by Adar, outside the repository, until you save or discard it</span> : <span className="ed-status-fill" />}
           {doc.readOnly && <span>Read only</span>}
           <span title={doc.indent.tabs ? 'Indented with tabs' : `Indented with ${doc.indent.size} spaces`}>{doc.indent.tabs ? 'Tabs' : `Spaces: ${doc.indent.size}`}</span>
           <span title={doc.eol === '\r\n' ? 'Windows line endings (CRLF), kept when saving' : 'Unix line endings (LF)'}>{doc.eol === '\r\n' ? 'CRLF' : 'LF'}</span>
           <span title={doc.bom ? 'UTF-8 with a byte order mark, kept when saving' : 'UTF-8'}>{doc.bom ? 'UTF-8 BOM' : 'UTF-8'}</span>
-          {doc.language && <span>{doc.language}</span>}
+          {doc.draft ? <span>Plain text</span> : doc.language && <span>{doc.language}</span>}
         </div>
       )}
     </div>

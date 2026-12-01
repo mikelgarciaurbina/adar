@@ -64,7 +64,7 @@ import type {
 } from './hosting'
 import type { PullNotice, PullReviewData, ReviewAction, ReviewRange, WorkReviewRange } from './review'
 import type { MarkdownFile, MarkdownLink } from './markdown'
-import type { FileListing, FolderEntry, PathKind, SavedFile, TextFile, TextFileSave } from './files'
+import type { DraftInfo, FileListing, FolderEntry, PathKind, SavedFile, TextFile, TextFileSave } from './files'
 
 export interface AdarApi {
   // ── App / system ────────────────────────────────────────────────────────
@@ -112,6 +112,28 @@ export interface AdarApi {
   pathKind(path: string): Promise<PathKind>
   /** Native picker for any file, to open it in Adar (the desktop app only). Null when cancelled. */
   pickFile(opts?: { defaultPath?: string }): Promise<string | null>
+  /**
+   * The system's own dialog to choose where a text is saved (the desktop app only): it starts at `defaultPath` and
+   * asks itself before a file that is there is replaced. Null when cancelled.
+   */
+  pickSaveFile(opts?: { defaultPath?: string }): Promise<string | null>
+  /**
+   * Make an empty file in a repository's working tree, with the folders on the way (the desktop app only). `path` is
+   * relative to the repository. Rejects when something is there already, for Git's own files and for a place a link
+   * leads out of the repository to.
+   */
+  createFile(repo: string, path: string): Promise<void>
+  /** Make a folder in a repository's working tree, with the folders on the way (the desktop app only). */
+  createFolder(repo: string, path: string): Promise<void>
+  /**
+   * The drafts of a repository (the desktop app only): files with no place yet, kept in Adar's own folder and never
+   * inside the repository, oldest first. They are read and written as any file is, by their path.
+   */
+  listDrafts(repo: string): Promise<DraftInfo[]>
+  /** Start a draft for a repository: an empty file in Adar's folder. */
+  createDraft(repo: string): Promise<DraftInfo>
+  /** Delete a draft of a repository, by its path (only a draft: nothing else is ever deleted this way). */
+  deleteDraft(repo: string, path: string): Promise<void>
 
   // ── Markdown documents (the desktop app only) ───────────────────────────
   /**
@@ -477,6 +499,12 @@ export const API_METHODS = [
   'saveTextFile',
   'pathKind',
   'pickFile',
+  'pickSaveFile',
+  'createFile',
+  'createFolder',
+  'listDrafts',
+  'createDraft',
+  'deleteDraft',
   'readMarkdownFile',
   'markdownImage',
   'markdownLink',

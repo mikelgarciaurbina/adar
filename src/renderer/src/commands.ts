@@ -5,7 +5,7 @@
 import * as git from '@renderer/actions/git'
 import { installCliCommand, uninstallCliCommand } from '@renderer/actions/cli'
 import { openMarkdownDialog, openMarkdownWithAdar } from '@renderer/actions/markdown'
-import { closeFiles, closeSheet, openFileDialog, toggleFiles } from '@renderer/actions/editor'
+import { closeFiles, closeSheet, newDraft, openFileDialog, toggleFiles } from '@renderer/actions/editor'
 import { editorKey, useEditor } from '@renderer/components/editor/editorStore'
 import { closeMarkdown, useMarkdown } from '@renderer/components/markdown/markdownStore'
 import { openBranchCleanup, openKeptBranches } from '@renderer/actions/cleanup'
@@ -105,6 +105,7 @@ export const COMMANDS: Command[] = [
   { id: 'clone-repo', label: 'Clone Repository…', group: 'App', shortcut: 'Mod+Shift+N', run: () => useApp.getState().openModal({ kind: 'clone' }) },
   { id: 'init-repo', label: 'Init Repository…', group: 'App', shortcut: 'Mod+Alt+N', run: () => useApp.getState().openModal({ kind: 'init' }) },
   { id: 'close-tab', label: 'Close Tab', group: 'App', shortcut: 'Mod+W', when: hasRepo, run: withRepo((r) => useApp.getState().closeTab(r)) },
+  { id: 'new-draft', label: 'New Draft', group: 'App', shortcut: 'Mod+N', when: () => isElectron && hasRepo(), run: withRepo((r) => newDraft(r)) },
   { id: 'open-file', label: 'Open File…', group: 'App', when: () => isElectron, run: () => openFileDialog() },
   { id: 'open-markdown', label: 'Open Markdown File…', group: 'App', when: () => isElectron, run: () => openMarkdownDialog() },
   { id: 'markdown-default-app', label: 'Open Markdown Files with Adar by Default…', group: 'App', when: () => isElectron && platform === 'darwin', run: () => openMarkdownWithAdar() },

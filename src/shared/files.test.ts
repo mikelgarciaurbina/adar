@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { baseName, contentOf, hasLoneCarriageReturn, isGitInternal, parsePathArgs, splitPosition } from './files'
+import { baseName, checkNewPath, contentOf, draftFileName, draftTitle, hasLoneCarriageReturn, isGitInternal, parsePathArgs, splitPosition } from './files'
 
 describe('files Adar edits', () => {
   it('never takes Git’s own files for one', () => {
@@ -52,5 +52,70 @@ describe('files Adar edits', () => {
     // The program itself is never one, nor is what has a NUL in it.
     expect(parsePathArgs(['/tmp/odd.txt'])).toEqual([])
     expect(parsePathArgs(['adar', '/tmp/a\0b', 'file:///tmp/a%00b'])).toEqual([])
+  })
+})
+
+describe('a draft', () => {
+  it('is named by its first line with something on it', () => {
+    expect(draftTitle('Check the rate rounding\n- with Ane')).toBe('Check the rate rounding')
+    expect(draftTitle('\n\r\n   \n\t  TODO tomorrow  \nmore')).toBe('TODO tomorrow')
+    expect(draftTitle('')).toBe('')
+    expect(draftTitle(' \n\n\t')).toBe('')
+    expect(draftTitle('old Mac\rsecond')).toBe('old Mac')
+  })
+
+  it('has a name that is short and holds nothing that would not show', () => {
+    const long = draftTitle('x'.repeat(300))
+    expect(long).toHaveLength(80)
+    expect(long.endsWith('…')).toBe(true)
+    // Control characters and the marks that turn text around are no part of a name.
+    expect(draftTitle('a' + String.fromCharCode(7) + 'b' + String.fromCharCode(0x202e) + 'c' + String.fromCharCode(0x1b) + '[31m')).toBe('a b c [31m')
+    expect(draftTitle(String.fromCharCode(0x200f, 0x2066))).toBe('')
+  })
+
+  it('offers a file name made of its own', () => {
+    expect(draftFileName('Check the rate rounding with Ane')).toBe('Check the rate rounding with Ane.txt')
+    expect(draftFileName('')).toBe('untitled.txt')
+    expect(draftFileName('curl -s localhost:4321/api/rooms?x=1')).toBe('curl -s localhost 4321 api rooms x=1.txt')
+    expect(draftFileName('../../etc/passwd')).toBe('etc passwd.txt')
+    expect(draftFileName('--force')).toBe('force.txt')
+    expect(draftFileName('...')).toBe('untitled.txt')
+    expect(draftFileName('notes.')).toBe('notes.txt')
+    expect(draftFileName(draftTitle('y'.repeat(300))).length).toBeLessThanOrEqual(64)
+  })
+})
+
+describe('the name of a new file or folder', () => {
+  it('may be a name, or a path of folders to it', () => {
+    for (const name of ['todo.md', ' todo.md ', 'notes/todo.md', 'a/b/c/d.ts', '.env.local', 'with space.txt', '~backup', 'archivo-ñ.txt', 'src/lib/', '.gitignore', '.github/workflows/ci.yml']) {
+      expect(checkNewPath(name), name).toBeNull()
+    }
+  })
+
+  it('says why what was typed will not do', () => {
+    expect(checkNewPath('')).toBe('Type a name')
+    expect(checkNewPath('   ')).toBe('Type a name')
+    expect(checkNewPath('a\\b')).toMatch(/with \//)
+    expect(checkNewPath('/etc/passwd')).toMatch(/full path/)
+    expect(checkNewPath('C:\\x')).not.toBeNull()
+    expect(checkNewPath('C:/x')).toMatch(/full path/)
+    expect(checkNewPath('~/x')).toMatch(/full path/)
+    expect(checkNewPath('..')).toMatch(/\. or \.\./)
+    expect(checkNewPath('a/../b')).toMatch(/\. or \.\./)
+    expect(checkNewPath('./a')).toMatch(/\. or \.\./)
+    expect(checkNewPath('a//b')).toMatch(/no name/)
+    expect(checkNewPath('a/ /b')).toMatch(/no name/)
+    expect(checkNewPath('a\nb')).toMatch(/control/)
+    expect(checkNewPath('tab\there')).toMatch(/control/)
+    expect(checkNewPath('.git')).toMatch(/Git/)
+    // A name that some file systems would read as .git, with a character that does not show.
+    expect(checkNewPath('.g' + String.fromCharCode(0x200c) + 'it/hooks/pre-commit')).toMatch(/do not show/)
+    expect(checkNewPath('a' + String.fromCharCode(0x202e) + 'txt.exe')).toMatch(/do not show/)
+    expect(checkNewPath('a' + String.fromCharCode(0xfeff) + 'x')).toMatch(/do not show/)
+    expect(checkNewPath('.git/hooks/pre-commit')).toMatch(/Git/)
+    expect(checkNewPath('sub/.GIT/config')).toMatch(/Git/)
+    expect(checkNewPath('x'.repeat(256))).toMatch(/too long/)
+    expect(checkNewPath('ñ'.repeat(128))).toMatch(/too long/)
+    expect(checkNewPath(Array.from({ length: 33 }, () => 'a').join('/'))).toMatch(/too many/)
   })
 })

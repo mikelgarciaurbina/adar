@@ -1,11 +1,11 @@
 // Editing files in Adar, the pure part: the tree of a repository's files, finding one by name, a file's indent.
 
 import { describe, expect, it } from 'vitest'
-import type { FileListing } from '@shared/files'
+import type { DraftInfo, FileListing } from '@shared/files'
 import type { DiffHunk, DiffLine, WorkingStatus } from '@shared/types'
-import { buildTree, changeMarks, countLabel, detectIndent, findFiles, foldersAbove, lineOfChange, nodeAt, positionLabel, visibleRows, type TreeNode } from './model'
+import { buildTree, changeMarks, countLabel, detectIndent, draftRowId, findFiles, folderFor, foldersAbove, isChosen, lineOfChange, nodeAt, positionLabel, rowId, shownRows, visibleRows, type ShownRow, type TreeNode } from './model'
 
-const listing = (over: Partial<FileListing> = {}): FileListing => ({ files: [], ignored: [], folders: [], repositories: [], truncated: false, ...over })
+const listing = (over: Partial<FileListing> = {}): FileListing => ({ files: [], ignored: [], folders: [], repositories: [], empty: [], truncated: false, ...over })
 
 const names = (node: TreeNode | undefined): string[] => (node?.children ?? []).map((c) => (c.kind === 'folder' ? `${c.name}/` : c.name))
 
@@ -23,6 +23,16 @@ describe('the tree of a repository’s files', () => {
     expect(names(tree)).toEqual(['node_modules/', 'src/', 'vendor/', '.env', 'apple.txt', 'package.json', 'README.md', 'Zebra.txt'])
     expect(names(nodeAt(tree, 'src'))).toEqual(['dist/', 'lib/', 'local.json', 'main.ts'])
     expect(names(nodeAt(tree, 'src/lib'))).toEqual(['A.ts', 'b2.ts', 'b10.ts'])
+  })
+
+  it('shows a folder with nothing in it, which git does not list', () => {
+    const hollow = buildTree(listing({ files: ['src/a.ts'], empty: ['src/money/eur', 'notes'] }))
+    expect(names(hollow)).toEqual(['notes/', 'src/'])
+    expect(nodeAt(hollow, 'notes')).toMatchObject({ kind: 'folder', children: [] })
+    expect(nodeAt(hollow, 'notes')?.lazy).toBeUndefined()
+    expect(names(nodeAt(hollow, 'src'))).toEqual(['money/', 'a.ts'])
+    expect(names(nodeAt(hollow, 'src/money'))).toEqual(['eur/'])
+    expect(visibleRows(hollow, new Set(['src', 'src/money', 'src/money/eur'])).map((r) => r.node.path)).toEqual(['notes', 'src', 'src/money', 'src/money/eur', 'src/a.ts'])
   })
 
   it('marks what git ignores, and the folders it does not look into', () => {
@@ -187,5 +197,77 @@ describe('what the editor says', () => {
     expect(positionLabel(12, 4, 0, 0)).toBe('Ln 12, Col 4')
     expect(positionLabel(12, 4, 9, 1)).toBe('Ln 12, Col 4 (9 selected)')
     expect(positionLabel(12, 4, 90, 3)).toBe('Ln 12, Col 4 (90 selected, 3 lines)')
+  })
+})
+
+describe('what the tree shows', () => {
+  const files = listing({ files: ['README.md', 'src/main.ts', 'src/lib/rates.ts'], ignored: ['.env'], folders: ['node_modules'], repositories: ['vendor/lib'] })
+  const root = buildTree(files, { node_modules: [{ name: 'pkg', kind: 'folder' }, { name: 'index.js', kind: 'file' }] })
+  const draft = (name: string, title: string): DraftInfo => ({ path: `/adar/drafts/repo/${name}.txt`, title, size: title.length })
+  const drafts = [draft('a', 'Check the rate rounding with Ane'), draft('b', ''), draft('c', 'curl -s localhost:4321/api/rooms')]
+  const show = (over: Partial<Parameters<typeof shownRows>[0]> = {}): ShownRow[] => shownRows({ listing: files, root, open: new Set(['src']), query: '', drafts: [], naming: null, ...over })
+  /** A row in a word: what kind it is and what it is about. */
+  const told = (rows: ShownRow[]): string[] =>
+    rows.map((r) => (r.kind === 'node' ? r.row.node.path : r.kind === 'found' ? `found ${r.file.path}` : r.kind === 'draft' ? `draft ${r.draft.title || '(untitled)'}` : r.kind === 'drafts' ? `drafts ${r.count}` : r.kind === 'problem' ? `problem ${r.message}` : r.kind))
+
+  it('is the files alone when there is no draft', () => {
+    expect(told(show())).toEqual(['node_modules', 'src', 'src/lib', 'src/main.ts', 'vendor', '.env', 'README.md'])
+  })
+
+  it('puts the drafts first, under their heading and with a line after them', () => {
+    expect(told(show({ drafts })).slice(0, 6)).toEqual(['drafts 3', 'draft Check the rate rounding with Ane', 'draft (untitled)', 'draft curl -s localhost:4321/api/rooms', 'rule', 'node_modules'])
+    // Before the files are listed, the drafts are there already.
+    expect(told(shownRows({ listing: null, root: null, open: new Set(), query: '', drafts, naming: null }))).toEqual(['drafts 3', 'draft Check the rate rounding with Ane', 'draft (untitled)', 'draft curl -s localhost:4321/api/rooms', 'rule'])
+  })
+
+  it('finds a draft by the words of its name, and a file by the letters of its own', () => {
+    const found = show({ drafts, query: ' RAT ' })
+    // A file is found by its letters in order (r, a, t are in src/main.ts too), the best match first.
+    expect(told(found)).toEqual(['drafts 1', 'draft Check the rate rounding with Ane', 'rule', 'found src/lib/rates.ts', 'found src/main.ts'])
+    expect(found[1]).toMatchObject({ kind: 'draft', indexes: [10, 11, 12] })
+    // "curl -s localhost…" has r, a and t in that order too, which is not how a draft is found.
+    expect(told(show({ drafts, query: 'rooms' }))).toEqual(['drafts 1', 'draft curl -s localhost:4321/api/rooms', 'rule'])
+    expect(told(show({ drafts, query: 'nothing like it' }))).toEqual([])
+    expect(told(show({ drafts, query: 'main' }))).toEqual(['found src/main.ts'])
+  })
+
+  it('puts the row a new name is typed in first in its folder, with what is wrong under it', () => {
+    expect(told(show({ naming: { dir: '' } })).slice(0, 2)).toEqual(['naming', 'node_modules'])
+    const inside = show({ naming: { dir: 'src', problem: 'main.ts is already in src' } })
+    expect(told(inside).slice(1, 5)).toEqual(['src', 'naming', 'problem main.ts is already in src', 'src/lib'])
+    expect(inside[2]).toEqual({ kind: 'naming', depth: 1 })
+    // Under the drafts, when there are some.
+    expect(told(show({ drafts: [drafts[0]], naming: { dir: '' } })).slice(0, 4)).toEqual(['drafts 1', 'draft Check the rate rounding with Ane', 'rule', 'naming'])
+    // Not while something is looked for: the field asks for a file, not a name.
+    expect(told(show({ query: 'main', naming: { dir: '' } }))).toEqual(['found src/main.ts'])
+  })
+
+  it('names each row by its path, and what is no file by something no path can be', () => {
+    const rows = show({ drafts: [drafts[0]], naming: { dir: '', problem: 'x' } })
+    const ids = rows.map(rowId)
+    expect(ids.slice(0, 5)).toEqual(['//drafts', draftRowId('/adar/drafts/repo/a.txt'), '//rule', '//naming', '//problem'])
+    expect(new Set(ids).size).toBe(ids.length)
+    expect(rows.filter(isChosen).map(rowId)).toEqual([draftRowId('/adar/drafts/repo/a.txt'), 'node_modules', 'src', 'src/lib', 'src/main.ts', 'vendor', '.env', 'README.md'])
+    expect(isChosen(null)).toBe(false)
+  })
+
+  it('makes something new in the folder that was meant, and nothing where the tree did not list', () => {
+    const rows = show({ drafts: [drafts[0]], open: new Set(['src', 'node_modules', 'vendor']) })
+    const at = (path: string): ShownRow => rows.find((r) => rowId(r) === path)!
+    expect(folderFor(at('src'), root)).toBe('src')
+    expect(folderFor(at('src/main.ts'), root)).toBe('src')
+    expect(folderFor(at('README.md'), root)).toBe('')
+    // A file git ignores is in a folder like another.
+    expect(folderFor(at('.env'), root)).toBe('')
+    expect(folderFor(at('vendor'), root)).toBe('vendor')
+    // An ignored folder, what was read of it, and another repository: not this tree's to add to.
+    expect(folderFor(at('node_modules'), root)).toBeNull()
+    expect(folderFor(at('node_modules/index.js'), root)).toBeNull()
+    expect(folderFor(at('node_modules/pkg'), root)).toBeNull()
+    expect(folderFor(at('vendor/lib'), root)).toBeNull()
+    // A draft, or no row at all: the repository's own folder.
+    expect(folderFor(rows[1], root)).toBe('')
+    expect(folderFor(undefined, root)).toBe('')
+    expect(folderFor(show({ query: 'rates' })[0], root)).toBe('src/lib')
   })
 })

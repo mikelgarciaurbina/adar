@@ -9,7 +9,7 @@ import { api, isElectron, updates } from '@renderer/api/client'
 import { confirm } from '@renderer/components/common/dialogs'
 import { toast } from '@renderer/components/common/toast'
 import { unsavedConflictEdits } from '@renderer/components/conflicts/editorCache'
-import { unsavedFileLines } from '@renderer/actions/editor'
+import { draftsNotKept, unsavedFileLines } from '@renderer/actions/editor'
 import { whereOf } from '@renderer/components/terminal/model'
 import { basename, pluralize } from '@renderer/lib/format'
 import { useApp, type AppState } from '@renderer/store/appStore'
@@ -48,7 +48,8 @@ async function terminalsLost(): Promise<{ lines: string[]; reminders: boolean }>
 /** True when it is fine to restart now: nothing would be lost, or the user agreed. */
 export async function confirmRestartForUpdate(): Promise<boolean> {
   const terminals = await terminalsLost()
-  const lost = [...workLostOnRestart(useApp.getState(), unsavedConflictEdits()), ...unsavedFileLines(), ...terminals.lines]
+  // Drafts are written now, whatever was still waiting: only one that could not be is something to lose.
+  const lost = [...workLostOnRestart(useApp.getState(), unsavedConflictEdits()), ...unsavedFileLines(), ...(await draftsNotKept()), ...terminals.lines]
   if (!lost.length) return true
   return confirm({
     title: 'Restart Adar to update?',
@@ -136,7 +137,8 @@ export async function startUpdate(): Promise<void> {
 /** Cmd+Q / quitting: ask before interrupting running git operations or losing unsaved work. */
 export async function confirmQuit(): Promise<boolean> {
   const terminals = await terminalsLost()
-  const lost = [...workLostOnRestart(useApp.getState(), unsavedConflictEdits()), ...unsavedFileLines(), ...terminals.lines]
+  // Drafts are written now, whatever was still waiting: only one that could not be is something to lose.
+  const lost = [...workLostOnRestart(useApp.getState(), unsavedConflictEdits()), ...unsavedFileLines(), ...(await draftsNotKept()), ...terminals.lines]
   if (!lost.length) return true
   return confirm({
     title: 'Quit Adar?',

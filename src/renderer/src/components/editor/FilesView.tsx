@@ -1,10 +1,12 @@
 // A repository's Files view (a centre view): the tree of its files on the left and the file being edited beside it,
 // with the changes panel still on the right, so a fix is typed, saved, seen among the changes and committed without
-// leaving Adar. Esc goes back to where the view was opened from; the text stays, saved or not.
+// leaving Adar. Esc goes back to where the view was opened from; the text stays, saved or not. What it shows may
+// also be a draft: a file with no place yet, listed above the tree.
 
 import { useEffect, useState } from 'react'
 import { FileCode2, PanelLeft } from 'lucide-react'
-import { closeFiles, editFile } from '@renderer/actions/editor'
+import { closeFiles, editFile, newDraft } from '@renderer/actions/editor'
+import { isElectron } from '@renderer/api/client'
 import { absPath } from '@renderer/actions/git'
 import { EmptyState, IconButton, Kbd } from '@renderer/components/common/Button'
 import { Resizer } from '@renderer/components/common/Resizer'
@@ -35,7 +37,8 @@ function store(key: string, value: string): void {
 
 export function FilesView({ tab, view }: { tab: RepoTab; view: Extract<CenterView, { kind: 'files' }> }) {
   const repo = tab.path
-  const key = view.path ? absPath(repo, view.path) : null
+  const key = view.draft ?? (view.path ? absPath(repo, view.path) : null)
+  const draft = !!view.draft
   const doc = useEditor((s) => (key ? s.docs[key] : undefined))
   const [width, setWidth] = useState(() => Math.max(160, Math.min(520, Number(stored(WIDTH_KEY)) || 250)))
   const [tree, setTree] = useState(() => stored(SHOWN_KEY) !== '0')
@@ -44,7 +47,7 @@ export function FilesView({ tab, view }: { tab: RepoTab; view: Extract<CenterVie
   // the one it comes back to.
   useEffect(() => {
     if (!key) return
-    if (!doc) void openDoc(key, repo)
+    if (!doc) void openDoc(key, repo, undefined, { draft })
     if (useEditor.getState().last[repo] !== key) useEditor.setState((s) => ({ last: { ...s.last, [repo]: key } }))
   }, [key, repo, !doc])
 
@@ -79,7 +82,7 @@ export function FilesView({ tab, view }: { tab: RepoTab; view: Extract<CenterVie
       {tree && (
         <>
           <div className="ed-view-tree" style={{ width }}>
-            <FileTree repo={repo} status={tab.status} current={view.path} unsaved={!!doc?.dirty} onOpen={(path) => void editFile(repo, path)} />
+            <FileTree repo={repo} status={tab.status} current={view.path} currentDraft={view.draft} unsaved={!!doc?.dirty && !draft} onOpen={(path) => void editFile(repo, path)} />
           </div>
           <Resizer
             side="left"
@@ -108,6 +111,14 @@ export function FilesView({ tab, view }: { tab: RepoTab; view: Extract<CenterVie
                   Choose one in the tree, or find it by name with <Kbd>{shortcutLabel('Mod+P')}</Kbd>.
                 </p>
                 <p className="ed-hint">A click on a path in a terminal, or Edit on a diff, opens the file here too.</p>
+                {isElectron && (
+                  <p className="ed-hint">
+                    <button type="button" className="ed-link" onClick={() => void newDraft(repo)}>
+                      Start a draft
+                    </button>{' '}
+                    (<Kbd>{shortcutLabel('Mod+N')}</Kbd>) for a note or a file that has no place yet.
+                  </p>
+                )}
               </EmptyState>
             </div>
           </div>

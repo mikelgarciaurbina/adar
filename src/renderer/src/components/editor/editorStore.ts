@@ -4,6 +4,8 @@
 // neither the text typed nor its undo history).
 //
 // Text that was not saved lives in memory only: never in localStorage, never in a log. A .env is a file like another.
+// A draft is the one exception, and it is what a draft is: a file with no place yet, in a folder of Adar's own, which
+// is written a moment after its text changes so that it is still there when Adar is opened again.
 
 import { create } from 'zustand'
 import { api } from '@renderer/api/client'
@@ -11,8 +13,9 @@ import { toast } from '@renderer/components/common/toast'
 import { detectEol, restoreLineEndings } from '@renderer/components/conflicts/conflictParser'
 import { useApp } from '@renderer/store/appStore'
 import { AdarError, describeError } from '@shared/errors'
-import { baseName, contentOf, hasLoneCarriageReturn, type FilePosition, type TextFile } from '@shared/files'
+import { baseName, contentOf, draftTitle, hasLoneCarriageReturn, type FilePosition, type TextFile } from '@shared/files'
 import type { EditorEvents, EditorState, EditorView } from './cm'
+import { nameDraft } from './drafts'
 import { detectIndent, type Indent } from './model'
 
 type CodeMirror = typeof import('./cm')
@@ -34,6 +37,10 @@ export interface EditorDoc {
   key: string
   /** The repository whose Files view edits it; null for a file on its own, in the sheet. */
   repo: string | null
+  /** A draft of that repository: its file is in Adar's folder, not in the repository, and it is kept as it is typed. */
+  draft?: boolean
+  /** A draft's name: its first line with something on it ('' while it says nothing). */
+  title?: string
   name: string
   phase: 'loading' | 'ready' | 'failed'
   /** Why it could not be opened. */
@@ -70,6 +77,8 @@ interface Session {
   scroll: { top: number; left: number } | null
   /** Where to go when the view is in the page (a link named a line). */
   pending: FilePosition | null
+  /** A draft waiting to be written, a moment after it was last typed in. */
+  keeping?: number
 }
 
 const sessions = new Map<string, Session>()
@@ -101,6 +110,10 @@ const readWrap = (): boolean => {
 export const useEditor = create<EditorStore>(() => ({ docs: {}, sheet: null, last: {}, wrap: readWrap() }))
 
 const get = (key: string): EditorDoc | undefined => useEditor.getState().docs[key]
+/** The repository a file must be inside: its own, unless it is a draft (which is in none). */
+const rootOf = (doc: Pick<EditorDoc, 'repo' | 'draft'>): { root?: string } => (doc.repo && !doc.draft ? { root: doc.repo } : {})
+/** What a file is called where it is talked about: a draft by its first line. */
+export const labelOf = (doc: Pick<EditorDoc, 'name' | 'draft' | 'title'>): string => (doc.draft ? doc.title || 'Untitled' : doc.name)
 function patch(key: string, change: Partial<EditorDoc>): void {
   useEditor.setState((s) => (s.docs[key] ? { docs: { ...s.docs, [key]: { ...s.docs[key], ...change } } } : s))
 }
@@ -128,7 +141,8 @@ const failure = (err: unknown): Pick<EditorDoc, 'phase' | 'error' | 'missing'> =
  * Open a file to edit: read it, and CodeMirror with it the first time. A file that is open already keeps its text
  * (changes and all) and is only looked at again on disk. `at` is where to go in it.
  */
-export async function openDoc(key: string, repo: string | null, at?: FilePosition): Promise<void> {
+export async function openDoc(key: string, repo: string | null, at?: FilePosition, opts?: { draft?: boolean }): Promise<void> {
+  const draft = !!opts?.draft
   const session = sessionOf(key)
   const known = get(key)
   if (known && known.phase !== 'failed') {
@@ -139,10 +153,13 @@ export async function openDoc(key: string, repo: string | null, at?: FilePositio
   if (at?.line) session.pending = at
   const name = baseName(key)
   useEditor.setState((s) => ({
-    docs: { ...s.docs, [key]: { key, repo, name, phase: 'loading', bom: false, eol: '\n', indent: { tabs: false, size: 2 }, dirty: false, saving: false, language: '' } }
+    docs: {
+      ...s.docs,
+      [key]: { key, repo, ...(draft ? { draft: true, title: '' } : {}), name, phase: 'loading', bom: false, eol: '\n', indent: { tabs: false, size: 2 }, dirty: false, saving: false, language: '' }
+    }
   }))
   try {
-    const [cm, file] = await Promise.all([loadCodeMirror(), api.readTextFile(key, repo ? { root: repo } : undefined)])
+    const [cm, file] = await Promise.all([loadCodeMirror(), api.readTextFile(key, rootOf({ repo, draft }))])
     // Closed, or opened anew, while it was read.
     if (get(key)?.phase !== 'loading' || sessions.get(key) !== session) return
     if (!file) throw new Error(`${name} could not be read`)
@@ -151,7 +168,9 @@ export async function openDoc(key: string, repo: string | null, at?: FilePositio
     const state = cm.createState(file.text, { indent, readOnly: !!readOnly, wrap: useEditor.getState().wrap })
     session.state = state
     session.saved = state.doc
-    patch(key, { phase: 'ready', ...diskFacts(file), indent, readOnly })
+    patch(key, { phase: 'ready', ...diskFacts(file), indent, readOnly, ...(draft ? { title: draftTitle(file.text) } : {}) })
+    // A draft is text of no kind in particular.
+    if (draft) return
     void cm.languageOf(name).then((support) => {
       if (!support || sessions.get(key) !== session) return
       if (session.view) cm.setLanguage(session.view, support)
@@ -183,7 +202,7 @@ export function goTo(key: string, at: FilePosition): void {
 }
 
 /** Put an open file's editor in the page. Null until the file and CodeMirror are there. */
-export function attach(key: string, parent: HTMLElement, on: Pick<EditorEvents, 'onFind' | 'onEscape'> & { onCursor(state: EditorState): void }): EditorView | null {
+export function attach(key: string, parent: HTMLElement, on: Pick<EditorEvents, 'onFind' | 'onEscape'> & { onCursor(state: EditorState): void; onSave?(): void }): EditorView | null {
   const cm = codeMirror
   const session = sessions.get(key)
   if (!cm || !session?.state || session.view) return null
@@ -191,11 +210,20 @@ export function attach(key: string, parent: HTMLElement, on: Pick<EditorEvents, 
     onUpdate(update) {
       if (update.docChanged) {
         const dirty = !!session.saved && !update.state.doc.eq(session.saved)
-        if (get(key)?.dirty !== dirty) patch(key, { dirty })
+        const doc = get(key)
+        if (doc?.dirty !== dirty) patch(key, { dirty })
+        if (doc?.draft) {
+          const title = draftTitle(update.state.doc.sliceString(0, 4000))
+          if (title !== doc.title) {
+            patch(key, { title })
+            if (doc.repo) nameDraft(doc.repo, key, title)
+          }
+          if (dirty) keepSoon(key)
+        }
       }
       if (update.docChanged || update.selectionSet) on.onCursor(update.state)
     },
-    onSave: () => void saveDoc(key),
+    onSave: () => (on.onSave ? on.onSave() : void saveDoc(key)),
     onFind: on.onFind,
     onEscape: on.onEscape
   })
@@ -261,7 +289,7 @@ export async function checkDisk(key: string): Promise<void> {
   if (!doc || doc.phase !== 'ready' || doc.saving || checking.has(key)) return
   checking.add(key)
   try {
-    const file = await api.readTextFile(key, { ...(doc.repo ? { root: doc.repo } : {}), unless: doc.version })
+    const file = await api.readTextFile(key, { ...rootOf(doc), unless: doc.version })
     const now = get(key)
     if (!file || !now || now.phase !== 'ready' || now.saving || now.version !== doc.version) return
     // The same text as here (it was only touched, or put back as it was): nothing to tell.
@@ -284,7 +312,7 @@ export async function reloadDoc(key: string): Promise<void> {
   const doc = get(key)
   if (!doc) return
   try {
-    const file = await api.readTextFile(key, doc.repo ? { root: doc.repo } : undefined)
+    const file = await api.readTextFile(key, rootOf(doc))
     if (file && get(key)) takeDisk(key, file, false)
   } catch (err) {
     toast.error(describeError(err))
@@ -300,7 +328,7 @@ export async function keepMine(key: string): Promise<void> {
   if (!doc?.disk) return
   if (doc.disk === 'gone') return patch(key, { disk: undefined, version: undefined })
   try {
-    const file = await api.readTextFile(key, doc.repo ? { root: doc.repo } : undefined)
+    const file = await api.readTextFile(key, rootOf(doc))
     if (file && get(key)) patch(key, { ...diskFacts(file), disk: undefined, dirty: true })
   } catch (err) {
     if (err instanceof AdarError && err.code === 'NOT_FOUND') patch(key, { disk: undefined, version: undefined })
@@ -324,21 +352,24 @@ export async function saveDoc(key: string): Promise<boolean> {
   patch(key, { saving: true })
   try {
     // No version: the file is gone and the user keeps the text, so there must still be none there.
-    const saved = await api.saveTextFile(key, { text, expected: doc.version ?? null, ...(doc.repo ? { root: doc.repo } : {}) })
+    const saved = await api.saveTextFile(key, { text, expected: doc.version ?? null, ...rootOf(doc) })
     if (!get(key)) return true
     session.saved = state.doc
     const body = doc.bom ? text.slice(1) : text
     const now = stateOf(key)
+    // Typed on while it was being written.
+    const dirty = !!now && !now.doc.eq(state.doc)
     patch(key, {
       saving: false,
       version: saved.version,
       original: body.includes('\r\n') ? body : undefined,
       eol: detectEol(body),
-      // Typed on while it was being written.
-      dirty: !!now && !now.doc.eq(state.doc),
+      dirty,
       disk: undefined
     })
-    if (doc.repo) void useApp.getState().refresh(doc.repo, ['status'])
+    if (doc.draft) {
+      if (dirty) keepSoon(key)
+    } else if (doc.repo) void useApp.getState().refresh(doc.repo, ['status'])
     return true
   } catch (err) {
     patch(key, { saving: false })
@@ -351,9 +382,55 @@ export async function saveDoc(key: string): Promise<boolean> {
   }
 }
 
+/** How long after the last key a draft is written. */
+const KEEP_AFTER_MS = 600
+
+/** Write a draft a moment after it was last typed in. */
+function keepSoon(key: string): void {
+  const session = sessions.get(key)
+  if (!session) return
+  if (session.keeping !== undefined) window.clearTimeout(session.keeping)
+  session.keeping = window.setTimeout(() => {
+    session.keeping = undefined
+    void saveDoc(key)
+  }, KEEP_AFTER_MS)
+}
+
+const wait = (ms: number): Promise<void> => new Promise((done) => window.setTimeout(done, ms))
+
+/**
+ * Write a draft now, whatever was waiting: before it is left, and before Adar quits. False when its text could not be
+ * written (the disk is full, its file changed under it): it is then only in Adar.
+ */
+export async function keepDraft(key: string): Promise<boolean> {
+  const session = sessions.get(key)
+  if (session?.keeping !== undefined) {
+    window.clearTimeout(session.keeping)
+    session.keeping = undefined
+  }
+  // A write on its way is waited for: the text typed since then is written after it.
+  for (let tries = 0; tries < 40 && get(key)?.saving; tries++) await wait(50)
+  const doc = get(key)
+  if (!doc?.draft || doc.phase !== 'ready' || !doc.dirty) return !doc?.dirty
+  await saveDoc(key)
+  return !get(key)?.dirty
+}
+
+/** Write every draft with text still to write (of one repository, or of all). The ones that could not be. */
+export async function keepDrafts(repo?: string): Promise<EditorDoc[]> {
+  const failed: EditorDoc[] = []
+  for (const doc of Object.values(useEditor.getState().docs)) {
+    if (!doc.draft || (repo !== undefined && doc.repo !== repo)) continue
+    if (!(await keepDraft(doc.key))) failed.push(doc)
+  }
+  return failed
+}
+
 /** Forget a file: its text, its changes and its undo history. */
 export function closeDoc(key: string): void {
   detach(key)
+  const keeping = sessions.get(key)?.keeping
+  if (keeping !== undefined) window.clearTimeout(keeping)
   sessions.delete(key)
   useEditor.setState((s) => {
     if (!s.docs[key]) return s
@@ -363,9 +440,9 @@ export function closeDoc(key: string): void {
   })
 }
 
-/** The files with text that was not saved (of one repository, or of all). */
+/** The files with text that was not saved (of one repository, or of all). A draft is not one: it is kept as typed. */
 export function unsavedDocs(repo?: string): EditorDoc[] {
-  return Object.values(useEditor.getState().docs).filter((d) => d.dirty && (repo === undefined || d.repo === repo))
+  return Object.values(useEditor.getState().docs).filter((d) => d.dirty && !d.draft && (repo === undefined || d.repo === repo))
 }
 
 /** Forget every file of a repository (its tab was closed). */
