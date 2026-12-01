@@ -4,6 +4,61 @@
 /* The title is longer than the agents page's: a little more room before it breaks. */
 .tx-hero h1 { max-width: 17ch; font-size: clamp(2.4rem, 1.3rem + 4.6vw, 4.8rem); }
 
+/* Reminders: what Claude Code set for later. Its words on one side; on the other a drawing of the terminal that holds
+   one (the landing's drawn terminal, .tmx in home.css, here with a terminal's own tabs) and the question Adar asks. */
+.tx-rem { padding-top: 0; scroll-margin-top: var(--space-7); } /* it follows the steps closely: a link to it lands with air above */
+.tx-rem__grid { display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr); gap: var(--space-8); align-items: center; }
+.tx-rem__copy h2 { font-size: var(--text-3xl); line-height: 1.02; letter-spacing: var(--tracking-tight); margin: var(--space-4) 0 var(--space-5); }
+.tx-rem__copy h2 .serif { color: var(--accent-text); }
+.tx-rem__copy > p:not(.eyebrow) { font-size: var(--text-lg); color: var(--text-3); }
+.tx-rem__ticks { grid-template-columns: 1fr; gap: 14px; margin-top: var(--space-6); }
+.tx-rem__ticks li { align-items: flex-start; }
+.tx-rem__ticks svg { margin-top: 2px; }
+.tx-rem__ticks code { font-size: 0.92em; color: var(--text); }
+.tx-rem__copy > p.tx-rem__note { margin-top: var(--space-5); font-size: var(--text-xs); color: var(--text-4); }
+.tx-rem__note code { color: var(--text-3); }
+
+.tx-rem__art { position: relative; min-width: 0; padding-right: 18px; }
+.tx-rem__art .tmx { width: 100%; }
+.tx-rem__art .tmx__tabs { gap: 2px; padding: 0 6px; }
+.tx-rem__art .tmx__tab { position: relative; height: 36px; padding: 0 12px; border-radius: 0; }
+.tx-rem__art .tmx__tab.is-active { background: none; }
+.tx-rem__art .tmx__tab.is-active::after { content: ""; position: absolute; inset: auto 0 -1px; height: 2px; background: var(--accent); }
+.tx-rem__art .tmx__tab em { font-style: normal; color: var(--text-3); }
+.tx-rem__art .tmx__tab em::before { content: "·"; margin-right: 8px; color: var(--text-4); }
+.tx-rem__art .tmx__tab svg, .tx-rem__when svg { flex: none; width: 13px; height: 13px; }
+.tx-rem__art .tmx__tab svg { color: var(--text-2); }
+.tx-rem__art .tmx__head { height: 30px; }
+.tx-rem__art .tmx__head em { margin-left: 0; }
+.tx-rem__when { display: inline-flex; flex: none; align-items: center; gap: 6px; margin-left: auto; color: var(--text-2); white-space: nowrap; }
+.tx-rem__state { flex: none; color: var(--lane-2); }
+.tx-rem__art .tmx__out { min-height: 172px; }
+/* The question, as Adar's own dialog: it hangs over the drawing's corner, as it comes over the window. It overlaps the
+   terminal by a fixed amount, below what the terminal says, however many lines its own text takes. */
+.tx-rem__ask { position: relative; width: min(100% - 8px, 380px); margin: -72px -18px 0 auto; border-radius: 14px; background: var(--surface-2);
+  box-shadow: 0 26px 54px -20px rgb(0 0 0 / 0.85), 0 0 0 1px var(--line-strong); font-size: var(--text-xs); line-height: 1.55; color: var(--text-2);
+  opacity: 0; transform: translateY(12px) scale(0.98); transition: opacity 0.6s, transform 0.6s var(--ease-grow); transition-delay: 0.75s; }
+.is-in .tx-rem__ask { opacity: 1; transform: none; }
+.tx-rem__ask > b { display: block; padding: 15px 18px 6px; font-size: var(--text-sm); font-weight: 600; color: var(--text); }
+.tx-rem__ask > p { padding: 0 18px 15px; font-size: inherit; color: inherit; }
+.tx-rem__ask > p span { white-space: nowrap; }
+.tx-rem__ask > div { display: flex; justify-content: flex-end; gap: 8px; padding: 11px 18px; border-top: 1px solid var(--line); }
+.tx-rem__ask > div > * { padding: 5px 13px; border-radius: 8px; font-weight: 500; line-height: 1.5; color: var(--text); box-shadow: inset 0 0 0 1px var(--line-strong); }
+.tx-rem__ask > div > b { font-weight: 600; background: var(--lane-5); color: var(--gau-950); box-shadow: none; }
+.no-js .tx-rem__art .tmx__out p, .no-js .tx-rem__ask, .motion-paused .tx-rem__ask { opacity: 1; transform: none; transition: none; }
+@media (prefers-reduced-motion: reduce) { .tx-rem__ask { opacity: 1; transform: none; transition: none; } }
+@media (max-width: 960px) {
+  .tx-rem__grid { grid-template-columns: minmax(0, 1fr); gap: var(--space-7); }
+  .tx-rem__art { max-width: 620px; }
+}
+@media (max-width: 560px) {
+  .tx-rem__art { padding-right: 0; }
+  .tx-rem__ask { width: calc(100% - 26px); margin: -56px 0 0 auto; }
+  .tx-rem__art .tmx__tab:not(.is-active) { display: none; }
+  .tx-rem__art .tmx__out { min-height: 124px; }
+}
+@media (max-width: 400px) { .tx-rem__art .tmx__head em { display: none; } }
+
 .tx-editor { padding-top: var(--space-9); }
 .tx-editor .ag-caption code { font-size: 0.92em; color: var(--text-2); }
 /* Why the editor is the way it is, under its picture. No "next" label on these cards, so their title leads. */

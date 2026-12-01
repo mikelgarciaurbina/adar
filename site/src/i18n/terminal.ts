@@ -1,6 +1,7 @@
 // "Claude Code and Codex inside Adar" page copy in English, Spanish and Basque: how to run those agents in Adar's
-// terminal, step by step, and the editor for the small fix, with only what Adar already does. Strings may contain
-// trusted inline HTML (set:html). The app's own words (menus, buttons, shortcuts) stay English, as its interface is.
+// terminal, step by step, the reminders Claude Code sets there and the editor for the small fix, with only what Adar
+// already does. Strings may contain trusted inline HTML (set:html). The app's own words (menus, buttons, shortcuts)
+// stay English, as its interface is.
 import type { Locale } from './config';
 
 const en = {
@@ -34,6 +35,18 @@ const en = {
       ['Read what it wrote', '⌘-click a path the agent printed. A plan in Markdown opens as it will look and follows the file while it is being written, a picture shows over its link, and a file of code opens at the line it names.', '⌘-click'],
       ['Fix the small thing yourself', 'A wrong word, a <code>.env</code> the agent will not touch, one line not worth another prompt: the file opens in Adar’s own editor. Save, and it is among your changes, ready to commit.', 'Files ⇧⌘E'],
     ],
+  },
+  reminders: {
+    eyebrow: 'Reminders',
+    title: 'A reminder for tomorrow, <span class="serif">in plain sight.</span>',
+    text: 'Tell Claude Code “tomorrow at nine, run the tests again” and it sets a reminder inside that session. It lives in that terminal: close it, or quit Adar, and it does not run. So Adar marks the terminal that holds one and asks before you lose it.',
+    ticks: [
+      'A clock on the terminal’s tab, with the day and the time in its header',
+      'A question before you close it or quit Adar',
+      'It comes back if you resume that session in time: <code>claude --resume</code>',
+      'When it runs, the dot and a notification tell you, as for any prompt',
+    ],
+    note: 'The same for a task that repeats (<code>/loop</code>). Adar hears of them from Claude Code itself, on macOS and Linux, and only shows them: running one is Claude Code’s job, with the computer on at its time.',
   },
   editor: {
     eyebrow: 'The editor',
@@ -96,6 +109,18 @@ const es: typeof en = {
       ['Arregla tú lo pequeño', 'Una palabra mal puesta, un <code>.env</code> que el agente no quiere tocar, una línea que no merece otro prompt: el archivo se abre en el editor de Adar. Guarda y ya está entre tus cambios, listo para el commit.', 'Files ⇧⌘E'],
     ],
   },
+  reminders: {
+    eyebrow: 'Recordatorios',
+    title: 'Un recordatorio para mañana, <span class="serif">a la vista.</span>',
+    text: 'Dile a Claude Code «mañana a las nueve, vuelve a pasar los tests» y crea un recordatorio dentro de esa sesión. Vive en esa terminal: si la cierras, o sales de Adar, no se ejecuta. Por eso Adar marca la terminal que tiene uno y pregunta antes de que lo pierdas.',
+    ticks: [
+      'Un reloj en la pestaña de la terminal, y el día y la hora en su cabecera',
+      'Una pregunta antes de cerrarla o de salir de Adar',
+      'Vuelve si reanudas esa sesión a tiempo: <code>claude --resume</code>',
+      'Cuando se ejecuta, el punto y una notificación te avisan, como con cualquier prompt',
+    ],
+    note: 'Lo mismo con una tarea que se repite (<code>/loop</code>). Adar se entera por el propio Claude Code, en macOS y Linux, y solo lo muestra: ejecutarlo es cosa de Claude Code, con el equipo encendido a esa hora.',
+  },
   editor: {
     eyebrow: 'El editor',
     title: 'Un editor para el arreglo pequeño, <span class="serif">y nada más.</span>',
@@ -156,6 +181,18 @@ const eu: typeof en = {
       ['Irakurri idatzi duena', 'Egin ⌘-klik agenteak idatzitako bide batean. Markdown plan bat formatuarekin irekiko da eta fitxategiari jarraituko dio idazten den bitartean, irudi bat bere estekaren gainean erakutsiko da, eta kode-fitxategi bat adierazitako lerroan irekiko da.', '⌘-click'],
       ['Konpondu zuk zeuk txikikeriak', 'Gaizki idatzitako hitz bat, agenteak ukitu nahi ez duen <code>.env</code> bat, beste prompt bat merezi ez duen lerro bat: fitxategia Adarren editorean irekiko da. Gorde, eta zure aldaketen artean izango da, commiterako prest.', 'Files ⇧⌘E'],
     ],
+  },
+  reminders: {
+    eyebrow: 'Gogorarazleak',
+    title: 'Biharko gogorarazle bat, <span class="serif">begien bistan.</span>',
+    text: 'Esan Claude Coderi «bihar bederatzietan, exekutatu testak berriro» eta gogorarazle bat sortuko du saio horren barruan. Terminal horretan bizi da: ixten baduzu, edo Adarretik irteten bazara, ez da exekutatuko. Horregatik markatzen du Adarrek gogorarazle bat duen terminala, eta galdu aurretik galdetzen dizu.',
+    ticks: [
+      'Erloju bat terminalaren fitxan, eta eguna eta ordua haren goiburuan',
+      'Galdera bat terminala itxi edo Adarretik irten aurretik',
+      'Itzuli egiten da saio hori garaiz berrekiten baduzu: <code>claude --resume</code>',
+      'Exekutatzen denean, puntuak eta jakinarazpen batek abisatzen dizute, edozein promptekin bezala',
+    ],
+    note: 'Gauza bera errepikatzen den zeregin batekin (<code>/loop</code>). Adarrek Claude Codek berak esanda jakiten du, macOSen eta Linuxen, eta erakutsi besterik ez du egiten: exekutatzea Claude Coderen lana da, ordenagailua ordu horretan piztuta dagoela.',
   },
   editor: {
     eyebrow: 'Editorea',

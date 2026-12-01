@@ -313,9 +313,10 @@ private hosts). Clean-room implementation: never copy GitKraken code, assets or 
   release through the deploy hook in `release.yml` (secret `CLOUDFLARE_DEPLOY_HOOK`). `src/views/` has the landing
   (`Home.astro`; the 3D scene is hand-written WebGL2 in `src/scripts/branches.js`), `Agents.astro` (working with AI
   coding agents and Adar, step by step, with screenshots of the review view and the inbox from `src/assets`; only
-  what Adar already does), `Terminal.astro` (running Claude Code and Codex in Adar's terminal, and the editor for the
-  small fix: `/claude-code-and-codex`, `/es/claude-code-y-codex`, `/eu/claude-code-eta-codex`; made of the agents
-  page's parts, with two screenshots of the app), `Roadmap.astro` (renders the
+  what Adar already does), `Terminal.astro` (running Claude Code and Codex in Adar's terminal, the reminders Claude
+  Code sets there and the editor for the small fix: `/claude-code-and-codex`, `/es/claude-code-y-codex`,
+  `/eu/claude-code-eta-codex`; made of the agents page's parts, with two screenshots of the app and, for the
+  reminders, a terminal drawn as the landing's cards are — `.tmx` — with the app's own words), `Roadmap.astro` (renders the
   repository's `ROADMAP.md` and the GitHub Releases at build time — `src/lib/roadmap.ts`, `src/lib/releases.ts`) and
   `Design.astro` (the Basoa design system); `src/pages/404.astro` is the trilingual not-found page. Shared layout/nav/footer/icon in `src/layouts` and
   `src/components`; tokens in `src/styles/tokens.css` (also published as `/tokens.css`); fonts self-hosted; build

@@ -1,7 +1,8 @@
 ---
 // "Claude Code and Codex inside Adar", in any of the site's languages: how to run those agents in Adar's terminal,
-// step by step, and the editor for the small fix, with only what Adar already does and the app as it looks (a demo
-// repository; what the agents say in it is staged). Copy: i18n/terminal.ts. It shares the agents page's parts (ag-).
+// step by step, what Claude Code set for later, and the editor for the small fix, with only what Adar already does and
+// the app as it looks (a demo repository; what the agents say in it is staged; the terminal with a reminder is drawn,
+// as the landing's cards are, with the app's own words). Copy: i18n/terminal.ts. It shares the agents page's parts (ag-).
 import Base from '../layouts/Base.astro';
 import Icon from '../components/Icon.astro';
 import { Picture } from 'astro:assets';
@@ -73,6 +74,38 @@ const NOTES = [
             </li>
           ))}
         </ol>
+      </div>
+    </section>
+
+    <section class="section tx-rem" id={anchor('reminders', lang)} aria-labelledby="reminders-title">
+      <div class="wrap tx-rem__grid">
+        <div class="tx-rem__copy reveal">
+          <p class="eyebrow">{t.reminders.eyebrow}</p>
+          <h2 id="reminders-title" set:html={t.reminders.title} />
+          <p>{t.reminders.text}</p>
+          <ul class="ticks tx-rem__ticks">
+            {['alarm', 'shield', 'undo', 'bell'].map((icon, i) => <li><Icon name={icon} /><span set:html={t.reminders.ticks[i]} /></li>)}
+          </ul>
+          <p class="tx-rem__note" set:html={t.reminders.note} />
+        </div>
+        <div class="tx-rem__art reveal" style="--delay:80ms" aria-hidden="true" data-nosnippet>
+          <div class="tmx">
+            <div class="tmx__tabs">
+              <span class="tmx__tab is-active"><b class="st st--done"></b>Claude Code<em>Round the nightly rate</em><Icon name="alarm" /></span>
+              <span class="tmx__tab"><b class="st st--working"></b>Codex</span>
+            </div>
+            <div class="tmx__head"><strong>Claude Code</strong><em>~/Projects/booking-web</em><span class="tx-rem__when"><Icon name="alarm" />tomorrow at 9:00</span><span class="tx-rem__state">finished</span></div>
+            <div class="tmx__out">
+              <p style="--i:0"><span class="p">›</span> Tomorrow at nine, run the tests again</p>
+              <p style="--i:1" class="dim">Scheduled for tomorrow at 9:00</p>
+            </div>
+          </div>
+          <div class="tx-rem__ask">
+            <b>Close this terminal?</b>
+            <p>Claude Code is still running in it and will be stopped. A reminder for tomorrow at 9:00 will be lost with it, unless that session is resumed before then (<span>claude --resume</span>).</p>
+            <div><span>Cancel</span><b>Close</b></div>
+          </div>
+        </div>
       </div>
     </section>
 

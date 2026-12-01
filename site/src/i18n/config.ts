@@ -34,6 +34,7 @@ export const ANCHORS = {
   shipped: { en: 'shipped', es: 'publicado', eu: 'argitaratua' },
   loop: { en: 'loop', es: 'ciclo', eu: 'zikloa' },
   how: { en: 'how-it-works', es: 'como-funciona', eu: 'nola-dabilen' },
+  reminders: { en: 'reminders', es: 'recordatorios', eu: 'gogorarazleak' },
   editor: { en: 'editor', es: 'editor', eu: 'editorea' },
   logo: { en: 'logo', es: 'logo', eu: 'logoa' },
   color: { en: 'color', es: 'color', eu: 'kolorea' },
