@@ -38,11 +38,11 @@ jobs:
       run:
         shell: bash
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           persist-credentials: false
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: 22
           cache: npm
@@ -116,7 +116,7 @@ jobs:
           spctl --assess --type execute --verbose=2 "$APP"
           xcrun stapler validate "$APP"
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: release-${{ runner.os }}
           path: |
@@ -134,11 +134,12 @@ jobs:
     permissions:
       contents: write # create the draft release, upload assets, publish
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           persist-credentials: false
 
-      - uses: actions/download-artifact@v4
+      # Since v8 a download that does not match its digest fails the job (v4 only warned): nothing is published.
+      - uses: actions/download-artifact@v8
         with:
           pattern: release-*
           path: release
