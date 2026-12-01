@@ -1,41 +1,44 @@
 ### New
-- **A reminder you can see.** Tell Claude Code in one of Adar's terminals "tomorrow morning, look at the build" and it
-  sets a reminder inside that session: at its time it runs there, in the same conversation, and Adar tells you when it
-  has finished as it does for a prompt of yours. That terminal now carries a clock on its tab, and its header says
-  when: *tomorrow at 9:00*. The same for a task that repeats (`/loop`).
-- **Adar asks before you lose it.** A reminder lives in its terminal: close it, or quit Adar, and it does not run.
-  Closing the pane, the terminal tab or the project's tab, and quitting or restarting to update, now say what would be
-  lost and how to have it back: resume that session (`claude --resume`) before its time.
+- **Drafts.** Press ⌘N (Ctrl+N on Windows and Linux; *File → New Draft*) in a project's tab and write: a note, the
+  things left to do, a command to keep for a while. A draft is a file with no place yet. Adar keeps it as you type,
+  in a folder of its own outside the repository, so it never shows among your changes and is still there when you
+  open Adar again. Your drafts are listed above the file tree, each named by its first line.
+- **Save a draft where it belongs.** ⌘S, or *Save…*, asks where with the system's own dialog, starting in the
+  project's folder. Once saved it is a file like another: it shows in the tree and among the changes, and leaves
+  the drafts.
+- **New files and folders from the tree.** *New File…* and *New Folder…* are on a folder's menu, on the empty part
+  of the tree and on its **+**. The name is typed where it goes, and a name with a slash (`notes/todo.md`) makes the
+  folders on the way.
 
 ### Changed
-- *Ungroup* asks first when a program runs in the group's own terminal, as closing a tab does. It used to close that
-  terminal without a word.
-- The question about a reminder is asked even with *Ask before closing a terminal with a program running* turned off:
-  a program is seen running, a reminder is not.
+- A folder with nothing in it now shows in the file tree, marked *empty*. Git lists no empty folder, so until now
+  the tree did not either.
+- The tree's field also finds a draft, by the words of its first line.
 
 ### Good to know
-- Adar hears what a session has set for later from Claude Code, each time a turn ends. A session you resume shows its
-  clock again once its first turn ends, and `/clear` keeps its reminders.
-- Adar keeps when a reminder is due and whether it repeats. What it will ask stays with Claude Code.
-- A reminder needs its terminal, Adar and the computer running at its time. What happens to one the computer slept
-  through was not tried. Claude Code may run one set on the hour or the half hour up to a minute and a half early.
-- What you schedule in the Claude or Codex apps is theirs: it runs there and Adar does not see it. Codex's command
-  line sets no reminders.
-- The clock and the questions were tried in the app with a stand-in for Claude Code, and Adar's hooks with the real
-  Claude Code 2.1.332 outside it. A Claude Code that does not say what its session has set for later marks nothing.
-- With no window open, quitting asks in a dialog of the system's own. That dialog was not tried in a real run.
-- macOS and Linux only: on Windows Adar does not hear from Claude Code's hooks. Built and tried on macOS; on Linux
-  this has only passed its automated tests so far.
+- Until now Adar wrote nothing to disk that you had not saved. That still holds for every file of yours: changes
+  you have not saved stay in memory. Drafts are the exception, because keeping them is what they are for. They are
+  plain text files in `~/Library/Application Support/Adar/drafts` (`%APPDATA%\Adar\drafts` on Windows,
+  `~/.config/Adar/drafts` on Linux): do not put in one what you would not put in a file.
+- A draft belongs to the tab it was started in (a repository, or one of its worktrees). Discarding one deletes it
+  for good, and Adar asks first when it has text. One you leave without writing anything goes away by itself.
+- Nothing made from the tree replaces anything: a name that is taken is refused. When you save a draft over a file
+  that is there, it is the system's dialog that asks.
+- Adar makes nothing inside `.git`, nor in the folders the tree does not list (an ignored one such as
+  `node_modules`, another repository inside this one). Renaming, moving and deleting are still not done from the tree.
+- Tried in the app on macOS by script, in both themes: across a restart, quitting right after typing, saving into
+  the repository, discarding, and the names that are refused. The system's save dialog was answered by the script,
+  and ⌘N and ⌘S were not pressed as real keys. On Windows and Linux this has only passed its automated tests so far.
 
 ### Install
-**macOS** (Apple Silicon): download `Adar-0.32.0-arm64.dmg` and drag Adar to Applications. The first time, macOS asks
+**macOS** (Apple Silicon): download `Adar-0.33.0-arm64.dmg` and drag Adar to Applications. The first time, macOS asks
 whether to open an app downloaded from the Internet: click **Open**.
 
-**Windows** (64-bit): download `Adar-0.32.0-win-x64.exe` and run it. The installer is not signed yet, so SmartScreen
+**Windows** (64-bit): download `Adar-0.33.0-win-x64.exe` and run it. The installer is not signed yet, so SmartScreen
 may say "Windows protected your PC"; click **More info**, then **Run anyway**. Needs Git for Windows (repositories
 inside WSL use the git of their distribution).
 
-**Linux** (64-bit): download `Adar-0.32.0-linux-x86_64.AppImage`, make it executable (`chmod +x`) and run it (it needs
-`libfuse2`), or install `Adar-0.32.0-linux-amd64.deb` with `sudo apt install ./Adar-0.32.0-linux-amd64.deb`.
+**Linux** (64-bit): download `Adar-0.33.0-linux-x86_64.AppImage`, make it executable (`chmod +x`) and run it (it needs
+`libfuse2`), or install `Adar-0.33.0-linux-amd64.deb` with `sudo apt install ./Adar-0.33.0-linux-amd64.deb`.
 
 Already using Adar on a Mac? Use **Adar → Check for Updates…**. Requires Git 2.26 or newer.

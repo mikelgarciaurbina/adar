@@ -78,7 +78,9 @@ terminal or Preview on a changed file's diff · an editor for the small fix: a F
 on a path in a terminal (at the line written after it) or the Finder's Open With; it follows what an agent writes and
 never writes over it without telling, and it is an editor, not an IDE · a clock on the terminal where Claude Code has a
 reminder or a repeating task set ("tomorrow morning, look at the build"), with when, and a question before closing that
-terminal or quitting loses it.
+terminal or quitting loses it · drafts: a note or a file with no place yet, started with ⌘N, kept by Adar outside the
+repository (never among the changes, still there when Adar is opened again) until it is saved into the project or
+discarded · new files and folders made from the file tree, their name typed where they go.
 
 ---
 
