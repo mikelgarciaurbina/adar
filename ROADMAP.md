@@ -68,7 +68,8 @@ there is working, needs you or has finished, with a notification for the last tw
 view of 0.20), and terminal tabs that say what goes on in them: an agent with its task, the command a shell runs or
 the folder it is in · terminal tabs reordered by dragging, and a pane moved by its header to a side of another one ·
 files dropped on a terminal type their paths there, which is how an agent is handed a screenshot · a choice of what to
-start when a terminal view opens (the shell, Claude Code, Codex or a launcher of yours) · pictures shown over their
+start when a terminal view opens (the shell, Claude Code, Codex or a launcher of yours), and in a new pane (⌘D) or tab
+(⌘T) · pictures shown over their
 links and opened large with ⌘-click, web pages and PDFs opened with their app · accents with a held key, as elsewhere on
 the Mac · Codex's own working, waiting and finished states on the dot · new-commit notifications after a fetch for every
 local branch that tracks a remote · a Markdown preview: a `.md` file read as it will look, with its outline, following
