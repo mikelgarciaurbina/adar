@@ -233,7 +233,12 @@ private hosts). Clean-room implementation: never copy GitKraken code, assets or 
     onto a side of another pane of its tab, both also on their menus; files dropped on a pane from outside type
     their paths there — `dropFiles` —, which is how an agent is handed a screenshot; with no terminal yet — the view
     was just opened, or its last terminal closed — nothing starts on its own: `StartChoice` offers the shell and the
-    launchers, and takes the keyboard when the view is opened, `focusTerminalSoon`; links — the web, hyperlinks a
+    launchers, and takes the keyboard when the view is opened, `focusTerminalSoon`; a split (⌘D, ⌘⇧D, the strip's
+    buttons, a pane's menu: `offerSplit`) makes a pane that offers the same — a choice, `isChoice` in `layout.ts`, kept
+    in the tree until what is chosen takes its place (`openTerminal` with `into`), never stored —, and so does a new
+    tab (⌘T, New Terminal: `offerTab`, in the owner's folder; the strip's + and the launchers' own commands start what
+    they name): Enter starts the shell, 1–9 an option, Esc or ⌘W closes it (a tab of its own with it) and gives the
+    keyboard back to the pane it was split or opened from; links — the web, hyperlinks a
     program prints (OSC 8) and the paths of pictures, web pages and PDFs in the text, `links.ts`, pure — show a picture
     over its link and, with ⌘-click, open it large in Adar (`LinkLayer.tsx`), a web page or a PDF with its app and the
     web in the browser; Adar takes that ⌘-click from the program, which keeps plain clicks; a letter held offers its accents as
@@ -422,7 +427,9 @@ private hosts). Clean-room implementation: never copy GitKraken code, assets or 
   (files dragged in from outside and dropped on the middle of an element, with their real paths; `"hold":true` leaves
   them over it), `{"cdp":[{"method":"Input.dispatchKeyEvent","params":{…},"wait":ms}]}` (DevTools protocol commands in
   order: keys as the keyboard sends them, `autoRepeat` for a held one, and the mouse; `"at":"expr"` adds the {x, y} an
-  expression in the page returns, such as where a link is); the menu bar panel: `{"panel":true}` opens
+  expression in the page returns, such as where a link is), `{"menu":"close-tab"}` (a command of the native menu, as
+  its item or its shortcut sends it: keys sent through `cdp` never reach the menu, which on macOS takes ⌘W, ⌘D and the
+  like before the page); the menu bar panel: `{"panel":true}` opens
   it, `{"panelJs":"expr"}` runs in it, `{"panelShot":"name"}` captures it. Notifications are only logged
   (`[capture] notify …`); `{"clickNotice":true}` clicks the last one. A step can stub `document.hasFocus = () => false`
   so pull request notifications are sent. Load `scripts/e2e-helpers.js` first for
@@ -432,7 +439,7 @@ private hosts). Clean-room implementation: never copy GitKraken code, assets or 
   and `editorView(path)` its CodeMirror view, by the file's full path).
   Seed `<workdir>/ud/settings.json` with `{"openTabs":["/abs/repo"],"activeTab":"/abs/repo","autoFetchMinutes":0}`.
 - Terminals in a scripted run: a view of terminals starts empty, so click a `.tm-empty-button` first (the first starts
-  a shell, the others the launchers); `window.__adar.api.terminalList()` / `terminalWrite(id, 'echo hi\\r')` drive a
+  a shell, the others the launchers), and so does a split's new pane or ⌘T's new tab (`.tm-pane-choice .tm-empty-button`); `window.__adar.api.terminalList()` / `terminalWrite(id, 'echo hi\\r')` drive a
   terminal (it runs the developer's own login shell); appending `"$ADAR_TERMINAL" working` (or `asks <text>`, `notify <text>`,
   `finished`, `idle`, `reminders [{"id":"a1","schedule":"0 9 * * *","recurring":false}]` for what the session has set
   for later: the whole list each time, `[]` for none) as a line to `"$ADAR_SIGNALS"` there is what Claude Code's hooks do. Started from inside an agent's

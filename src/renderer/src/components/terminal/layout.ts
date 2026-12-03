@@ -14,13 +14,47 @@ export const MAX_RATIO = 0.9
 
 export const pane = (id: string): PaneTree => ({ kind: 'pane', id })
 
+/**
+ * A pane is a terminal, by its id, or a choice: a pane a split just made, where nothing runs until the user says
+ * what to start there (the shell or a launcher). A choice is the page's own and never outlives it.
+ */
+const CHOICE = 'choice:'
+let choiceSeq = 0
+export const newChoiceId = (): string => `${CHOICE}${++choiceSeq}`
+export const isChoice = (id: string): boolean => id.startsWith(CHOICE)
+
 /** The panes in reading order (left to right, top to bottom within each split). */
 export function panesOf(tree: PaneTree): string[] {
   return tree.kind === 'pane' ? [tree.id] : [...panesOf(tree.a), ...panesOf(tree.b)]
 }
 
+/** The terminals of a tree, without its choices. */
+export const terminalsOf = (tree: PaneTree): string[] => panesOf(tree).filter((id) => !isChoice(id))
+
+/**
+ * The terminal a tab is named after: its focused pane, or while that one is a choice, the terminal it was split from
+ * (`fromOf`; through the choices split from choices), else the tab's first terminal.
+ */
+export function namingPane(tab: { tree: PaneTree; focused: string }, fromOf: (choice: string) => string | undefined = () => undefined): string {
+  let id = tab.focused
+  for (let hops = 0; isChoice(id) && hops < 32; hops++) {
+    const from = fromOf(id)
+    if (!from || !hasPane(tab.tree, from)) break
+    id = from
+  }
+  return isChoice(id) ? (terminalsOf(tab.tree)[0] ?? tab.focused) : id
+}
+
 export function hasPane(tree: PaneTree, id: string): boolean {
   return tree.kind === 'pane' ? tree.id === id : hasPane(tree.a, id) || hasPane(tree.b, id)
+}
+
+/** `id` gives its place to `by` (a choice to the terminal started there); the same tree when `id` is not in it. */
+export function replacePane(tree: PaneTree, id: string, by: string): PaneTree {
+  if (tree.kind === 'pane') return tree.id === id ? pane(by) : tree
+  const a = replacePane(tree.a, id, by)
+  const b = replacePane(tree.b, id, by)
+  return a === tree.a && b === tree.b ? tree : { ...tree, a, b }
 }
 
 /** `target` shares its place with a new pane: to its right (row) or below it (column). */

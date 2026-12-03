@@ -24,14 +24,17 @@ import { addCloseGuard, useApp } from '@renderer/store/appStore'
 import {
   equalize,
   hasPane,
+  isChoice,
   moveBefore,
   movePane,
   neighbour,
+  newChoiceId,
   nudge,
   pane,
   panesOf,
   parseTree,
   removePane,
+  replacePane,
   setRatio,
   splitPane,
   stepPane,
@@ -55,6 +58,14 @@ export interface TermTab {
   name: string
 }
 
+/** A pane that offers what to start there, made by a split or a new tab (layout.ts: `isChoice`). */
+export interface Choice {
+  /** Where what starts there starts: where the pane it was split from was working, or the owner's folder for a tab. */
+  cwd: string
+  /** The pane it was split or opened from, which has the keyboard back when the choice goes without a choice made. */
+  from: string
+}
+
 export interface Workspace {
   tabs: TermTab[]
   /** The tab in front ('' when there is none). */
@@ -66,8 +77,10 @@ interface TerminalsState {
   infos: Record<string, TerminalInfo>
   /** Terminal tabs by owner: a repository's path, or `group:<id>`. */
   workspaces: Record<string, Workspace>
-  /** The terminal with the keyboard, when one has it. */
+  /** The pane with the keyboard, when one has it: a terminal, or a choice. */
   focus: string | null
+  /** The choices on offer in panes, by their pane's id. */
+  choices: Record<string, Choice>
   /** The list of running terminals was read (after a reload): the stored layout is in. */
   ready: boolean
   /** The accents of a held letter, on offer in one terminal. */
@@ -78,7 +91,7 @@ interface TerminalsState {
   viewer: { id: string; path: string } | null
 }
 
-export const useTerminals = create<TerminalsState>()(() => ({ infos: {}, workspaces: {}, focus: null, ready: false, accents: null, link: null, viewer: null }))
+export const useTerminals = create<TerminalsState>()(() => ({ infos: {}, workspaces: {}, focus: null, choices: {}, ready: false, accents: null, link: null, viewer: null }))
 
 const EMPTY: Workspace = { tabs: [], active: '' }
 
@@ -532,18 +545,37 @@ function onBlur(id: string): void {
   void terminalWindow.terminalFocusChanged(false).catch(() => undefined)
 }
 
-/** Give a terminal the keyboard (and bring its tab to the front of its owner's). */
+/**
+ * The keyboard to a pane, once React put it on the page: a terminal, or a choice's first option (Enter starts the
+ * shell). `then` runs after.
+ */
+function giveKeyboard(id: string, then?: () => void): void {
+  requestAnimationFrame(() => {
+    if (isChoice(id)) document.querySelector<HTMLElement>(`[data-choice="${CSS.escape(id)}"] .tm-empty-button`)?.focus()
+    else entries.get(id)?.term.focus()
+    then?.()
+  })
+}
+
+/** Give a pane the keyboard (and bring its tab to the front of its owner's). */
 export function focusTerminal(id: string): void {
   const at = locate(id)
   if (!at) return
   setWorkspace(at.owner, (ws) => (ws.active === at.tab.id ? ws : { ...ws, active: at.tab.id }))
   changeTab(at.owner, at.tab.id, (t) => (t.focused === id ? t : { ...t, focused: id }))
-  // After React put its element on the page. The user went to it: what it said is seen (whether or not the window
-  // hears the element take focus).
-  requestAnimationFrame(() => {
-    entries.get(id)?.term.focus()
-    markSeenIfLookedAt(id)
-  })
+  // The user went to it: what it said is seen (whether or not the window hears the element take focus).
+  giveKeyboard(id, () => markSeenIfLookedAt(id))
+}
+
+/** The keyboard came to a choice's options (or left them): it is the pane with the keyboard, as a terminal would be. */
+export function choiceFocused(id: string, has: boolean): void {
+  if (!has) {
+    if (useTerminals.getState().focus === id) useTerminals.setState({ focus: null })
+    return
+  }
+  const at = locate(id)
+  if (at && at.tab.focused !== id) changeTab(at.owner, at.tab.id, (t) => ({ ...t, focused: id }))
+  if (useTerminals.getState().focus !== id) useTerminals.setState({ focus: id })
 }
 
 /** The terminal that has the keyboard, or would take it in the owner in front. */
@@ -641,19 +673,16 @@ function markSeenIfLookedAt(id: string): void {
 
 export interface OpenOptions {
   launcher?: string
-  /** Next to the focused pane (row: to its right, column: below it) instead of in a new tab. */
-  split?: 'row' | 'column'
+  /** The choice whose pane it takes (what the user chose there) instead of a new tab. */
+  into?: string
 }
 
-/** Start a terminal for an owner in a folder, in a new tab or beside the focused pane. */
+/** Start a terminal for an owner in a folder, in a new tab or in the pane of a choice. */
 export async function openTerminal(owner: string, cwd: string, opts: OpenOptions = {}): Promise<string | null> {
-  const ws = workspaceOf(owner)
-  const tab = opts.split ? activeTab(ws) : undefined
-  // A split starts where its neighbour is working, like a new pane in other terminals.
-  const from = tab ? useTerminals.getState().infos[tab.focused] : undefined
+  const into = opts.into
   let info: TerminalInfo
   try {
-    info = await api.terminalOpen({ owner, cwd: from?.cwd || cwd, cols: 80, rows: 24, launcher: opts.launcher ?? SHELL_LAUNCHER })
+    info = await api.terminalOpen({ owner, cwd: (into && useTerminals.getState().choices[into]?.cwd) || cwd, cols: 80, rows: 24, launcher: opts.launcher ?? SHELL_LAUNCHER })
   } catch (err) {
     toast.error('Could not start the terminal', { detail: describeError(err) })
     return null
@@ -661,16 +690,75 @@ export async function openTerminal(owner: string, cwd: string, opts: OpenOptions
   useTerminals.setState((s) => ({ infos: { ...s.infos, [info.id]: info } }))
   createEntry(info.id)
   setWorkspace(owner, (cur) => {
-    const target = opts.split ? activeTab(cur) : undefined
-    if (target && opts.split) {
-      const dir = opts.split
-      return { ...cur, tabs: cur.tabs.map((t) => (t.id === target.id ? { ...t, tree: splitPane(t.tree, t.focused, info.id, dir), focused: info.id, zoomed: false } : t)) }
+    // The choice's pane, if it is still there (it may have been closed while the terminal started): a new tab if not.
+    const target = into ? cur.tabs.find((t) => hasPane(t.tree, into)) : undefined
+    if (into && target) {
+      return { ...cur, tabs: cur.tabs.map((t) => (t.id === target.id ? { ...t, tree: replacePane(t.tree, into, info.id), focused: t.focused === into ? info.id : t.focused } : t)) }
     }
     const added: TermTab = { id: newTabId(), tree: pane(info.id), focused: info.id, zoomed: false, name: '' }
     return { tabs: [...cur.tabs, added], active: added.id }
   })
-  requestAnimationFrame(() => entries.get(info.id)?.term.focus())
+  if (into) dropChoice(into)
+  giveKeyboard(info.id)
   return info.id
+}
+
+/**
+ * Split the owner's focused pane (row: the new one to its right, column: below it). The new pane offers what to
+ * start there — the shell or a launcher — and takes the keyboard; nothing starts until the user says which. With
+ * nothing to split yet, nothing happens: the view's own choice is on screen.
+ */
+export function offerSplit(owner: string, cwd: string, dir: 'row' | 'column'): string | null {
+  const tab = activeTab(workspaceOf(owner))
+  if (!tab) return null
+  const id = newChoiceId()
+  const s = useTerminals.getState()
+  // What starts there starts where its neighbour is working, like a new pane in other terminals.
+  const folder = s.infos[tab.focused]?.cwd || s.choices[tab.focused]?.cwd || cwd
+  useTerminals.setState({ choices: { ...s.choices, [id]: { cwd: folder, from: tab.focused } } })
+  changeTab(owner, tab.id, (t) => ({ ...t, tree: splitPane(t.tree, t.focused, id, dir), focused: id, zoomed: false }))
+  giveKeyboard(id)
+  return id
+}
+
+/**
+ * A new terminal tab (⌘T) that offers what to start there, in the owner's folder, and takes the keyboard; nothing
+ * starts until the user says which. With no tab yet, nothing happens: the view's own choice is on screen.
+ */
+export function offerTab(owner: string, cwd: string): string | null {
+  const ws = workspaceOf(owner)
+  const from = activeTab(ws)?.focused
+  if (!from) return null
+  const id = newChoiceId()
+  useTerminals.setState((s) => ({ choices: { ...s.choices, [id]: { cwd, from } } }))
+  const added: TermTab = { id: newTabId(), tree: pane(id), focused: id, zoomed: false, name: '' }
+  setWorkspace(owner, (cur) => ({ tabs: [...cur.tabs, added], active: added.id }))
+  giveKeyboard(id)
+  return id
+}
+
+function dropChoice(id: string): void {
+  useTerminals.setState((s) => {
+    if (!(id in s.choices) && s.focus !== id) return s
+    const choices = { ...s.choices }
+    delete choices[id]
+    return { choices, focus: s.focus === id ? null : s.focus }
+  })
+}
+
+/**
+ * A choice goes with nothing chosen (Esc, ⌘W, its ×): the pane it was split or opened from has the keyboard back (a
+ * tab of its own goes with it), else the pane that took its place.
+ */
+function closeChoice(id: string): void {
+  const at = locate(id)
+  const from = useTerminals.getState().choices[id]?.from
+  const had = useTerminals.getState().focus === id
+  dropPane(id)
+  dropChoice(id)
+  if (!at || !had) return
+  const next = from && locate(from)?.owner === at.owner ? from : currentTerminal(at.owner)
+  if (next) focusTerminal(next)
 }
 
 /** What to ask before these terminals are closed ('' for nothing), by what the main process knows of them now. */
@@ -680,6 +768,7 @@ function askToClose(terminals: readonly TerminalInfo[], running: (busy: Terminal
 
 /** Close a terminal; asks first when a program runs in it or an agent set something for later there (unless told not to). */
 export async function closeTerminal(id: string, opts: { ask?: boolean } = {}): Promise<boolean> {
+  if (isChoice(id)) return closeChoice(id), true
   if (opts.ask !== false) {
     // What is in front right now, not what was when its info last changed.
     const live = (await api.terminalList().catch(() => [])).filter((t) => t.id === id)
@@ -690,7 +779,7 @@ export async function closeTerminal(id: string, opts: { ask?: boolean } = {}): P
   // Its 'terminal-exit' event follows; the pane goes now so the layout does not wait for it.
   dropPane(id)
   const at = currentTerminal(null)
-  if (at) requestAnimationFrame(() => entries.get(at)?.term.focus())
+  if (at) giveKeyboard(at)
   return true
 }
 
@@ -737,7 +826,7 @@ useApp.subscribe((state, prev) => {
 export function selectTermTab(owner: string, tabId: string): void {
   setWorkspace(owner, (ws) => (ws.active === tabId ? ws : { ...ws, active: tabId }))
   const tab = workspaceOf(owner).tabs.find((t) => t.id === tabId)
-  if (tab) requestAnimationFrame(() => entries.get(tab.focused)?.term.focus())
+  if (tab) giveKeyboard(tab.focused)
 }
 
 export function stepTermTab(owner: string, step: 1 | -1): void {
@@ -776,7 +865,7 @@ export function movePaneTo(id: string, target: string, side: Direction): void {
     const tree = movePane(t.tree, id, target, side)
     return tree === t.tree ? t : { ...t, tree, focused: id, zoomed: false }
   })
-  requestAnimationFrame(() => entries.get(id)?.term.focus())
+  giveKeyboard(id)
 }
 
 /** Move a pane past the one beside it in a direction (Move Pane Left…): it lands on that side of its neighbour. */
@@ -793,14 +882,14 @@ export function moveFocus(owner: string, to: Direction | 1 | -1): void {
   if (!next || next === tab.focused) return
   // Moving out of a zoomed pane shows them all again.
   changeTab(owner, tab.id, (t) => ({ ...t, focused: next, zoomed: false }))
-  requestAnimationFrame(() => entries.get(next)?.term.focus())
+  giveKeyboard(next)
 }
 
 export function toggleZoom(owner: string): void {
   const tab = activeTab(workspaceOf(owner))
   if (!tab || panesOf(tab.tree).length < 2) return
   changeTab(owner, tab.id, (t) => ({ ...t, zoomed: !t.zoomed }))
-  requestAnimationFrame(() => entries.get(tab.focused)?.term.focus())
+  giveKeyboard(tab.focused)
 }
 
 export function equalizeSplits(owner: string): void {
@@ -901,9 +990,9 @@ function handleKey(id: string, ev: KeyboardEvent): boolean {
   const shift = isMac ? ev.shiftKey : false
   switch (key) {
     case 'd':
-      return void openTerminal(owner, cwdOf(owner), { split: shift ? 'column' : 'row' }), done()
+      return offerSplit(owner, cwdOf(owner), shift ? 'column' : 'row'), done()
     case 't':
-      return void openTerminal(owner, cwdOf(owner)), done()
+      return offerTab(owner, cwdOf(owner)), done()
     case 'w':
       return void closeTerminal(id), done()
     case 'k':

@@ -747,6 +747,37 @@
 .tm-empty-more:focus-visible {
   outline: 2px solid var(--focus);
 }
+/* The same choice in the pane a split just made, sized for a pane's room (a short one scrolls, from the top). */
+.tm-choice {
+  position: absolute;
+  inset: 0;
+  align-items: safe center;
+  justify-content: safe center;
+  padding: 12px;
+}
+.tm-choice .tm-empty-actions {
+  max-width: 100%;
+  margin-top: 0;
+  gap: 8px;
+}
+/* A narrow pane narrows its options: their names and commands are cut short, never the options. */
+.tm-choice .tm-empty-button {
+  width: 184px;
+  max-width: 100%;
+  padding: 9px 12px;
+}
+.tm-choice .tm-empty-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.tm-choice .tm-empty-more {
+  margin-top: 8px;
+}
+.tm-pane-dim .tm-choice {
+  opacity: 0.68;
+}
 
 /* ── A tab group's view ────────────────────────────────────────────────── */
 

@@ -3,7 +3,7 @@
 // was about.
 
 import type { TerminalViewMode } from '@shared/terminal'
-import { isGroupOwner, SHELL_LAUNCHER } from '@shared/terminal'
+import { isGroupOwner } from '@shared/terminal'
 import { isElectron } from '@renderer/api/client'
 import type { Direction } from '@renderer/components/terminal/layout'
 import {
@@ -15,6 +15,8 @@ import {
   FIND_EVENT,
   focusTerminal,
   moveFocus,
+  offerSplit,
+  offerTab,
   openTerminal,
   resizeSplit,
   stepTermTab,
@@ -88,16 +90,23 @@ function ownerOrShow(): string | null {
   return path
 }
 
-export function newTerminal(launcher: string = SHELL_LAUNCHER): void {
+/** A new terminal tab: with a launcher, that one starts; with none (⌘T), the tab offers what to start (the shell or a launcher). */
+export function newTerminal(launcher?: string): void {
   const owner = ownerOrShow()
-  if (owner) void openTerminal(owner, cwdOf(owner), { launcher })
+  if (!owner) return
+  if (launcher) return void openTerminal(owner, cwdOf(owner), { launcher })
+  // No tab yet: the view offers what to start, over all of it.
+  if (!workspaceOf(owner).tabs.length) return focusTerminalSoon(owner)
+  offerTab(owner, cwdOf(owner))
 }
 
+/** A new pane beside the focused one, offering what to start there (the shell or a launcher). */
 export function splitTerminal(dir: 'row' | 'column'): void {
   const owner = ownerOrShow()
   if (!owner) return
-  // Nothing to split yet: the first terminal takes the whole view.
-  void openTerminal(owner, cwdOf(owner), workspaceOf(owner).tabs.length ? { split: dir } : {})
+  // Nothing to split yet: the view offers what to start, over all of it.
+  if (!workspaceOf(owner).tabs.length) return focusTerminalSoon(owner)
+  offerSplit(owner, cwdOf(owner), dir)
 }
 
 export function closeFocusedTerminal(): void {

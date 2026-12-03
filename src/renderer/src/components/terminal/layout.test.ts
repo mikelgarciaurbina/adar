@@ -1,7 +1,27 @@
 // The panes of a terminal tab: splitting, closing, resizing and moving between them.
 
 import { describe, expect, it } from 'vitest'
-import { equalize, moveBefore, movePane, neighbour, nudge, pane, panesOf, parseTree, removePane, setRatio, sideAt, splitPane, stepPane, type PaneTree } from './layout'
+import {
+  equalize,
+  isChoice,
+  moveBefore,
+  movePane,
+  namingPane,
+  neighbour,
+  newChoiceId,
+  nudge,
+  pane,
+  panesOf,
+  parseTree,
+  removePane,
+  replacePane,
+  setRatio,
+  sideAt,
+  splitPane,
+  stepPane,
+  terminalsOf,
+  type PaneTree
+} from './layout'
 
 // a | b
 //   | -
@@ -127,5 +147,36 @@ describe('pane tree', () => {
     expect(parseTree(stored, new Set())).toBeNull()
     expect(parseTree({ kind: 'split', dir: 'diagonal', a: stored, b: stored }, new Set(['a']))).toBeNull()
     expect(parseTree('a', new Set(['a']))).toBeNull()
+  })
+
+  it('gives a choice’s place to the terminal started there', () => {
+    const choice = newChoiceId()
+    expect(isChoice(choice)).toBe(true)
+    expect(isChoice('t1')).toBe(false)
+    expect(newChoiceId()).not.toBe(choice)
+    const split = splitPane(three(), 'b', choice, 'row')
+    expect(terminalsOf(split)).toEqual(['a', 'b', 'c'])
+    const started = replacePane(split, choice, 'd')
+    expect(started).toEqual(splitPane(three(), 'b', 'd', 'row'))
+    // Nothing of the rest changes, nor anything when the choice is not there.
+    expect((started as Extract<PaneTree, { kind: 'split' }>).a).toBe((split as Extract<PaneTree, { kind: 'split' }>).a)
+    expect(replacePane(split, 'nope', 'd')).toBe(split)
+    // A choice is the page's own: a stored tree comes back without it.
+    expect(parseTree(JSON.parse(JSON.stringify(split)), new Set(['a', 'b', 'c']))).toEqual(three())
+  })
+
+  it('names a tab after its terminal while its focused pane offers what to start', () => {
+    const choice = newChoiceId()
+    const tree = splitPane(pane('a'), 'a', choice, 'row')
+    expect(namingPane({ tree, focused: 'a' })).toBe('a')
+    expect(namingPane({ tree, focused: choice })).toBe('a')
+    // After the terminal it was split from, through a choice split from it; the first one when that one is gone.
+    const more = newChoiceId()
+    const two = splitPane(splitPane(tree, choice, 'b', 'column'), choice, more, 'row')
+    const from: Record<string, string> = { [choice]: 'b', [more]: choice }
+    expect(namingPane({ tree: two, focused: more }, (c) => from[c])).toBe('b')
+    expect(namingPane({ tree: removePane(two, 'b')!, focused: more }, (c) => from[c])).toBe('a')
+    // Nothing else there: the choice itself.
+    expect(namingPane({ tree: pane(choice), focused: choice })).toBe(choice)
   })
 })

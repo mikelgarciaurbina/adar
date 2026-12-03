@@ -10,16 +10,18 @@ import { prompt } from '@renderer/components/common/dialogs'
 import { isMac } from '@renderer/api/client'
 import { useApp } from '@renderer/store/appStore'
 import { agentOfCommand, SHELL_LAUNCHER, STATE_LABEL, type AgentRunState, type TerminalInfo } from '@shared/terminal'
-import { hasPane, neighbour, panesOf, sideAt, type Direction, type PaneTree, type SplitPath } from './layout'
+import { hasPane, isChoice, namingPane, neighbour, panesOf, sideAt, type Direction, type PaneTree, type SplitPath } from './layout'
 import { labelText, shortFolder, tabLabels, terminalLabel, type TabLabel } from './model'
 import type { AccentMenu } from './accents'
 import { ReminderMark, StateDot } from './parts'
 import {
+  choiceFocused,
   clearTerminal,
   closeTerminal,
   chooseAccent,
   closeTermTab,
   copySelection,
+  currentTerminal,
   cursorCell,
   dropFiles,
   equalizeSplits,
@@ -30,6 +32,7 @@ import {
   movePaneTo,
   movePaneToward,
   moveTermTab,
+  offerSplit,
   openTerminal,
   pasteInto,
   renameTermTab,
@@ -65,22 +68,23 @@ const carriesFiles = (e: React.DragEvent): boolean => Array.from(e.dataTransfer.
 const SIDE_NAME: Record<Direction, string> = { left: 'Left', right: 'Right', up: 'Up', down: 'Down' }
 const SIDES: readonly Direction[] = ['left', 'right', 'up', 'down']
 
-function launcherItems(owner: string, cwd: string, split?: 'row' | 'column'): MenuItem[] {
+function launcherItems(owner: string, cwd: string): MenuItem[] {
   const launchers = useApp.getState().settings.terminalLaunchers
   return [
-    { label: 'Shell', icon: <SquareTerminal size={14} />, shortcut: split ? undefined : termShortcut('T'), onClick: () => void openTerminal(owner, cwd, { launcher: SHELL_LAUNCHER, split }) },
-    ...launchers.map((l): MenuItem => ({ label: l.name, onClick: () => void openTerminal(owner, cwd, { launcher: l.id, split }) }))
+    { label: 'Shell', icon: <SquareTerminal size={14} />, onClick: () => void openTerminal(owner, cwd, { launcher: SHELL_LAUNCHER }) },
+    ...launchers.map((l): MenuItem => ({ label: l.name, onClick: () => void openTerminal(owner, cwd, { launcher: l.id }) }))
   ]
 }
 
 export function TerminalWorkspace({ owner, cwd }: { owner: string; cwd: string }) {
   const ws = useTerminals((s) => s.workspaces[owner]) ?? EMPTY
   const infos = useTerminals((s) => s.infos)
+  const choices = useTerminals((s) => s.choices)
   const ready = useTerminals((s) => s.ready)
   const [finding, setFinding] = useState(false)
   const tab = ws.tabs.find((t) => t.id === ws.active) ?? ws.tabs[0]
   const labels = tabLabels(
-    ws.tabs.map((t) => ({ name: t.name, info: infos[t.focused] })),
+    ws.tabs.map((t) => ({ name: t.name, info: infos[namingPane(t, (c) => choices[c]?.from)] })),
     cwd
   )
   /** The tab a dragged one would land beside, and on which side. */
@@ -108,13 +112,16 @@ export function TerminalWorkspace({ owner, cwd }: { owner: string; cwd: string }
 
   useEffect(() => {
     const open = (e: Event) => {
-      if ((e as CustomEvent<string>).detail === owner) setFinding(true)
+      // A pane that offers what to start has nothing to find in.
+      if ((e as CustomEvent<string>).detail === owner && !isChoice(currentTerminal(owner) ?? '')) setFinding(true)
     }
     window.addEventListener(FIND_EVENT, open)
     return () => window.removeEventListener(FIND_EVENT, open)
   }, [owner])
 
   const panes = tab ? panesOf(tab.tree) : []
+  /** The focused pane is a terminal (not a choice of what to start). */
+  const hasTerminal = !!tab && !isChoice(tab.focused)
   const closeFind = useCallback(() => {
     setFinding(false)
     if (tab) {
@@ -126,8 +133,8 @@ export function TerminalWorkspace({ owner, cwd }: { owner: string; cwd: string }
   const more = (el: HTMLElement) => {
     if (!tab) return
     showMenuBelow(el, [
-      { label: 'Find…', shortcut: termShortcut('F'), onClick: () => setFinding(true) },
-      { label: 'Clear', shortcut: termShortcut('K'), onClick: () => clearTerminal(tab.focused) },
+      { label: 'Find…', shortcut: termShortcut('F'), disabled: !hasTerminal, onClick: () => setFinding(true) },
+      { label: 'Clear', shortcut: termShortcut('K'), disabled: !hasTerminal, onClick: () => clearTerminal(tab.focused) },
       { type: 'separator' },
       { label: 'Equalize Splits', shortcut: isMac ? '⌃⌘=' : undefined, disabled: panes.length < 2, onClick: () => equalizeSplits(owner) },
       { label: 'Rename Tab…', onClick: () => void renameTab(owner, tab, labels[ws.tabs.indexOf(tab)]) },
@@ -154,16 +161,16 @@ export function TerminalWorkspace({ owner, cwd }: { owner: string; cwd: string }
               onOver={overTab}
             />
           ))}
-          <button className="tm-add" title="New terminal" aria-label="New terminal: shell, or one of the launchers" onClick={(e) => showMenuBelow(e.currentTarget, launcherItems(owner, cwd))}>
+          <button className="tm-add" title={`New terminal (${termShortcut('T')})`} aria-label="New terminal: shell, or one of the launchers" onClick={(e) => showMenuBelow(e.currentTarget, launcherItems(owner, cwd))}>
             <Plus size={14} />
             <ChevronDown size={11} />
           </button>
         </div>
         <div className="tm-tools">
-          <button className="tm-tool" title={`Split right (${termShortcut('D')})`} aria-label="Split right" disabled={!tab} onClick={() => void openTerminal(owner, cwd, { split: 'row' })}>
+          <button className="tm-tool" title={`Split right (${termShortcut('D')})`} aria-label="Split right" disabled={!tab} onClick={() => offerSplit(owner, cwd, 'row')}>
             <Columns2 size={15} />
           </button>
-          <button className="tm-tool" title={`Split down (${termShortcut('D', { shift: true })})`} aria-label="Split down" disabled={!tab} onClick={() => void openTerminal(owner, cwd, { split: 'column' })}>
+          <button className="tm-tool" title={`Split down (${termShortcut('D', { shift: true })})`} aria-label="Split down" disabled={!tab} onClick={() => offerSplit(owner, cwd, 'column')}>
             <Rows2 size={15} />
           </button>
           <button
@@ -176,7 +183,7 @@ export function TerminalWorkspace({ owner, cwd }: { owner: string; cwd: string }
           >
             {tab?.zoomed ? <Minimize2 size={14} /> : <Maximize2 size={14} />}
           </button>
-          <button className="tm-tool" title={`Find (${termShortcut('F')})`} aria-label="Find in the terminal" aria-pressed={finding} disabled={!tab} onClick={() => (finding ? closeFind() : setFinding(true))}>
+          <button className="tm-tool" title={`Find (${termShortcut('F')})`} aria-label="Find in the terminal" aria-pressed={finding} disabled={!hasTerminal} onClick={() => (finding ? closeFind() : setFinding(true))}>
             <Search size={14} />
           </button>
           <button className="tm-tool" title="More" aria-label="More terminal actions" disabled={!tab} onClick={(e) => more(e.currentTarget)}>
@@ -187,50 +194,131 @@ export function TerminalWorkspace({ owner, cwd }: { owner: string; cwd: string }
       <div className="tm-body">
         {tab ? (
           tab.zoomed ? (
-            <Pane key={tab.focused} owner={owner} cwd={cwd} tab={tab} id={tab.focused} only />
+            <PaneOf key={tab.focused} owner={owner} cwd={cwd} tab={tab} id={tab.focused} only />
           ) : (
             <Tree owner={owner} cwd={cwd} tab={tab} node={tab.tree} at={[]} only={panes.length === 1} />
           )
         ) : ready ? (
           <StartChoice owner={owner} cwd={cwd} />
         ) : null}
-        {finding && tab && <FindBar id={tab.focused} onClose={closeFind} />}
+        {finding && hasTerminal && <FindBar id={tab.focused} onClose={closeFind} />}
       </div>
     </div>
   )
 }
 
 /**
- * Nothing runs here yet (the view was just opened, or its last terminal closed): what to start, the shell or one of
- * the launchers of Settings › Terminal. Nothing starts until the user says which.
+ * What to start, the shell or one of the launchers of Settings › Terminal: over the whole view when nothing runs
+ * there yet (the view was just opened, or its last terminal closed), or in the pane a split just made (`pane`: the
+ * choice's id). Nothing starts until the user says which: a click, Enter on the option with the keyboard (the shell
+ * comes first) or the option's number; the arrows go from one to the next, and in a pane Esc closes it.
  */
-export function StartChoice({ owner, cwd }: { owner: string; cwd: string }) {
+export function StartChoice({ owner, cwd, pane }: { owner: string; cwd: string; pane?: string }) {
   const launchers = useApp((s) => s.settings.terminalLaunchers)
+  const options = [{ id: SHELL_LAUNCHER, name: 'Shell', command: '' }, ...launchers]
+  // One terminal per choice, however fast the clicks.
+  const starting = useRef(false)
+  const start = (launcher: string) => {
+    if (starting.current) return
+    starting.current = true
+    void openTerminal(owner, cwd, { launcher, into: pane }).then((id) => {
+      if (!id) starting.current = false
+    })
+  }
+  const onKeyDown = (e: React.KeyboardEvent<HTMLDivElement>) => {
+    if (e.metaKey || e.ctrlKey || e.altKey) return
+    if (/^[1-9]$/.test(e.key)) {
+      const option = options[Number(e.key) - 1]
+      if (!option) return
+      e.preventDefault()
+      return start(option.id)
+    }
+    const step = e.key === 'ArrowRight' || e.key === 'ArrowDown' ? 1 : e.key === 'ArrowLeft' || e.key === 'ArrowUp' ? -1 : 0
+    if (step) {
+      const buttons = Array.from(e.currentTarget.querySelectorAll<HTMLElement>('.tm-empty-button'))
+      const at = buttons.indexOf(document.activeElement as HTMLElement)
+      e.preventDefault()
+      return buttons[at < 0 ? (step > 0 ? 0 : buttons.length - 1) : (at + step + buttons.length) % buttons.length]?.focus()
+    }
+    if (e.key === 'Escape' && pane) {
+      e.preventDefault()
+      e.stopPropagation()
+      void closeTerminal(pane)
+    }
+  }
   return (
-    <div className="tm-empty" data-owner={owner}>
-      <div className="tm-empty-title">Start a terminal</div>
-      <div className="tm-empty-folder" title={cwd}>
-        {shortFolder(cwd)}
-      </div>
-      <div className="tm-empty-actions">
-        <button className="tm-empty-button" aria-label="Start a shell" onClick={() => void openTerminal(owner, cwd, { launcher: SHELL_LAUNCHER })}>
-          <SquareTerminal size={16} />
-          <span className="tm-empty-name">Shell</span>
-          <kbd className="tm-empty-key">{termShortcut('T')}</kbd>
-          <span className="tm-empty-what">Your login shell</span>
-        </button>
-        {launchers.map((l) => (
-          <button key={l.id} className="tm-empty-button" aria-label={`Start ${l.name}`} title={l.command} onClick={() => void openTerminal(owner, cwd, { launcher: l.id })}>
-            {agentOfCommand(l.command) ? <Bot size={16} /> : <Play size={16} />}
-            <span className="tm-empty-name">{l.name}</span>
-            <code className="tm-empty-what">{l.command}</code>
-          </button>
-        ))}
+    <div className={`tm-empty${pane ? ' tm-choice' : ''}`} data-owner={pane ? undefined : owner} data-choice={pane} onKeyDown={onKeyDown}>
+      {!pane && (
+        <>
+          <div className="tm-empty-title">Start a terminal</div>
+          <div className="tm-empty-folder" title={cwd}>
+            {shortFolder(cwd)}
+          </div>
+        </>
+      )}
+      <div className="tm-empty-actions" role="group" aria-label="What to start">
+        {options.map((o, i) => {
+          const shell = o.id === SHELL_LAUNCHER
+          return (
+            <button key={o.id} className="tm-empty-button" aria-label={shell ? 'Start a shell' : `Start ${o.name}`} title={shell ? undefined : o.command} onClick={() => start(o.id)}>
+              {shell ? <SquareTerminal size={16} /> : agentOfCommand(o.command) ? <Bot size={16} /> : <Play size={16} />}
+              <span className="tm-empty-name">{o.name}</span>
+              {i < 9 && <kbd className="tm-empty-key">{i + 1}</kbd>}
+              {shell ? <span className="tm-empty-what">Your login shell</span> : <code className="tm-empty-what">{o.command}</code>}
+            </button>
+          )
+        })}
       </div>
       <button className="tm-empty-more" onClick={() => useApp.getState().openModal({ kind: 'settings', section: 'terminal' })}>
         Edit launchers…
       </button>
     </div>
+  )
+}
+
+/** A pane of the tree: a terminal, or a choice of what to start there. */
+function PaneOf(props: { owner: string; cwd: string; tab: TermTab; id: string; only: boolean }) {
+  return isChoice(props.id) ? <ChoicePane {...props} /> : <Pane {...props} />
+}
+
+/**
+ * A pane a split just made: what to start there, until the user says which. It has the keyboard as a terminal would
+ * (⌘W closes it, ⌘D splits it again); closed with nothing chosen, the pane it was split from has the keyboard back.
+ */
+function ChoicePane({ owner, cwd, tab, id, only }: { owner: string; cwd: string; tab: TermTab; id: string; only: boolean }) {
+  const folder = useTerminals((s) => s.choices[id]?.cwd) || cwd
+  const hasKeyboard = useTerminals((s) => s.focus === id)
+  const dim = useApp((s) => s.settings.terminalDimUnfocused)
+  const focused = tab.focused === id
+  // Alone in its tab (⌘T), it is the tab's: closing it closes the tab.
+  const what = tab.tree.kind === 'pane' ? 'tab' : 'pane'
+  return (
+    <section
+      className={`tm-pane tm-pane-choice${focused ? ' tm-pane-focused' : ''}${hasKeyboard ? ' tm-pane-keyboard' : ''}${dim && !focused && !only ? ' tm-pane-dim' : ''}`}
+      aria-label={`New ${what}: what to start here`}
+      onFocus={() => choiceFocused(id, true)}
+      onBlur={(e) => !e.currentTarget.contains(e.relatedTarget as Node) && choiceFocused(id, false)}
+      onMouseDown={(e) => {
+        // Anywhere but an option: the keyboard goes to the first one.
+        if ((e.target as HTMLElement).closest('button')) return
+        e.preventDefault()
+        focusTerminal(id)
+      }}
+      onContextMenu={(e) => showContextMenu(e, [{ label: `Close ${what === 'tab' ? 'Tab' : 'Pane'}`, shortcut: termShortcut('W'), danger: true, onClick: () => void closeTerminal(id) }])}
+    >
+      <header className="tm-pane-head">
+        <span className="tm-pane-name">new {what}</span>
+        <span className="tm-pane-cwd" title={folder}>
+          {shortFolder(folder)}
+        </span>
+        <button className="tm-pane-close" title={`Close ${what} (Esc)`} aria-label={`Close ${what}`} onClick={() => void closeTerminal(id)}>
+          <X size={12} />
+        </button>
+      </header>
+      <div className="tm-pane-body">
+        <StartChoice owner={owner} cwd={folder} pane={id} />
+      </div>
+    </section>
   )
 }
 
@@ -275,7 +363,8 @@ function TabButton({ owner, tab, label, active, infos, place, next, drop, onOver
     return rank(s) > rank(top) ? s : top
   }, null)
   const full = labelText(label)
-  const folder = infos[tab.focused]?.cwd
+  const choices = useTerminals((s) => s.choices)
+  const folder = infos[namingPane(tab, (c) => choices[c]?.from)]?.cwd
   // What any of its panes has set for later.
   const waiting = ids.flatMap((id) => (infos[id]?.reminders.length ? [infos[id]] : []))
   return (
@@ -339,7 +428,7 @@ function TabButton({ owner, tab, label, active, infos, place, next, drop, onOver
 }
 
 function Tree({ owner, cwd, tab, node, at, only }: { owner: string; cwd: string; tab: TermTab; node: PaneTree; at: SplitPath; only: boolean }) {
-  if (node.kind === 'pane') return <Pane key={node.id} owner={owner} cwd={cwd} tab={tab} id={node.id} only={only} />
+  if (node.kind === 'pane') return <PaneOf key={node.id} owner={owner} cwd={cwd} tab={tab} id={node.id} only={only} />
   return (
     <div className={`tm-split tm-split-${node.dir}`}>
       <div className="tm-side" style={{ flex: `${node.ratio} 1 0` }}>
@@ -431,8 +520,8 @@ function Pane({ owner, cwd, tab, id, only }: { owner: string; cwd: string; tab: 
     showContextMenu(e, [
       ...launcherItems(owner, cwd).map((i) => (i.type === undefined || i.type === 'item' ? { ...i, label: i.label === 'Shell' ? 'New Terminal' : `Run ${i.label}` } : i)),
       { type: 'separator' },
-      { label: 'Split Right', shortcut: termShortcut('D'), onClick: () => void openTerminal(owner, cwd, { split: 'row' }) },
-      { label: 'Split Down', shortcut: termShortcut('D', { shift: true }), onClick: () => void openTerminal(owner, cwd, { split: 'column' }) },
+      { label: 'Split Right', shortcut: termShortcut('D'), onClick: () => offerSplit(owner, cwd, 'row') },
+      { label: 'Split Down', shortcut: termShortcut('D', { shift: true }), onClick: () => offerSplit(owner, cwd, 'column') },
       { label: tab.zoomed ? 'Show Every Pane' : 'Zoom Pane', shortcut: termShortcut('↩', { shift: true }), disabled: only && !tab.zoomed, onClick: () => toggleZoom(owner) },
       { label: 'Equalize Splits', shortcut: isMac ? '⌃⌘=' : undefined, disabled: only, onClick: () => equalizeSplits(owner) },
       // Past the pane beside it, where there is one (dragging the header does the same, onto any pane).

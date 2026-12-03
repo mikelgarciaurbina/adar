@@ -384,6 +384,8 @@ function createWindow(): void {
  * {cdp: [{method, params, at?, wait?}]} sends DevTools protocol commands in order, such as Input.dispatchKeyEvent for
  * keys as the keyboard sends them (with `autoRepeat` for a held key) and Input.dispatchMouseEvent for the mouse; `at`
  * is an expression run in the page whose result (as {x, y}) is added to the params.
+ * {menu: "command"} sends a command of the native menu, as its item or its shortcut does (keys sent through `cdp` never
+ * reach the menu: on macOS ⌘W, ⌘D and the like are the menu's before the page sees them).
  */
 async function runCaptureSteps(file: string): Promise<void> {
   const fs = await import('node:fs/promises')
@@ -400,6 +402,7 @@ async function runCaptureSteps(file: string): Promise<void> {
     clickNotice?: boolean
     drop?: { files: string[]; on: string; hold?: boolean }
     cdp?: Array<{ method: string; params?: Record<string, unknown>; at?: string; wait?: number }>
+    menu?: MenuCommand
   }
   try {
     const list = JSON.parse(await fs.readFile(file, 'utf8')) as Step[]
@@ -411,6 +414,10 @@ async function runCaptureSteps(file: string): Promise<void> {
       if (step.clickNotice) {
         console.log(lastNotice ? '[capture] notice clicked' : '[capture] no notice to click')
         lastNotice?.()
+      }
+      if (step.menu) {
+        sendMenu(step.menu)
+        console.log(`[capture] menu: ${step.menu}`)
       }
       if (step.jsFile) step.js = await fs.readFile(step.jsFile, 'utf8')
       if (step.js) {
