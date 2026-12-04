@@ -25,7 +25,7 @@ import {
   type TrackInfo
 } from '../parsers/refs'
 import { chunkedPathspecs, gitAtLeast } from '../write/util'
-import { assertRepo, failed, invalidArgument, readHead } from './common'
+import { assertRepo, failed, invalidArgument, notFound, readHead } from './common'
 import { otherWorktreeBranches } from './worktrees'
 
 /** Upstream names safe to embed in a %(ahead-behind:...) atom. */
@@ -101,8 +101,28 @@ async function readSubmodules(ctx: GitContext, repo: string): Promise<Submodule[
 const CLEANUP_FORMAT = '%(refname)%00%(objectname)%00%(upstream)%00%(committerdate:unix)%00%(subject)'
 const isRemoteName = (name: unknown): name is string => typeof name === 'string' && /^[^\s\\:~^?*[]{1,100}$/.test(name) && !name.startsWith('-') && !name.includes('..')
 
-export function createRefsOps(ctx: GitContext): Pick<ReadOps, 'getRefs' | 'getBranchCleanup'> {
+/**
+ * How many commits only the local branch `name` has: reachable from it and from no other local branch and no
+ * remote branch, so deleting it loses them. Null when git could not say.
+ */
+export async function ownCommits(ctx: GitContext, repo: string, name: string): Promise<number | null> {
+  if (!isSafeBranchName(name)) return null
+  // --exclude only applies to the --branches that follows it: every remote branch counts, the branch's own upstream included.
+  const res = await ctx.git(repo, ['rev-list', '--count', `refs/heads/${name}`, '--not', `--exclude=${name}`, '--branches', '--remotes'], { allowFailure: true })
+  const count = res.code === 0 ? Number(res.stdout.trim()) : NaN
+  return Number.isInteger(count) && count >= 0 ? count : null
+}
+
+export function createRefsOps(ctx: GitContext): Pick<ReadOps, 'getRefs' | 'getBranchCleanup' | 'getBranchOwnCommits'> {
   return {
+    async getBranchOwnCommits(repo, name): Promise<number> {
+      await assertRepo(ctx, repo)
+      if (!isSafeBranchName(name)) throw invalidArgument('Invalid branch name')
+      const count = await ownCommits(ctx, repo, name)
+      if (count === null) throw notFound(`Could not count the commits of ${name}`)
+      return count
+    },
+
     async getBranchCleanup(repo, opts): Promise<BranchCleanupInfo> {
       await assertRepo(ctx, repo)
       const base = opts?.base
@@ -138,12 +158,8 @@ export function createRefsOps(ctx: GitContext): Pick<ReadOps, 'getRefs' | 'getBr
         const name = r.ref.slice('refs/heads/'.length)
         const upstreamGone = !!r.upstream && /^refs\/(heads|remotes)\//.test(r.upstream) && !known.has(r.upstream)
         const isMerged = merged.has(r.ref)
-        let unique = 0
-        if (upstreamGone && !isMerged && isSafeBranchName(name)) {
-          // Commits only this branch has: everything else (other branches, remote branches) excluded.
-          const res = await ctx.git(repo, ['rev-list', '--count', r.ref, '--not', `--exclude=${name}`, '--branches', '--remotes'], { allowFailure: true })
-          unique = res.code === 0 ? Number(res.stdout.trim()) || 0 : 0
-        }
+        // Commits only this branch has: everything else (other branches, remote branches) excluded.
+        const unique = upstreamGone && !isMerged ? ((await ownCommits(ctx, repo, name)) ?? 0) : 0
         local.push({
           name,
           sha: r.sha,

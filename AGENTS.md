@@ -178,7 +178,12 @@ private hosts). Clean-room implementation: never copy GitKraken code, assets or 
   - `api/client.ts` — `api` (typed AdarApi proxy), `updates`, `onAdarEvent`, `newOpId`, `isMac`.
   - `store/appStore.ts` — zustand `useApp`: tabs (`RepoTab`), selection, centre view, settings, undo/redo stacks.
   - `actions/git.tsx` — user-level git actions (confirmations, toasts, busy state, refresh, undo entries). UI code calls
-    these instead of `api` for anything that mutates a repository.
+    these instead of `api` for anything that mutates a repository. Deleting one branch (`deleteBranch`) lets git say
+    first; "not fully merged" from git only means the branch is not in its upstream or, with none left, in HEAD, so
+    Adar then asks only about commits that would be lost: none of its own (`getBranchOwnCommits`: in no other local
+    branch and no remote branch, the count Clean up branches uses — `ownCommits` in `git/read/refs.ts`) or a pull
+    request merged with that very commit (`mergedPullOf` in `lib/cleanup.ts`) and it goes without a second question;
+    otherwise the question says how many.
   - `actions/cleanup.tsx` — "Clean up branches" (fetch with prune, then `getBranchCleanup`; delete with one undo entry for
     the local branches) and the count on the Local section; which branches can go and how they are grouped is pure, in
     `lib/cleanup.ts` (merged pull requests count as merged, so squash merges are found; environment names such as `pre`

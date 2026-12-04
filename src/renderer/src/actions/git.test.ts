@@ -1,5 +1,6 @@
 // Unit tests for git actions: push of a branch behind its upstream (offer a force push before pushing,
-// and after a rejection the refs did not foresee) and deleting the checked-out branch.
+// and after a rejection the refs did not foresee), deleting the checked-out branch and deleting a branch git
+// calls not fully merged (asked about only when commits would be lost).
 
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { RepoTab } from '@renderer/store/appStore'
@@ -15,7 +16,8 @@ type FormOpts = {
 const apiMock = vi.hoisted(() => ({
   push: vi.fn(async (_repo: string, _opts: unknown): Promise<void> => undefined),
   checkout: vi.fn(async (_repo: string, _ref: string, _opts?: unknown): Promise<void> => undefined),
-  deleteBranch: vi.fn(async (_repo: string, _name: string, _opts?: unknown): Promise<void> => undefined)
+  deleteBranch: vi.fn(async (_repo: string, _name: string, _opts?: unknown): Promise<void> => undefined),
+  getBranchOwnCommits: vi.fn(async (_repo: string, _name: string): Promise<number> => 0)
 }))
 const dialogs = vi.hoisted(() => ({
   choose: vi.fn(),
@@ -30,8 +32,10 @@ vi.mock('@renderer/api/client', () => ({ api: apiMock, isMac: true, newOpId: () 
 vi.mock('@renderer/components/common/dialogs', () => dialogs)
 vi.mock('@renderer/components/common/toast', () => ({ toast: toasts }))
 
+import { usePulls } from '@renderer/components/pulls/pullStore'
 import { useApp } from '@renderer/store/appStore'
 import { AdarError } from '@shared/errors'
+import type { PullRequest, RepoPullRequests } from '@shared/hosting'
 import { deleteBranch, push } from './git'
 
 const REPO = '/repo'
@@ -69,6 +73,7 @@ const forceModes = () => apiMock.push.mock.calls.map(([, o]) => (o as { force: u
 
 beforeEach(() => {
   vi.clearAllMocks()
+  usePulls.setState({ repos: {} })
 })
 
 describe('push of a branch behind its upstream', () => {
@@ -168,5 +173,93 @@ describe('delete of the checked-out branch', () => {
     expect(dialogs.confirm.mock.calls[0][0]).toMatchObject({ title: 'Delete branch pre?', confirmLabel: 'Delete' })
     expect(apiMock.checkout).not.toHaveBeenCalled()
     expect(apiMock.deleteBranch).toHaveBeenCalledWith(REPO, 'pre', { force: false })
+  })
+})
+
+describe('delete of a branch git calls not fully merged', () => {
+  const notMerged = () =>
+    new AdarError({ code: 'GIT_FAILED', message: "error: the branch 'feat' is not fully merged", stderr: "error: the branch 'feat' is not fully merged\nhint: If you are sure you want to delete it, run 'git branch -D feat'" })
+  const forces = () => apiMock.deleteBranch.mock.calls.map(([, , o]) => (o as { force: boolean }).force)
+  const mergedPull = (p: Partial<PullRequest> = {}): PullRequest => ({ provider: 'github', number: 41, state: 'merged', headRef: 'feat', headSha: 'a'.repeat(40), headFork: null, ...p }) as PullRequest
+  const setPulls = (list: PullRequest[]) =>
+    usePulls.setState({ repos: { [REPO]: { data: { remote: 'origin', defaultBranch: 'main', pulls: list } as RepoPullRequests, error: null, loading: false, at: 1 } } })
+  // Merged on the remote, and its branch deleted there: git has only HEAD to compare it with.
+  const feat = () => branch('feat', { upstreamGone: true })
+
+  it('deletes without a second question when every commit is in another branch', async () => {
+    setBranches([branch('main', { isHead: true }), feat()])
+    apiMock.deleteBranch.mockRejectedValueOnce(notMerged())
+    await deleteBranch(REPO, feat())
+    expect(dialogs.confirm).toHaveBeenCalledTimes(1)
+    // The branch is gone on the remote: nothing to say about it.
+    expect(dialogs.confirm.mock.calls[0][0]).toMatchObject({ title: 'Delete branch feat?', message: undefined })
+    expect(apiMock.getBranchOwnCommits).toHaveBeenCalledWith(REPO, 'feat')
+    expect(forces()).toEqual([false, true])
+    expect(toasts.success).toHaveBeenCalledWith('Deleted branch feat')
+    expect(useApp.getState().pushHistory).toHaveBeenCalledTimes(1)
+  })
+
+  it('says how many commits would be lost, and deletes only on a yes', async () => {
+    setBranches([branch('main', { isHead: true }), feat()])
+    apiMock.deleteBranch.mockRejectedValueOnce(notMerged())
+    apiMock.getBranchOwnCommits.mockResolvedValueOnce(3)
+    dialogs.confirm.mockResolvedValueOnce(true).mockResolvedValueOnce(false)
+    await deleteBranch(REPO, feat())
+    expect(dialogs.confirm.mock.calls[1][0]).toMatchObject({
+      title: 'feat is not fully merged',
+      message: 'It has 3 commits that are in no other branch, here or on a remote. After deleting, only Undo brings them back. Delete anyway?',
+      confirmLabel: 'Force delete',
+      danger: true
+    })
+    expect(forces()).toEqual([false])
+    expect(toasts.success).not.toHaveBeenCalled()
+
+    apiMock.deleteBranch.mockRejectedValueOnce(notMerged())
+    apiMock.getBranchOwnCommits.mockResolvedValueOnce(1)
+    await deleteBranch(REPO, feat())
+    expect(dialogs.confirm.mock.calls[3][0].message).toBe('It has 1 commit that is in no other branch, here or on a remote. After deleting, only Undo brings it back. Delete anyway?')
+    expect(forces()).toEqual([false, false, true])
+    expect(toasts.success).toHaveBeenCalledWith('Deleted branch feat')
+  })
+
+  it('deletes a branch whose pull request was merged with this very commit, and says so', async () => {
+    setBranches([branch('main', { isHead: true }), feat()])
+    setPulls([mergedPull({ provider: 'gitlab', number: 12 })])
+    apiMock.deleteBranch.mockRejectedValueOnce(notMerged())
+    apiMock.getBranchOwnCommits.mockResolvedValueOnce(2)
+    await deleteBranch(REPO, feat())
+    expect(dialogs.confirm).toHaveBeenCalledTimes(1)
+    expect(forces()).toEqual([false, true])
+    expect(toasts.success).toHaveBeenCalledWith('Deleted branch feat', { detail: 'Its merge request !12 was merged' })
+  })
+
+  it('still asks when the branch moved on after its pull request, or the pull request is not merged', async () => {
+    setBranches([branch('main', { isHead: true }), feat()])
+    setPulls([mergedPull({ headSha: 'b'.repeat(40) }), mergedPull({ number: 42, state: 'closed' })])
+    apiMock.deleteBranch.mockRejectedValueOnce(notMerged())
+    apiMock.getBranchOwnCommits.mockResolvedValueOnce(2)
+    dialogs.confirm.mockResolvedValueOnce(true).mockResolvedValueOnce(false)
+    await deleteBranch(REPO, feat())
+    expect(dialogs.confirm.mock.calls[1][0]).toMatchObject({ title: 'feat is not fully merged', message: expect.stringContaining('It has 2 commits') })
+    expect(forces()).toEqual([false])
+  })
+
+  it('asks as before when the commits could not be counted', async () => {
+    setBranches([branch('main', { isHead: true }), feat()])
+    apiMock.deleteBranch.mockRejectedValueOnce(notMerged())
+    apiMock.getBranchOwnCommits.mockRejectedValueOnce(new AdarError({ code: 'GIT_FAILED', message: 'boom' }))
+    dialogs.confirm.mockResolvedValueOnce(true).mockResolvedValueOnce(false)
+    await deleteBranch(REPO, feat())
+    expect(dialogs.confirm.mock.calls[1][0]).toMatchObject({ message: 'Deleting it may lose commits that are not on any other branch. Delete anyway?', confirmLabel: 'Force delete' })
+    expect(forces()).toEqual([false])
+  })
+
+  it('reports any other failure without counting or forcing', async () => {
+    setBranches([branch('main', { isHead: true }), feat()])
+    apiMock.deleteBranch.mockRejectedValueOnce(new AdarError({ code: 'INVALID_ARGUMENT', message: "cannot delete branch 'feat' used by worktree" }))
+    await deleteBranch(REPO, feat())
+    expect(apiMock.getBranchOwnCommits).not.toHaveBeenCalled()
+    expect(forces()).toEqual([false])
+    expect(toasts.error).toHaveBeenCalledTimes(1)
   })
 })

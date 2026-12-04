@@ -182,6 +182,12 @@ export interface AdarApi {
    * (locally or on the remote) and, for local branches whose upstream is gone, how many commits only they have.
    */
   getBranchCleanup(repo: string, opts: { base: string; remote: string | null }): Promise<BranchCleanupInfo>
+  /**
+   * How many commits only the local branch `name` has: in no other local branch and in no remote branch, so deleting
+   * it loses them. What a delete asks about when git calls a branch not fully merged, which only says that it is
+   * not in its upstream or, with none left, in HEAD.
+   */
+  getBranchOwnCommits(repo: string, name: string): Promise<number>
   /** Moves of HEAD (ref null) or of a local branch, newest first, from its reflog. */
   getReflog(repo: string, ref: string | null): Promise<ReflogEntry[]>
   /** Commits no branch, tag or HEAD reaches any more, found in the reflogs and grouped by what left them behind. */
@@ -520,6 +526,7 @@ export const API_METHODS = [
   'getLog',
   'getRefs',
   'getBranchCleanup',
+  'getBranchOwnCommits',
   'getReflog',
   'getLostCommits',
   'findDanglingCommits',

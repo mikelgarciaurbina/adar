@@ -1,5 +1,6 @@
 // getBranchCleanup on a clone: branches merged into main (locally or on origin), branches whose upstream
 // was deleted (with and without commits of their own), and remote branches merged into main.
+// getBranchOwnCommits: what deleting one branch would lose, whatever HEAD is.
 
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { cleanupTmp, cloneSetup, commitFile, git, head, isolateGitConfig, testContext } from '../../write/__tests__/helpers'
@@ -48,5 +49,47 @@ describe('getBranchCleanup', () => {
     await expect(ops.getBranchCleanup(repo, { base: '-x', remote: 'origin' })).rejects.toThrow(/Invalid base/)
     await expect(ops.getBranchCleanup(repo, { base: 'main', remote: '--upload-pack=x' })).rejects.toThrow(/Invalid remote/)
     expect((await ops.getBranchCleanup(repo, { base: 'nope', remote: null })).baseRefs).toEqual([])
+  })
+})
+
+describe('getBranchOwnCommits', () => {
+  it('counts the commits of a branch that are in no other branch, here or on the remote', async () => {
+    const { repo } = cloneSetup()
+    const ctx = testContext()
+    const ops = createRefsOps(ctx)
+    const own = (name: string) => ops.getBranchOwnCommits(repo, name)
+
+    // merged-there: merged into main on origin and deleted there, while the local main was never pulled.
+    git(repo, ['checkout', '-q', '-b', 'merged-there'])
+    commitFile(repo, 'a.txt', 'a\n', 'Add a')
+    git(repo, ['push', '-q', '-u', 'origin', 'merged-there'])
+    git(repo, ['push', '-q', 'origin', 'merged-there:main'])
+    git(repo, ['push', '-q', 'origin', '--delete', 'merged-there'])
+    git(repo, ['fetch', '-q', '--prune', 'origin'])
+    git(repo, ['checkout', '-q', 'main'])
+    // Git compares it with HEAD, a main that is behind, and refuses; yet origin/main has every commit of it.
+    expect(() => git(repo, ['branch', '-d', 'merged-there'])).toThrow(/not fully merged/)
+    expect(await own('merged-there')).toBe(0)
+
+    // local-only: two commits nothing else has. pushed: the same on the remote, as its own upstream.
+    git(repo, ['checkout', '-q', '-b', 'local-only'])
+    commitFile(repo, 'b.txt', 'b\n', 'Add b')
+    commitFile(repo, 'c.txt', 'c\n', 'Add c')
+    git(repo, ['checkout', '-q', '-b', 'pushed', 'main'])
+    commitFile(repo, 'd.txt', 'd\n', 'Add d')
+    git(repo, ['push', '-q', '-u', 'origin', 'pushed'])
+    git(repo, ['checkout', '-q', 'main'])
+    expect(await own('local-only')).toBe(2)
+    expect(await own('pushed')).toBe(0)
+
+    // Another local branch at the same commits keeps them; a tag does not count as a branch.
+    git(repo, ['branch', 'copy', 'local-only'])
+    expect(await own('local-only')).toBe(0)
+    git(repo, ['branch', '-D', 'copy'])
+    git(repo, ['tag', 'v-local', 'local-only'])
+    expect(await own('local-only')).toBe(2)
+
+    await expect(own('-D')).rejects.toThrow(/Invalid branch name/)
+    await expect(own('nope')).rejects.toThrow(/Could not count/)
   })
 })

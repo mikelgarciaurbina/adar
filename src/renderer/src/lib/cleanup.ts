@@ -3,7 +3,7 @@
 // rebase merges git cannot see, and the keep rules (the repository's own list, the branches its
 // service protects) take long-lived branches out.
 
-import { sameCommit, type RepoPullRequests } from '@shared/hosting'
+import { sameCommit, type PullRequest, type RepoPullRequests } from '@shared/hosting'
 import type { BranchCleanupInfo, Ref, RefsResult } from '@shared/types'
 import { forkBranch, pullRef } from './pulls'
 
@@ -136,14 +136,21 @@ export function cleanupBase(refs: RefsResult | null, pulls: Pick<RepoPullRequest
   return mainLocal?.name ?? 'main'
 }
 
+/**
+ * The merged pull request that took this very commit of a local branch, if there is one: its work is in the base
+ * branch even when git cannot see it there (squash and rebase merges). A branch that moved on since is not it.
+ */
+export function mergedPullOf(pulls: RepoPullRequests | null, branch: { name: string; upstream?: string | null; sha: string }): PullRequest | undefined {
+  if (!pulls) return undefined
+  return pulls.pulls.find(
+    (p) =>
+      p.state === 'merged' &&
+      sameCommit(p.headSha, branch.sha) &&
+      (p.headFork ? forkBranch(p) === branch.name : branch.upstream ? branch.upstream === `${pulls.remote}/${p.headRef}` : branch.name === p.headRef)
+  )
+}
+
 export function cleanupPlan(info: BranchCleanupInfo, pulls: RepoPullRequests | null, rules: KeepRules = NO_KEEP_RULES): CleanupPlan {
-  const merged = (pulls?.pulls ?? []).filter((p) => p.state === 'merged')
-  const pullFor = (name: string, upstream: string | null, sha: string) =>
-    merged.find((p) =>
-      p.headFork
-        ? forkBranch(p) === name && sameCommit(p.headSha, sha)
-        : (upstream ? upstream === `${pulls!.remote}/${p.headRef}` : name === p.headRef) && sameCommit(p.headSha, sha)
-    )
   const keep = (name: string) => keptBy(name, info.base, rules) !== null
 
   const inBase: CleanupItem[] = []
@@ -157,7 +164,7 @@ export function cleanupPlan(info: BranchCleanupInfo, pulls: RepoPullRequests | n
       if (b.upstream) staying.add(b.upstream)
       continue
     }
-    const pr = b.merged ? undefined : pullFor(b.name, b.upstream, b.sha)
+    const pr = b.merged ? undefined : mergedPullOf(pulls, b)
     const item = (reason: CleanupReason, loses: number): CleanupItem => ({
       key: `local:${b.name}`,
       scope: 'local',

@@ -9,9 +9,10 @@ import { api, newOpId } from '@renderer/api/client'
 import { choose, confirm, form, prompt, validateRefName } from '@renderer/components/common/dialogs'
 import { showContextMenu, type MenuItem } from '@renderer/components/common/ContextMenu'
 import { toast } from '@renderer/components/common/toast'
-import { keepMatches } from '@renderer/lib/cleanup'
+import { keepMatches, mergedPullOf } from '@renderer/lib/cleanup'
 import type { DraggedRef } from '@renderer/lib/dnd'
 import { pluralize, summarizeList } from '@renderer/lib/format'
+import { pullNoun, pullRef } from '@renderer/lib/pulls'
 import { cleanMessage } from '@renderer/components/details/message'
 import { openFolderOfRepos, suggestGroup } from './groups'
 import { refDropActions } from '@renderer/lib/refDrop'
@@ -440,7 +441,7 @@ function keptNote(repo: string, name: string): ReactNode {
 
 export async function deleteBranch(repo: string, branch: Ref): Promise<void> {
   const note = keptNote(repo, branch.name)
-  const remoteNote = branch.upstream ? `The remote branch ${branch.upstream} is not deleted.` : undefined
+  const remoteNote = branch.upstream && !branch.upstreamGone ? `The remote branch ${branch.upstream} is not deleted.` : undefined
   if (branch.isHead) {
     // Git cannot delete the checked-out branch: ask which one to check out instead, then delete.
     const refs = tabOf(repo)?.refs ?? null
@@ -495,20 +496,32 @@ export async function deleteBranch(repo: string, branch: Ref): Promise<void> {
     await api.deleteBranch(repo, branch.name, { force })
   }
   try {
+    let why: string | undefined
     try {
       await doDelete(false)
     } catch (err) {
       if (!/not fully merged/i.test(`${(err as AdarError).stderr ?? ''} ${(err as Error).message}`)) throw err
-      const force = await confirm({
-        title: `${branch.name} is not fully merged`,
-        message: 'Deleting it may lose commits that are not on any other branch. Delete anyway?',
-        confirmLabel: 'Force delete',
-        danger: true
-      })
-      if (!force) return
+      // Git only says the branch is not in its upstream or, with none left, in HEAD: a branch merged into a main
+      // that was not pulled, or looked at from another branch, loses nothing. Ask only about commits that would go.
+      const own = await api.getBranchOwnCommits(repo, branch.name).catch(() => null)
+      const pr = own === 0 ? undefined : mergedPullOf(usePulls.getState().repos[repo]?.data ?? null, branch)
+      if (pr) why = `Its ${pullNoun(pr.provider)} ${pullRef(pr)} was merged`
+      else if (own !== 0) {
+        const force = await confirm({
+          title: `${branch.name} is not fully merged`,
+          message:
+            own === null
+              ? 'Deleting it may lose commits that are not on any other branch. Delete anyway?'
+              : `It has ${pluralize(own, 'commit')} that ${own === 1 ? 'is' : 'are'} in no other branch, here or on a remote. After deleting, only Undo brings ${own === 1 ? 'it' : 'them'} back. Delete anyway?`,
+          confirmLabel: 'Force delete',
+          danger: true
+        })
+        if (!force) return
+      }
       await doDelete(true)
     }
-    toast.success(`Deleted branch ${branch.name}`)
+    if (why) toast.success(`Deleted branch ${branch.name}`, { detail: why })
+    else toast.success(`Deleted branch ${branch.name}`)
     store().pushHistory(repo, {
       label: `Delete branch ${branch.name}`,
       undo: async () => {
