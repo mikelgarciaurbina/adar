@@ -102,7 +102,16 @@ describe('starting a terminal', () => {
       /** Run the hook as Claude Code does: its input on stdin, Adar's variables in the environment. */
       const run = (input: string, env: Record<string, string> = { ADAR_SIGNALS: signals, ADAR_TERMINAL: 't1-x' }): string | null => {
         fs.rmSync(signals, { force: true })
-        execFileSync('/bin/sh', ['-c', stop], { input, env: { PATH: process.env.PATH ?? '/usr/bin:/bin', ...env } })
+        // From a file, not a pipe: outside Adar the hook ends without reading its input, and writing to a pipe whose
+        // reader has gone fails (EPIPE) whenever the shell is quicker than the write.
+        const file = path.join(dir, 'input.json')
+        fs.writeFileSync(file, input)
+        const fd = fs.openSync(file, 'r')
+        try {
+          execFileSync('/bin/sh', ['-c', stop], { stdio: [fd, 'pipe', 'pipe'], env: { PATH: process.env.PATH ?? '/usr/bin:/bin', ...env } })
+        } finally {
+          fs.closeSync(fd)
+        }
         return fs.existsSync(signals) ? fs.readFileSync(signals, 'utf8') : null
       }
       // What Claude Code hands its Stop hook: the last message first, the session's reminders last.
