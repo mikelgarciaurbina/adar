@@ -25,6 +25,10 @@ mac:
   # updater (src/main/updater.ts) still installs the .zip asset in place.
   identity: Mikel Garcia (54RSVZ573J)
   extendInfo:
+    # Local Network privacy: macOS counts whatever runs in Adar's terminals (ssh, a dev server on another computer, an
+    # agent), and the git Adar runs, as Adar. Without this permission a connection to a device on the local network
+    # fails with "No route to host" (EHOSTUNREACH). This sentence is what macOS's alert says when it asks for it.
+    NSLocalNetworkUsageDescription: Adar's terminals and Git use your local network to reach computers and servers on it, such as an SSH host or a self-hosted Git server.
     # Lets `open -a Adar <folder>` (the adar CLI) and folders dropped on the Dock icon reach the app.
     # "Alternate" keeps Finder as the default app for folders.
     CFBundleDocumentTypes:

@@ -442,4 +442,12 @@ describe('release configuration', () => {
     expect(workflow.match(/contents: write/g)).toHaveLength(1)
     expect(workflow.slice(workflow.indexOf('\n  publish:'))).toContain('contents: write')
   })
+
+  it('says why Adar asks macOS for the local network', () => {
+    // What runs in Adar's terminals counts as Adar: without the permission a device on the local network answers
+    // "No route to host". The sentence is what macOS's alert shows.
+    const why = section('mac').match(/^ {4}NSLocalNetworkUsageDescription: (.+)$/m)?.[1]
+    expect(why).toMatch(/terminals/)
+    expect(why).not.toMatch(/^['"]|: /)
+  })
 })
