@@ -84,7 +84,8 @@ private hosts). Clean-room implementation: never copy GitKraken code, assets or 
     for nothing; a launcher's tab keeps the program's name while the login shell starts it); a terminal's environment never carries an agent session Adar itself was started from), `shell.ts` (what Adar adds to zsh: `$ZDOTDIR` points at start-up files of
     Adar's own that run the user's first and give `$ZDOTDIR` back, then report the folder with OSC 7 and the command
     the shell runs (`OSC 7717;adar;command;…`: shown without the variables set in front of it, and never a line that
-    starts with a space), complete file and folder names in any case and start `claude` and `codex` typed by hand the way a launcher does; history, key
+    starts with a space), complete file and folder names in any case and start `claude` and `codex` typed by hand the way a launcher does (functions of the user's
+    own win, and the `command claude` in them finds Adar's first on the PATH, `agentShims`: without its hooks an agent never says anything); history, key
     bindings and prompt stay the user's), `files.ts` (the files a terminal links to: a picture read to show it,
     `terminalImage`, and `terminalOpenFile` — pictures, web pages and PDFs only, by the type of the real file behind
     any link, never a program or a script), `programs.ts` (`missingLaunchers`: which agents are on this computer, asked
