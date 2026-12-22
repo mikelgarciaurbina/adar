@@ -9,7 +9,7 @@ import { openMarkdownDialog, openMarkdownWithAdar } from '@renderer/actions/mark
 import { closeFiles, closeSheet, newDraft, openFileDialog } from '@renderer/actions/editor'
 import { showSection, toggleBelow, toggleFiles, type Section } from '@renderer/actions/view'
 import { offeredLaunchers } from '@renderer/components/terminal/model'
-import { useTerminals } from '@renderer/components/terminal/terminalStore'
+import { clearTerminal, locate, useTerminals } from '@renderer/components/terminal/terminalStore'
 import { editorKey, useEditor } from '@renderer/components/editor/editorStore'
 import { closeMarkdown, useMarkdown } from '@renderer/components/markdown/markdownStore'
 import { openBranchCleanup, openKeptBranches } from '@renderer/actions/cleanup'
@@ -26,6 +26,7 @@ import {
   focusPane,
   focusTerminalSoon,
   newTerminal,
+  showTerminal,
   splitTerminal,
   stepTerminalTab,
   terminalHasKeyboard,
@@ -338,6 +339,12 @@ export function runCommand(id: MenuCommand | string, named = false): void {
   if (!cmd) {
     console.warn('[adar] unknown command', id)
     return
+  }
+  const typing = agentsInFront() && useTerminals.getState().focus
+  if (typing && cmd.group === 'Terminal') {
+    if (cmd.id === 'terminal-clear') return clearTerminal(typing)
+    const at = locate(typing)
+    return at ? showTerminal(at.owner, typing) : undefined
   }
   if (cmd.when && !cmd.when()) return
   if (agentsInFront()) {

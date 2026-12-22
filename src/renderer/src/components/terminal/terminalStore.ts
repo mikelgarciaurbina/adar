@@ -21,7 +21,7 @@ import { confirm } from '@renderer/components/common/dialogs'
 import { returnKeyboardTo } from '@renderer/components/common/modalFocus'
 import { toast } from '@renderer/components/common/toast'
 import { describeError } from '@shared/errors'
-import { addCloseGuard, useApp } from '@renderer/store/appStore'
+import { addCloseGuard, AGENTS_VIEW, useApp } from '@renderer/store/appStore'
 import {
   equalize,
   hasPane,
@@ -650,9 +650,11 @@ function onScreen(id: string): boolean {
   return !!entries.get(id)?.mounted && document.hasFocus() && document.visibilityState === 'visible'
 }
 
+const agentsInFront = (): boolean => useApp.getState().groupView === AGENTS_VIEW
+
 function noteSight(): void {
   const before = useTerminals.getState()
-  const told = toldAfter(before.told, before.infos, onScreen)
+  const told = toldAfter(before.told, before.infos, (id) => onScreen(id) && (!agentsInFront() || before.focus === id))
   if (told.join() !== before.told.join()) useTerminals.setState({ told })
 }
 
@@ -663,10 +665,12 @@ export function useNews(owner: string): AgentRunState | null {
 
 /**
  * Has the user seen what it says: on screen, and the pane of its tab they are in (alone in its tab, it is that one).
- * With panes side by side the others keep their news (finished, a bell) until the user goes to them.
+ * With panes side by side the others keep their news (finished, a bell) until the user goes to them, and so does the
+ * one the agents view shows until it is typed in.
  */
 function lookedAt(id: string): boolean {
-  return onScreen(id) && locate(id)?.tab.focused === id
+  if (!onScreen(id)) return false
+  return agentsInFront() ? useTerminals.getState().focus === id : locate(id)?.tab.focused === id
 }
 
 function markSeenIfLookedAt(id: string): void {
@@ -962,11 +966,13 @@ export const FIND_EVENT = 'adar-terminal-find'
 
 const ARROWS: Record<string, Direction> = { ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'up', ArrowDown: 'down' }
 
+const OF_TABS = new Set(['d', 't', 'w', 'f', 'Enter', '[', ']', '{', '}'])
+
 /**
  * Terminal shortcuts, from the keyboard itself (macOS's native menu takes most of them first: see commands.ts).
  * Cmd on macOS; Ctrl+Shift elsewhere, where Ctrl alone belongs to the shell. True when the key was one of ours.
  */
-function handleKey(id: string, ev: KeyboardEvent): boolean {
+export function handleKey(id: string, ev: KeyboardEvent): boolean {
   if (ev.type !== 'keydown') return false
   const at = locate(id)
   if (!at) return false
@@ -984,6 +990,7 @@ function handleKey(id: string, ev: KeyboardEvent): boolean {
     return done()
   }
   if (isMac && ev.metaKey && ev.ctrlKey) {
+    if (agentsInFront()) return false
     if (ARROWS[ev.key]) return resizeSplit(owner, ARROWS[ev.key]), done()
     if (key === '=') return equalizeSplits(owner), done()
     return false
@@ -996,8 +1003,11 @@ function handleKey(id: string, ev: KeyboardEvent): boolean {
     if (ev.key === 'Backspace') return send(id, '\x15'), done()
   }
   const arrow = ARROWS[ev.key]
+  if (arrow && ev.altKey && agentsInFront()) return done()
   if (arrow && ev.altKey) return moveFocus(owner, arrow), done()
   if (ev.altKey) return false
+  // The rest would act on tabs and panes nobody sees; the shell must not get the key either (Ctrl+D ends it).
+  if (agentsInFront() && OF_TABS.has(key)) return done()
   const shift = isMac ? ev.shiftKey : false
   switch (key) {
     case 'd':

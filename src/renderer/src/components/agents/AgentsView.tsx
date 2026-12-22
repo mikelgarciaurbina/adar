@@ -1,28 +1,24 @@
-import { useEffect, useState } from 'react'
-import { Bot, ChevronDown, ChevronRight, Eye, Plus, SquareTerminal } from 'lucide-react'
+import { useEffect, useRef, useState } from 'react'
+import { Bot, Plus } from 'lucide-react'
 import { showWorktree, startAgent } from '@renderer/actions/agents'
-import { openDiff } from '@renderer/actions/git'
 import { showTerminal } from '@renderer/actions/terminal'
 import { openWorkReview, reviewTurn } from '@renderer/actions/workReview'
 import { Button, EmptyState, IconButton } from '@renderer/components/common/Button'
 import { showMenuBelow, type MenuItem } from '@renderer/components/common/ContextMenu'
-import { FileList } from '@renderer/components/details/FileList'
 import { useNow } from '@renderer/components/layout/hooks'
 import { AgentIcon, LauncherIcon } from '@renderer/components/terminal/LauncherIcon'
 import { offeredLaunchers } from '@renderer/components/terminal/model'
-import { StateDot } from '@renderer/components/terminal/parts'
-import { lookUpLaunchers, useTerminals } from '@renderer/components/terminal/terminalStore'
+import { ReminderMark, StateDot } from '@renderer/components/terminal/parts'
+import { LoneTerminal } from '@renderer/components/terminal/TerminalView'
+import { focusTerminal, lookUpLaunchers, useTerminals } from '@renderer/components/terminal/terminalStore'
 import { pluralize } from '@renderer/lib/format'
 import { isEditableTarget } from '@renderer/lib/keys'
 import { useApp } from '@renderer/store/appStore'
 import { AGENT_NAMES, agentOfCommand } from '@shared/terminal'
-import { ActivityRows } from './Activity'
 import { useActivity } from './activityStore'
-import { itemsOf, reviewOf, turnWords } from './turn'
+import { reviewOf, turnWords } from './turn'
 import { useBoard } from './AgentsButton'
 import { changedFiles, howLong, type AgentRow } from './board'
-
-const MOST_ROWS = 100
 
 function Changes({ row }: { row: AgentRow }) {
   const turn = useActivity((s) => s.turns[row.id])
@@ -45,14 +41,16 @@ function startItems(): MenuItem[] {
 export function AgentsView() {
   const board = useBoard()
   const tabs = useApp((s) => s.tabs)
-  const width = useApp((s) => s.settings.rightPanelWidth)
   const now = useNow(30_000)
   const [chosen, setChosen] = useState<string | null>(null)
   const rows = board.lanes.flatMap((l) => l.rows)
   const row = rows.find((r) => r.id === chosen) ?? rows[0]
+  const list = useRef<HTMLDivElement>(null)
   const repos = [...new Set(rows.flatMap((r) => r.repo ?? []))].join('\n')
 
   useEffect(() => void lookUpLaunchers(), [])
+  // The first of the list is another one as soon as it is answered: never the terminal changed under who types.
+  useEffect(() => setChosen(row?.id ?? null), [row?.id])
   useEffect(() => {
     for (const repo of repos ? repos.split('\n') : []) void useApp.getState().refresh(repo, ['status'])
   }, [repos])
@@ -66,6 +64,15 @@ export function AgentsView() {
     return () => window.removeEventListener('keydown', onKey)
   }, [])
 
+  const onArrow = (e: React.KeyboardEvent): void => {
+    if (e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return
+    const next = rows[rows.findIndex((r) => r.id === row?.id) + (e.key === 'ArrowDown' ? 1 : -1)]
+    e.preventDefault()
+    if (!next) return
+    setChosen(next.id)
+    list.current?.querySelector<HTMLElement>(`[data-agent="${CSS.escape(next.id)}"]`)?.focus()
+  }
+
   if (!row)
     return (
       <div className="ag-view ag-none">
@@ -78,7 +85,7 @@ export function AgentsView() {
     )
   return (
     <div className="ag-view">
-      <div className="ag-main">
+      <div className="ag-main" ref={list} onKeyDown={onArrow}>
         <IconButton className="ag-start" label="Start an agent" disabled={!tabs.length} onClick={(e) => showMenuBelow(e.currentTarget, startItems())}>
           <Plus size={15} />
         </IconButton>
@@ -93,7 +100,11 @@ export function AgentsView() {
                 key={r.id}
                 className={`ag-row${r.id === row.id ? ' ag-row-on' : ''}`}
                 aria-current={r.id === row.id}
-                onClick={() => setChosen(r.id)}
+                data-agent={r.id}
+                onClick={() => {
+                  setChosen(r.id)
+                  focusTerminal(r.id)
+                }}
                 onDoubleClick={() => showTerminal(r.owner, r.id)}
               >
                 <AgentIcon agent={r.agent} size={15} />
@@ -108,68 +119,37 @@ export function AgentsView() {
           </section>
         ))}
       </div>
-      <AgentDetail key={row.id} row={row} width={width} />
+      <AgentPane key={row.id} row={row} />
     </div>
   )
 }
 
-function AgentDetail({ row, width }: { row: AgentRow; width: number }) {
+function AgentPane({ row }: { row: AgentRow }) {
   const status = useApp((s) => s.tabs.find((t) => t.path === row.repo)?.status)
-  const files = changedFiles(status)
+  const reminders = useTerminals((s) => s.infos[row.id]?.reminders)
   const turn = useActivity((s) => s.turns[row.id])
-  const items = turn ? itemsOf(turn) : []
-  const touched = new Set(turn?.files.filter((f) => !f.committed).map((f) => f.path))
-  const rest = turn ? files.filter((f) => !touched.has(f.path)) : files
+  const files = changedFiles(status).length
   const review = turn && reviewOf(turn)
-  const [unfolded, setUnfolded] = useState(false)
   const { repo } = row
-  const asks = row.lane === 'needs-you'
-  const name = AGENT_NAMES[row.agent]
   return (
-    <aside className="ag-detail" style={{ width }} aria-label={row.task || name}>
-      {asks && <p className="ag-asks">{row.message || `${name} waits for your answer.`}</p>}
-      {turn && (
-        <>
-          <div className="ag-files-title">Since you asked</div>
-          <div className="ag-turn">
-            {items.length ? <ActivityRows turn={turn} items={items.slice(0, MOST_ROWS)} /> : <p className="ag-nothing">No changes yet</p>}
-            {items.length > MOST_ROWS && <div className="ag-card-more">and {items.length - MOST_ROWS} more</div>}
-          </div>
-        </>
-      )}
-      <div className="ag-actions">
-        <Button variant={asks ? 'primary' : 'default'} icon={<SquareTerminal size={14} />} onClick={() => showTerminal(row.owner, row.id)}>
-          {asks ? 'Answer' : 'Terminal'}
-        </Button>
-        {repo && (files.length > 0 || review) && (
-          <Button icon={<Eye size={14} />} onClick={() => void (turn && review ? reviewTurn(turn) : openWorkReview(repo))}>
+    <section className="ag-pane" aria-label={row.task || AGENT_NAMES[row.agent]}>
+      <header className="ag-pane-head">
+        <button className="ag-pane-place" title="Show it in its project" onClick={() => showTerminal(row.owner, row.id)}>
+          {row.place}
+        </button>
+        {reminders && <ReminderMark reminders={reminders} who={AGENT_NAMES[row.agent]} words />}
+        {repo && files > 0 && (
+          <button className="ag-pane-files" title="Show the changes" onClick={() => void showWorktree(repo, repo, 'changes')}>
+            {pluralize(files, 'file')}
+          </button>
+        )}
+        {repo && (files > 0 || review) && (
+          <Button size="sm" onClick={() => void (turn && review ? reviewTurn(turn) : openWorkReview(repo))}>
             Review
           </Button>
         )}
-      </div>
-      {repo && rest.length > 0 && turn && (
-        <button className="ag-files-title ag-fold" aria-expanded={unfolded} onClick={() => setUnfolded(!unfolded)}>
-          {unfolded ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
-          {pluralize(rest.length, 'file')} {rest.every((f) => turn.before?.has(f.path)) ? 'changed before' : 'more changed'}
-        </button>
-      )}
-      {repo && rest.length > 0 && !turn && <div className="ag-files-title">{pluralize(rest.length, 'file')} changed</div>}
-      {repo && rest.length > 0 && (!turn || unfolded) ? (
-        <>
-          <FileList
-            files={rest}
-            mode="path"
-            ariaLabel="Files changed"
-            onRowClick={(f) => {
-              void showWorktree(repo, repo, 'changes').then(() => {
-                if (f.status !== 'conflicted') openDiff(repo, { kind: status?.unstaged.some((u) => u.path === f.path) ? 'unstaged' : 'staged', path: f.path })
-              })
-            }}
-          />
-        </>
-      ) : (
-        <div className="ag-spacer" />
-      )}
-    </aside>
+      </header>
+      <LoneTerminal id={row.id} />
+    </section>
   )
 }

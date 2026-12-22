@@ -290,7 +290,10 @@ private hosts). Clean-room implementation: never copy GitKraken code, assets or 
     `AgentsButton.tsx`, whose number is how many need the user): `board.ts` (pure) sorts them by what they need, each
     with its repository's branch and changes and since when (`TerminalInfo.since`). It is in front instead of a tab
     as a group's view is (`groupView` is `AGENTS_VIEW`); a command that would act on the repository behind it only leaves
-    the view (`runCommand`), as ⌘W and Esc do, and the palette does not offer it. It only shows a terminal: what an agent asks is answered there.
+    the view (`runCommand`), as ⌘W and Esc do, and the palette does not offer it. Beside the list is the chosen agent's
+    own terminal (`LoneTerminal`), where what it asks is answered; the choice stays as the list moves, so the terminal
+    never changes under who types. That terminal is one pane of a layout that is not on screen: ⌘K clears it, any other
+    terminal command shows it in its project first, and it counts as looked at only with the keyboard (`terminalStore.ts`).
     What changed since an agent was last asked something is a *turn*: `turn.ts` (pure: the files written since then —
     by their time on disk, `getFileTimes`, so what was changed before is told apart —, the branch, commits and push of
     its repository, and a worktree made meanwhile), kept by `activityStore.ts` from the terminals' states and the tabs'

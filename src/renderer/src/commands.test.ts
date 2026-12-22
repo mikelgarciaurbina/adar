@@ -56,8 +56,8 @@ const editorKey = vi.hoisted(() => vi.fn((_what: string, _anywhere?: boolean) =>
 vi.mock('@renderer/components/editor/editorStore', async (original) => ({ ...(await original<typeof import('@renderer/components/editor/editorStore')>()), editorKey }))
 const { useEditor } = await import('@renderer/components/editor/editorStore')
 const { AGENTS_VIEW, useApp } = await import('@renderer/store/appStore')
-const { pane, splitPane } = await import('@renderer/components/terminal/layout')
-const { useTerminals, workspaceOf } = await import('@renderer/components/terminal/terminalStore')
+const { pane, panesOf, splitPane } = await import('@renderer/components/terminal/layout')
+const { handleKey, useTerminals, workspaceOf } = await import('@renderer/components/terminal/terminalStore')
 const { runCommand } = await import('./commands')
 type RepoTab = ReturnType<typeof useApp.getState>['tabs'][number]
 
@@ -197,6 +197,31 @@ describe('⌘W among terminals', () => {
     expect(useApp.getState().groupView).toBe(AGENTS_VIEW)
     runCommand('view-graph')
     expect(useApp.getState().groupView).toBeNull()
+  })
+
+  it('leaves the agent its own control keys in the agents view, and keeps the tabs’ from it', () => {
+    given('terminal', one('t1'))
+    useApp.setState({ groupView: AGENTS_VIEW })
+    const press = (key: string) => handleKey('t1', { type: 'keydown', key, metaKey: true, ctrlKey: false, shiftKey: false, altKey: false, preventDefault() {}, stopPropagation() {} } as never)
+    expect(press('d')).toBe(true)
+    expect(press('_')).toBe(false)
+    expect(useTerminals.getState().workspaces[REPO].tabs).toHaveLength(1)
+  })
+
+  it('never acts on another project’s terminals from the one the agents view shows', async () => {
+    given('terminal', one('t1'))
+    useApp.setState({ groupView: AGENTS_VIEW })
+    useTerminals.setState({ focus: 't1' })
+    runCommand('toggle-right-panel')
+    expect(useApp.getState().groupView).toBe(AGENTS_VIEW)
+    vi.useFakeTimers()
+    runCommand('terminal-split-right')
+    await settled()
+    vi.runAllTimers()
+    vi.useRealTimers()
+    expect(useApp.getState().groupView).toBeNull()
+    expect(useTerminals.getState().workspaces[REPO].tabs).toHaveLength(1)
+    expect(panesOf(useTerminals.getState().workspaces[REPO].tabs[0].tree)).toEqual(['t1'])
   })
 
   it('goes from the file to the folder’s files, and closes the tab from there, where there is no graph', async () => {

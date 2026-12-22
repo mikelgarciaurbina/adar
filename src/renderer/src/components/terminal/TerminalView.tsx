@@ -49,7 +49,9 @@ import {
   toggleZoom,
   useTerminals,
   type TermTab,
-  type Workspace
+  type Workspace,
+  cwdOf,
+  locate
 } from './terminalStore'
 import './terminal.css'
 
@@ -500,6 +502,62 @@ function Divider({ owner, tabId, dir, at }: { owner: string; tabId: string; dir:
   return <div className="tm-divider" role="separator" aria-orientation={dir === 'row' ? 'vertical' : 'horizontal'} onPointerDown={onPointerDown} onDoubleClick={() => equalizeSplits(owner)} />
 }
 
+function useMounted(id: string, body: React.RefObject<HTMLDivElement | null>): void {
+  useEffect(() => {
+    const el = body.current
+    if (!el) return
+    const off = mountTerminal(id, el)
+    let frame = 0
+    const watch = new ResizeObserver(() => {
+      cancelAnimationFrame(frame)
+      frame = requestAnimationFrame(() => fitTerminal(id))
+    })
+    watch.observe(el)
+    return () => {
+      cancelAnimationFrame(frame)
+      watch.disconnect()
+      off()
+    }
+  }, [id])
+}
+
+const copyPasteItems = (id: string): MenuItem[] => [
+  { label: 'Copy', shortcut: isMac ? '⌘C' : 'Ctrl+Shift+C', disabled: !termOf(id)?.hasSelection(), onClick: () => copySelection(id) },
+  { label: 'Paste', shortcut: isMac ? '⌘V' : 'Ctrl+Shift+V', onClick: () => void pasteInto(id) }
+]
+
+export function LoneTerminal({ id }: { id: string }) {
+  const info = useTerminals((s) => s.infos[id])
+  const accents = useTerminals((s) => (s.accents?.id === id ? s.accents : null))
+  const body = useRef<HTMLDivElement>(null)
+  useMounted(id, body)
+  return (
+    <section
+      className="tm-pane tm-pane-focused"
+      aria-label={`Terminal: ${terminalLabel(info)}`}
+      onMouseDown={() => focusTerminal(id)}
+      onContextMenu={(e) => {
+        focusTerminal(id)
+        showContextMenu(e, [...copyPasteItems(id), { label: 'Clear', shortcut: termShortcut('K'), onClick: () => clearTerminal(id) }])
+      }}
+      onDragOver={(e) => {
+        if (!carriesFiles(e)) return
+        e.preventDefault()
+        e.dataTransfer.dropEffect = 'copy'
+      }}
+      onDrop={(e) => {
+        if (!carriesFiles(e)) return
+        e.preventDefault()
+        const at = locate(id)
+        dropFiles(id, Array.from(e.dataTransfer.files), (at && cwdOf(at.owner)) || (info?.cwd ?? ''))
+      }}
+    >
+      <div className="tm-pane-body" ref={body} />
+      {accents && <Accents id={id} menu={accents} />}
+    </section>
+  )
+}
+
 function Pane({ owner, cwd, tab, id, only }: { owner: string; cwd: string; tab: TermTab; id: string; only: boolean }) {
   const info = useTerminals((s) => s.infos[id])
   const hasKeyboard = useTerminals((s) => s.focus === id)
@@ -528,26 +586,10 @@ function Pane({ owner, cwd, tab, id, only }: { owner: string; cwd: string; tab: 
     }
   }, [side, files])
 
-  useEffect(() => {
-    const el = body.current
-    if (!el) return
-    const off = mountTerminal(id, el)
-    let frame = 0
-    const watch = new ResizeObserver(() => {
-      cancelAnimationFrame(frame)
-      frame = requestAnimationFrame(() => fitTerminal(id))
-    })
-    watch.observe(el)
-    return () => {
-      cancelAnimationFrame(frame)
-      watch.disconnect()
-      off()
-    }
-  }, [id])
+  useMounted(id, body)
 
   const menu = (e: React.MouseEvent) => {
     focusTerminal(id)
-    const selected = !!termOf(id)?.hasSelection()
     showContextMenu(e, [
       { label: 'New Terminal', shortcut: termShortcut('T'), onClick: () => void openTerminal(owner, cwd) },
       ...launchers.map((l): MenuItem => ({ label: `Run ${l.name}`, icon: <LauncherIcon launcher={l} />, onClick: () => void runLauncher(owner, cwd, l.id, id) })),
@@ -559,8 +601,7 @@ function Pane({ owner, cwd, tab, id, only }: { owner: string; cwd: string; tab: 
       // Past the pane beside it, where there is one (dragging the header does the same, onto any pane).
       ...(only ? [] : SIDES.filter((d) => neighbour(tab.tree, id, d)).map((d): MenuItem => ({ label: `Move Pane ${SIDE_NAME[d]}`, onClick: () => movePaneToward(id, d) }))),
       { type: 'separator' },
-      { label: 'Copy', shortcut: isMac ? '⌘C' : 'Ctrl+Shift+C', disabled: !selected, onClick: () => copySelection(id) },
-      { label: 'Paste', shortcut: isMac ? '⌘V' : 'Ctrl+Shift+V', onClick: () => void pasteInto(id) },
+      ...copyPasteItems(id),
       { label: 'Find…', shortcut: termShortcut('F'), onClick: () => window.dispatchEvent(new CustomEvent(FIND_EVENT, { detail: owner })) },
       { label: 'Clear', shortcut: termShortcut('K'), onClick: () => clearTerminal(id) },
       { type: 'separator' },
