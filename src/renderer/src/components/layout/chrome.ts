@@ -175,7 +175,7 @@ export function pendingUpdateVersion(status: UpdateStatus | null | undefined): s
 }
 
 const WIDE = /[\u1100-\u115f\u2e80-\u9fff\uac00-\ud7a3\uf900-\ufaff\uff00-\uff60]|\p{Emoji_Presentation}/u
-const chars = (text: string): string => `${Math.round([...text].reduce((n, c) => n + (WIDE.test(c) ? 2 : 1), 0) * 92) / 100}ch`
+const chars = (text: string): string => `${Math.round([...text].reduce((n, c) => n + (WIDE.test(c) ? 2 : /[A-Zmw]/.test(c) ? 1.35 : 1), 0) * 92) / 100}ch`
 
 /** Room for the whole name, in the strip's own letters; icon, state dot and close button have a fixed one. */
 export function tabWidth(tab: { name: string; mainWorktree?: string | null }, hint = ''): string {
