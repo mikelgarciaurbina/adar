@@ -153,7 +153,7 @@ body.mb-body #root {
   padding: 0 12px;
   border-radius: var(--radius);
   background: var(--bg-2);
-  box-shadow: inset 0 0 0 1px var(--border-strong);
+  border: 1px solid var(--border-strong);
   color: var(--text-1);
   font-weight: 500;
   white-space: nowrap;
@@ -165,11 +165,11 @@ body.mb-body #root {
 .mb-btn-ghost {
   padding: 0 10px;
   background: transparent;
-  box-shadow: none;
+  border-color: transparent;
 }
 .mb-btn-primary {
   background: var(--accent-fill);
-  box-shadow: inset 0 0 0 1px var(--accent-edge);
+  border-color: var(--accent-edge);
   color: var(--accent-text);
   font-weight: 600;
 }
@@ -193,7 +193,7 @@ body.mb-body #root {
   padding: 8px 8px 8px 12px;
   border-radius: var(--radius);
   background: var(--bg-2);
-  box-shadow: inset 0 0 0 1px var(--border);
+  border: 1px solid var(--border);
 }
 .mb-branch-dot {
   flex: none;
@@ -381,7 +381,7 @@ body.mb-body #root {
   padding: 0 10px;
   border-radius: var(--radius);
   background: var(--bg-2);
-  box-shadow: inset 0 0 0 1px var(--accent-line);
+  border: 1px solid var(--accent-line);
   color: var(--text-3);
 }
 .mb-search input {
@@ -411,6 +411,7 @@ body.mb-body #root {
   height: 34px;
   flex: none;
   padding: 0 10px;
+  border: 1px solid transparent;
   border-radius: var(--radius);
   color: var(--text-1);
   text-align: left;
@@ -422,7 +423,7 @@ body.mb-body #root {
 .mb-option-selected,
 .mb-option-selected[data-active='true'] {
   background: var(--accent-soft);
-  box-shadow: inset 0 0 0 1px var(--accent-line);
+  border-color: var(--accent-line);
   color: var(--text-0);
   font-weight: 500;
 }

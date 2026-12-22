@@ -36,3 +36,19 @@ describe('scale', () => {
     ).toEqual([])
   })
 })
+describe('borders', () => {
+  it('leaves a folded review thread the edge of .rv-thread', () => {
+    const folded = rules.find((r) => r.where.endsWith(' .rv-thread-folded'))!
+    expect(folded.values.filter((v) => v.name === 'border')).toEqual([])
+  })
+
+  // Their gradient fills the whole box, which is also what the pointer's position is measured against.
+  const pickers = ['.ui-colour-sv', '.ui-colour-hue']
+
+  it('never draws the edge of a rounded box with an inset shadow', () => {
+    const rounded = rules.filter((r) => r.values.some((v) => /radius$/.test(v.name) && v.value !== '0'))
+    expect(
+      rounded.filter((r) => !pickers.some((p) => r.where.endsWith(p)) && r.values.some((v) => v.name === 'box-shadow' && /\binset\b/.test(v.value))).map((r) => r.where)
+    ).toEqual([])
+  })
+})

@@ -419,12 +419,23 @@
 /* ── Message editors ───────────────────────────────────────────────────── */
 
 .rb-msg {
+  position: relative;
   margin: 0 12px 8px 136px;
   padding: 8px 10px 10px;
   border: 1px solid var(--border);
   border-radius: var(--radius);
   background: var(--bg-1);
-  box-shadow: inset 3px 0 0 var(--rb-c);
+}
+/* Drawn as a mark of its own: an inset shadow would bend with the rounded corners. */
+.rb-msg::before {
+  content: '';
+  position: absolute;
+  top: 8px;
+  bottom: 8px;
+  left: 0;
+  width: 3px;
+  border-radius: 0 2px 2px 0;
+  background: var(--rb-c);
 }
 .rb-msg-squash {
   --rb-c: var(--warning);

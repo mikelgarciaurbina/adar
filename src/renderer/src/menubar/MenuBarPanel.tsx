@@ -463,7 +463,7 @@ function MiniGraph({ project, model, upstreamSha, upstreamName, now }: MiniGraph
 
 function pillStyle(lane: number) {
   const c = colorOf(lane)
-  return { color: laneInk(lane), background: `color-mix(in srgb, ${c} 12%, transparent)`, boxShadow: `inset 0 0 0 1px color-mix(in srgb, ${c} 40%, transparent)` }
+  return { color: laneInk(lane), background: `color-mix(in srgb, ${c} 12%, transparent)`, border: `1px solid color-mix(in srgb, ${c} 40%, transparent)` }
 }
 
 function EmptyState({ repo, error, onOpen }: { repo: string | null; error: string | null; onOpen(): void }) {

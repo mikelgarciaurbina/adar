@@ -76,7 +76,7 @@
 .md-seg-btn {
   height: 24px;
   padding: 0 10px;
-  border: none;
+  border: 1px solid transparent;
   border-radius: var(--radius-sm);
   background: transparent;
   color: var(--text-1);
@@ -90,7 +90,7 @@
 .md-seg-active,
 .md-seg-active:hover:not(:disabled) {
   background: var(--bg-4);
-  box-shadow: inset 0 0 0 1px var(--border-strong);
+  border-color: var(--border-strong);
   color: var(--text-0);
   font-weight: 600;
 }
@@ -331,7 +331,7 @@
   gap: 10px;
   height: 32px;
   padding: 0 10px;
-  border: none;
+  border: 1px solid transparent;
   border-radius: var(--radius);
   background: transparent;
   color: var(--text-1);
@@ -347,7 +347,7 @@
 }
 .md-settings-nav-item.md-active {
   background: var(--accent-soft);
-  box-shadow: inset 0 0 0 1px var(--accent-line);
+  border-color: var(--accent-line);
   color: var(--text-0);
   font-weight: 600;
 }
@@ -481,7 +481,7 @@
 .md-theme-on,
 .md-theme-on:hover {
   border-color: var(--accent);
-  box-shadow: inset 0 0 0 1px var(--accent);
+  box-shadow: 0 0 0 1px var(--accent);
 }
 .md-theme-preview {
   display: flex;
@@ -489,7 +489,7 @@
   margin-bottom: 6px;
   border-radius: var(--radius);
   overflow: hidden;
-  box-shadow: inset 0 0 0 1px var(--border);
+  border: 1px solid var(--border);
 }
 .md-theme-name {
   padding: 0 4px;
@@ -937,7 +937,7 @@
 .md-cleanup-group {
   border-radius: var(--radius);
   background: var(--bg-input);
-  box-shadow: inset 0 0 0 1px var(--border);
+  border: 1px solid var(--border);
   overflow: hidden;
 }
 .md-cleanup-skeleton {
@@ -1031,10 +1031,9 @@
   justify-self: end;
   height: 22px;
   padding: 0 8px;
-  border: 0;
   border-radius: var(--radius-sm);
   background: var(--bg-2);
-  box-shadow: inset 0 0 0 1px var(--border-strong);
+  border: 1px solid var(--border-strong);
   font-size: var(--fs-xs);
   font-weight: 600;
   white-space: nowrap;
@@ -1067,7 +1066,7 @@
   white-space: nowrap;
   color: var(--tag-ink);
   background: color-mix(in srgb, var(--tag) 14%, transparent);
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--tag) 40%, transparent);
+  border: 1px solid color-mix(in srgb, var(--tag) 40%, transparent);
 }
 .md-cleanup-tag-merged {
   --tag: var(--lane-2);
@@ -1092,7 +1091,7 @@
   padding: 10px 12px;
   border-radius: var(--radius);
   background: var(--danger-soft);
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--danger) 35%, transparent);
+  border: 1px solid color-mix(in srgb, var(--danger) 35%, transparent);
   font-size: var(--fs-sm);
   line-height: 1.5;
   color: var(--text-1);
@@ -1219,7 +1218,7 @@
   padding: 9px 11px;
   border-radius: var(--radius);
   background: var(--bg-input);
-  box-shadow: inset 0 0 0 1px var(--border);
+  border: 1px solid var(--border);
   font-size: var(--fs-sm);
   line-height: 1.5;
   color: var(--text-2);
@@ -1275,10 +1274,9 @@
   gap: 5px;
   height: 24px;
   padding: 0 4px 0 8px;
-  border: 0;
   border-radius: var(--radius-sm);
   background: var(--bg-2);
-  box-shadow: inset 0 0 0 1px var(--border-strong);
+  border: 1px solid var(--border-strong);
   color: var(--text-1);
   font: inherit;
   font-size: var(--fs-sm);
@@ -1306,7 +1304,7 @@
 .md-prefix-new {
   padding: 0 8px;
   color: var(--accent);
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent) 40%, transparent);
+  border-color: color-mix(in srgb, var(--accent) 40%, transparent);
   cursor: pointer;
 }
 .md-prefix-new:disabled {

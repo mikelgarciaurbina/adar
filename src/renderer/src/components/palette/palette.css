@@ -84,7 +84,6 @@
 }
 .pal-item.pal-active {
   background: var(--accent-soft);
-  box-shadow: inset 2px 0 0 var(--accent);
 }
 .pal-item-icon {
   flex: none;

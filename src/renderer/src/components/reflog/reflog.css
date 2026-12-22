@@ -113,7 +113,7 @@
   flex: none;
   border-radius: var(--radius-lg);
   background: var(--bg-1);
-  box-shadow: inset 0 0 0 1px var(--border);
+  border: 1px solid var(--border);
   overflow: hidden;
 }
 
@@ -167,7 +167,7 @@
   white-space: nowrap;
   color: var(--kind-ink);
   background: color-mix(in srgb, var(--kind) 14%, transparent);
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--kind) 40%, transparent);
+  border: 1px solid color-mix(in srgb, var(--kind) 40%, transparent);
 }
 
 .rl-kind-reset {
@@ -228,7 +228,7 @@
   height: 9px;
   border-radius: 50%;
   background: var(--bg-1);
-  box-shadow: inset 0 0 0 2px var(--dot, var(--text-3));
+  border: 2px solid var(--dot, var(--text-3));
 }
 
 .rl-dot-reset {
@@ -418,7 +418,7 @@
   font-weight: 600;
   color: var(--act-ink);
   background: color-mix(in srgb, var(--act) 14%, transparent);
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--act) 38%, transparent);
+  border: 1px solid color-mix(in srgb, var(--act) 38%, transparent);
   --act: var(--text-3);
   --act-ink: var(--text-2);
 }
@@ -471,7 +471,7 @@
   padding: 10px 12px;
   border-radius: var(--radius);
   background: color-mix(in srgb, var(--lane-5) 9%, transparent);
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--lane-5) 35%, transparent);
+  border: 1px solid color-mix(in srgb, var(--lane-5) 35%, transparent);
   font-size: var(--fs-sm);
   line-height: 1.5;
   color: var(--text-1);

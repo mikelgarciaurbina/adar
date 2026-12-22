@@ -345,9 +345,8 @@
   color: var(--text-0);
 }
 .cf-seg-btn.cf-active {
-  background: var(--bg-4);
-  box-shadow: inset 0 0 0 1px var(--border-strong);
-  color: var(--text-0);
+  background: var(--accent-soft);
+  color: var(--accent);
 }
 .cf-seg-btn:disabled {
   opacity: 0.5;
@@ -819,6 +818,7 @@ body.cf-resizing * {
   gap: 10px;
 }
 .cf-side-card {
+  position: relative;
   display: flex;
   align-items: flex-start;
   gap: 10px;
@@ -826,8 +826,18 @@ body.cf-resizing * {
   border: 1px solid var(--border);
   border-radius: var(--radius);
   background: var(--bg-1);
-  box-shadow: inset 3px 0 0 var(--cf-side);
   min-width: 0;
+}
+/* Drawn as a mark of its own: an inset shadow would bend with the rounded corners. */
+.cf-side-card::before {
+  content: '';
+  position: absolute;
+  top: 8px;
+  bottom: 8px;
+  left: 0;
+  width: 3px;
+  border-radius: 0 2px 2px 0;
+  background: var(--cf-side);
 }
 .cf-side-card-ours {
   --cf-side: var(--cf-a);

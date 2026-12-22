@@ -29,14 +29,12 @@
 }
 .ui-btn-primary {
   background: var(--accent-fill);
-  border-color: var(--accent-fill);
-  box-shadow: inset 0 0 0 1px var(--accent-edge);
+  border-color: var(--accent-edge);
   color: var(--accent-text);
   font-weight: 600;
 }
 .ui-btn-primary:hover:not(:disabled) {
   background: var(--accent-hover);
-  border-color: var(--accent-hover);
 }
 .ui-btn-danger {
   background: var(--danger);
@@ -487,13 +485,14 @@ select.ui-input {
   gap: 8px;
   height: 28px;
   padding: 0 10px 0 6px;
+  border: 1px solid transparent;
   border-radius: var(--radius-sm);
   white-space: nowrap;
   color: var(--text-0);
 }
 .ui-menu-item.ui-active {
   background: var(--accent-soft);
-  box-shadow: inset 0 0 0 1px var(--accent-line);
+  border-color: var(--accent-line);
   color: var(--text-0);
 }
 .ui-menu-item.ui-danger {
@@ -501,7 +500,7 @@ select.ui-input {
 }
 .ui-menu-item.ui-danger.ui-active {
   background: var(--danger-soft);
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--danger) 45%, transparent);
+  border-color: color-mix(in srgb, var(--danger) 45%, transparent);
   color: var(--danger);
 }
 .ui-menu-item.ui-disabled {
