@@ -272,11 +272,13 @@ describe('chrome render smoke tests', () => {
     expect(html).toContain('Open by path') // browser dev mode
   })
 
-  it('renders the command palette with commands and sections', () => {
+  it('opens the command palette on what to do now, not on every command', () => {
     const html = renderToStaticMarkup(<CommandPalette />)
     expect(html).toContain('pal-panel')
-    expect(html).toContain('Switch to tab other')
-    expect(html).toContain('Fetch All')
-    expect(html).not.toContain('Command Palette<')
+    expect(html).toContain('>Now<')
+    expect(html).toContain('>Recent<')
+    expect(html).toContain('<span>other</span>')
+    expect(html).toMatch(/Type to find any of \d+ commands/)
+    expect(html).not.toContain('Fetch All')
   })
 })

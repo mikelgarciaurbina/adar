@@ -68,8 +68,6 @@
   padding: 8px 10px 4px;
   font-size: var(--fs-xs);
   font-weight: 600;
-  letter-spacing: var(--tracking-caps);
-  text-transform: uppercase;
   color: var(--text-2);
 }
 .pal-item {
@@ -152,7 +150,7 @@
   margin-right: 3px;
 }
 .pal-footer-count {
-  margin-left: auto;
+  margin-right: auto;
 }
 
 /* This input sits in a container that already shows focus; beat the global :focus-visible ring. */
