@@ -154,6 +154,7 @@
 }
 .ed-row-current,
 .ed-row-current:hover {
+  --text-3: var(--text-2);
   background: var(--bg-4);
   color: var(--text-0);
 }

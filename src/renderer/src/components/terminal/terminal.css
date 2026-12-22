@@ -50,6 +50,7 @@
 /* A fill, not a fern line: the only fern line here is the pane that has the keyboard. */
 .tm-tab-active,
 .tm-tab-active:hover {
+  --text-3: var(--text-2);
   background: var(--bg-4);
   color: var(--text-0);
 }

@@ -45,7 +45,7 @@
   --text-0: #f3f6f1;
   --text-1: #cad3cb;
   --text-2: #95a198;
-  --text-3: #77837c;
+  --text-3: #808d86; /* 4.5:1 up to --bg-3; a selected row turns it into --text-2 */
 
   --accent: #c5f56a;
   --accent-fill: #c5f56a;
@@ -178,7 +178,7 @@
   --text-0: #0c110e;
   --text-1: #2d3631;
   --text-2: #4a554e;
-  --text-3: #66716a;
+  --text-3: #56615a;
 
   --accent: #3f6a06;
   --accent-fill: #c5f56a;

@@ -346,6 +346,7 @@
   color: var(--text-0);
 }
 .md-settings-nav-item.md-active {
+  --text-3: var(--text-2);
   background: var(--accent-soft);
   border-color: var(--accent-line);
   color: var(--text-0);

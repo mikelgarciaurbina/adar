@@ -122,6 +122,7 @@
   color: var(--text-3);
 }
 .rv-seg button[aria-pressed='true'] {
+  --text-3: var(--text-2);
   background: var(--bg-4);
   color: var(--text-0);
   font-weight: 500;
@@ -269,6 +270,7 @@
 }
 .rv-f-sel,
 .rv-f-sel:hover {
+  --text-3: var(--text-2);
   background: var(--accent-soft);
   box-shadow: inset 2px 0 0 var(--accent);
   color: var(--text-0);
@@ -943,6 +945,7 @@
   color: var(--text-3);
 }
 .rv-vo-on {
+  --text-3: var(--text-2);
   background: var(--accent-soft);
   color: var(--text-0);
 }

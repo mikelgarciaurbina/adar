@@ -955,6 +955,7 @@
   white-space: nowrap;
 }
 .tb-popover-item.tb-active {
+  --text-3: var(--text-2);
   background: var(--bg-4);
 }
 .tb-popover-icon {

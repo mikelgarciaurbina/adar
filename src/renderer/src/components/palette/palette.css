@@ -83,6 +83,7 @@
   cursor: default;
 }
 .pal-item.pal-active {
+  --text-3: var(--text-2);
   background: var(--accent-soft);
 }
 .pal-item-icon {

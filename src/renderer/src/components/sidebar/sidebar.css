@@ -129,6 +129,7 @@
   background: var(--bg-3);
 }
 .sb-row.sb-selected {
+  --text-3: var(--text-2);
   background: var(--bg-4);
   color: var(--text-0);
 }

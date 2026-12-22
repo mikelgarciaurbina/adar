@@ -463,12 +463,14 @@
 }
 .det-row-selected,
 .det-row-selected:hover {
+  --text-3: var(--text-2);
   --det-row-bg: var(--bg-4);
   background: var(--det-row-bg);
 }
 /* The file whose diff is open: the accent wash with a line above and below, as in the graph. */
 .det-row-active,
 .det-row-active:hover {
+  --text-3: var(--text-2);
   --det-row-bg: color-mix(in srgb, var(--accent) 10%, var(--bg-1));
   background: var(--det-row-bg);
   box-shadow:

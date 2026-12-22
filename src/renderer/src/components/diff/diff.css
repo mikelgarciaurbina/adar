@@ -1475,6 +1475,7 @@
 }
 
 .diff-hl-item.diff-hl-active {
+  --text-3: var(--text-2);
   background: var(--bg-4);
   box-shadow: inset 3px 0 0 var(--accent);
 }

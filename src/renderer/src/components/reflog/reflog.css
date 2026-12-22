@@ -219,6 +219,7 @@
 
 .rl-row.rl-row-sel,
 .rl-move.rl-row-sel {
+  --text-3: var(--text-2);
   background: var(--accent-soft);
   box-shadow: inset 2px 0 0 var(--accent);
 }

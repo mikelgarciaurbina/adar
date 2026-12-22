@@ -59,3 +59,21 @@ describe('focus', () => {
     expect([...new Set(rings)]).toEqual(['2px solid var(--focus)'])
   })
 })
+describe('contrast', () => {
+  const theme = strip(Object.entries(sheets).find(([f]) => f.endsWith('theme.css'))![1])
+  const block = (name: string) => new RegExp(`\\[data-theme='${name}'\\] \\{([^}]*)\\}`).exec(theme)![1]
+  const luminance = (hex: string) => {
+    const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255).map((c) => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4))
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b
+  }
+  const ratio = (a: string, b: string) => {
+    const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x)
+    return (hi + 0.05) / (lo + 0.05)
+  }
+
+  it.each(['dark', 'light'])('keeps small text readable on every surface of the %s theme', (name) => {
+    const token = (t: string) => new RegExp(`--${t}: (#[0-9a-f]{6})`).exec(block(name))![1]
+    for (const surface of ['chrome', 'bg-0', 'bg-1', 'bg-2', 'bg-3']) expect(ratio(token('text-3'), token(surface)), `text-3 on ${surface}`).toBeGreaterThanOrEqual(4.5)
+    expect(ratio(token('text-2'), token('bg-4')), 'text-2 on bg-4').toBeGreaterThanOrEqual(4.5)
+  })
+})
