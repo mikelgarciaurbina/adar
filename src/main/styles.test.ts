@@ -85,6 +85,12 @@ describe('selection', () => {
     expect(values).toContainEqual({ name: '--text-3', value: 'var(--text-2)' })
   })
 })
+describe('tags', () => {
+  it('colours only the reflog moves that rewrite or leave commits behind', () => {
+    const coloured = rules.filter((r) => r.values.some((v) => v.name === '--act' && v.value.startsWith('var(--lane-'))).flatMap((r) => r.where.match(/rl-act-\w+/g))
+    expect(coloured.sort()).toEqual(['rl-act-amend', 'rl-act-rebase', 'rl-act-reset'])
+  })
+})
 describe('focus', () => {
   it('is always a 2px ring in --focus', () => {
     const rings = rules.filter((r) => /:focus-visible$/.test(r.where)).flatMap((r) => r.values.filter((v) => v.name === 'outline' && !/^(none|0)$/.test(v.value)).map((v) => v.value))

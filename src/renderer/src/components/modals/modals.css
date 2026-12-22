@@ -1069,8 +1069,8 @@
   border: 1px solid color-mix(in srgb, var(--tag) 40%, transparent);
 }
 .md-cleanup-tag-merged {
-  --tag: var(--lane-2);
-  --tag-ink: var(--lane-2-ink);
+  --tag: var(--text-3);
+  --tag-ink: var(--text-2);
 }
 .md-cleanup-tag-pull {
   --tag: var(--lane-4);

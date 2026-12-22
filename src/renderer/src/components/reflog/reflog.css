@@ -423,25 +423,10 @@
   --act-ink: var(--text-2);
 }
 
-.rl-act-commit {
-  --act: var(--lane-2);
-  --act-ink: var(--lane-2-ink);
-}
-
+/* Only the moves that rewrite or leave commits behind have a colour. */
 .rl-act-reset {
   --act: var(--lane-5);
   --act-ink: var(--lane-5-ink);
-}
-
-.rl-act-checkout {
-  --act: var(--lane-3);
-  --act-ink: var(--lane-3-ink);
-}
-
-.rl-act-merge,
-.rl-act-pull {
-  --act: var(--lane-4);
-  --act-ink: var(--lane-4-ink);
 }
 
 .rl-act-rebase,
