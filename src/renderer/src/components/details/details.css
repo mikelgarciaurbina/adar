@@ -774,6 +774,86 @@
   background: color-mix(in srgb, var(--det-btn-ink) var(--wash-strong), transparent);
 }
 
+.det-clear {
+  overflow-y: auto;
+}
+.det-clear-head {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  padding: 56px 24px 44px;
+  text-align: center;
+}
+.det-clear-mark {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  margin-bottom: 14px;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--accent) var(--wash), transparent);
+  color: var(--accent);
+}
+.det-clear-title {
+  margin: 0;
+  font-size: var(--fs-lg);
+  font-weight: 600;
+  color: var(--text-0);
+}
+.det-clear-text {
+  margin: 6px 0 0;
+  color: var(--text-2);
+}
+.det-step {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 11px 14px;
+  border: none;
+  border-top: 1px solid var(--border);
+  background: transparent;
+  text-align: left;
+}
+.det-step:last-child {
+  border-bottom: 1px solid var(--border);
+}
+.det-step:hover {
+  background: var(--bg-3);
+}
+.det-step-icon {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border-radius: var(--radius);
+  background: var(--bg-3);
+  color: var(--text-1);
+}
+.det-step-text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+.det-step-label {
+  font-weight: 600;
+  color: var(--text-0);
+}
+.det-step-detail {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--fs-sm);
+  color: var(--text-2);
+}
+.det-step-go {
+  flex: none;
+  color: var(--text-3);
+}
 .det-clean {
   flex: 1;
   display: flex;
@@ -899,8 +979,13 @@
   overflow-y: auto;
   font-size: var(--fs-md);
 }
+.det-commit-row {
+  display: flex;
+  gap: 6px;
+}
 .det-commit-btn {
-  width: 100%;
+  flex: 1 1 auto;
+  min-width: 0;
   height: 36px;
   border-radius: var(--radius);
 }
@@ -919,6 +1004,8 @@
   text-overflow: ellipsis;
 }
 .det-stage-commit-btn {
+  flex: none;
+  width: 100%;
   height: 26px;
   font-size: var(--fs-sm);
 }

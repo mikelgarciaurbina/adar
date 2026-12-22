@@ -443,9 +443,8 @@ function MiniGraph({ project, model, upstreamSha, upstreamName, now }: MiniGraph
             {row.kind === 'wip' ? (
               <span className="mb-row-text">
                 <span className="mb-wip" style={{ color: branchInk(row.color) }}>
-                  // WIP
+                  {changes ? pluralize(changes, 'uncommitted change') : 'Merge to finish'}
                 </span>
-                <span className="mb-wip-count">{pluralize(changes, 'change')}</span>
               </span>
             ) : row.kind === 'commit' ? (
               <span className="mb-row-text">

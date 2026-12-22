@@ -5,12 +5,14 @@
 
 import { memo, useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { Archive, ChevronDown, ChevronRight, CircleCheck, FilePen, Minus, Plus, Trash, TriangleAlert, Undo2 } from 'lucide-react'
+import { editFile } from '@renderer/actions/editor'
 import * as actions from '@renderer/actions/git'
 import { Button, EmptyState, IconButton } from '@renderer/components/common/Button'
 import { showContextMenu } from '@renderer/components/common/ContextMenu'
 import { markResolvedAndAdvance } from '@renderer/components/conflicts/resolveFlow'
 import { isMod } from '@renderer/lib/keys'
 import { useApp, type RepoTab } from '@renderer/store/appStore'
+import { isBinaryPath } from '@shared/files'
 import type { ConflictFile, ConflictKind, DiffTarget, FileChange, WorkingStatus } from '@shared/types'
 import { CommitComposer } from './CommitComposer'
 import { FileList, type MenuAnchor } from './FileList'
@@ -194,6 +196,8 @@ export function WipPanel({ tab }: { tab: RepoTab }) {
   const branch = status.branch ?? head?.branch ?? null
   const detached = !branch && (head?.detached ?? true)
   const center = tab.center
+  const editing = center.kind === 'files' ? center.path : undefined
+  const editingUnstaged = unstaged.some((f) => f.path === editing)
 
   return (
     <div className="det-panel det-wip">
@@ -260,7 +264,7 @@ export function WipPanel({ tab }: { tab: RepoTab }) {
           kind="unstaged"
           files={unstaged}
           mode={mode}
-          activePath={center.kind === 'diff' && center.target.kind === 'unstaged' ? center.target.path : null}
+          activePath={center.kind === 'diff' && center.target.kind === 'unstaged' ? center.target.path : editingUnstaged ? editing! : null}
           selection={selection.kind === 'unstaged' ? selection.sel : EMPTY_SELECTION}
           onSelection={onSelUnstaged}
           pending={pending}
@@ -276,7 +280,7 @@ export function WipPanel({ tab }: { tab: RepoTab }) {
           kind="staged"
           files={staged}
           mode={mode}
-          activePath={center.kind === 'diff' && center.target.kind === 'staged' ? center.target.path : null}
+          activePath={center.kind === 'diff' && center.target.kind === 'staged' ? center.target.path : (!editingUnstaged && editing) || null}
           selection={selection.kind === 'staged' ? selection.sel : EMPTY_SELECTION}
           onSelection={onSelStaged}
           pending={pending}
@@ -378,7 +382,11 @@ const WipSection = memo(function WipSection(props: WipSectionProps) {
   const selectedSet = useMemo(() => new Set(sel.paths), [sel])
   const siblings = useMemo<DiffTarget[]>(() => order.map((path) => ({ kind, path })), [order, kind])
 
-  const open = (f: FileChange) => actions.openDiff(repo, { kind, path: f.path }, siblings)
+  const openDiff = (f: FileChange) => actions.openDiff(repo, { kind, path: f.path }, siblings)
+  const open = (f: FileChange) => {
+    if (f.status !== 'deleted' && !isBinaryPath(f.path) && getTab(repo)?.center.kind === 'files') void editFile(repo, f.path)
+    else openDiff(f)
+  }
   const apply = (paths: string[]) => (isUnstaged ? stage(paths) : unstage(paths))
 
   const onRowClick = (f: FileChange, e: React.MouseEvent) => {
@@ -409,7 +417,7 @@ const WipSection = memo(function WipSection(props: WipSectionProps) {
       onSelection(() => only)
     }
     const paths = targetsOf(current, f.path, order)
-    showContextMenu(e, wipFileMenu({ repo, kind, file: f, paths, openDiff: () => open(f), stage, unstage }))
+    showContextMenu(e, wipFileMenu({ repo, kind, file: f, paths, openDiff: () => openDiff(f), stage, unstage }))
   }
 
   const bulk = isUnstaged ? (

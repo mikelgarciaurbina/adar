@@ -221,7 +221,14 @@ private hosts). Clean-room implementation: never copy GitKraken code, assets or 
     of HEAD or a branch), moving a reset branch back (`fastForwardBranch`; Undo with `reset --keep` or `moveBranch`),
     restoring a deleted branch, a `recovered/…` branch for any lost commit. Backend: `git/read/reflog.ts` (`getReflog`,
     `getLostCommits`, `findDanglingCommits` with git fsck), the grouping is pure in `git/parsers/reflog.ts`. Opened from
-    Undo's menu (and a click on Undo with nothing to undo), the Local section's menu, the palette and the Repository menu.
+    Undo's menu, the Local section's menu, the palette and the Repository menu.
+  - `actions/nextSteps.tsx` — what a repository could do next (push, make a pull request, bring the base in…): `stepsFor`,
+    shown when everything is committed (`components/details/AllClear.tsx`) and first in the empty palette, above what was
+    used last (`components/palette/idle.ts`). The toolbar's one main button is pure in `components/layout/primaryAction.ts`
+    (never a push of a branch whose upstream is gone, and nothing that moves HEAD during a merge or a rebase).
+  - Undo: a git operation that moves HEAD says from where to where (`OperationResult.moved`), and its undo asks
+    `api.reset` to `expect` that commit still there (`HEAD_MOVED` otherwise), so what happened outside Adar is never
+    undone with it; amending and resetting ask the same of the HEAD the user saw. The toast of what was just done has Undo, and the toolbar shows it only with something to undo.
   - `actions/worktrees.tsx` — worktrees: each tab's list (`useWorktrees`, from `getWorktrees`), opening one as a tab in
     the group of the tab it came from, creating one (dialog `components/modals/NewWorktreeDialog.tsx`, or one click for a
     pull request), removing with undo, and `finishWorktree` after its pull request is merged. Local branches checked out
@@ -238,7 +245,7 @@ private hosts). Clean-room implementation: never copy GitKraken code, assets or 
     A tab is as wide as its name (`tabWidth` in `components/layout/chrome.ts`) and shrinks only when they do not
     all fit; `.tb-tabbar-grip` always leaves room to take the window by. A tab in no group can have a colour of its own (`setTabColor`, `settings.tabColors` by path, kept while it is closed
     or in a group, whose colour is the one drawn). On the bar, colour only marks: a group's label and the line under its tabs, a
-    single tab's icon and line; and it is the whole window's accent while that tab or group is in front (`accentTokens`
+    single tab's line while it is not in front (a tab has no icon, since every one is a repository: the folder is a group's), the name of the tab in front; and it is the whole window's accent while that tab or group is in front (`accentTokens`
     in `lib/colors.ts`, else `settings.accentColor`), which the current branch takes everywhere (the lane that had that colour takes the current branch's; draw a branch with `branchColor`, never
     `laneColor`). New groups take theirs from `NEW_GROUP_COLORS`.
   - `actions/pulls.tsx` — pull request actions (turn on, create after pushing, check out, merge, clean up, bring the base
@@ -264,6 +271,22 @@ private hosts). Clean-room implementation: never copy GitKraken code, assets or 
     notification's click does. `components/agents/` — `agentStore.ts` (`useAgentSync`: which repositories the main
     process follows, and its events turned into notifications) and `model.ts` (pure: `noticesFor`, what each
     notification says — "Pushed 1 commit to origin/main", "Basoa › landing · with Claude" — and which are left out).
+    `AgentsView.tsx` is every agent running in Adar's terminals, in any project (the robot on the tab bar,
+    `AgentsButton.tsx`, whose number is how many need the user): `board.ts` (pure) sorts them by what they need, each
+    with its repository's branch and changes and since when (`TerminalInfo.since`). It is in front instead of a tab
+    as a group's view is (`groupView` is `AGENTS_VIEW`); a command that would act on the repository behind it only leaves
+    the view (`runCommand`), as ⌘W and Esc do, and the palette does not offer it. It only shows a terminal: what an agent asks is answered there.
+    What changed since an agent was last asked something is a *turn*: `turn.ts` (pure: the files written since then —
+    by their time on disk, `getFileTimes`, so what was changed before is told apart —, the branch, commits and push of
+    its repository, and a worktree made meanwhile), kept by `activityStore.ts` from the terminals' states and the tabs'
+    refreshes. Adar sees what changes, not who changes it, so its words are "Since you asked", never "by Claude". It
+    shows in the agents view and in the terminal (`Activity.tsx`, `settings.terminalActivity`): a card over the corner
+    while no text is there (`textInCorner`), else a line on the strip, never over text; a finished one goes when the
+    user types. It is no notification.
+  - `components/since/` — the line above the graph after some hours away (`AWAY_MS`): the commits no branch had at the
+    last visit (git says which: `getCommitsSince`; `newCommits` leaves the user's own out, except an agent's) and the pull requests that wait. A visit is
+    what the user does in front of the repository, never a fetch (`useVisits`), and counts for its worktrees too; where its branches were is kept in
+    localStorage, and Show them dims the rest of the graph (`marked`).
   - `actions/view.ts` — what a project's tab shows, on the toolbar's switch: Terminal, Graph or Files (`sectionOf`,
     `showSection`), and the button beside it that keeps the terminal below (`toggleBelow`, the 'both' of
     `settings.terminalViews`).
@@ -366,19 +389,25 @@ private hosts). Clean-room implementation: never copy GitKraken code, assets or 
     again when the working tree gains or loses a file), `model.ts` (pure: the tree — `buildTree`, `visibleRows` —,
     the rows it shows — `shownRows`: the drafts under their heading, then the files, or what was found, and the row
     where a new name is typed; `folderFor`: where something new goes —, `findFiles`, `detectIndent`,
-    `lineOfChange`), `FileTree.tsx` (the tree: it finds and opens, shows the drafts above the files, and makes a
+    `lineOfChange`, and what changed in the file for the marks in the gutter — `changedLines`), `FileTree.tsx` (the tree: it finds and opens, shows the drafts above the files, and makes a
     file or a folder whose name is typed where it goes — New File… / New Folder… on a row's menu, on the empty
     part of the tree and on the +; it does not rename, move or delete), `FilesView.tsx`, `EditorPane.tsx` (one
     file, or one draft: its bar, what there is to say about it, the editor) and `CodeEditor.tsx`. While an editor has the keyboard, ⌘F, ⌘D, ⌘] and ⌘[ are its own (CodeMirror takes
     them before the menu; `IN_EDITOR` in `commands.ts` is for when the menu does), and ⌘W closes the sheet or the
     Files view before the tab.
-  - `commands.ts` — command registry shared by the native menu, shortcuts and the command palette.
+  - `commands.ts` — command registry shared by the native menu, shortcuts and the command palette. Focus Mode (⌘.,
+    `toggleFocus` in the store) hides both side panels, and the Files view's tree, and puts back the ones that were there.
+    A command's `shortcut` is what the shortcuts sheet lists (`?`, `modals/shortcuts.ts`) and what its button's
+    tooltip says, never drawn on the button itself; the native menu repeats it in `index.ts`.
   - `menubar/` — the menu bar panel (its own entry, `menubar.html`): `MenuBarPanel.tsx` (project switcher, branch with
     Pull/Push, mini graph reusing `components/graph`), pure helpers in `model.ts`.
   - `components/` — `common` (Modal, Button, dialogs, ContextMenu, toast, Avatar, Resizer, ErrorBoundary), `layout`
     (tabs, toolbar, status bar, welcome, logo), `graph`, `sidebar`, `details` (commit details, staging, composer),
     `diff` (diff, blame, history; changed images in `ImageDiff.tsx`: side by side, swipe, onion skin and difference, with
-    the changed pixels and areas found in `imageCompare.ts`), `conflicts`, `rebase`, `modals`, `palette`, `update`.
+    the changed pixels and areas found in `imageCompare.ts`;
+    a file of a commit, a stash or a comparison opens in `ChangesView.tsx`, all of them one after another, generated and
+    long ones folded: `changesModel.ts`), `conflicts`, `rebase`, `modals` (the settings are found by
+    their words: `settingsSearch.ts`, which `SettingRow` and `SettingGroup` follow), `palette`, `update`.
   - The logo is `components/layout/Logo.tsx`, repeated as files: `build/icon.svg` (the macOS icon, 824 px in 1024;
     `scripts/render-icon.cjs` makes every PNG and the .icns), the tray icons and `site/public/assets`. At 32 px and below
     it is a heavier drawing (`build/icon-small.svg`, the favicon, the tray). `src/main/logo.test.ts` checks that the SVGs and the drawings in the code agree; run the scripts after changing them.
@@ -425,7 +454,8 @@ private hosts). Clean-room implementation: never copy GitKraken code, assets or 
 - CSS class prefixes per module: `app-` shell, `ui-` common, `tb-`/`wl-` toolbar, tabs, status bar, welcome, `sb-` left
   panel, `gr-` graph, `det-` right panel, `diff-` diff/blame/history, `cf-` conflicts, `rb-` rebase, `md-` modals,
   `pal-` palette, `up-` updates, `mb-` menu bar panel, `pr-` pull requests, `rl-` reflog, `rv-` review, `ib-` pull
-  request inbox, `tm-` terminals, `doc-` Markdown documents, `ed-` the file editor and its tree. Each module imports
+  request inbox, `tm-` terminals, `doc-` Markdown documents, `ed-` the file editor and its tree,
+  `ag-` the agents view, `since-` the line since the last visit. Each module imports
   its own `.css` file.
 - Interface rules (documented for people in the *App interface* chapter of the Basoa page, whose values are read from
   `theme.css`; `src/main/styles.test.ts` enforces what it can): radii come from the `--radius…` tokens, and a box

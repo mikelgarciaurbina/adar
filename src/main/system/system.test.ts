@@ -263,7 +263,7 @@ describe('settings', () => {
       theme: 'light',
       zoom: '2',
       unknownKey: 1,
-      graphColumns: { author: false, bogus: true },
+      graphColumns: { author: false, sha: true, bogus: true },
       openTabs: ['/a', 3],
       activeTab: '/a',
       autoFetchMinutes: Number.NaN
@@ -271,7 +271,7 @@ describe('settings', () => {
     expect(s.theme).toBe('light')
     expect(s.zoom).toBe(DEFAULT_SETTINGS.zoom)
     expect((s as unknown as Record<string, unknown>).unknownKey).toBeUndefined()
-    expect(s.graphColumns).toEqual({ author: false, date: true, sha: true })
+    expect(s.graphColumns).toEqual({ author: false, date: true, hash: false })
     expect(s.openTabs).toEqual([])
     expect(s.activeTab).toBe('/a')
     expect(s.autoFetchMinutes).toBe(DEFAULT_SETTINGS.autoFetchMinutes)

@@ -219,27 +219,35 @@ describe('chrome render smoke tests', () => {
     expect(find('Custom Colour…')).toBeTruthy()
   })
 
-  it('renders the toolbar with badges, busy state and labels', () => {
-    const tab = useApp.getState().tabs[0]
+  it('shows one main button for what the branch needs, and only the tools that can do something', () => {
+    const merging = useApp.getState().tabs[0]
+    expect(renderToStaticMarkup(<Toolbar tab={merging} />)).toContain('tb-primary-label">Fetch<')
+    const tab = { ...merging, info: { ...merging.info!, state: 'none' as const } }
     const html = renderToStaticMarkup(<Toolbar tab={tab} />)
-    expect(html).toContain('repository')
     expect(html).toContain('>main<')
-    expect(html).toContain('tb-badge">3<') // behind on Pull
-    expect(html).not.toContain('tb-badge">2<') // Push is busy: spinner replaces the ahead badge
-    expect(html).toContain('ui-spinner')
+    expect(html).toContain('tb-primary-label">Pull</span><span class="tb-primary-count">3<')
     expect(html).toContain('Undo: Commit')
-    expect(html).not.toContain('disabled="" title="Nothing to undo"')
+    expect(html).toContain('Pop stash@{0}')
+    expect(html).not.toContain('Redo')
+
+    const ahead = { ...refs, branches: [{ ...refs.branches[0], behind: 0 }, refs.branches[1]], stashes: [] }
+    const pushing = renderToStaticMarkup(<Toolbar tab={{ ...tab, refs: ahead, undoStack: [] }} />)
+    expect(pushing).toContain('tb-primary-label">Push<')
+    expect(pushing).toContain('ui-spinner')
+    expect(pushing).not.toContain('Undo')
+    expect(pushing).not.toContain('Pop stash')
   })
 
-  it('renders the status bar with progress, branch, zoom and versions', () => {
+  it('keeps the status bar to progress, the operation, the last fetch and a zoom that is not 100%', () => {
     const html = renderToStaticMarkup(<StatusBar />)
     expect(html).toContain('Writing objects')
     expect(html).toContain('40%')
     expect(html).toContain('110%')
-    expect(html).toContain('git 2.47.1')
     expect(html).toContain('fetched')
     expect(html).toContain('MERGING')
-    expect(html).toContain('tb-status-logo')
+    expect(html).not.toMatch(/git 2\.47|Adar 0|>main</)
+    seed({ settings: { ...DEFAULT_SETTINGS, zoom: 1 } })
+    expect(renderToStaticMarkup(<StatusBar />)).not.toContain('100%')
   })
 
   it('shows the git of a repository inside WSL, not Adar’s own', () => {
@@ -250,8 +258,7 @@ describe('chrome render smoke tests', () => {
       appInfo: { version: '0.1.0', platform: 'win32', gitVersion: 'git version 2.45.2.windows.1', homeDir: 'C:\\Users\\me', isElectron: true, pressAndHold: false }
     })
     const html = renderToStaticMarkup(<StatusBar />)
-    expect(html).toContain('git 2.43.0 (WSL)')
-    expect(html).toContain('git 2.43.0 in WSL (Ubuntu)')
+    expect(html).toContain('WSL Ubuntu · git 2.43.0')
     expect(html).not.toContain('2.45.2.windows.1')
   })
 
@@ -265,11 +272,13 @@ describe('chrome render smoke tests', () => {
     expect(html).toContain('Open by path') // browser dev mode
   })
 
-  it('renders the command palette with commands and sections', () => {
+  it('opens the command palette on what to do now, not on every command', () => {
     const html = renderToStaticMarkup(<CommandPalette />)
     expect(html).toContain('pal-panel')
-    expect(html).toContain('Switch to tab other')
-    expect(html).toContain('Fetch All')
-    expect(html).not.toContain('Command Palette<')
+    expect(html).toContain('>Now<')
+    expect(html).toContain('>Recent<')
+    expect(html).toContain('<span>other</span>')
+    expect(html).toMatch(/Type to find any of \d+ commands/)
+    expect(html).not.toContain('Fetch All')
   })
 })

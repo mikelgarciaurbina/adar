@@ -1,8 +1,8 @@
 // Preferences. Every control applies immediately through store.updateSettings
 // (persisted, debounced, by the store). The Git section edits the global identity.
 
-import { useEffect, useId, useRef, useState } from 'react'
-import { Download, FileDiff, GitBranch, GitGraph, Plug, Plus, RefreshCw, Settings, SlidersHorizontal, SquareTerminal, X } from 'lucide-react'
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react'
+import { Download, FileDiff, GitBranch, GitGraph, Plug, Plus, RefreshCw, Search, Settings, SlidersHorizontal, SquareTerminal, X } from 'lucide-react'
 import { api, cli, isElectron, isMac } from '@renderer/api/client'
 import { installCliCommand, uninstallCliCommand } from '@renderer/actions/cli'
 import { openConnect, turnOffAzure, turnOffBitbucket, turnOffGithubServer, turnOffGitlab, turnOffPullRequests } from '@renderer/actions/pulls'
@@ -18,6 +18,8 @@ import { checkForUpdatesNow, installUpdate, startUpdate } from '@renderer/compon
 import { useUpdates } from '@renderer/components/update/updateStore'
 import { LauncherIcon } from '@renderer/components/terminal/LauncherIcon'
 import { lookUpLaunchers, useTerminals } from '@renderer/components/terminal/terminalStore'
+import { pluralize } from '@renderer/lib/format'
+import { SettingsSearchContext, wordsOf, type SettingsSearch } from './settingsSearch'
 import { GROUP_COLOR_LABELS, groupLine } from '@renderer/lib/groupColors'
 import { useApp, useSettings } from '@renderer/store/appStore'
 import { isCustomGroupColor } from '@shared/groupColor'
@@ -65,9 +67,29 @@ function updateGraphData(patch: Partial<AppSettings>) {
   for (const t of s.tabs) void s.refresh(t.path, ['log'])
 }
 
-export function SettingsModal({ section }: { section?: string }) {
+const PAGES: Record<SectionId, () => React.ReactNode> = {
+  general: () => <GeneralSection />,
+  graph: () => <GraphSection />,
+  diff: () => <DiffSection />,
+  terminal: () => <TerminalSection />,
+  integrations: () => <IntegrationsSection />,
+  git: () => <GitSection />
+}
+
+export function SettingsModal({ section, initialQuery = '' }: { section?: string; initialQuery?: string }) {
   const [active, setActive] = useState<SectionId>(isSection(section) ? section : 'general')
+  const [query, setQuery] = useState(initialQuery)
+  const [count, setCount] = useState(0)
+  const field = useRef<HTMLInputElement>(null)
   const current = SECTIONS.find((s) => s.id === active) ?? SECTIONS[0]
+  const words = useMemo(() => wordsOf(query), [query])
+  const found = useCallback((by: 1 | -1) => setCount((n) => n + by), [])
+  const searching = words.length > 0
+
+  const close = () => {
+    if (query && document.activeElement === field.current) setQuery('')
+    else closeIfTopmost('md-settings')
+  }
 
   return (
     <Modal
@@ -78,34 +100,85 @@ export function SettingsModal({ section }: { section?: string }) {
       }
       className="md-modal md-settings"
       width={860}
-      onClose={() => closeIfTopmost('md-settings')}
+      onClose={close}
     >
       <div className="md-settings-layout">
         <nav className="md-settings-nav" aria-label="Settings sections">
-          {SECTIONS.map((s) => (
-            <button
-              key={s.id}
-              className={`md-settings-nav-item${active === s.id ? ' md-active' : ''}`}
-              onClick={() => setActive(s.id)}
-              aria-current={active === s.id ? 'page' : undefined}
-            >
-              {s.icon}
-              <span>{s.label}</span>
-            </button>
-          ))}
+          {SECTIONS.map((s) => {
+            const here = !searching && active === s.id
+            return (
+              <button
+                key={s.id}
+                className={`md-settings-nav-item${here ? ' md-active' : ''}`}
+                onClick={() => {
+                  setQuery('')
+                  setActive(s.id)
+                }}
+                aria-current={here ? 'page' : undefined}
+              >
+                {s.icon}
+                <span>{s.label}</span>
+              </button>
+            )
+          })}
         </nav>
         <div className="md-settings-body">
-          <h2 className="md-page-title">{current.label}</h2>
-          {active === 'general' && <GeneralSection />}
-          {active === 'graph' && <GraphSection />}
-          {active === 'diff' && <DiffSection />}
-          {active === 'terminal' && <TerminalSection />}
-          {active === 'integrations' && <IntegrationsSection />}
-          {active === 'git' && <GitSection />}
+          <div className="md-find">
+            <Search size={15} aria-hidden="true" />
+            <input
+              ref={field}
+              className="ui-input"
+              autoFocus={!section}
+              placeholder="Search settings"
+              aria-label="Search settings"
+              spellCheck={false}
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+            />
+            {query && (
+              <button
+                type="button"
+                className="md-find-clear"
+                aria-label="Clear the search"
+                onClick={() => {
+                  setQuery('')
+                  field.current?.focus()
+                }}
+              >
+                <X size={14} />
+              </button>
+            )}
+          </div>
+          {searching ? (
+            <>
+              <p className="md-find-count" role="status">
+                {count ? pluralize(count, 'setting') : 'No setting by that name'}
+              </p>
+              <div className={`md-results${count ? '' : ' md-results-none'}`}>
+                <div className="md-results-list">
+                  {SECTIONS.map((s) => (
+                    <FoundIn key={s.id} words={words} section={s.label} found={found}>
+                      {PAGES[s.id]()}
+                    </FoundIn>
+                  ))}
+                </div>
+              </div>
+            </>
+          ) : (
+            <>
+              <h2 className="md-page-title">{current.label}</h2>
+              {PAGES[active]()}
+            </>
+          )}
         </div>
       </div>
     </Modal>
   )
+}
+
+function FoundIn({ words, section, found, children }: SettingsSearch & { children: React.ReactNode }) {
+  const value = useMemo(() => ({ words, section, found }), [words, section, found])
+  return <SettingsSearchContext.Provider value={value}>{children}</SettingsSearchContext.Provider>
 }
 
 const THEMES: Array<{
@@ -227,10 +300,10 @@ function GeneralSection() {
         <SettingRow label="Theme" description="Gaua and Eguna are Basque for night and day." stacked>
           <ThemePicker value={s.theme} />
         </SettingRow>
-        <SettingRow label="Accent" description="Buttons, links and the current branch. A project or a group with a colour of its own uses that one instead." stacked>
+        <SettingRow label="Accent" description="Projects and groups with a colour of their own use that one." stacked>
           <AccentPicker value={s.accentColor} />
         </SettingRow>
-        <SettingRow label="Zoom" description="Interface scale.">
+        <SettingRow label="Zoom">
           <Segmented
             ariaLabel="Zoom"
             value={String(s.zoom || 1)}
@@ -243,20 +316,20 @@ function GeneralSection() {
             ]}
           />
         </SettingRow>
-        <SettingRow label="Dates" description="How commit dates are shown in the graph and details.">
+        <SettingRow label="Dates" description="In the graph and the details.">
           <Segmented
             ariaLabel="Date format"
             value={s.dateFormat}
             onChange={(dateFormat) => update({ dateFormat })}
             options={[
-              { value: 'relative', label: '3 hours ago' },
+              { value: 'relative', label: 'Today 11:24' },
               { value: 'absolute', label: 'Oct 19, 11:24' }
             ]}
           />
         </SettingRow>
       </SettingGroup>
       <SettingGroup title="Behaviour">
-        <SettingRow label="Auto-fetch" description="Fetch all remotes of open repositories in the background." htmlFor={fetchId}>
+        <SettingRow label="Auto-fetch" description="Every open repository, in the background." htmlFor={fetchId}>
           <Select id={fetchId} value={s.autoFetchMinutes} onChange={(e) => update({ autoFetchMinutes: Number(e.target.value) })}>
             {(AUTO_FETCH_OPTIONS.includes(s.autoFetchMinutes) ? AUTO_FETCH_OPTIONS : [...AUTO_FETCH_OPTIONS, s.autoFetchMinutes].sort((a, b) => a - b)).map((m) => (
               <option key={m} value={m}>
@@ -272,48 +345,48 @@ function GeneralSection() {
             <option value="rebase">Rebase</option>
           </Select>
         </SettingRow>
-        <SettingRow label="Confirm dangerous actions" description="Ask before force push, hard reset and discarding changes.">
+        <SettingRow label="Confirm dangerous actions" description="Force push, hard reset, discarding changes.">
           <Switch label="Confirm dangerous actions" checked={s.confirmDangerous} onChange={(confirmDangerous) => update({ confirmDangerous })} />
         </SettingRow>
-        <SettingRow label="Gravatar avatars" description="Load author pictures from gravatar.com (sends a hash of the email). Initials are used otherwise.">
+        <SettingRow label="Gravatar avatars" description="Pictures from gravatar.com, which gets a hash of each email.">
           <Switch label="Gravatar avatars" checked={s.gravatar} onChange={(gravatar) => update({ gravatar })} />
         </SettingRow>
         <SettingRow
           label="Pictures from GitHub, GitLab and Bitbucket"
-          description="For repositories whose pull requests are on: authors' pictures from their accounts there, when Gravatar has none."
+          description="When Gravatar has none, where pull requests are on."
         >
           <Switch label="Pictures from GitHub, GitLab and Bitbucket" checked={s.providerAvatars} onChange={(providerAvatars) => update({ providerAvatars })} />
         </SettingRow>
         {desktop && appInfo?.platform === 'darwin' && (
-          <SettingRow label="Menu bar icon" description="The antlers in the menu bar: the active project's branch and latest commits, with Pull and Push.">
+          <SettingRow label="Menu bar icon" description="The project in front, its latest commits, Pull and Push.">
             <Switch label="Menu bar icon" checked={s.menuBarIcon} onChange={(menuBarIcon) => update({ menuBarIcon })} />
           </SettingRow>
         )}
       </SettingGroup>
       <SettingGroup title="Notifications">
         {desktop && (
-          <SettingRow label="Notify about new commits" description="A notification when a fetch, auto-fetch included, brings new commits to a local branch that tracks a remote.">
+          <SettingRow label="New commits" description="A fetch brought commits to one of your branches.">
             <Switch label="Notify about new commits" checked={s.notifyNewCommits} onChange={(notifyNewCommits) => update({ notifyNewCommits })} />
           </SettingRow>
         )}
         {desktop && (
-          <SettingRow label="Review requests" description="Someone asks for your review, or asks again after pushing.">
+          <SettingRow label="Review requests" description="Someone asks for your review.">
             <Switch label="Review requests" checked={s.notifyReviewRequests} onChange={(notifyReviewRequests) => update({ notifyReviewRequests })} />
           </SettingRow>
         )}
         {desktop && (
-          <SettingRow label="Pull requests you follow" description="New commits after your review or comment, and replies to you.">
+          <SettingRow label="Pull requests you follow" description="New commits and replies to you.">
             <Switch label="Pull requests you follow" checked={s.notifyFollowedPulls} onChange={(notifyFollowedPulls) => update({ notifyFollowedPulls })} />
           </SettingRow>
         )}
         {desktop && (
-          <SettingRow label="Your pull requests" description="A review or a comment, a failed check, or ready to merge.">
+          <SettingRow label="Your pull requests" description="Reviews, comments, failed checks, ready to merge.">
             <Switch label="Your pull requests" checked={s.notifyOwnPulls} onChange={(notifyOwnPulls) => update({ notifyOwnPulls })} />
           </SettingRow>
         )}
         <SettingRow
           label="Follow what you review or comment on"
-          description="Pull requests you reviewed or commented on get a blue dot when they change. Off: only those you follow with the bell."
+          description="Off: only the ones you follow with the bell."
         >
           <Switch label="Follow what you review or comment on" checked={s.followParticipated} onChange={(followParticipated) => update({ followParticipated })} />
         </SettingRow>
@@ -345,59 +418,59 @@ function TerminalSection() {
   }
   return (
     <>
-      <SettingGroup title="Launchers" description="Buttons over a terminal that run a program in it, in your login shell. Claude Code, Codex, Gemini CLI and Grok are offered when they are on this computer.">
+      <SettingGroup title="Launchers" description="Buttons over a terminal that run a program in it.">
         <SettingRow label="Programs" stacked>
           <LauncherEditor value={s.terminalLaunchers} />
         </SettingRow>
         <SettingRow
           label="Let agents say what they are doing"
-          description="Claude Code is started with hooks that tell Adar when it works, asks or finishes (they do nothing outside Adar), and Codex with its terminal notifications on, which say when it asks or finishes. Gemini CLI and Grok say it in their terminal's title. That is what the dot on a tab shows."
+          description="The dot on a tab. Adar starts Claude Code with hooks of its own and Codex with its notifications on."
         >
           <Switch label="Let agents say what they are doing" checked={s.terminalAgentState} onChange={(terminalAgentState) => update({ terminalAgentState })} />
         </SettingRow>
       </SettingGroup>
       <SettingGroup title="Appearance">
-        <SettingRow label="Font" description="A font installed on this computer; empty for Geist Mono, the one Adar brings." htmlFor={fontId}>
-          <div className="md-term-font">
-            <input
-              id={fontId}
-              className="ui-input"
-              placeholder="Geist Mono"
-              spellCheck={false}
-              defaultValue={s.terminalFontFamily}
-              onBlur={(e) => update({ terminalFontFamily: e.target.value.trim().slice(0, 80) })}
-              onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()}
-            />
-            <Select id={sizeId} aria-label="Font size" value={s.terminalFontSize} onChange={(e) => update({ terminalFontSize: Number(e.target.value) })}>
-              {(FONT_SIZES.includes(s.terminalFontSize) ? FONT_SIZES : [...FONT_SIZES, s.terminalFontSize].sort((x, y) => x - y)).map((n) => (
-                <option key={n} value={n}>
-                  {n} px
-                </option>
-              ))}
-            </Select>
-          </div>
+        <SettingRow label="Font" description="Empty for Geist Mono." htmlFor={fontId}>
+          <input
+            id={fontId}
+            className="ui-input"
+            placeholder="Geist Mono"
+            spellCheck={false}
+            defaultValue={s.terminalFontFamily}
+            onBlur={(e) => update({ terminalFontFamily: e.target.value.trim().slice(0, 80) })}
+            onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()}
+          />
+        </SettingRow>
+        <SettingRow label="Font size" htmlFor={sizeId}>
+          <Select id={sizeId} value={s.terminalFontSize} onChange={(e) => update({ terminalFontSize: Number(e.target.value) })}>
+            {(FONT_SIZES.includes(s.terminalFontSize) ? FONT_SIZES : [...FONT_SIZES, s.terminalFontSize].sort((x, y) => x - y)).map((n) => (
+              <option key={n} value={n}>
+                {n} px
+              </option>
+            ))}
+          </Select>
         </SettingRow>
         <SettingRow label="Cursor">
-          <div className="md-term-cursor">
-            <Segmented
-              ariaLabel="Cursor"
-              value={s.terminalCursor}
-              onChange={(terminalCursor) => update({ terminalCursor })}
-              options={[
-                { value: 'block', label: 'Block' },
-                { value: 'bar', label: 'Bar' },
-                { value: 'underline', label: 'Underline' }
-              ]}
-            />
-            <Switch label="Blinking cursor" checked={s.terminalCursorBlink} onChange={(terminalCursorBlink) => update({ terminalCursorBlink })} />
-          </div>
+          <Segmented
+            ariaLabel="Cursor"
+            value={s.terminalCursor}
+            onChange={(terminalCursor) => update({ terminalCursor })}
+            options={[
+              { value: 'block', label: 'Block' },
+              { value: 'bar', label: 'Bar' },
+              { value: 'underline', label: 'Underline' }
+            ]}
+          />
         </SettingRow>
-        <SettingRow label="Dim the panes without focus" description="With several panes in a tab, the one with the keyboard stands out.">
+        <SettingRow label="Blinking cursor">
+          <Switch label="Blinking cursor" checked={s.terminalCursorBlink} onChange={(terminalCursorBlink) => update({ terminalCursorBlink })} />
+        </SettingRow>
+        <SettingRow label="Dim the panes without focus" description="The pane with the keyboard stands out.">
           <Switch label="Dim the panes without focus" checked={s.terminalDimUnfocused} onChange={(terminalDimUnfocused) => update({ terminalDimUnfocused })} />
         </SettingRow>
       </SettingGroup>
       <SettingGroup title="Behaviour">
-        <SettingRow label="Scrollback" description="Lines of output kept per terminal." htmlFor={scrollId}>
+        <SettingRow label="Scrollback" description="Kept per terminal." htmlFor={scrollId}>
           <Select id={scrollId} value={s.terminalScrollback} onChange={(e) => update({ terminalScrollback: Number(e.target.value) })}>
             {(SCROLLBACKS.includes(s.terminalScrollback) ? SCROLLBACKS : [...SCROLLBACKS, s.terminalScrollback].sort((x, y) => x - y)).map((n) => (
               <option key={n} value={n}>
@@ -408,12 +481,12 @@ function TerminalSection() {
         </SettingRow>
         {mac && (
           <>
-            <SettingRow label="Option key as Meta" description="⌥ sends Meta (Alt) to the shell instead of typing its characters: ⌥← and ⌥→ move by words.">
+            <SettingRow label="Option key as Meta" description="⌥← and ⌥→ move by words; ⌥ types no characters.">
               <Switch label="Option key as Meta" checked={s.terminalOptionAsMeta} onChange={(terminalOptionAsMeta) => update({ terminalOptionAsMeta })} />
             </SettingRow>
             <SettingRow
               label="Hold a key for its accents"
-              description="As elsewhere on the Mac: hold n and press 1 for ñ. Off, a held key repeats, as vim expects. Only while the Mac’s own press and hold is on."
+              description="Hold n and press 1 for ñ. Off, a held key repeats, as vim expects."
             >
               <Switch label="Hold a key for its accents" checked={s.terminalPressAndHold} onChange={(terminalPressAndHold) => update({ terminalPressAndHold })} />
             </SettingRow>
@@ -421,13 +494,13 @@ function TerminalSection() {
         )}
         <SettingRow
           label="Follow the shell’s folder and commands"
-          description="zsh tells Adar where it is and what it runs, so a pane’s header follows cd, a new pane starts where the one beside it is and a tab says the command running in it. Your own start-up files run as always; applies to new terminals."
+          description="Tabs name what runs and new panes start in the same folder. zsh, new terminals."
         >
           <Switch label="Follow the shell’s folder and commands" checked={s.terminalShellIntegration} onChange={(terminalShellIntegration) => update({ terminalShellIntegration })} />
         </SettingRow>
         <SettingRow
           label="Complete file and folder names in any case"
-          description="“cd adar” and Tab finds Adar; commands and options stay exact. zsh only: Adar starts its completion system when your own files have not."
+          description="“cd adar” and Tab finds Adar. zsh."
         >
           <Switch
             label="Complete file and folder names in any case"
@@ -442,27 +515,30 @@ function TerminalSection() {
         {appInfo?.platform !== 'win32' && (
           <SettingRow
             label="Reopen terminals when Adar opens"
-            description={`The ones there were when it quit or updated, in their folders. ${
+            description={`${
               s.terminalAgentState
-                ? 'Claude Code and Codex go back to their conversations; nothing else is run again.'
-                : 'Claude Code and Codex go back to their conversations only while agents say what they are doing, which is off.'
+                ? 'Claude Code and Codex go back to their conversations; nothing else runs again.'
+                : 'In their folders. Agents go back to their conversations only if they say what they are doing.'
             }`}
           >
             <Switch label="Reopen terminals when Adar opens" checked={s.terminalReopen} onChange={(terminalReopen) => update({ terminalReopen })} />
           </SettingRow>
         )}
+        <SettingRow label="Show what changes while an agent works" description="The files, branches and commits since you asked, over its terminal.">
+          <Switch label="Show what changes while an agent works" checked={s.terminalActivity} onChange={(terminalActivity) => update({ terminalActivity })} />
+        </SettingRow>
         <SettingRow label="Ask before closing a terminal with a program running">
           <Switch label="Ask before closing a terminal with a program running" checked={s.terminalConfirmClose} onChange={(terminalConfirmClose) => update({ terminalConfirmClose })} />
         </SettingRow>
       </SettingGroup>
       <SettingGroup title="Notifications">
-        <SettingRow label="An agent needs you" description="It asks a question or for permission, in a terminal you are not looking at.">
+        <SettingRow label="An agent needs you" description="It asks something in a terminal you are not looking at.">
           <Switch label="Notify when an agent needs you" checked={s.notifyTerminalNeedsYou} onChange={(notifyTerminalNeedsYou) => update({ notifyTerminalNeedsYou })} />
         </SettingRow>
-        <SettingRow label="An agent finishes its task" description="Its turn ended, in a terminal you are not looking at.">
+        <SettingRow label="An agent finishes its task" description="In a terminal you are not looking at.">
           <Switch label="Notify when an agent finishes its task" checked={s.notifyTerminalFinished} onChange={(notifyTerminalFinished) => update({ notifyTerminalFinished })} />
         </SettingRow>
-        <SettingRow label="An agent commits or pushes" description="Commits and pushes Adar did not make, in a project that is not in front.">
+        <SettingRow label="An agent commits or pushes" description="In a project that is not in front.">
           <Switch label="Notify when an agent commits or pushes" checked={s.notifyAgentCommits} onChange={(notifyAgentCommits) => update({ notifyAgentCommits })} />
         </SettingRow>
       </SettingGroup>
@@ -560,7 +636,7 @@ function UpdateSettings() {
 
   return (
     <SettingGroup title="Updates">
-      <SettingRow label="Check for updates automatically" description="Look for new Adar releases on GitHub in the background.">
+      <SettingRow label="Check for updates automatically" description="Asks GitHub in the background.">
         <Switch label="Check for updates automatically" checked={s.checkForUpdates} onChange={(checkForUpdates) => update({ checkForUpdates })} />
       </SettingRow>
       <SettingRow label={`Adar ${version}`} description={<span className={`md-update-status md-update-${summary.tone}`}>{summary.text}</span>}>
@@ -587,7 +663,7 @@ function UpdateSettings() {
         </div>
       </SettingRow>
       {s.skippedUpdateVersion && (
-        <SettingRow label={`Skipped version ${s.skippedUpdateVersion}`} description="Adar does not notify you about this version. Manual checks still find it.">
+        <SettingRow label={`Skipped version ${s.skippedUpdateVersion}`} description="Check now still finds it.">
           <Button size="sm" onClick={() => update({ skippedUpdateVersion: '' })}>
             Reset
           </Button>
@@ -603,18 +679,18 @@ function GraphSection() {
   return (
     <>
       <SettingGroup title="In the graph">
-        <SettingRow label="Remote branches" description="Include remote-tracking branches (origin/…) in the graph.">
+        <SettingRow label="Remote branches" description="The origin/… ones.">
           <Switch label="Show remote branches" checked={s.graphShowRemotes} onChange={(v) => updateGraphData({ graphShowRemotes: v })} />
         </SettingRow>
-        <SettingRow label="Tags" description="Show tag labels on commits.">
+        <SettingRow label="Tags">
           <Switch label="Show tags" checked={s.graphShowTags} onChange={(v) => update({ graphShowTags: v })} />
         </SettingRow>
-        <SettingRow label="Stashes" description="Show stashes as nodes in the graph.">
+        <SettingRow label="Stashes">
           <Switch label="Show stashes" checked={s.graphShowStashes} onChange={(v) => update({ graphShowStashes: v })} />
         </SettingRow>
-        <SettingRow label="Columns" description="Extra columns next to the commit message.">
+        <SettingRow label="Columns" description="Beside the commit message.">
           <div className="md-chips" role="group" aria-label="Graph columns">
-            {(['author', 'date', 'sha'] as const).map((col) => (
+            {(['author', 'date', 'hash'] as const).map((col) => (
               <button
                 key={col}
                 type="button"
@@ -629,14 +705,14 @@ function GraphSection() {
                   })
                 }
               >
-                {col === 'sha' ? 'SHA' : col[0].toUpperCase() + col.slice(1)}
+                {col === 'hash' ? 'SHA' : col[0].toUpperCase() + col.slice(1)}
               </button>
             ))}
           </div>
         </SettingRow>
       </SettingGroup>
       <SettingGroup title="Performance">
-        <SettingRow label="Commits per page" description="Loaded at once; more load as you scroll. Lower is faster on huge repositories." htmlFor={pageId}>
+        <SettingRow label="Commits per page" description="More load as you scroll. Lower is faster on huge repositories." htmlFor={pageId}>
           <Select id={pageId} value={s.graphPageSize} onChange={(e) => updateGraphData({ graphPageSize: Number(e.target.value) })}>
             {(PAGE_SIZES.includes(s.graphPageSize) ? PAGE_SIZES : [...PAGE_SIZES, s.graphPageSize].sort((a, b) => a - b)).map((n) => (
               <option key={n} value={n}>
@@ -656,7 +732,7 @@ function DiffSection() {
   return (
     <>
       <SettingGroup title="Layout">
-        <SettingRow label="Layout" description="Unified shows old and new lines in one column; split shows them side by side.">
+        <SettingRow label="Layout" description="One column, or side by side.">
           <Segmented<DiffViewMode>
             ariaLabel="Diff layout"
             value={s.diffViewMode}
@@ -667,15 +743,15 @@ function DiffSection() {
             ]}
           />
         </SettingRow>
-        <SettingRow label="Show full file by default" description="Open diffs with the whole file instead of only the changed hunks. You can still switch per diff.">
+        <SettingRow label="Show full file by default" description="Not only what changed.">
           <Switch label="Show full file by default" checked={s.diffFullFile} onChange={(diffFullFile) => update({ diffFullFile })} />
         </SettingRow>
       </SettingGroup>
       <SettingGroup title="Changes">
-        <SettingRow label="Ignore whitespace" description="Hide changes that only add or remove whitespace.">
+        <SettingRow label="Ignore whitespace" description="Hides changes that are only spaces.">
           <Switch label="Ignore whitespace" checked={s.diffIgnoreWhitespace} onChange={(diffIgnoreWhitespace) => update({ diffIgnoreWhitespace })} />
         </SettingRow>
-        <SettingRow label="Context lines" description="Unchanged lines shown around each change (0–50)." htmlFor={ctxId}>
+        <SettingRow label="Context lines" description="Around each change, 0 to 50." htmlFor={ctxId}>
           <input
             id={ctxId}
             type="number"
@@ -714,7 +790,7 @@ function PullRequestSettings() {
   const githubText = !connection
     ? 'Checking…'
     : !githubOn
-      ? 'Show pull requests on their branches, and create, check out and merge them. Adar talks to GitHub only while this is on.'
+      ? 'See, create and merge pull requests. Adar talks to GitHub only while this is on.'
       : (connection.error ?? `${how}${connection.login ? ` as ${connection.login}` : ''}. Checked when Adar fetches.`)
 
   const cloud = bitbucket?.cloud ?? null
@@ -722,7 +798,7 @@ function PullRequestSettings() {
   const cloudText = !bitbucket
     ? 'Checking…'
     : !cloud
-      ? 'The same for repositories on bitbucket.org, with an API token. Adar talks to Bitbucket only while this is on.'
+      ? 'With an API token. Adar talks to Bitbucket only while this is on.'
       : (cloud.error ?? `As ${cloud.login ?? cloud.email}${cloud.login ? ` (${cloud.email})` : ''}, with an API token.`)
 
   const gitlabHow = (method: 'token' | 'glab' | 'git') =>
@@ -888,7 +964,7 @@ function IntegrationsSection() {
       <SettingGroup title="Open in…">
         <SettingRow
           label="Editor"
-          description="Command used by “Open in editor” (e.g. code, cursor, zed). Leave empty to use the system text editor; apps and scripts are never launched."
+          description="The command “Open in editor” runs. Empty for the system’s text editor."
           htmlFor={editorId}
         >
           <div className="md-editor">
@@ -928,8 +1004,8 @@ function IntegrationsSection() {
           label="Terminal"
           description={
             platform && platform !== 'darwin'
-              ? 'Terminal application used by “Open in terminal” (macOS names; other platforms use the system terminal).'
-              : 'Terminal application used by “Open in terminal”.'
+              ? 'Only on macOS; elsewhere the system’s.'
+              : 'For “Open in terminal”.'
           }
           htmlFor={termId}
         >
@@ -964,8 +1040,8 @@ function CliSetting() {
     }
   }
   const description = status.installedAt
-    ? `Run "adar" in a repository folder (or "adar <path>") to open it here. Installed at ${status.installedAt}${status.onPath ? '' : ' (that folder is not on your PATH)'}.`
-    : 'Adds an "adar" command to your terminal: run it in a repository folder to open it in Adar, like "code ." for VS Code.'
+    ? `Run "adar" in a folder to open it here. Installed at ${status.installedAt}${status.onPath ? '' : ' (that folder is not on your PATH)'}.`
+    : 'Run "adar" in a folder to open it here.'
   return (
     <SettingGroup title="Command line">
       <SettingRow label="Command line tool" description={description}>
@@ -1035,7 +1111,7 @@ function GitSection() {
 
   return (
     <>
-      <SettingGroup title="Global identity" description="Used for commits in every repository that does not set its own identity (git config --global).">
+      <SettingGroup title="Global identity" description="For repositories without one of their own (git config --global).">
         {loadError ? (
           <div className="md-alert md-alert-error">Could not read the Git configuration: {loadError}</div>
         ) : !identity ? (
@@ -1075,7 +1151,7 @@ function GitSection() {
         )}
       </SettingGroup>
       <SettingGroup title="Git">
-        <SettingRow label="Git executable" description="Adar uses the git installed on your system, with your configuration, SSH keys and credential helpers.">
+        <SettingRow label="Git executable" description="The one on your system, with your configuration and keys.">
           <span className="md-value">{gitVersion ? `git ${gitVersion}` : 'unknown version'}</span>
         </SettingRow>
       </SettingGroup>

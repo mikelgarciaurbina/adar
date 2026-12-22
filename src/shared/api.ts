@@ -45,7 +45,8 @@ import type {
   RewordInfo,
   RewordResult,
   WorkingStatus,
-  Worktree
+  Worktree,
+  HeadSnapshot
 } from './types'
 import type {
   AuthorAsk,
@@ -188,6 +189,8 @@ export interface AdarApi {
    * not in its upstream or, with none left, in HEAD.
    */
   getBranchOwnCommits(repo: string, name: string): Promise<number>
+  /** Commits of the branches and HEAD that none of `tips` reached; null when no tip is left to compare with. */
+  getCommitsSince(repo: string, tips: string[]): Promise<string[] | null>
   /** Moves of HEAD (ref null) or of a local branch, newest first, from its reflog. */
   getReflog(repo: string, ref: string | null): Promise<ReflogEntry[]>
   /** Commits no branch, tag or HEAD reaches any more, found in the reflogs and grouped by what left them behind. */
@@ -247,6 +250,8 @@ export interface AdarApi {
 
   // ── Working tree & index ────────────────────────────────────────────────
   getStatus(repo: string): Promise<WorkingStatus>
+  /** When each file was last written (ms), by path; without the ones that are not there. */
+  getFileTimes(repo: string, paths: string[]): Promise<Record<string, number>>
   getDiff(repo: string, target: DiffTarget, opts?: DiffOptions): Promise<FileDiff>
   stageFiles(repo: string, paths: string[]): Promise<void>
   stageAll(repo: string): Promise<void>
@@ -261,7 +266,7 @@ export interface AdarApi {
   /** Returns the new commit sha. */
   commit(
     repo: string,
-    opts: { message: string; amend?: boolean; allowEmpty?: boolean; noVerify?: boolean; signoff?: boolean }
+    opts: { message: string; amend?: boolean; allowEmpty?: boolean; noVerify?: boolean; signoff?: boolean; expect?: HeadSnapshot }
   ): Promise<string>
   /** Full message of HEAD (for amend prefill); '' on unborn branch. */
   getHeadMessage(repo: string): Promise<string>
@@ -303,7 +308,8 @@ export interface AdarApi {
   rebase(repo: string, onto: string): Promise<OperationResult>
   cherryPick(repo: string, shas: string[], opts?: { noCommit?: boolean }): Promise<OperationResult>
   revert(repo: string, sha: string, opts?: { noCommit?: boolean; mainline?: number }): Promise<OperationResult>
-  reset(repo: string, target: string, mode: ResetMode): Promise<void>
+  /** `expect`: refuse (HEAD_MOVED) unless HEAD is there when the reset runs, after whatever was waiting before it. */
+  reset(repo: string, target: string, mode: ResetMode, expect?: HeadSnapshot): Promise<void>
   /** Continue the in-progress merge/rebase/cherry-pick/revert. */
   continueOperation(repo: string, opts?: { message?: string }): Promise<OperationResult>
   abortOperation(repo: string): Promise<void>
@@ -538,6 +544,7 @@ export const API_METHODS = [
   'getRefs',
   'getBranchCleanup',
   'getBranchOwnCommits',
+  'getCommitsSince',
   'getReflog',
   'getLostCommits',
   'findDanglingCommits',
@@ -565,6 +572,7 @@ export const API_METHODS = [
   'getBlame',
   'getFileContent',
   'getStatus',
+  'getFileTimes',
   'getDiff',
   'stageFiles',
   'stageAll',

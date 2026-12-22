@@ -1,16 +1,14 @@
-// Bottom status bar: live git progress / busy operations on the left, fetch time,
-// branch tracking, zoom and versions on the right.
+// Bottom status bar: live git progress, busy operations or the folder on the left; on the right, terminals that want
+// the user, the last fetch, and what is out of the ordinary (a zoom, the git of a WSL distribution).
 
-import { ArrowDown, ArrowUp, CloudDownload, TriangleAlert } from 'lucide-react'
+import { CloudDownload, TriangleAlert } from 'lucide-react'
 import { runCommand } from '@renderer/commands'
 import { relativeTime } from '@renderer/lib/format'
-import { currentBranch } from '@renderer/lib/refs'
-import { useActiveTab, useApp } from '@renderer/store/appStore'
-import { BranchDot } from './BranchDot'
+import { AgentsCount } from '@renderer/components/agents/AgentsButton'
+import { AGENTS_VIEW, useActiveTab, useApp } from '@renderer/store/appStore'
 import { busyLabelsFor, formatGitVersion, pickProgress, tildify } from './chrome'
 import { useNow } from './hooks'
 import { TerminalAttention } from '@renderer/components/terminal/parts'
-import { AdarLogo } from './Logo'
 import './layout.css'
 
 const STATE_LABEL: Record<string, string> = {
@@ -31,15 +29,13 @@ export function StatusBar() {
   const zoom = useApp((s) => s.settings.zoom || 1)
   const appInfo = useApp((s) => s.appInfo)
   const now = useNow(30_000)
+  const agents = useApp((s) => s.groupView === AGENTS_VIEW)
 
   const prog = pickProgress(progress, activePath)
   const busyLabels = busyLabelsFor(busy, activePath)
-  const cur = currentBranch(tab?.refs ?? null)
-  const head = tab?.refs?.head ?? tab?.info?.head
   const state = tab?.info?.state ?? 'none'
   // A repository inside WSL runs its distribution's git, not Adar's own.
   const wsl = tab?.info?.wsl
-  const gitVersion = formatGitVersion(wsl ? wsl.gitVersion : appInfo?.gitVersion)
   const percent = prog?.state.percent
   const zoomPct = Math.round(zoom * 100)
 
@@ -66,6 +62,8 @@ export function StatusBar() {
         <span className="tb-status-text">{busyLabels.join(' · ')}</span>
       </span>
     )
+  } else if (agents) {
+    left = <span className="tb-status-text">Agents</span>
   } else if (tab) {
     left = (
       <span className="tb-status-text tb-status-path" title={tab.path}>
@@ -79,7 +77,7 @@ export function StatusBar() {
   return (
     <div className="tb-statusbar" role="status" aria-live="polite">
       <div className="tb-status-left">
-        {state !== 'none' && (
+        {state !== 'none' && !agents && (
           <span className="tb-status-state" title={`A ${state} is in progress`}>
             <TriangleAlert size={11} />
             {STATE_LABEL[state] ?? state.toUpperCase()}
@@ -88,49 +86,21 @@ export function StatusBar() {
         {left}
       </div>
       <div className="tb-status-right">
-        <TerminalAttention />
-        {tab && (
+        {agents ? <AgentsCount /> : <TerminalAttention />}
+        {tab && !agents && (
           <span className="tb-status-item" title={tab.lastFetch ? new Date(tab.lastFetch).toLocaleString() : 'Not fetched in this session'}>
             <CloudDownload size={11} />
             {tab.lastFetch ? `fetched ${relativeTime(Math.floor(tab.lastFetch / 1000), now)}` : 'not fetched yet'}
           </span>
         )}
-        {tab && head && (
-          <span
-            className="tb-status-item"
-            title={cur?.upstream ? `${cur.name} ↔ ${cur.upstream}${cur.upstreamGone ? ' (gone)' : ''}` : head.detached ? 'Detached HEAD' : 'No upstream'}
-          >
-            <BranchDot repo={tab.path} sha={head.sha ?? null} size="sm" />
-            <span className="tb-status-branch">{head.branch ?? (head.sha ? head.sha.slice(0, 7) : '—')}</span>
-            {cur?.upstream && (
-              <>
-                <span className={`tb-status-ab${cur.ahead ? ' tb-status-ab-on' : ''}`}>
-                  <ArrowUp size={10} />
-                  {cur.ahead ?? 0}
-                </span>
-                <span className={`tb-status-ab${cur.behind ? ' tb-status-ab-on' : ''}`}>
-                  <ArrowDown size={10} />
-                  {cur.behind ?? 0}
-                </span>
-              </>
-            )}
-          </span>
+        {zoomPct !== 100 && (
+          <button className="tb-status-item tb-status-btn" title="Zoom — click to reset to 100%" onClick={() => runCommand('zoom-reset')}>
+            {zoomPct}%
+          </button>
         )}
-        <button
-          className={`tb-status-item tb-status-btn${zoomPct !== 100 ? ' tb-status-zoomed' : ''}`}
-          title="Zoom — click to reset to 100%"
-          onClick={() => runCommand('zoom-reset')}
-        >
-          {zoomPct}%
-        </button>
-        {appInfo && (
-          <span
-            className="tb-status-item tb-status-version"
-            title={`Adar ${appInfo.version}${gitVersion ? ` · git ${gitVersion}${wsl ? ` in WSL (${wsl.distro})` : ''}` : ''} · ${appInfo.platform}`}
-          >
-            <AdarLogo bare size={13} className="tb-status-logo" />
-            Adar {appInfo.version}
-            {gitVersion && <> · git {gitVersion}{wsl && ' (WSL)'}</>}
+        {wsl && (
+          <span className="tb-status-item" title={`This repository uses the git of ${wsl.distro}`}>
+            WSL {wsl.distro} · git {formatGitVersion(wsl.gitVersion)}
           </span>
         )}
       </div>

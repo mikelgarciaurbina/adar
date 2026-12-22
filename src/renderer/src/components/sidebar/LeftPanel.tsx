@@ -783,7 +783,7 @@ export function LeftPanel({ tab }: { tab: RepoTab }) {
         return
       default:
         // Type-ahead: printable characters start filtering.
-        if (e.key.length === 1 && !e.metaKey && !e.ctrlKey && !e.altKey && e.key.trim()) {
+        if (e.key.length === 1 && e.key !== '?' && !e.metaKey && !e.ctrlKey && !e.altKey && e.key.trim()) {
           e.preventDefault()
           setFilter((f) => f + e.key)
           setFilterCollapsed(new Set())

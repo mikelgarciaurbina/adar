@@ -212,3 +212,7 @@ export function parsePathArgs(argv: readonly string[]): string[] {
   }
   return out
 }
+
+const BINARY = /\.(?:png|jpe?g|gif|webp|bmp|ico|icns|avif|heic|tiff?|pdf|zip|gz|tgz|7z|jar|woff2?|ttf|otf|eot|mp[34]|mov|webm|wav|ogg|exe|dll|dylib|so|node|wasm|sqlite|db)$/i
+/** By its name: no text to edit in it (an .svg is text). */
+export const isBinaryPath = (path: string): boolean => BINARY.test(path)

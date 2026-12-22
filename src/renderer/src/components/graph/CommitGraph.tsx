@@ -7,7 +7,7 @@
 import './graph.css'
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { useVirtualizer } from '@tanstack/react-virtual'
-import { AlertTriangle, ArrowUpRight, EyeOff, FileDiff, Focus, GitCommitHorizontal } from 'lucide-react'
+import { AlertTriangle, ArrowUpRight, Cloud, EyeOff, FileDiff, Focus, GitCommitHorizontal } from 'lucide-react'
 import * as git from '@renderer/actions/git'
 import { openWorktree } from '@renderer/actions/worktrees'
 import { Button, EmptyState, Spinner } from '@renderer/components/common/Button'
@@ -19,14 +19,16 @@ import { isEditableTarget, isMod } from '@renderer/lib/keys'
 import { useApp, useSettings, type RepoTab } from '@renderer/store/appStore'
 import { useLanes } from '@renderer/store/laneStore'
 import type { Commit, Stash } from '@shared/types'
-import { DEFAULT_WIDTHS, fitColumns, loadWidths, saveWidths, setWidth, type ColumnId, type ColumnWidths } from './columns'
+import { AVATAR_W, authorWidth, DEFAULT_WIDTHS, fitColumns, loadWidths, saveWidths, setWidth, type ColumnId, type ColumnWidths } from './columns'
 import {
   autoGraphCap,
   autoGraphWidth,
+  colorOf,
   DEFAULT_ROW_H,
   fitGraphWidth,
   graphContentWidth,
   hiddenLanes as countHiddenLanes,
+  inkOf,
   MIN_MSG_CSS_W,
   MIN_MSG_HIDE_W
 } from './geometry'
@@ -41,6 +43,7 @@ import {
   branchTipColors,
   buildDisplayRows,
   buildPillMap,
+  dayStarts,
   findSelectionIndex,
   hasWorkingChanges,
   lanesInRange,
@@ -48,15 +51,20 @@ import {
   looseCommits,
   navigate,
   nearestCommitRow,
+  remoteMoves,
   rowSelection,
   wipCounts,
   type CommitRow,
   type DisplayModel,
+  type LabelMove,
   type Pill
 } from './model'
+import { SinceBar } from '@renderer/components/since/SinceBar'
+import { useSince } from '@renderer/components/since/sinceStore'
 import type { GraphCtx, WipInfo } from './types'
 
 const NO_STASHES: Stash[] = []
+const NO_MOVES: readonly LabelMove[] = []
 const NO_FRESH: ReadonlySet<string> = new Set()
 /** More new commits than this at once (a big pull, a branch switch) are not animated. */
 const MAX_FRESH = 20
@@ -206,6 +214,17 @@ export function CommitGraph({ tab }: { tab: RepoTab }) {
   // Branch dots in the left panel take the colour of their tip's lane.
   const tipColors = useMemo(() => branchTipColors(model.rows, tab.refs), [model.rows, tab.refs])
   useEffect(() => useLanes.getState().setTips(path, tipColors), [path, tipColors])
+  const prevRefs = useRef({ path, refs: tab.refs })
+  const [moves, setMoves] = useState<readonly LabelMove[]>(NO_MOVES)
+  useEffect(() => {
+    const prev = prevRefs.current
+    prevRefs.current = { path, refs: tab.refs }
+    if (prev.path !== path || !settings.graphShowRemotes || matchMedia('(prefers-reduced-motion: reduce)').matches) return
+    const found = remoteMoves(prev.refs, tab.refs, model.index)
+    if (found.length) setMoves(found)
+    // Only a change of refs moves a label; the rows are read as they are then.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [path, tab.refs])
   const hidden = useMemo(() => new Set(tab.hiddenRefs), [tab.hiddenRefs])
   const pillMap = useMemo(
     () => buildPillMap(tab.refs, { hidden, showRemotes: settings.graphShowRemotes, showTags: settings.graphShowTags }),
@@ -227,9 +246,10 @@ export function CommitGraph({ tab }: { tab: RepoTab }) {
   }, [path, selLane])
   const multiSet = useMemo(() => (tab.multiSelect.length > 1 ? new Set(tab.multiSelect) : null), [tab.multiSelect])
   const { results, index: resultIndex, query, mode, open: searchOpen } = tab.search
-  const matchSet = useMemo(() => (results.length ? new Set(results) : null), [results])
+  const marked = useSince((s) => s.repos[path]?.marked ?? null)
+  const matchSet = useMemo(() => (results.length ? new Set(results) : marked), [results, marked])
   const currentMatch = results.length ? results[resultIndex] : undefined
-  const hl = matchSet && mode === 'all' ? query.trim() : ''
+  const hl = results.length && mode === 'all' ? query.trim() : ''
 
   // ── Column widths (persistence) ─────────────────────────────────────────
   const firstWidths = useRef(true)
@@ -253,6 +273,10 @@ export function CommitGraph({ tab }: { tab: RepoTab }) {
     const id = setInterval(() => setNow(Date.now()), 60_000)
     return () => clearInterval(id)
   }, [settings.dateFormat, settings.graphColumns.date])
+
+  const today = new Date(now).toDateString()
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- `now` ticks every minute; the periods only change with the day
+  const days = useMemo(() => (settings.dateFormat === 'relative' && settings.graphColumns.date ? dayStarts(model.rows, now) : null), [model.rows, today, settings.dateFormat, settings.graphColumns.date])
 
   // ── Virtualisation ──────────────────────────────────────────────────────
   const rowsRef = useRef(model.rows)
@@ -292,19 +316,24 @@ export function CommitGraph({ tab }: { tab: RepoTab }) {
   // Lanes come before the optional columns, which give way first (SHA, date, author)…
   const graphWant = widths.graph ?? autoGraphWidth(fitLanes, { cap, mustShow: mustShowLanes })
   const cols = useMemo(
-    () => fitColumns(settings.graphColumns, widths, inner - widths.refs - graphWant - MIN_MSG_HIDE_W),
+    () => {
+      const { author, date, hash } = settings.graphColumns
+      return fitColumns({ author, date, sha: hash }, { ...widths, author: Math.min(widths.author, AVATAR_W) }, inner - widths.refs - graphWant - MIN_MSG_HIDE_W)
+    },
     [settings.graphColumns, widths, inner, graphWant]
   )
+  const others = (cols.date ? widths.date : 0) + (cols.sha ? widths.sha : 0)
+  const authorW = cols.author ? authorWidth(widths.author, inner - widths.refs - graphWant - others) : 0
   // …then the graph takes what is left while keeping the messages readable.
-  const graphRoom = inner - widths.refs - (cols.author ? widths.author : 0) - (cols.date ? widths.date : 0) - (cols.sha ? widths.sha : 0) - MIN_MSG_HIDE_W
+  const graphRoom = inner - widths.refs - authorW - others - MIN_MSG_HIDE_W
   const graphW = widths.graph ?? autoGraphWidth(fitLanes, { cap, available: graphRoom, mustShow: mustShowLanes })
   const drawW = graphContentWidth(model.maxLanes)
   // Real rendered width (flex may shrink a manual width in a cramped panel).
   const colW = graphColW || graphW
   const lanesHidden = countHiddenLanes(viewLanes, colW)
   const headerWidths = useMemo(
-    () => ({ refs: widths.refs, graph: graphW, author: widths.author, date: widths.date, sha: widths.sha }),
-    [widths, graphW]
+    () => ({ refs: widths.refs, graph: graphW, author: authorW, date: widths.date, sha: widths.sha }),
+    [widths, graphW, authorW]
   )
   const fitInput = useRef({ viewLanes, colW, inner, refs: widths.refs })
   fitInput.current = { viewLanes, colW, inner, refs: widths.refs }
@@ -345,7 +374,7 @@ export function CommitGraph({ tab }: { tab: RepoTab }) {
   useLayoutEffect(() => {
     const el = graphHeadRef.current
     if (el) setGraphColW(el.offsetWidth)
-  }, [graphW, inner, cols, widths])
+  }, [graphW, inner, cols, widths, authorW])
 
   // Infinite scroll. Auto-loads at most once per history length, so a failing
   // page load does not retry in a loop (the footer row offers a manual retry).
@@ -555,6 +584,7 @@ export function CommitGraph({ tab }: { tab: RepoTab }) {
   const rootCls =
     'gr-root' +
     (cols.author ? '' : ' gr-hide-author') +
+    (authorW > AVATAR_W ? '' : ' gr-avatars') +
     (cols.date ? '' : ' gr-hide-date') +
     (cols.sha ? '' : ' gr-hide-sha') +
     (lanesHidden > 0 ? ' gr-clipped' : '') +
@@ -562,7 +592,7 @@ export function CommitGraph({ tab }: { tab: RepoTab }) {
   const rootStyle = {
     '--gr-w-refs': `${widths.refs}px`,
     '--gr-w-graph': `${graphW}px`,
-    '--gr-w-author': `${widths.author}px`,
+    '--gr-w-author': `${authorW}px`,
     '--gr-w-date': `${widths.date}px`,
     '--gr-w-sha': `${widths.sha}px`,
     '--gr-row-h': `${rowH}px`
@@ -611,6 +641,7 @@ export function CommitGraph({ tab }: { tab: RepoTab }) {
           )}
         </div>
       )}
+      <SinceBar tab={tab} />
       {searchOpen && <GraphSearch tab={tab} onClose={focusGraph} />}
       <GraphHeader
         widths={headerWidths}
@@ -637,6 +668,18 @@ export function CommitGraph({ tab }: { tab: RepoTab }) {
           }}
         >
           <div ref={innerRef} className="gr-inner" style={{ height: virtualizer.getTotalSize() }}>
+            {moves.map((m) => (
+              <span
+                key={`${m.name}:${m.to}`}
+                className="gr-pill gr-pill-remote gr-pill-moving"
+                aria-hidden="true"
+                style={{ '--gr-from': `${m.from * rowH}px`, '--gr-to': `${m.to * rowH}px`, '--gr-lane': colorOf(model.rows[m.to]?.color ?? 0), '--gr-lane-ink': inkOf(model.rows[m.to]?.color ?? 0) } as CSSProperties}
+                onAnimationEnd={() => setMoves(NO_MOVES)}
+              >
+                <Cloud size={12} className="gr-pill-icon" />
+                <span className="gr-pill-label">{m.name}</span>
+              </span>
+            ))}
             {items.map((item) => {
               if (item.index >= model.rows.length) {
                 return (
@@ -669,6 +712,7 @@ export function CommitGraph({ tab }: { tab: RepoTab }) {
                   hl={isMatch ? hl : ''}
                   dateMode={settings.dateFormat}
                   now={now}
+                  dayStart={days?.get(row.key)}
                   wip={row.kind === 'wip' ? wipInfo : undefined}
                   fresh={!!sha && fresh.has(sha)}
                   mark={sha ? reviewMarks.get(sha) : undefined}

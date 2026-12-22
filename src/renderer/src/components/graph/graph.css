@@ -67,11 +67,9 @@
   height: 30px;
   background: var(--bg-0);
   border-bottom: 1px solid var(--border);
-  color: var(--text-2);
-  font-size: var(--fs-xs);
-  font-weight: 600;
-  letter-spacing: var(--tracking-caps);
-  text-transform: uppercase;
+  color: var(--text-1);
+  font-size: var(--fs-sm);
+  font-weight: 500;
   position: relative;
   z-index: 3;
   overflow: hidden;
@@ -84,9 +82,6 @@
   min-width: 0;
   padding: 0 8px;
 }
-.gr-hcell + .gr-hcell {
-  box-shadow: inset 1px 0 0 var(--border);
-}
 .gr-hlabel {
   overflow: hidden;
   text-overflow: ellipsis;
@@ -94,7 +89,27 @@
 }
 
 .gr-find {
-  margin-left: auto;
+  position: absolute;
+  inset: 2px 6px 2px auto;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 8px;
+  border: none;
+  border-radius: var(--radius-sm);
+  background: var(--bg-0);
+  color: var(--text-1);
+  font: inherit;
+  z-index: 3;
+}
+.gr-find:hover {
+  background: var(--bg-3);
+  color: var(--text-0);
+}
+.gr-find kbd {
+  color: var(--text-3);
+  font: inherit;
+  font-size: var(--fs-xs);
 }
 
 /* "+N" lanes hidden in the GRAPH header (click = widen to fit). */
@@ -130,7 +145,7 @@
   bottom: 0;
   width: 8px;
   cursor: col-resize;
-  z-index: 2;
+  z-index: 4;
   touch-action: none;
 }
 .gr-col-resizer-end {
@@ -320,6 +335,13 @@
   align-items: center;
   gap: 7px;
 }
+.gr-avatars .gr-row .gr-c-author {
+  justify-content: center;
+  padding: 0;
+}
+.gr-avatars .gr-author-name {
+  display: none;
+}
 .gr-author-name {
   min-width: 0;
   overflow: hidden;
@@ -327,6 +349,19 @@
 }
 .gr-row .gr-c-date {
   color: var(--text-3);
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.gr-day {
+  color: var(--text-0);
+  font-weight: 500;
+}
+.gr-row-day::before {
+  content: '';
+  position: absolute;
+  inset: 0 0 auto;
+  border-top: 1px solid var(--border);
+  pointer-events: none;
 }
 .gr-row .gr-c-sha {
   font-family: var(--font-mono);
@@ -430,6 +465,30 @@
     background: var(--accent-soft);
   }
 }
+/* A remote branch's label going up to the commit just pushed. */
+.gr-pill-moving {
+  position: absolute;
+  top: calc((var(--gr-row-h) - 20px) / 2);
+  left: 6px;
+  z-index: 2;
+  max-width: calc(var(--gr-w-refs) - 12px);
+  pointer-events: none;
+  animation: gr-move 0.55s both;
+}
+@keyframes gr-move {
+  from {
+    transform: translateY(var(--gr-from));
+    animation-timing-function: cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+  82% {
+    transform: translateY(var(--gr-to));
+    opacity: 1;
+  }
+  to {
+    transform: translateY(var(--gr-to));
+    opacity: 0;
+  }
+}
 @media (prefers-reduced-motion: reduce) {
   .gr-row-fresh,
   .gr-row-fresh .gr-commit-node,
@@ -500,39 +559,21 @@
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
-  font-family: var(--font-mono);
-  font-size: var(--fs-sm);
   font-weight: 500;
   color: var(--gr-lane-ink);
 }
 .gr-wip-draft {
-  font-family: var(--font-ui);
-  font-size: var(--fs-md);
   font-weight: 400;
   color: var(--text-0);
 }
-.gr-wip-counts {
-  flex: none;
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-}
-.gr-wip-count {
-  display: inline-flex;
-  align-items: center;
-  gap: 2px;
-  font-size: var(--fs-xs);
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
-}
-.gr-wip-modified {
-  color: var(--c-modified);
-}
-.gr-wip-added {
-  color: var(--c-added);
-}
-.gr-wip-deleted {
-  color: var(--c-deleted);
+.gr-wip-detail,
+.gr-wip-conflict {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--text-2);
+  font-size: var(--fs-sm);
 }
 .gr-wip-conflict {
   color: var(--c-conflict);

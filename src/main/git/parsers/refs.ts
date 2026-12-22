@@ -135,7 +135,7 @@ export function parseForEachRef(out: string, remoteNames: readonly string[] = []
       result.remotes.push(ref)
     } else if (fullName.startsWith('refs/tags/')) {
       const annotated = objectType === 'tag'
-      const ref: Ref = { name, fullName, type: 'tag', sha: annotated && peeled ? peeled : objectName, annotated }
+      const ref: Ref = { name, fullName, type: 'tag', sha: annotated && peeled ? peeled : objectName, annotated, ...(annotated && { object: objectName }) }
       if (annotated) {
         const msg = trimTrailingNewlines([subject, trimTrailingNewlines(body)].filter(Boolean).join('\n\n'))
         if (msg) ref.tagMessage = msg

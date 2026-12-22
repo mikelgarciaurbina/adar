@@ -32,9 +32,9 @@ const en = {
   trunk: {
     story: 'Every forest starts with a trunk, and so does every repository: one history that everything else grows from.',
     title: 'A commit graph you can <span class="serif">hold in your hands.</span>',
-    text: 'Lanes, labels, avatars and a live <code>// WIP</code> node. Drag a branch onto another to merge or rebase. Tens of thousands of commits, still smooth.',
+    text: 'Lanes, labels, avatars and your uncommitted changes, live. Drag a branch onto another to merge or rebase. Tens of thousands of commits, still smooth.',
     alt: 'Adar with a demo repository: the commit graph with coloured lanes and branch labels, the branch tree on the left and the staging panel on the right.',
-    notes: ['<b>Branches, remotes, tags</b> in one tree', '<b>// WIP</b> — your changes, right in the graph', '<b>Drag a label</b> onto another to merge', '<b>Stage</b> files, hunks or single lines'],
+    notes: ['<b>Branches, remotes, tags</b> in one tree', '<b>Uncommitted changes</b>, right in the graph', '<b>Drag a label</b> onto another to merge', '<b>Stage</b> files, hunks or single lines'],
   },
   branches: {
     compareLink: 'Compare Adar and GitKraken Desktop',
@@ -43,7 +43,7 @@ const en = {
     story: 'Branches split to reach the light, grow on their own, and sometimes grow back together.',
     title: 'Git tools for <span class="serif">everyday work.</span>',
     text: 'Follow a branch through the graph, compare changes and choose the lines for your next commit. Open a pull request when the branch is ready for review.',
-    graph: ['Commit graph', 'Coloured lanes, avatars, branch, tag and remote labels, stashes and a <code>// WIP</code> node. Search by message, author, SHA, content or path — smooth through tens of thousands of commits.'],
+    graph: ['Commit graph', 'Coloured lanes, avatars, branch, tag and remote labels, stashes and your uncommitted changes. Search by message, author, SHA, content or path — smooth through tens of thousands of commits.'],
     drag: ['Drag &amp; drop', 'Drop a branch onto another to merge, rebase, fast-forward or push.'],
     stage: ['Stage by line', 'Stage or discard whole files, single hunks or just the lines you mean.'],
     terminal: ['Claude Code &amp; Codex, inside Adar', 'A terminal in each project’s tab, with tabs and splits, in your own shell. Start Claude Code, Codex or any agent you use there, next to the graph. A dot on the tab says when one needs you or has finished, and a notification reaches you when you’re elsewhere.'],
@@ -187,9 +187,9 @@ const es: HomeContent = {
   trunk: {
     story: 'Todo bosque empieza con un tronco, y todo repositorio también: una historia de la que crece todo lo demás.',
     title: 'Un grafo de commits que puedes <span class="serif">tener en tus manos.</span>',
-    text: 'Carriles, etiquetas, avatares y un nodo <code>// WIP</code> en vivo. Arrastra una rama sobre otra para hacer merge o rebase. Decenas de miles de commits, y sigue fluido.',
+    text: 'Carriles, etiquetas, avatares y tus cambios sin commit, en vivo. Arrastra una rama sobre otra para hacer merge o rebase. Decenas de miles de commits, y sigue fluido.',
     alt: 'Adar con un repositorio de prueba: el grafo de commits con carriles de colores y etiquetas de ramas, el árbol de ramas a la izquierda y el panel de staging a la derecha.',
-    notes: ['<b>Ramas, remotos y tags</b> en un solo árbol', '<b>// WIP</b>: tus cambios, en el propio grafo', '<b>Arrastra una etiqueta</b> sobre otra para hacer merge', '<b>Prepara</b> archivos, bloques o líneas sueltas'],
+    notes: ['<b>Ramas, remotos y tags</b> en un solo árbol', '<b>Cambios sin commit</b>, en el propio grafo', '<b>Arrastra una etiqueta</b> sobre otra para hacer merge', '<b>Prepara</b> archivos, bloques o líneas sueltas'],
   },
   branches: {
     compareLink: 'Comparar Adar y GitKraken Desktop',
@@ -198,7 +198,7 @@ const es: HomeContent = {
     story: 'Las ramas se separan para alcanzar la luz, crecen por su cuenta y a veces vuelven a unirse.',
     title: 'Herramientas de Git <span class="serif">para el día a día.</span>',
     text: 'Sigue una rama en el grafo, compara los cambios y elige las líneas que entran en tu próximo commit. Cuando la rama esté lista para revisión, abre un pull request.',
-    graph: ['Grafo de commits', 'Carriles de colores, avatares, etiquetas de ramas, tags y remotos, stashes y un nodo <code>// WIP</code>. Busca por mensaje, autor, SHA, contenido o ruta, fluido incluso con decenas de miles de commits.'],
+    graph: ['Grafo de commits', 'Carriles de colores, avatares, etiquetas de ramas, tags y remotos, stashes y tus cambios sin commit. Busca por mensaje, autor, SHA, contenido o ruta, fluido incluso con decenas de miles de commits.'],
     drag: ['Arrastrar y soltar', 'Suelta una rama sobre otra para hacer merge, rebase, fast-forward o push.'],
     stage: ['Staging por líneas', 'Prepara o descarta archivos enteros, bloques sueltos o solo las líneas que quieres.'],
     terminal: ['Claude Code y Codex, dentro de Adar', 'Una terminal en la pestaña de cada proyecto, con pestañas y paneles divididos, en tu propio shell. Lanza ahí Claude Code, Codex o el agente que uses, junto al grafo. Un punto en la pestaña avisa cuando uno te necesita o ha terminado, y una notificación te lo dice si estás en otra cosa.'],
@@ -339,9 +339,9 @@ const eu: HomeContent = {
   trunk: {
     story: 'Baso guztiak enbor batetik hasten dira, eta biltegi guztiak ere bai: beste guztia hazten den historia bakar batetik.',
     title: 'Eskuetan har dezakezun <span class="serif">commit grafoa.</span>',
-    text: 'Erreiak, etiketak, avatarrak eta zuzeneko <code>// WIP</code> nodo bat. Arrastatu adar bat beste baten gainera merge edo rebase egiteko. Hamarnaka mila commit, eta arin dabil.',
+    text: 'Erreiak, etiketak, avatarrak eta commit gabeko zure aldaketak, zuzenean. Arrastatu adar bat beste baten gainera merge edo rebase egiteko. Hamarnaka mila commit, eta arin dabil.',
     alt: 'Adar demo-biltegi batekin: commit grafoa kolorezko erreiekin eta adarren etiketekin, adarren zuhaitza ezkerrean eta staging panela eskuinean.',
-    notes: ['<b>Adarrak, urrunekoak eta etiketak</b> zuhaitz bakarrean', '<b>// WIP</b>: zure aldaketak, grafoan bertan', '<b>Arrastatu etiketa bat</b> beste baten gainera merge egiteko', '<b>Prestatu</b> fitxategiak, zatiak edo lerro solteak'],
+    notes: ['<b>Adarrak, urrunekoak eta etiketak</b> zuhaitz bakarrean', '<b>Commit gabeko aldaketak</b>, grafoan bertan', '<b>Arrastatu etiketa bat</b> beste baten gainera merge egiteko', '<b>Prestatu</b> fitxategiak, zatiak edo lerro solteak'],
   },
   branches: {
     compareLink: 'Alderatu Adar eta GitKraken Desktop',
@@ -350,7 +350,7 @@ const eu: HomeContent = {
     story: 'Adarrak bereizi egiten dira argira iristeko, beren kabuz hazten dira, eta batzuetan berriro elkartzen dira.',
     title: 'Git tresnak <span class="serif">eguneroko lanerako.</span>',
     text: 'Jarraitu adar bati grafoan, alderatu aldaketak eta aukeratu hurrengo commitean sartuko diren lerroak. Adarra berrikusteko prest dagoenean, ireki pull request bat.',
-    graph: ['Commit grafoa', 'Kolorezko erreiak, avatarrak, adar, etiketa eta urruneko etiketak, stashak eta <code>// WIP</code> nodo bat. Bilatu mezuz, egilez, SHAz, edukiz edo bidez, arin hamarnaka mila committen artean ere.'],
+    graph: ['Commit grafoa', 'Kolorezko erreiak, avatarrak, adar, etiketa eta urruneko etiketak, stashak eta commit gabeko zure aldaketak. Bilatu mezuz, egilez, SHAz, edukiz edo bidez, arin hamarnaka mila committen artean ere.'],
     drag: ['Arrastatu eta jaregin', 'Jaregin adar bat beste baten gainera merge, rebase, fast-forward edo push egiteko.'],
     stage: ['Lerroka prestatu', 'Prestatu edo baztertu fitxategi osoak, zati bakarrak edo nahi dituzun lerroak bakarrik.'],
     terminal: ['Claude Code eta Codex, Adar barruan', 'Terminal bat proiektu bakoitzaren fitxan, fitxekin eta panel zatituekin, zure shell-ean. Abiarazi bertan Claude Code, Codex edo erabiltzen duzun agentea, grafoaren ondoan. Fitxako puntu batek esaten dizu agente batek zure beharra duenean edo amaitu duenean, eta jakinarazpen batek abisatzen dizu beste zerbaitetan ari zarenean.'],

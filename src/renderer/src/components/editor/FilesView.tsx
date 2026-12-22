@@ -11,7 +11,7 @@ import { absPath } from '@renderer/actions/git'
 import { EmptyState, IconButton, Kbd } from '@renderer/components/common/Button'
 import { Resizer } from '@renderer/components/common/Resizer'
 import { shortcutLabel } from '@renderer/lib/keys'
-import type { CenterView, RepoTab } from '@renderer/store/appStore'
+import { useApp, type CenterView, type RepoTab } from '@renderer/store/appStore'
 import { EditorPane } from './EditorPane'
 import { openDoc, useEditor } from './editorStore'
 import { FileTree } from './FileTree'
@@ -41,7 +41,9 @@ export function FilesView({ tab, view }: { tab: RepoTab; view: Extract<CenterVie
   const draft = !!view.draft
   const doc = useEditor((s) => (key ? s.docs[key] : undefined))
   const [width, setWidth] = useState(() => Math.max(160, Math.min(520, Number(stored(WIDTH_KEY)) || 250)))
-  const [tree, setTree] = useState(() => stored(SHOWN_KEY) !== '0')
+  const [treeOn, setTree] = useState(() => stored(SHOWN_KEY) !== '0')
+  const focus = useApp((s) => !!s.focus)
+  const tree = treeOn && !(focus && key)
 
   // The view was shown again (or the window loaded anew) on a file that is not open yet. Whatever file it shows is
   // the one it comes back to.
@@ -66,6 +68,8 @@ export function FilesView({ tab, view }: { tab: RepoTab; view: Extract<CenterVie
   }, [repo])
 
   const toggleTree = (): void => {
+    if (focus && !tree) useApp.getState().toggleFocus()
+    if (focus && !tree && treeOn) return
     setTree((shown) => {
       store(SHOWN_KEY, shown ? '0' : '1')
       return !shown

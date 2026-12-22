@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { autoGraphCap, autoGraphWidth, colorOf, edgePath, fitGraphWidth, graphContentWidth, hiddenLanes, LANE_W, lanesFitting, laneX, NODE_R, pinnedNodeX, rowPaths } from './geometry'
-import { fitColumns, sanitizeWidths, setWidth, DEFAULT_WIDTHS } from './columns'
+import { AVATAR_W, authorWidth, fitColumns, sanitizeWidths, setWidth, DEFAULT_WIDTHS } from './columns'
 
 describe('geometry', () => {
   it('places lanes on integer x coordinates', () => {
@@ -149,5 +149,10 @@ describe('column widths', () => {
     expect(fitColumns(all, w, 0)).toEqual({ author: false, date: false, sha: false })
     // Disabled columns stay disabled and free room for the others.
     expect(fitColumns({ author: true, date: false, sha: true }, w, w.author + w.sha)).toEqual({ author: true, date: false, sha: true })
+  })
+
+  it('names the authors only while the messages keep plenty of room', () => {
+    expect(authorWidth(130, 1000)).toBe(130)
+    expect(authorWidth(130, 480)).toBe(AVATAR_W)
   })
 })

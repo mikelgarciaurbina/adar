@@ -14,6 +14,7 @@ import { agentOfCommand, STATE_LABEL, type AgentRunState, type TerminalInfo, typ
 import { hasPane, neighbour, panesOf, sideAt, type Direction, type PaneTree, type SplitPath } from './layout'
 import { AgentIcon, LauncherIcon } from './LauncherIcon'
 import { agentIn, labelText, offeredLaunchers, shortFolder, tabLabel, tabLabels, terminalLabel, type TabLabel } from './model'
+import { ActivityCard, ActivityPill } from '@renderer/components/agents/Activity'
 import type { AccentMenu } from './accents'
 import { ReminderMark, StateDot } from './parts'
 import {
@@ -215,6 +216,7 @@ export function TerminalWorkspace({ owner, cwd }: { owner: string; cwd: string }
             <ChevronDown size={11} />
           </button>
         </div>
+        {tab && <ActivityPill id={tab.focused} />}
         <LauncherButtons owner={owner} cwd={cwd} front={tab && infos[tab.focused]} />
         <div className="tm-tools">
           <button className="tm-tool" title={`Split right (${termShortcut('D')})`} aria-label="Split right" disabled={!tab} onClick={() => void splitFocused(owner, cwd, 'row')}>
@@ -557,6 +559,7 @@ function Pane({ owner, cwd, tab, id, only }: { owner: string; cwd: string; tab: 
         </header>
       )}
       <div className="tm-pane-body" ref={body} />
+      <ActivityCard id={id} />
       {accents && <Accents id={id} menu={accents} />}
       {side && <div className={`tm-pane-drop tm-pane-drop-${side}`} aria-hidden="true" />}
       {files && (

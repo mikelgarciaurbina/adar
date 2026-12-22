@@ -3,7 +3,7 @@
 // calls not fully merged (asked about only when commits would be lost).
 
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import type { RepoTab } from '@renderer/store/appStore'
+import type { HistoryEntry, RepoTab } from '@renderer/store/appStore'
 import type { Ref } from '@shared/types'
 
 type FormOpts = {
@@ -17,6 +17,10 @@ const apiMock = vi.hoisted(() => ({
   push: vi.fn(async (_repo: string, _opts: unknown): Promise<void> => undefined),
   checkout: vi.fn(async (_repo: string, _ref: string, _opts?: unknown): Promise<void> => undefined),
   deleteBranch: vi.fn(async (_repo: string, _name: string, _opts?: unknown): Promise<void> => undefined),
+  createBranch: vi.fn(async (): Promise<void> => undefined),
+  merge: vi.fn(async () => ({ ok: true, state: 'none', conflicts: [], message: '', moved: { from: 'b'.repeat(40), to: 'c'.repeat(40), branch: 'next' } })),
+  reset: vi.fn(async (): Promise<void> => undefined),
+  commit: vi.fn(async (): Promise<string> => 'd'.repeat(40)),
   getBranchOwnCommits: vi.fn(async (_repo: string, _name: string): Promise<number> => 0)
 }))
 const dialogs = vi.hoisted(() => ({
@@ -26,7 +30,7 @@ const dialogs = vi.hoisted(() => ({
   prompt: vi.fn(),
   validateRefName: () => null
 }))
-const toasts = vi.hoisted(() => ({ success: vi.fn(), error: vi.fn(), info: vi.fn(), warning: vi.fn(), loading: vi.fn(() => 1), update: vi.fn(), dismiss: vi.fn() }))
+const toasts = vi.hoisted(() => ({ success: vi.fn((_m: string) => 7), error: vi.fn(), info: vi.fn(), warning: vi.fn(), loading: vi.fn(() => 1), update: vi.fn(), dismiss: vi.fn() }))
 
 vi.mock('@renderer/api/client', () => ({ api: apiMock, isMac: true, newOpId: () => 'op', onAdarEvent: () => () => undefined }))
 vi.mock('@renderer/components/common/dialogs', () => dialogs)
@@ -36,7 +40,7 @@ import { usePulls } from '@renderer/components/pulls/pullStore'
 import { useApp } from '@renderer/store/appStore'
 import { AdarError } from '@shared/errors'
 import type { PullRequest, RepoPullRequests } from '@shared/hosting'
-import { deleteBranch, push } from './git'
+import { commit, deleteBranch, merge, push, reset } from './git'
 
 const REPO = '/repo'
 
@@ -47,6 +51,7 @@ function branch(name: string, extra: Partial<Ref> = {}): Ref {
 function setBranches(branches: Ref[], remotes: Ref[] = []): void {
   const tab = {
     path: REPO,
+    commits: [],
     name: 'repo',
     info: {
       path: REPO,
@@ -230,7 +235,7 @@ describe('delete of a branch git calls not fully merged', () => {
     await deleteBranch(REPO, feat())
     expect(dialogs.confirm).toHaveBeenCalledTimes(1)
     expect(forces()).toEqual([false, true])
-    expect(toasts.success).toHaveBeenCalledWith('Deleted branch feat', { detail: 'Its merge request !12 was merged' })
+    expect(toasts.update).toHaveBeenCalledWith(7, expect.objectContaining({ detail: 'Its merge request !12 was merged' }))
   })
 
   it('still asks when the branch moved on after its pull request, or the pull request is not merged', async () => {
@@ -261,5 +266,57 @@ describe('delete of a branch git calls not fully merged', () => {
     expect(apiMock.getBranchOwnCommits).not.toHaveBeenCalled()
     expect(forces()).toEqual([false])
     expect(toasts.error).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('undo in the toast', () => {
+  const offered = () => (toasts.update.mock.calls.at(-1)![1] as { actions?: { label: string; onClick: () => void }[] }).actions?.[0]
+  const entries: HistoryEntry[] = []
+  beforeEach(() => {
+    entries.length = 0
+    setBranches([branch('next', { isHead: true }), branch('feat')])
+    useApp.setState({ pushHistory: vi.fn((_repo, entry) => void entries.push(entry)) })
+  })
+
+  it('offers it for what was just done, and only in the newest toast', async () => {
+    await deleteBranch(REPO, branch('feat'))
+    expect(toasts.update).toHaveBeenLastCalledWith(7, expect.objectContaining({ detail: 'It was at aaaaaaa', actions: [expect.objectContaining({ label: 'Undo', hint: '⌘Z' })] }))
+    toasts.success.mockReturnValueOnce(8)
+    await deleteBranch(REPO, branch('feat'))
+    expect(toasts.update).toHaveBeenCalledWith(7, { actions: undefined })
+    expect(offered()?.label).toBe('Undo')
+  })
+
+  it('undoes that action or nothing', async () => {
+    await deleteBranch(REPO, branch('feat'))
+    const undo = vi.fn(async () => true)
+    const tab = useApp.getState().tabs[0]
+    const newer = { label: 'Commit "x"', undo: async () => undefined, redo: async () => undefined }
+    useApp.setState({ undo, tabs: [{ ...tab, undoStack: [entries[0] as never, newer], redoStack: [] }] })
+    offered()!.onClick()
+    await vi.waitFor(() => expect(toasts.info).toHaveBeenCalledWith('Undo “Commit "x"” first'))
+    expect(undo).not.toHaveBeenCalled()
+  })
+
+  it('takes the branch back after a merge without touching uncommitted changes', async () => {
+    await merge(REPO, 'feat')
+    expect(entries[0].label).toBe('Merge feat')
+    const at = { sha: 'c'.repeat(40), branch: 'next' }
+    expect(entries[0].head).toEqual(at)
+    await entries[0].undo(at)
+    expect(apiMock.reset).toHaveBeenCalledWith(REPO, 'b'.repeat(40), 'keep', at)
+    apiMock.merge.mockResolvedValueOnce({ ok: true, state: 'none', conflicts: [], message: '' } as never)
+    await merge(REPO, 'feat')
+    expect(entries).toHaveLength(1)
+  })
+
+  it('amends and resets only from the HEAD the user saw, and undoes a commit only from that commit', async () => {
+    const seen = { sha: 'a'.repeat(40), branch: 'next' }
+    await commit(REPO, 'Again', { amend: true })
+    expect(apiMock.commit).toHaveBeenCalledWith(REPO, expect.objectContaining({ amend: true, expect: seen }))
+    expect(entries[0].head).toEqual({ sha: 'd'.repeat(40), branch: 'next' })
+    await reset(REPO, 'e'.repeat(40), 'mixed')
+    expect(apiMock.reset).toHaveBeenCalledWith(REPO, 'e'.repeat(40), 'mixed', seen)
+    expect(entries[1].head).toEqual({ sha: 'e'.repeat(40), branch: 'next' })
   })
 })

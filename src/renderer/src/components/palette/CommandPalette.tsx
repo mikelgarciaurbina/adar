@@ -26,12 +26,15 @@ import { editFile } from '@renderer/actions/editor'
 import { loadFiles, useFileLists } from '@renderer/components/editor/fileList'
 import { findFiles } from '@renderer/components/editor/model'
 import { openGroup } from '@renderer/actions/groups'
-import { COMMANDS, runCommand, type Command } from '@renderer/commands'
+import { runStep, STEP_ICON, stepsFor } from '@renderer/actions/nextSteps'
+import { actsOnRepo, COMMANDS, getCommand, runCommand, type Command } from '@renderer/commands'
 import { tildify } from '@renderer/components/layout/chrome'
 import { shortcutLabel } from '@renderer/lib/keys'
-import { getActiveTab, useApp } from '@renderer/store/appStore'
+import { AGENTS_VIEW, getActiveTab, useApp } from '@renderer/store/appStore'
+import type { StepKind } from '@renderer/lib/nextSteps'
 import type { DiffTarget } from '@shared/types'
 import { fuzzyFilter, highlightSegments, type FuzzyResult } from './fuzzy'
+import { recentEntries, remembered } from './idle'
 import { loadStringList, writeJson } from './storage'
 import './palette.css'
 
@@ -40,7 +43,6 @@ const MAX_RESULTS = 50
 const MAX_FILES = 20
 const FILES_FIRST = 5
 const RECENT_KEY = 'adar.palette.recent'
-const RECENT_LIMIT = 8
 
 interface Entry {
   id: string
@@ -52,8 +54,15 @@ interface Entry {
   shortcut?: string
   icon: ReactNode
   run: () => void | Promise<void>
-  /** Section header used when the query is empty; entries without one are hidden then. */
-  idle?: string
+  /** What it is called when nothing is typed: "web" for "Switch to tab web". */
+  name?: string
+}
+
+interface Snapshot {
+  entries: Entry[]
+  now: Entry[]
+  recent: Entry[]
+  commands: number
 }
 
 const GROUP_ORDER: Command['group'][] = ['Remote', 'Branch', 'Stash', 'Changes', 'Repository', 'Terminal', 'View', 'App']
@@ -69,58 +78,46 @@ const GROUP_ICON: Record<Command['group'], ReactNode> = {
   Terminal: <SquareTerminal size={14} />
 }
 
-function rememberCommand(id: string) {
-  const list = loadStringList(RECENT_KEY).filter((x) => x !== id)
-  list.unshift(id)
-  writeJson(RECENT_KEY, list.slice(0, RECENT_LIMIT))
+function remember(id: string) {
+  writeJson(RECENT_KEY, remembered(loadStringList(RECENT_KEY), id))
 }
 
 /** Snapshot of everything the palette can run, built once when it opens. */
-function buildEntries(): Entry[] {
+export function buildSnapshot(): Snapshot {
   const s = useApp.getState()
-  const tab = getActiveTab()
+  // Behind the agents or a group's terminals: nothing here says which repository it would act on.
+  const tab = s.groupView ? undefined : getActiveTab()
   const home = s.appInfo?.homeDir
-  const recentIds = loadStringList(RECENT_KEY)
   const out: Entry[] = []
 
-  const commands = COMMANDS.filter((c) => c.id !== 'command-palette' && (!c.when || c.when()))
-  const byId = new Map(commands.map((c) => [c.id, c]))
-  const recentCmds = recentIds.map((id) => byId.get(id)).filter((c): c is Command => !!c)
-  const recentSet = new Set(recentCmds.map((c) => c.id))
-  const commandEntry = (c: Command, section: string): Entry => ({
+  const commands = COMMANDS.filter((c) => c.id !== 'command-palette' && !(s.groupView === AGENTS_VIEW && actsOnRepo(c)) && (!c.when || c.when()))
+  const commandEntry = (c: Command): Entry => ({
     id: `cmd:${c.id}`,
     label: c.label,
     group: c.group,
     shortcut: c.shortcut ? shortcutLabel(c.shortcut) : undefined,
     icon: GROUP_ICON[c.group],
-    idle: section,
-    run: () => {
-      rememberCommand(c.id)
-      // Picked by its name: it means what it says (Close Tab is the tab, also among terminals).
-      runCommand(c.id, true)
-    }
+    // Picked by its name: it means what it says (Close Tab is the tab, also among terminals).
+    run: () => runCommand(c.id, true)
   })
 
-  // Empty-query order: recently used, open tabs, then commands grouped by area.
-  for (const c of recentCmds) out.push(commandEntry(c, 'Recently used'))
-
   for (const t of s.tabs) {
-    if (t.path === s.activePath) continue
+    if (t.path === tab?.path) continue
     out.push({
       id: `tab:${t.path}`,
       label: `Switch to tab ${t.name}`,
+      name: t.name,
       group: 'Tab',
       detail: tildify(t.path, home),
       detailIsPath: true,
       icon: <ArrowLeftRight size={14} />,
-      idle: 'Tabs',
       run: () => s.setActive(t.path)
     })
   }
 
-  const rest = commands.filter((c) => !recentSet.has(c.id))
-  rest.sort((a, b) => GROUP_ORDER.indexOf(a.group) - GROUP_ORDER.indexOf(b.group))
-  for (const c of rest) out.push(commandEntry(c, c.group))
+  const others = [...out]
+  const sorted = [...commands].sort((a, b) => GROUP_ORDER.indexOf(a.group) - GROUP_ORDER.indexOf(b.group))
+  for (const c of sorted) out.push(commandEntry(c))
 
   if (tab?.refs) {
     const repo = tab.path
@@ -129,6 +126,7 @@ function buildEntries(): Entry[] {
       out.push({
         id: `branch:${b.fullName}`,
         label: `Checkout ${b.name}`,
+        name: b.name,
         group: 'Branch',
         detail: b.upstream ? `↔ ${b.upstream}` : undefined,
         icon: <GitBranch size={14} />,
@@ -140,6 +138,7 @@ function buildEntries(): Entry[] {
       out.push({
         id: `remote:${r.fullName}`,
         label: `Checkout ${r.name}`,
+        name: r.name,
         group: 'Remote branch',
         icon: <Cloud size={14} />,
         run: () => void git.checkoutRemote(repo, r)
@@ -220,8 +219,26 @@ function buildEntries(): Entry[] {
     }
   }
 
-  return out
+  const now = tab
+    ? stepsFor(tab).map((step): Entry => {
+        const shortcut = STEP_COMMAND[step.kind] && getCommand(STEP_COMMAND[step.kind]!)?.shortcut
+        return {
+          id: `step:${step.kind}`,
+          label: step.label,
+          group: 'Now',
+          detail: step.detail,
+          shortcut: shortcut ? shortcutLabel(shortcut) : undefined,
+          icon: STEP_ICON[step.kind],
+          run: () => runStep(tab.path, step.kind)
+        }
+      })
+    : []
+  const starters = tab ? others : [...others, ...out.filter((e) => e.id.startsWith('recent:')), ...out.filter((e) => e.id === 'cmd:open-repo' || e.id === 'cmd:clone-repo')]
+  return { entries: out, now, recent: recentEntries(out, loadStringList(RECENT_KEY), starters), commands: commands.length }
 }
+
+/** The command a step stands for, for its shortcut. */
+const STEP_COMMAND: Partial<Record<StepKind, string>> = { pull: 'pull', push: 'push', review: 'pull-requests' }
 
 export function CommandPalette() {
   const open = useApp((s) => s.paletteOpen)
@@ -241,7 +258,8 @@ function PalettePanel() {
   const tabsCount = useApp((s) => s.tabs.length)
   const recent = useApp((s) => s.recent)
   // The selected values above are only change signals for rebuilding the snapshot.
-  const entries = useMemo(() => buildEntries(), [refsVersion, statusVersion, tabsCount, recent])
+  const snapshot = useMemo(() => buildSnapshot(), [refsVersion, statusVersion, tabsCount, recent])
+  const { entries } = snapshot
 
   // The files of the repository in front, by name: listed when the palette opens (and kept for the next time).
   const repo = useApp((s) => (s.groupView ? null : s.activePath))
@@ -252,9 +270,9 @@ function PalettePanel() {
 
   const results = useMemo(() => {
     const q = deferredQuery.trim()
-    const pool = q ? entries : entries.filter((e) => e.idle)
-    const commands = fuzzyFilter(pool, q, (e) => e.label, MAX_RESULTS)
-    if (!q || !repo || !listing) return commands
+    if (!q) return [...snapshot.now, ...snapshot.recent].map((item): FuzzyResult<Entry> => ({ item, score: 0, indexes: [] }))
+    const commands = fuzzyFilter(entries, q, (e) => e.label, MAX_RESULTS)
+    if (!repo || !listing) return commands
     const lower = q.toLowerCase()
     const strong: FuzzyResult<Entry>[] = []
     const others: FuzzyResult<Entry>[] = []
@@ -281,7 +299,7 @@ function PalettePanel() {
     // Typed like a file ("user.ts", "src/us"): the files come first. Otherwise only the ones whose name starts so.
     if (/[./]/.test(q)) return [...strong, ...others, ...commands]
     return [...strong.slice(0, FILES_FIRST), ...commands, ...strong.slice(FILES_FIRST), ...others]
-  }, [entries, deferredQuery, repo, listing])
+  }, [snapshot, entries, deferredQuery, repo, listing])
 
   useEffect(() => {
     setActive(0)
@@ -300,6 +318,7 @@ function PalettePanel() {
 
   const runEntry = (entry: Entry | undefined) => {
     if (!entry) return
+    if (/^(cmd|tab|branch|remote|group):/.test(entry.id)) remember(entry.id)
     close()
     // Let the palette unmount (and focus return) before running.
     setTimeout(() => void entry.run(), 0)
@@ -340,6 +359,7 @@ function PalettePanel() {
   }
 
   const stale = query !== deferredQuery
+  const typed = !!deferredQuery.trim()
 
   return (
     <div
@@ -354,7 +374,7 @@ function PalettePanel() {
           <input
             ref={inputRef}
             className="pal-input"
-            placeholder="Type a command, branch, file or repository…"
+            placeholder="Type a command, branch, file or repository"
             value={query}
             spellCheck={false}
             autoComplete="off"
@@ -372,11 +392,10 @@ function PalettePanel() {
             results.map((r, i) => {
               const e = r.item
               const isActive = i === active
-              const prevSection = i > 0 ? results[i - 1].item.idle : null
-              const showGroupHeader = !deferredQuery.trim() && !!e.idle && e.idle !== prevSection
+              const header = typed ? null : i === 0 && snapshot.now.length ? 'Now' : i === snapshot.now.length ? 'Recent' : null
               return (
                 <div key={e.id}>
-                  {showGroupHeader && <div className="pal-group-header">{e.idle}</div>}
+                  {header && <div className="pal-group-header">{header}</div>}
                   <div
                     id={`pal-opt-${i}`}
                     data-index={i}
@@ -390,7 +409,7 @@ function PalettePanel() {
                     <span className="pal-item-icon">{e.icon}</span>
                     <span className="pal-item-text">
                       <span className="pal-item-label">
-                        {highlightSegments(e.label, r.indexes).map((s, k) =>
+                        {highlightSegments(typed ? e.label : (e.name ?? e.label), r.indexes).map((s, k) =>
                           s.match ? (
                             <mark key={k} className="pal-match">
                               {s.text}
@@ -409,7 +428,7 @@ function PalettePanel() {
                           <span className="pal-item-detail">{e.detail}</span>
                         ))}
                     </span>
-                    {deferredQuery.trim() && <span className="ui-tag">{e.group}</span>}
+                    {typed && <span className="ui-tag">{e.group}</span>}
                     {e.shortcut && <kbd className="ui-kbd pal-item-kbd">{e.shortcut}</kbd>}
                   </div>
                 </div>
@@ -418,18 +437,19 @@ function PalettePanel() {
           )}
         </div>
         <div className="pal-footer">
+          <span className="pal-footer-count">
+            {!typed
+              ? `Type to find any of ${snapshot.commands} commands`
+              : results.length >= MAX_RESULTS
+                ? `${MAX_RESULTS}+ results`
+                : `${results.length} result${results.length === 1 ? '' : 's'}`}
+          </span>
           <span>
             <kbd className="ui-kbd">↑</kbd>
-            <kbd className="ui-kbd">↓</kbd> navigate
+            <kbd className="ui-kbd">↓</kbd> move
           </span>
           <span>
             <kbd className="ui-kbd">↵</kbd> run
-          </span>
-          <span>
-            <kbd className="ui-kbd">esc</kbd> close
-          </span>
-          <span className="pal-footer-count">
-            {results.length >= MAX_RESULTS ? `${MAX_RESULTS}+ results` : `${results.length} result${results.length === 1 ? '' : 's'}`}
           </span>
         </div>
       </div>

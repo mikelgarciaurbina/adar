@@ -35,7 +35,7 @@ No contiene código, recursos ni marca de GitKraken y no tiene relación con Git
 
 ## Funcionalidades
 
-- **Grafo de commits** con carriles de colores, avatares, etiquetas de ramas, tags y remotos, nodo `// WIP` y stashes;
+- **Grafo de commits** con carriles de colores, avatares, etiquetas de ramas, tags y remotos, tus cambios sin commit y stashes;
   búsqueda por mensaje, autor, SHA, contenido o ruta; scroll fluido en repos de decenas de miles de commits.
 - **Arrastrar y soltar** una rama sobre otra para hacer merge, rebase, fast-forward o push.
 - **Revisión de pull requests** en GitHub, GitLab, Bitbucket y Azure DevOps. Sigue los hilos, marca archivos como

@@ -183,3 +183,9 @@ export function agentIn(info: TerminalInfo | undefined): AgentKind | null {
   const byName = AGENT_KINDS.find((k) => AGENT_NAMES[k] === info.name)
   return byName ?? agentOfCommand(info.process) ?? agentOfCommand(info.command)
 }
+
+/** Does a row say something from column `from` on? Not what a prompt draws at its right end: a few signs, far from the rest. */
+export function reaches(row: string, from: number): boolean {
+  if (!row.slice(from).trim()) return false
+  return !/\s{8,}\S(?:.{0,10}\S)?\s*$/.test(row)
+}

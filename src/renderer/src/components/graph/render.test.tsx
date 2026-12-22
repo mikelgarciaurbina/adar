@@ -84,12 +84,12 @@ describe('GraphRow rendering', () => {
     )
   }
 
-  it('renders the WIP row with counters', () => {
+  it('says how many changes there are, and which', () => {
     const html = render(0)
-    expect(html).toContain('// WIP')
+    expect(html).toContain('4 uncommitted changes')
+    expect(html).toContain('2 modified, 1 new<')
+    expect(html).toContain('1 conflict<')
     expect(html).toContain('gr-wip-node')
-    expect(html).toContain('gr-wip-conflict')
-    expect(html).not.toContain('gr-wip-deleted')
   })
 
   it('renders a merge commit with a dot, merged pill and overflow badge', () => {
@@ -168,9 +168,9 @@ describe('GraphHeader', () => {
     expect(header(1)).toContain('1 lane hidden — drag to widen')
   })
 
-  it('has the search over the messages, until it is open', () => {
+  it('has the search, until it is open', () => {
     const find = (onFind?: () => void) => renderToStaticMarkup(<GraphHeader widths={widths} scrollbar={0} loading={false} hiddenLanes={0} onFitLanes={noop} onResize={noop} onContextMenu={noop} onFind={onFind} />)
-    expect(find(noop)).toContain('aria-label="Find commit (')
+    expect(find(noop)).toContain('title="Find commit (')
     expect(find()).not.toContain('Find commit')
   })
 

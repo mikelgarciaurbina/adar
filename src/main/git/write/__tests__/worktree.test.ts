@@ -307,6 +307,15 @@ describe('commit', () => {
     expect(git(dir, ['log', '-1', '--format=%B'])).toContain('Signed-off-by: Test User <test@example.com>')
   })
 
+  it('does not amend a commit the user has not seen', async () => {
+    const ops = createWorktreeOps(testContext())
+    const dir = initRepo()
+    const seen = commitFile(dir, 'a.txt', 'a\n', 'seen')
+    const theirs = commitFile(dir, 'b.txt', 'b\n', 'an agent’s')
+    await expectCode(ops.commit(dir, { message: 'x', amend: true, expect: { sha: seen, branch: 'main' } }), 'HEAD_MOVED')
+    expect(head(dir)).toBe(theirs)
+  })
+
   it('honours noVerify', async () => {
     const ops = createWorktreeOps(testContext())
     const dir = initRepo()

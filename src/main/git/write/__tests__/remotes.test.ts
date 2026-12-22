@@ -32,6 +32,17 @@ afterAll(cleanupTmp)
 const remoteHead = (origin: string, ref: string) => git(origin, ['rev-parse', ref]).trim()
 
 describe('tags', () => {
+  it('brings a deleted annotated tag back whole, also where every tag is signed', async () => {
+    const ops = createTagOps(testContext())
+    const { repo } = cloneSetup()
+    await ops.createTag(repo, 'v3.0', head(repo), { message: 'Release 3' })
+    const object = git(repo, ['rev-parse', 'refs/tags/v3.0']).trim()
+    await ops.deleteTag(repo, 'v3.0')
+    git(repo, ['config', 'tag.gpgSign', 'true'])
+    await ops.createTag(repo, 'v3.0', object)
+    expect(git(repo, ['rev-parse', 'refs/tags/v3.0']).trim()).toBe(object)
+  })
+
   it('creates lightweight and annotated tags, pushes and deletes them remotely', async () => {
     const ops = createTagOps(testContext())
     const { origin, repo } = cloneSetup()
@@ -51,6 +62,30 @@ describe('tags', () => {
 
     await ops.deleteTag(repo, 'v1.0')
     expect(git(repo, ['tag', '-l']).trim()).toBe('v2.0')
+  })
+})
+
+describe('what an operation moved', () => {
+  it('says so for a pull, and not when someone committed meanwhile', async () => {
+    const { repo, origin } = cloneSetup()
+    const ctx = testContext()
+    const ops = createRemoteOps(ctx)
+    const before = head(repo)
+    const other = path.join(tmpDir(), 'other')
+    git(repo, ['clone', '-q', origin, other])
+    const theirs = commitFile(other, 'theirs.txt', 'x\n', 'theirs')
+    git(other, ['push', '-q'])
+    expect((await ops.pull(repo, { mode: 'ff-only' })).moved).toEqual({ from: before, to: theirs, branch: 'main' })
+    expect((await ops.pull(repo, { mode: 'ff-only' })).moved).toBeUndefined()
+
+    const network = ctx.gitNetwork
+    ctx.gitNetwork = async (...args) => {
+      commitFile(repo, 'agent.txt', 'agent\n', 'an agent commits during the pull')
+      return network(...args)
+    }
+    const during = await ops.pull(repo, { mode: 'merge' })
+    expect(during).toMatchObject({ ok: true })
+    expect(during.moved).toBeUndefined()
   })
 })
 

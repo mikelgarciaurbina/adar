@@ -11,7 +11,7 @@ import { describeError } from '@shared/errors'
 import type { AzureConnections, BitbucketConnections, GithubConnection, GitlabConnections, KnownServers, PullRequest, RepoPullRequests } from '@shared/hosting'
 import { pickHostingRemote, type RemoteHosting } from '@shared/remoteUrl'
 import { noticePulls } from './notices'
-import type { AppSettings, Ref, RefsResult } from '@shared/types'
+import type { AppSettings, Commit, Ref, RefsResult } from '@shared/types'
 
 /** Pull requests are asked for again after this long when nothing forces it. */
 const STALE_MS = 60_000
@@ -292,6 +292,31 @@ export function shouldOfferPullRequest(repo: string, branch: string): boolean {
   if (!hostingOn(repoHosting(tab)) || !data || branch === data.defaultBranch) return false
   const pr = pullIndexOf(data, tab?.refs ?? null).byLocal.get(branch)
   return !pr || (pr.state !== 'open' && pr.state !== 'draft')
+}
+
+const answers = new WeakMap<readonly Commit[], Map<string, boolean>>()
+
+/** Whether `sha` is in the history of `tip`, as far as the graph has loaded it. */
+export function contains(commits: readonly Commit[], tip: string, sha: string): boolean {
+  let known = answers.get(commits)
+  if (!known) answers.set(commits, (known = new Map()))
+  const key = `${tip} ${sha}`
+  const cached = known.get(key)
+  if (cached !== undefined) return cached
+  const parents = new Map(commits.map((c) => [c.sha, c.parents]))
+  const seen = new Set([tip])
+  for (const at of seen) for (const p of at === sha ? [] : (parents.get(at) ?? [])) seen.add(p)
+  known.set(key, seen.has(sha))
+  return seen.has(sha)
+}
+
+/** Whether the toolbar offers a pull request for a branch that is on the remote: it never had one, and has commits of its own. */
+export function canCreatePull(repo: string, branch: Pick<Ref, 'name' | 'sha'>): boolean {
+  const refs = tabAt(repo)?.refs ?? null
+  const data = usePulls.getState().repos[repo]?.data
+  if (!data || !shouldOfferPullRequest(repo, branch.name) || pullIndexOf(data, refs).byLocal.has(branch.name)) return false
+  const base = refs?.remotes.find((r) => r.name === `${data.remote}/${data.defaultBranch}`)
+  return !base || !contains(tabAt(repo)?.commits ?? [], base.sha, branch.sha)
 }
 
 /** A pull request for dropping branch `source` on `target`: head and base on the hosting's remote, or null. */

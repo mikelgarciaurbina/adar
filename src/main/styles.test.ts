@@ -136,12 +136,22 @@ describe('shared pieces', () => {
   })
 })
 describe('tabs', () => {
-  it('keep their icon and close button at the width the shortest name gets', () => {
+  it('keep their close button at the width the shortest name gets', () => {
     const least = Number(/clamp\((\d+)px/.exec(readFileSync(join(root, 'components/layout/chrome.ts'), 'utf8'))![1])
     const css = strip(Object.entries(sheets).find(([f]) => f.endsWith('layout.css'))![1])
-    const hides = Number(/@container \(max-width: (\d+)px\) \{\s*\.tb-tab-icon/.exec(css)![1])
+    const hides = Number(/@container \(max-width: (\d+)px\) \{\s*\.tb-tab-close/.exec(css)![1])
+    const worktree = Number(/@container \(max-width: (\d+)px\) \{\s*\.tb-tab-worktree/.exec(css)![1])
+    const room = Number(/mainWorktree \? (\d+)/.exec(readFileSync(join(root, 'components/layout/chrome.ts'), 'utf8'))![1])
+    expect(room + 25 - 17).toBeGreaterThanOrEqual(worktree)
     // 11px and 4px of padding, 1px of border on each side.
     expect(least - 17).toBeGreaterThan(hides)
+  })
+})
+describe('the active tab', () => {
+  it('has its name in the accent and no line between it and the toolbar', () => {
+    expect(rules.some((r) => r.where === 'layout.css .tb-tab-coloured:not(.tb-tab-active)')).toBe(true)
+    expect(rules.some((r) => r.where === 'layout.css .tb-tab-coloured')).toBe(false)
+    expect(rules.find((r) => r.where === 'layout.css .tb-tab-active .tb-tab-name')?.values).toMatchObject([{ name: 'color', value: 'var(--accent)' }])
   })
 })
 describe('the current branch', () => {
@@ -213,7 +223,7 @@ describe('contrast', () => {
     for (const color of TAB_GROUP_COLORS) expect(token('danger'), color).not.toBe(token(`group-${color}`))
     for (const color of TAB_GROUP_COLORS) expect(ratio(token('on-lane'), token(name === 'light' ? `group-${color}-ink` : `group-${color}`)), `the current branch in ${color}`).toBeGreaterThanOrEqual(4.5)
 
-    for (const [where, surface] of [['layout.css .tb-status-ab-on', 'chrome'], ['sidebar.css .sb-row.sb-head .sb-ab', 'bg-4'], ['menubar.css .mb-ahead', 'bg-3']]) {
+    for (const [where, surface] of [['sidebar.css .sb-row.sb-head .sb-ab', 'bg-4'], ['menubar.css .mb-ahead', 'bg-3']]) {
       const kept = Number(/--ref-head\) (\d+)%, var\(--text-0\)\)$/.exec(rules.find((r) => r.where === where)!.values.find((v) => v.name === 'color')!.value)![1]) / 100
       for (const color of TAB_GROUP_COLORS) expect(ratio(mix(token(`group-${color}-ink`), token('text-0'), kept), token(surface)), `${color} on ${where}`).toBeGreaterThanOrEqual(4.5)
     }

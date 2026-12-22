@@ -46,10 +46,11 @@ export async function moveBranchBack(repo: string, group: LostGroup): Promise<vo
     toast.error(err)
     return
   }
-  store().pushHistory(repo, {
+  const note = { id: toast.success(`${branch} is back at ${shortSha(tip)}`) }
+  git.record(repo, {
     label: `Move ${branch} back`,
-    undo: async () => {
-      if (checkedOut()) await api.reset(repo, now, 'keep')
+    undo: async (at) => {
+      if (checkedOut()) await api.reset(repo, now, 'keep', at)
       else await api.moveBranch(repo, branch, now, tip)
       await afterChange(repo)
     },
@@ -57,8 +58,7 @@ export async function moveBranchBack(repo: string, group: LostGroup): Promise<vo
       await api.fastForwardBranch(repo, branch, tip)
       await afterChange(repo)
     }
-  })
-  toast.success(`${branch} is back at ${shortSha(tip)}`, { detail: `${n} ${n === 1 ? 'commit' : 'commits'} on it again`, actions: [{ label: 'Undo', onClick: () => void git.undo(repo) }] })
+  }, note, `${n} ${n === 1 ? 'commit' : 'commits'} on it again`)
   await afterChange(repo)
 }
 
@@ -73,7 +73,9 @@ export async function restoreBranch(repo: string, group: LostGroup): Promise<voi
     toast.error(err)
     return
   }
-  store().pushHistory(repo, {
+  const n = group.commits.length
+  const note = { id: toast.success(`${branch} is back`) }
+  git.record(repo, {
     label: `Restore ${branch}`,
     undo: async () => {
       await api.deleteBranch(repo, branch, { force: true })
@@ -83,9 +85,7 @@ export async function restoreBranch(repo: string, group: LostGroup): Promise<voi
       await api.createBranch(repo, branch, tip, { checkout: false })
       await afterChange(repo)
     }
-  })
-  const n = group.commits.length
-  toast.success(`${branch} is back`, { detail: `${n} ${n === 1 ? 'commit' : 'commits'}, at ${shortSha(tip)}`, actions: [{ label: 'Undo', onClick: () => void git.undo(repo) }] })
+  }, note, `${n} ${n === 1 ? 'commit' : 'commits'}, at ${shortSha(tip)}`)
   await afterChange(repo)
 }
 

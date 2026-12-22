@@ -201,6 +201,8 @@ export interface Ref {
   target?: string
   /** Tags */
   annotated?: boolean
+  /** Annotated tags: the tag object itself, to bring a deleted one back whole. */
+  object?: string
   tagMessage?: string
 }
 
@@ -395,7 +397,7 @@ export type DiffTarget =
   /** Arbitrary comparison between two revisions. */
   | { kind: 'compare'; from: string; to: string; path: string; oldPath?: string }
   /** Stash vs its base commit (untracked files included). */
-  | { kind: 'stash'; index: number; path: string }
+  | { kind: 'stash'; index: number; path: string; sha?: string }
 
 export interface DiffOptions {
   /** Lines of context (default 3). */
@@ -468,6 +470,14 @@ export interface OperationResult {
   message: string
   /** Repo operation state after the command ran. */
   state: RepoOperationState
+  /** The checked-out branch went from one commit to another, and only by this operation: what can be undone. */
+  moved?: { from: string; to: string; branch: string }
+}
+
+export interface HeadSnapshot {
+  sha: string | null
+  /** null when HEAD is detached. */
+  branch: string | null
 }
 
 export type RebaseAction = 'pick' | 'reword' | 'edit' | 'squash' | 'fixup' | 'drop'
@@ -514,6 +524,8 @@ export interface RewordResult extends OperationResult {
   newSha: string | null
   /** HEAD before the change (for undo). */
   previousHead: string | null
+  /** The branch and where it is now. */
+  head?: HeadSnapshot
 }
 
 export type PullMode = 'ff-only' | 'merge' | 'rebase'
@@ -631,6 +643,8 @@ export interface AppSettings {
   terminalDimUnfocused: boolean
   /** Ask before closing a terminal with a program running in it. */
   terminalConfirmClose: boolean
+  /** What changes in the repository while an agent works, over its terminal. */
+  terminalActivity: boolean
   /** Open the terminals there were when Adar starts, with Claude Code and Codex back in their conversations; see src/main/terminal/reopen.ts. */
   terminalReopen: boolean
   /** zsh tells Adar the folder it is in (a new pane starts where its neighbour is); see src/main/terminal/shell.ts. */
@@ -664,8 +678,8 @@ export interface AppSettings {
   graphShowRemotes: boolean
   graphShowTags: boolean
   graphShowStashes: boolean
-  /** Column visibility in the graph. */
-  graphColumns: { author: boolean; date: boolean; sha: boolean }
+  /** Column visibility in the graph (`hash` is the SHA: `sha`, on by default until 0.37, is no longer read). */
+  graphColumns: { author: boolean; date: boolean; hash: boolean }
   /** Prompt for confirmation before force push / hard reset / discard. */
   confirmDangerous: boolean
   /** Check GitHub Releases for new Adar versions in the background. */
@@ -752,6 +766,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   terminalCopyOnSelect: false,
   terminalDimUnfocused: true,
   terminalConfirmClose: true,
+  terminalActivity: true,
   terminalReopen: true,
   terminalShellIntegration: true,
   terminalCompleteAnyCase: true,
@@ -771,7 +786,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   graphShowRemotes: true,
   graphShowTags: true,
   graphShowStashes: true,
-  graphColumns: { author: true, date: true, sha: true },
+  graphColumns: { author: true, date: true, hash: false },
   confirmDangerous: true,
   checkForUpdates: true,
   menuBarIcon: true,
@@ -836,6 +851,8 @@ export type AdarErrorCode =
   | 'AUTH_FAILED'
   | 'NETWORK'
   | 'CONFLICT'
+  /** The repository is no longer where the caller saw it (reset with `expect`). */
+  | 'HEAD_MOVED'
   | 'DIRTY_WORKTREE'
   | 'NOT_FOUND'
   | 'INVALID_ARGUMENT'
@@ -979,6 +996,8 @@ export const MENU_COMMANDS = [
   'refresh',
   'toggle-left-panel',
   'toggle-right-panel',
+  'toggle-focus',
+  'show-agents',
   'zoom-in',
   'zoom-out',
   'zoom-reset',
@@ -994,6 +1013,8 @@ export const MENU_COMMANDS = [
   'stage-all',
   'commit',
   'about',
+  'shortcuts',
+  'view-files',
   'whats-new',
   'show-files',
   'open-file',

@@ -3,13 +3,13 @@
 // the shared geometry changes.
 
 import { memo, type CSSProperties, type ReactNode } from 'react'
-import { AlertTriangle, Eye, Minus, Pencil, Plus, Sparkle } from 'lucide-react'
+import { Eye, Sparkle } from 'lucide-react'
 import { Avatar } from '@renderer/components/common/Avatar'
 import type { ReviewMark } from '@renderer/components/pulls/PullNews'
-import { absoluteTime, relativeTime } from '@renderer/lib/format'
+import { absoluteTime, commitDay, pluralize, relativeTime } from '@renderer/lib/format'
 import { colorOf, inkOf } from './geometry'
 import { GraphCell } from './GraphCell'
-import { highlightRanges, type DisplayRow, type Pill } from './model'
+import { highlightRanges, wipDetail, wipTitle, type DisplayRow, type Pill } from './model'
 import { RefPills } from './RefPills'
 import type { GraphCtx, WipInfo } from './types'
 
@@ -34,6 +34,8 @@ export interface GraphRowProps {
   dateMode: 'relative' | 'absolute'
   /** Minute tick so relative dates refresh. */
   now: number
+  /** The first commit of its period: its day is named and, but for the graph's first, a hairline goes above it (not for 'again'). */
+  dayStart?: 'first' | 'next' | 'again'
   wip?: WipInfo
   /** Just arrived on top of the graph: its node grows into the lane. */
   fresh?: boolean
@@ -43,6 +45,8 @@ export interface GraphRowProps {
   loose?: boolean
   ctx: GraphCtx
 }
+
+const NO_COUNTS: WipInfo['counts'] = { modified: 0, added: 0, deleted: 0, conflicts: 0 }
 
 function Highlighted({ text, query }: { text: string; query: string }): ReactNode {
   const ranges = query ? highlightRanges(text, query) : []
@@ -62,44 +66,19 @@ function Highlighted({ text, query }: { text: string; query: string }): ReactNod
   return out
 }
 
-function WipCounters({ wip }: { wip: WipInfo }) {
-  const { modified, added, deleted, conflicts } = wip.counts
+function DateCell({ ts, mode, now, named }: { ts: number; mode: 'relative' | 'absolute'; now: number; named: boolean }) {
+  if (mode === 'absolute') return <span title={relativeTime(ts, now)}>{absoluteTime(ts)}</span>
+  const { word, text } = commitDay(ts, now)
   return (
-    <span className="gr-wip-counts">
-      {conflicts > 0 && (
-        <span className="gr-wip-count gr-wip-conflict" title={`${conflicts} conflicted`}>
-          <AlertTriangle size={11} />
-          {conflicts}
-        </span>
-      )}
-      {modified > 0 && (
-        <span className="gr-wip-count gr-wip-modified" title={`${modified} modified`}>
-          <Pencil size={11} />
-          {modified}
-        </span>
-      )}
-      {added > 0 && (
-        <span className="gr-wip-count gr-wip-added" title={`${added} added`}>
-          <Plus size={11} />
-          {added}
-        </span>
-      )}
-      {deleted > 0 && (
-        <span className="gr-wip-count gr-wip-deleted" title={`${deleted} deleted`}>
-          <Minus size={11} />
-          {deleted}
-        </span>
-      )}
+    <span title={`${absoluteTime(ts)} (${relativeTime(ts, now)})`}>
+      {word && named && <b className="gr-day">{word} </b>}
+      {text}
     </span>
   )
 }
 
-function dateText(ts: number, mode: 'relative' | 'absolute', now: number): string {
-  return mode === 'relative' ? relativeTime(ts, now) : absoluteTime(ts)
-}
-
 export const GraphRow = memo(function GraphRow(props: GraphRowProps) {
-  const { row, index, start, h, graphWidth, pinWidth, pills, selected, multi, match, dim, hl, dateMode, now, wip, fresh, mark, loose, ctx } = props
+  const { row, index, start, h, graphWidth, pinWidth, pills, selected, multi, match, dim, hl, dateMode, now, dayStart, wip, fresh, mark, loose, ctx } = props
   const color = colorOf(row.color)
   const head = row.kind === 'commit' && !!pills?.some((p) => p.isHead || p.kind === 'detached')
   const cls =
@@ -113,6 +92,7 @@ export const GraphRow = memo(function GraphRow(props: GraphRowProps) {
     (head ? ' gr-row-head' : '') +
     (fresh ? ' gr-row-fresh' : '') +
     (loose ? ' gr-row-loose' : '') +
+    (dayStart === 'next' ? ' gr-row-day' : '') +
     (mark?.kind === 'new' ? ' gr-row-new' : mark?.kind === 'seen' ? ' gr-row-seen' : '')
 
   let message: ReactNode = null
@@ -136,7 +116,7 @@ export const GraphRow = memo(function GraphRow(props: GraphRowProps) {
         </span>
       </>
     )
-    date = <span title={absoluteTime(c.authorDate)}>{dateText(c.authorDate, dateMode, now)}</span>
+    date = <DateCell ts={c.authorDate} mode={dateMode} now={now} named={!!dayStart} />
     sha = c.shortSha || c.sha.slice(0, 7)
     title = c.body.trim() ? `${c.subject}\n\n${c.body.trim()}` : undefined
   } else if (row.kind === 'stash') {
@@ -147,13 +127,16 @@ export const GraphRow = memo(function GraphRow(props: GraphRowProps) {
         <span className="gr-stash-msg">{s.message}</span>
       </>
     )
-    date = <span title={absoluteTime(s.date)}>{dateText(s.date, dateMode, now)}</span>
+    date = <DateCell ts={s.date} mode={dateMode} now={now} named />
     sha = s.sha.slice(0, 7)
   } else {
+    const counts = wip?.counts ?? NO_COUNTS
+    const detail = wipDetail(counts)
     message = (
       <>
-        <span className={`gr-wip-label${wip?.summary ? ' gr-wip-draft' : ''}`}>{wip?.summary || '// WIP'}</span>
-        {wip && <WipCounters wip={wip} />}
+        <span className={`gr-wip-label${wip?.summary ? ' gr-wip-draft' : ''}`}>{wip?.summary || wipTitle(counts)}</span>
+        {counts.conflicts > 0 && <span className="gr-wip-conflict">{pluralize(counts.conflicts, 'conflict')}</span>}
+        {detail && <span className="gr-wip-detail">{detail}</span>}
       </>
     )
   }

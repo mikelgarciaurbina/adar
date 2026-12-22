@@ -531,6 +531,22 @@
   background: var(--bg-0);
 }
 
+.ed-changes {
+  width: 5px;
+}
+.ed-changes .cm-gutterElement {
+  border-left: 3px solid transparent;
+}
+.ed-changes .ed-line-added {
+  border-left-color: var(--c-added);
+}
+.ed-changes .ed-line-modified {
+  border-left-color: var(--c-modified);
+}
+.ed-changes .ed-line-removed {
+  border-image: linear-gradient(to top, var(--c-deleted) 4px, transparent 4px) 1;
+}
+
 @keyframes ed-flash {
   from {
     background-color: var(--accent-soft);

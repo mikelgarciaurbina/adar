@@ -1,6 +1,5 @@
-// Repository toolbar (GitKraken style): repository & branch dropdowns on the left,
-// big icon buttons with labels in the centre, utilities on the right. Empty space
-// is a window drag region.
+// Repository toolbar: repository & branch dropdowns, the one button that changes with what the branch needs
+// (primaryAction.ts) and the few others as icons; the views and settings on the right. Empty space is a window drag region.
 
 import { useState, type MouseEvent, type ReactNode } from 'react'
 import {
@@ -14,10 +13,12 @@ import {
   FolderOpen,
   GitBranchPlus,
   GitGraph,
+  GitPullRequest,
   History,
   Inbox,
   Network,
   PanelBottom,
+  Plus,
   Redo2,
   RefreshCw,
   Settings,
@@ -34,21 +35,23 @@ import { StateDot } from '@renderer/components/terminal/parts'
 import { useTerminals } from '@renderer/components/terminal/terminalStore'
 import * as git from '@renderer/actions/git'
 import { openReflog } from '@renderer/actions/reflog'
-import { selectPull } from '@renderer/actions/pulls'
+import { selectPull, startPullRequest } from '@renderer/actions/pulls'
 import { openInbox } from '@renderer/actions/review'
 import { useNeedsYou } from '@renderer/components/pulls/InboxView'
 import { PullChip } from '@renderer/components/pulls/PullChip'
-import { anyPullsOn, usePullForRefs, usePulls } from '@renderer/components/pulls/pullStore'
+import { anyPullsOn, canCreatePull, pullNounFor, repoHosting, usePullForRefs, usePulls } from '@renderer/components/pulls/pullStore'
 import { Spinner } from '@renderer/components/common/Button'
 import { showContextMenu, showMenuBelow, type MenuItem } from '@renderer/components/common/ContextMenu'
 import { getCommand, runCommand } from '@renderer/commands'
 import { shortcutLabel } from '@renderer/lib/keys'
+import { PullNoun } from '@renderer/lib/pulls'
 import { currentBranch } from '@renderer/lib/refs'
 import { useApp, type RepoTab } from '@renderer/store/appStore'
 import type { PullMode } from '@shared/types'
 import { BranchDot } from './BranchDot'
 import { BranchPicker } from './BranchPicker'
 import { badgeCount, distinctParents, isBusyFor } from './chrome'
+import { primaryAction, type PrimaryAction } from './primaryAction'
 import { repoLifecycleItems } from './TabBar'
 import './layout.css'
 
@@ -71,43 +74,37 @@ function shortcutOf(commandId: string): string | undefined {
 
 interface ToolButtonProps {
   icon: ReactNode
-  label: string
+  /** What it does, with its shortcut: the button shows only the icon. */
   title: string
   onClick: (e: MouseEvent<HTMLButtonElement>) => void
   onContextMenu?: (e: MouseEvent<HTMLButtonElement>) => void
   disabled?: boolean
-  /** Looks disabled, but still answers a click (Undo with nothing to undo opens its menu). */
-  dim?: boolean
   busy?: boolean
   badge?: string
   className?: string
 }
 
-function ToolButton({ icon, label, title, onClick, onContextMenu, disabled, dim, busy, badge, className }: ToolButtonProps) {
+function ToolButton({ icon, title, onClick, onContextMenu, disabled, busy, badge, className }: ToolButtonProps) {
   return (
-    <button
-      className={`tb-tool${dim ? ' tb-tool-dim' : ''}${className ? ' ' + className : ''}`}
-      onClick={onClick}
-      onContextMenu={onContextMenu}
-      disabled={disabled}
-      title={title}
-      aria-label={title}
-    >
-      <span className="tb-tool-icon">
-        {busy ? <Spinner size="md" /> : icon}
-        {badge && !busy && <span className="tb-badge">{badge}</span>}
-      </span>
-      <span className="tb-tool-label">{label}</span>
+    <button className={`tb-util${className ? ' ' + className : ''}`} onClick={onClick} onContextMenu={onContextMenu} disabled={disabled} title={title} aria-label={title}>
+      {busy ? <Spinner size="sm" /> : icon}
+      {badge && !busy && <span className="tb-badge">{badge}</span>}
     </button>
   )
 }
 
+const PRIMARY_ICON: Record<PrimaryAction['kind'], ReactNode> = {
+  pull: <ArrowDownToLine size={15} />,
+  push: <ArrowUpFromLine size={15} />,
+  'create-pull': <GitPullRequest size={15} />,
+  fetch: <RefreshCw size={14} />,
+  'add-remote': <Plus size={15} />
+}
+
 /** Undo's own menu: the last action, and the reflog for what Undo cannot bring back. */
-function undoMenu(repo: string, last: string | null): MenuItem[] {
+function undoMenu(repo: string, last: string): MenuItem[] {
   return [
-    last
-      ? { label: `Undo: ${last}`, icon: <Undo2 size={14} />, onClick: () => void git.undo(repo) }
-      : { label: 'Nothing to undo since Adar opened', disabled: true },
+    { label: `Undo: ${last}`, icon: <Undo2 size={14} />, onClick: () => void git.undo(repo) },
     { type: 'separator' },
     { label: 'Recover lost commits…', icon: <History size={14} />, onClick: () => openReflog(repo, 'lost') }
   ]
@@ -120,17 +117,13 @@ function ReviewsButton({ repo }: { repo: string }) {
   const shown = useApp((s) => s.tabs.find((t) => t.path === repo)?.center.kind === 'inbox')
   if (!on) return null
   return (
-    <>
-      <span className="tb-tool-sep" aria-hidden="true" />
-      <ToolButton
-        icon={<Inbox size={18} />}
-        label="Reviews"
+    <ToolButton
+        icon={<Inbox size={16} />}
         title={withShortcut(count ? `${count === 1 ? 'One pull request needs' : `${count} pull requests need`} you: waiting for your review or changed since you looked` : 'Pull requests of every open repository', 'pull-requests')}
         badge={badgeCount(count)}
-        className={shown ? 'tb-tool-on' : undefined}
+        className={shown ? 'tb-util-on' : undefined}
         onClick={() => (shown ? git.showGraph(repo) : openInbox())}
       />
-    </>
   )
 }
 
@@ -143,7 +136,7 @@ function ViewSwitch({ repo }: { repo: string }) {
   const state = ownerState(infos, repo)
   const section = sectionOf(view, center)
   const seg = (to: Section, label: string, icon: ReactNode, title: string, extra?: ReactNode) => (
-    <button aria-pressed={section === to} title={title} aria-label={label} onClick={() => showSection(repo, to)}>
+    <button aria-pressed={section === to} title={withShortcut(title, `view-${to}`)} aria-label={label} onClick={() => showSection(repo, to)}>
       {icon}
       <span className="tb-view-label">{label}</span>
       {extra}
@@ -158,7 +151,7 @@ function ViewSwitch({ repo }: { repo: string }) {
             'terminal',
             'Terminal',
             <SquareTerminal size={14} />,
-            withShortcut(running, 'toggle-terminal'),
+            running,
             // While the terminal is out of sight, what runs there shows here.
             view === 'graph' && count > 0 ? (
               <span className="tb-view-count">
@@ -172,7 +165,7 @@ function ViewSwitch({ repo }: { repo: string }) {
           'files',
           'Files',
           <FileCode2 size={14} />,
-          withShortcut(unsaved ? 'Edit this repository’s files (a file has changes that were not saved)' : 'Edit this repository’s files', 'show-files'),
+          unsaved ? 'Edit this repository’s files (a file has changes that were not saved)' : 'Edit this repository’s files',
           unsaved ? <span className="tb-view-unsaved" /> : null
         )}
       </div>
@@ -188,14 +181,6 @@ function ViewSwitch({ repo }: { repo: string }) {
         </button>
       )}
     </>
-  )
-}
-
-function UtilityButton({ icon, title, onClick }: { icon: ReactNode; title: string; onClick: () => void }) {
-  return (
-    <button className="tb-util" onClick={onClick} title={title} aria-label={title}>
-      {icon}
-    </button>
   )
 }
 
@@ -217,7 +202,7 @@ export function Toolbar({ tab }: { tab: RepoTab }) {
   const clean = !!status && status.staged.length === 0 && status.unstaged.length === 0 && status.conflicted.length === 0
 
   const fetching = isBusyFor(busy, 'fetch', repo)
-  const pulling = isBusyFor(busy, 'pull', repo) || fetching
+  const pulling = isBusyFor(busy, 'pull', repo)
   const pushing = isBusyFor(busy, 'push', repo)
   const stashing = isBusyFor(busy, 'stash', repo)
 
@@ -258,11 +243,34 @@ export function Toolbar({ tab }: { tab: RepoTab }) {
     showMenuBelow(el, items)
   }
 
-  const openPullMenu = (el: HTMLElement) => {
+  const act = primaryAction({
+    branch: cur ?? null,
+    hasCommits: !!head?.sha,
+    hasRemotes: !!tab.info?.remotes.length,
+    canCreatePull: usePulls(() => !!cur && canCreatePull(repo, cur)),
+    inOperation: (tab.info?.state ?? 'none') !== 'none'
+  })
+  const noun = pullNounFor(repo)
+  const commits = (n: number) => `${n} commit${n === 1 ? '' : 's'}`
+  const PRIMARY: Record<PrimaryAction['kind'], { label: string; title: string; busy: boolean; run: () => void }> = {
+    pull: { label: 'Pull', title: withShortcut(PULL_MODE_LABEL[defaultPullMode], 'pull') + ` — ${commits(behind)} behind ${cur?.upstream}`, busy: pulling || fetching, run: () => void git.pull(repo) },
+    push: {
+      label: 'Push',
+      title: withShortcut('Push', 'push') + (act.count ? ` — ${commits(ahead)} ahead of ${cur?.upstream}` : ` — ${cur?.name} is not on the remote yet`),
+      busy: pushing,
+      run: () => void git.push(repo)
+    },
+    'create-pull': { label: `Create ${noun}`, title: `Create a ${noun} from ${cur?.name}`, busy: pushing, run: () => void startPullRequest(repo) },
+    'add-remote': { label: 'Add remote', title: 'This repository has no remotes yet', busy: false, run: () => useApp.getState().openModal({ kind: 'remotes', repo }) },
+    fetch: { label: 'Fetch', title: withShortcut('Fetch All', 'fetch'), busy: fetching, run: () => void git.fetchAll(repo) }
+  }
+  const primary = PRIMARY[act.kind]
+
+  const openSyncMenu = (el: HTMLElement) => {
     const setDefault = (mode: PullMode) => void useApp.getState().updateSettings({ defaultPullMode: mode })
     const modes: PullMode[] = ['merge', 'ff-only', 'rebase']
     showMenuBelow(el, [
-      { label: 'Fetch All', icon: <RefreshCw size={14} />, shortcut: shortcutOf('fetch'), disabled: fetching, onClick: () => git.fetchAll(repo) },
+      { label: 'Fetch All', icon: <RefreshCw size={14} />, shortcut: shortcutOf('fetch'), disabled: fetching || !tab.info?.remotes.length, onClick: () => git.fetchAll(repo) },
       { type: 'separator' },
       ...modes.map<MenuItem>((m) => ({
         label: PULL_MODE_LABEL[m],
@@ -271,25 +279,23 @@ export function Toolbar({ tab }: { tab: RepoTab }) {
         disabled: pulling,
         onClick: () => git.pull(repo, m)
       })),
-      { type: 'separator' },
       {
-        label: 'Set Default',
+        label: 'Default Pull',
         submenu: modes.map<MenuItem>((m) => ({ label: PULL_MODE_LABEL[m], checked: defaultPullMode === m, onClick: () => setDefault(m) }))
-      }
+      },
+      { type: 'separator' },
+      { label: 'Push', icon: <ArrowUpFromLine size={14} />, shortcut: shortcutOf('push'), disabled: pushing, onClick: () => git.push(repo) },
+      { label: 'Force Push (with lease)…', disabled: pushing, onClick: () => git.push(repo, { force: 'with-lease' }) },
+      ...(repoHosting(tab)
+        ? [{ type: 'separator' } as MenuItem, { label: `Create ${PullNoun(repoHosting(tab)?.provider)}…`, icon: <GitPullRequest size={14} />, onClick: () => startPullRequest(repo) } as MenuItem]
+        : [])
     ])
   }
-
-  const pullTitle =
-    withShortcut(PULL_MODE_LABEL[defaultPullMode], 'pull') + (behind && cur?.upstream ? ` — ${behind} commit${behind === 1 ? '' : 's'} behind ${cur.upstream}` : '')
-  const pushTitle =
-    withShortcut('Push', 'push') +
-    (ahead && cur?.upstream ? ` — ${ahead} commit${ahead === 1 ? '' : 's'} ahead of ${cur.upstream}` : cur && !cur.upstream ? ` — ${cur.name} has no upstream yet` : '')
 
   return (
     <div className="tb-toolbar">
       <div className="tb-toolbar-left">
         <button className="tb-dropdown" onClick={(e) => openRepoMenu(e.currentTarget)} title={repo}>
-          <span className="tb-dropdown-caption">repository</span>
           <span className="tb-dropdown-value">
             <span className="tb-dropdown-text">{tab.name}</span>
             <ChevronDown size={13} />
@@ -305,7 +311,6 @@ export function Toolbar({ tab }: { tab: RepoTab }) {
           aria-haspopup="dialog"
           aria-expanded={!!branchAnchor}
         >
-          <span className="tb-dropdown-caption">branch</span>
           <span className="tb-dropdown-value">
             <BranchDot repo={tab.path} sha={head?.sha ?? null} />
             <span className={`tb-dropdown-text${head?.detached ? ' tb-detached' : ''}`}>{branchLabel}</span>
@@ -314,75 +319,48 @@ export function Toolbar({ tab }: { tab: RepoTab }) {
         </button>
         {pull && <PullChip pr={pull} hash onClick={() => selectPull(repo, pull.number)} />}
         {branchAnchor && <BranchPicker tab={tab} anchor={branchAnchor} onClose={() => setBranchAnchor(null)} />}
-      </div>
-
-      <div className="tb-toolbar-center">
-        <ToolButton
-          icon={<Undo2 size={18} />}
-          label="Undo"
-          title={lastUndo ? withShortcut(`Undo: ${lastUndo.label}`, 'undo') : 'Nothing to undo since Adar opened. Click to recover lost commits'}
-          dim={!lastUndo}
-          onClick={(e) => (lastUndo ? void git.undo(repo) : showMenuBelow(e.currentTarget, undoMenu(repo, null)))}
-          onContextMenu={(e) => showContextMenu(e, undoMenu(repo, lastUndo?.label ?? null))}
-        />
-        <ToolButton
-          icon={<Redo2 size={18} />}
-          label="Redo"
-          title={lastRedo ? withShortcut(`Redo: ${lastRedo.label}`, 'redo') : 'Nothing to redo'}
-          disabled={!lastRedo}
-          onClick={() => void git.redo(repo)}
-        />
-        <span className="tb-tool-sep" aria-hidden="true" />
-        <div className="tb-split">
-          <ToolButton
-            icon={<ArrowDownToLine size={18} />}
-            label="Pull"
-            title={pullTitle}
-            busy={pulling}
-            badge={badgeCount(behind)}
-            onClick={() => !pulling && void git.pull(repo)}
-          />
-          <button className="tb-split-caret" title="Pull options" aria-label="Pull options" onClick={(e) => openPullMenu(e.currentTarget.parentElement ?? e.currentTarget)}>
-            <ChevronDown size={12} />
+        <div className={`tb-primary${act.main ? ' tb-primary-main' : ''}`}>
+          <button className="tb-primary-btn" title={primary.title} aria-label={primary.title} aria-busy={primary.busy} onClick={() => !primary.busy && primary.run()}>
+            {primary.busy ? <Spinner size="sm" /> : PRIMARY_ICON[act.kind]}
+            <span className="tb-primary-label">{primary.label}</span>
+            {act.count && <span className="tb-primary-count">{act.count}</span>}
+          </button>
+          <button className="tb-primary-caret" title="Fetch, pull and push" aria-label="Fetch, pull and push" onClick={(e) => openSyncMenu(e.currentTarget.parentElement ?? e.currentTarget)}>
+            <ChevronDown size={13} />
           </button>
         </div>
+        <ToolButton icon={<GitBranchPlus size={16} />} title={withShortcut('Create branch', 'create-branch')} onClick={() => void git.createBranch(repo)} />
         <ToolButton
-          icon={<ArrowUpFromLine size={18} />}
-          label="Push"
-          title={pushTitle}
-          busy={pushing}
-          badge={badgeCount(ahead)}
-          onClick={() => !pushing && void git.push(repo)}
-        />
-        <span className="tb-tool-sep" aria-hidden="true" />
-        <ToolButton
-          icon={<GitBranchPlus size={18} />}
-          label="Branch"
-          title={withShortcut('Create branch', 'create-branch')}
-          onClick={() => void git.createBranch(repo)}
-        />
-        <ToolButton
-          icon={<Archive size={18} />}
-          label="Stash"
+          icon={<Archive size={16} />}
           title={clean ? 'No local changes to stash' : withShortcut('Stash changes', 'stash')}
           busy={stashing}
           disabled={clean}
           onClick={() => !stashing && void git.stash(repo)}
         />
-        <ToolButton
-          icon={<ArchiveRestore size={18} />}
-          label="Pop"
-          title={stashCount ? withShortcut(`Pop stash@{0}${tab.refs?.stashes[0] ? ` — ${tab.refs.stashes[0].message}` : ''}`, 'pop-stash') : 'No stashes'}
-          disabled={!stashCount || stashing}
-          badge={stashCount > 1 ? badgeCount(stashCount) : undefined}
-          onClick={() => void git.popStash(repo)}
-        />
+        {stashCount > 0 && (
+          <ToolButton
+            icon={<ArchiveRestore size={16} />}
+            title={withShortcut(`Pop stash@{0}${tab.refs?.stashes[0] ? ` — ${tab.refs.stashes[0].message}` : ''}`, 'pop-stash')}
+            disabled={stashing}
+            badge={stashCount > 1 ? badgeCount(stashCount) : undefined}
+            onClick={() => void git.popStash(repo)}
+          />
+        )}
+        {lastUndo && (
+          <ToolButton
+            icon={<Undo2 size={16} />}
+            title={withShortcut(`Undo: ${lastUndo.label}`, 'undo')}
+            onClick={() => void git.undo(repo)}
+            onContextMenu={(e) => showContextMenu(e, undoMenu(repo, lastUndo.label))}
+          />
+        )}
+        {lastRedo && <ToolButton icon={<Redo2 size={16} />} title={withShortcut(`Redo: ${lastRedo.label}`, 'redo')} onClick={() => void git.redo(repo)} />}
         <ReviewsButton repo={repo} />
       </div>
 
       <div className="tb-toolbar-right">
         <ViewSwitch repo={repo} />
-        <UtilityButton icon={<Settings size={16} />} title={withShortcut('Settings', 'settings')} onClick={() => useApp.getState().openModal({ kind: 'settings' })} />
+        <ToolButton icon={<Settings size={16} />} title={withShortcut('Settings', 'settings')} onClick={() => useApp.getState().openModal({ kind: 'settings' })} />
       </div>
     </div>
   )

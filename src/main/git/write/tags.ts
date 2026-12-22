@@ -15,7 +15,7 @@ export function createTagOps(ctx: GitContext): TagOps {
       await ctx.exclusive(repo, async () => {
         try {
           if (message) await ctx.git(repo, ['tag', '-a', '-F', '-', '--cleanup=whitespace', tag, target], { input: message })
-          else await ctx.git(repo, ['tag', tag, target])
+          else await ctx.git(repo, ['-c', 'tag.gpgSign=false', 'tag', tag, target])
         } catch (err) {
           throw mapInvalid(err, /already exists|not a valid tag name|failed to resolve/i)
         }

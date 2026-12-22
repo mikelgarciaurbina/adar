@@ -2,6 +2,8 @@ import { useEffect } from 'react'
 import { ContextMenuHost } from '@renderer/components/common/ContextMenu'
 import { DialogHost } from '@renderer/components/common/dialogs'
 import { ErrorBoundary } from '@renderer/components/common/ErrorBoundary'
+import { useVisits } from '@renderer/components/since/sinceStore'
+import { AgentsView } from '@renderer/components/agents/AgentsView'
 import { Resizer, RowResizer } from '@renderer/components/common/Resizer'
 import { ToastHost } from '@renderer/components/common/toast'
 import { Spinner } from '@renderer/components/common/Button'
@@ -26,7 +28,9 @@ import { usePullRequestSync } from '@renderer/components/pulls/pullStore'
 import { ReflogView } from '@renderer/components/reflog/ReflogView'
 import { ReviewView } from '@renderer/components/review/ReviewView'
 import { InboxView } from '@renderer/components/pulls/InboxView'
+import { useAgentActivity } from '@renderer/components/agents/activityStore'
 import { useAgentSync } from '@renderer/components/agents/agentStore'
+import { ChangesView } from '@renderer/components/diff/ChangesView'
 import { LeftPanel } from '@renderer/components/sidebar/LeftPanel'
 import { GroupWorkspace } from '@renderer/components/terminal/GroupView'
 import { TerminalWorkspace } from '@renderer/components/terminal/TerminalView'
@@ -41,7 +45,7 @@ import { useLanes } from '@renderer/store/laneStore'
 import { useStarPrompt } from '@renderer/actions/star'
 import { showTerminal, terminalsAvailable } from '@renderer/actions/terminal'
 import { useAutoFetch, useBackendEvents, useGlobalShortcuts, useOpenRequests, useRefreshOnFocus, useTheme } from '@renderer/hooks/useAppEffects'
-import { useActiveTab, useApp, type RepoTab } from '@renderer/store/appStore'
+import { AGENTS_VIEW, useActiveTab, useApp, type RepoTab } from '@renderer/store/appStore'
 import type { TabGroup } from '@shared/types'
 
 function CenterPanel({ tab }: { tab: RepoTab }) {
@@ -49,6 +53,8 @@ function CenterPanel({ tab }: { tab: RepoTab }) {
   switch (view.kind) {
     case 'diff':
       return <DiffView key={JSON.stringify(view.target)} tab={tab} target={view.target} siblings={view.siblings} />
+    case 'changes':
+      return <ChangesView key={JSON.stringify({ ...view.targets[0], path: '', oldPath: '' })} tab={tab} view={view} />
     case 'conflict':
       return <ConflictView key={view.path} tab={tab} path={view.path} />
     case 'rebase':
@@ -157,6 +163,7 @@ export function App() {
   const ready = useApp((s) => s.ready)
   const tab = useActiveTab()
   // A tab group's own view (its terminals) may be in front instead of a repository's tab.
+  const agents = useApp((s) => s.groupView === AGENTS_VIEW)
   const group = useApp((s) => (s.groupView ? (s.settings.tabGroups.find((g) => `group:${g.id}` === s.groupView) ?? null) : null))
 
   useEffect(() => {
@@ -173,6 +180,8 @@ export function App() {
   useTheme()
   usePullRequestSync()
   useAgentSync()
+  useAgentActivity()
+  useVisits()
   useStarPrompt(ready)
   useAccent(group)
   useTerminalSync(showTerminal)
@@ -184,6 +193,8 @@ export function App() {
         <div className="app-loading">
           <Spinner size="lg" />
         </div>
+      ) : agents ? (
+        <AgentsView />
       ) : group ? (
         <GroupWorkspace key={group.id} group={group} />
       ) : tab ? (

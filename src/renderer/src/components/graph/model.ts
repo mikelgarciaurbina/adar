@@ -2,6 +2,7 @@
 // rows layered on top of the lane layout), ref pills, WIP counters, selection keys,
 // keyboard navigation and ancestry checks. No React, no store — unit tested.
 
+import { commitDay, pluralize } from '@renderer/lib/format'
 import { remoteBranchName } from '@renderer/lib/refs'
 import type { Selection } from '@renderer/store/appStore'
 import type { Commit, Ref, RefsResult, Stash, WorkingStatus, WorktreeHead } from '@shared/types'
@@ -51,7 +52,7 @@ export interface DisplayInput {
   layout: GraphLayout
   /** Commit HEAD points at (null when unborn). */
   headSha: string | null
-  /** Show the "// WIP" row at the top. */
+  /** Show the row of uncommitted changes at the top. */
   showWip: boolean
   /** Stashes to draw (already filtered by settings). */
   stashes: readonly Stash[]
@@ -371,6 +372,55 @@ export function wipCounts(status: WorkingStatus | null | undefined): WipCounts {
   for (const k of kinds.values()) out[k] += 1
   out.conflicts = conflicted.size
   return out
+}
+
+/**
+ * Going down the graph, where a period starts (today, yesterday, this week, a year) for the first time ('next', or
+ * 'first' at the top) and where the day has to be named again, since author dates come in any order ('again').
+ */
+export function dayStarts(rows: readonly DisplayRow[], now: number): Map<string, 'first' | 'next' | 'again'> {
+  const out = new Map<string, 'first' | 'next' | 'again'>()
+  let last = -1
+  let above = ''
+  for (const row of rows) {
+    if (row.kind !== 'commit') continue
+    const { group, word } = commitDay(row.commit.authorDate, now)
+    const here = `${group}${word}`
+    if (group > last) out.set(row.key, out.size ? 'next' : 'first')
+    else if (here !== above) out.set(row.key, 'again')
+    last = Math.max(last, group)
+    above = here
+  }
+  return out
+}
+
+/** The row's name; none at all happens during a merge whose resolution left nothing to commit but the merge. */
+export function wipTitle({ modified, added, deleted, conflicts }: WipCounts): string {
+  const n = modified + added + deleted + conflicts
+  return n ? pluralize(n, 'uncommitted change') : 'Merge to finish'
+}
+
+export function wipDetail({ modified, added, deleted }: WipCounts): string {
+  return [modified && `${modified} modified`, added && `${added} new`, deleted && `${deleted} deleted`].filter(Boolean).join(', ')
+}
+
+export interface LabelMove {
+  name: string
+  from: number
+  to: number
+}
+
+/** Remote branches that went up to a commit already in the graph, as a push does; none when many move at once. */
+export function remoteMoves(prev: RefsResult | null, next: RefsResult | null, index: ReadonlyMap<string, number>): LabelMove[] {
+  if (!prev || !next || prev === next) return []
+  const was = new Map(prev.remotes.map((r) => [r.fullName, r.sha]))
+  const out: LabelMove[] = []
+  for (const r of next.remotes) {
+    const from = index.get(was.get(r.fullName) ?? '')
+    const to = index.get(r.sha)
+    if (!r.isSymbolic && from !== undefined && to !== undefined && to < from) out.push({ name: r.name, from, to })
+  }
+  return out.length <= 3 ? out : []
 }
 
 // ── Ref pills ──────────────────────────────────────────────────────────────

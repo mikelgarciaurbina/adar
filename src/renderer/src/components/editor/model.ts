@@ -408,3 +408,36 @@ export function lineOfChange(hunks: readonly DiffHunk[], index: number): number 
   }
   return first
 }
+
+export type LineChange = { line: number; kind: 'added' | 'modified' | 'removed' }
+
+/** The lines of the new text that a diff touched; lines only removed are told by the line above them. */
+export function changedLines(hunks: readonly DiffHunk[]): LineChange[] {
+  const out: LineChange[] = []
+  for (const hunk of hunks) {
+    let removed = 0
+    let added = 0
+    // git counts from the line above when a hunk without context adds nothing.
+    let above = hunk.newLines ? hunk.newStart - 1 : hunk.newStart
+    const close = () => {
+      if (removed && !added) out.push({ line: Math.max(1, above), kind: 'removed' })
+      removed = added = 0
+    }
+    for (const line of hunk.lines) {
+      if (line.type === 'context') close()
+      else if (line.newLine === null) removed++
+      else out.push({ line: line.newLine, kind: added++ < removed ? 'modified' : 'added' })
+      if (line.newLine !== null) above = line.newLine
+    }
+    close()
+  }
+  return out
+}
+
+/** Where a file's changes are, for its diff: what is not staged first. Null when it has none, or a conflict. */
+export function targetOf(status: WorkingStatus | null, path: string): { kind: 'unstaged' | 'staged'; untracked: boolean } | null {
+  if (!status || status.conflicted.some((f) => f.path === path)) return null
+  const unstaged = status.unstaged.find((f) => f.path === path)
+  if (unstaged) return { kind: 'unstaged', untracked: unstaged.status === 'untracked' }
+  return status.staged.some((f) => f.path === path) ? { kind: 'staged', untracked: false } : null
+}

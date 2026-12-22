@@ -49,6 +49,24 @@ describe('interactiveRebase', () => {
     return edit(commits.map((c) => ({ action: 'pick' as const, sha: c.sha, subject: c.subject })))
   }
 
+  it('says what it moved, rewording included, and not when someone committed right after', async () => {
+    const { ops, ctx } = makeOps()
+    const { dir, base } = linearRepo()
+    const from = head(dir)
+    const todo = await todoFrom(dir, base, ([a, ...rest]) => [{ ...a, action: 'reword', message: 'A again' }, ...rest])
+    const res = await ops.interactiveRebase(dir, base, todo)
+    expect(res.moved).toEqual({ from, to: head(dir), branch: 'main' })
+
+    const run = ctx.git
+    ctx.git = async (...args) => {
+      const out = await run(...args)
+      if (args[1][0] === 'rebase') commitFile(dir, 'agent.txt', 'x\n', 'an agent commits')
+      return out
+    }
+    const again = await todoFrom(dir, base, ([a, b, ...rest]) => [b, a, ...rest])
+    expect((await ops.interactiveRebase(dir, base, again)).moved).toBeUndefined()
+  })
+
   it('reorders and drops commits', async () => {
     const { ops, ctx } = makeOps()
     const { dir, base } = linearRepo()

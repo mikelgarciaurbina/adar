@@ -3,7 +3,7 @@
 import { describe, expect, it } from 'vitest'
 import { DEFAULT_SETTINGS, type WorkingStatus } from '@shared/types'
 import type { TerminalInfo } from '@shared/terminal'
-import { changesText, closeQuestion, labelText, noticeFor, ownerCount, ownerState, shortFolder, shouldNotify, tabLabel, tabLabels, taskOf, terminalLabel, whereOf } from './model'
+import { changesText, closeQuestion, labelText, noticeFor, ownerCount, ownerState, shortFolder, shouldNotify, tabLabel, tabLabels, taskOf, terminalLabel, whereOf, reaches } from './model'
 
 const info = (over: Partial<TerminalInfo> = {}): TerminalInfo => ({
   id: 't1',
@@ -177,4 +177,13 @@ describe('terminals in the UI', () => {
     expect(closeQuestion([shell], true, running, now, 'en-GB')).toBe('')
     expect(closeQuestion([], true, running, now, 'en-GB')).toBe('')
   })
+})
+
+it('tells text that reaches the corner from what a prompt draws there', () => {
+  const pad = (left: string, right: string) => left.padEnd(100 - right.length) + right
+  expect(reaches('short', 60)).toBe(false)
+  expect(reaches(pad('demo (main) claude', '★ ✱'), 60)).toBe(false)
+  expect(reaches(pad('demo', '12:30:11'), 60)).toBe(false)
+  expect(reaches('x'.repeat(80), 60)).toBe(true)
+  expect(reaches(pad('demo', 'a whole sentence there'), 60)).toBe(true)
 })

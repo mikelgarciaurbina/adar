@@ -9,6 +9,7 @@ import { PullPanel } from '@renderer/components/pulls/PullPanel'
 import { ReviewPanel } from '@renderer/components/review/ReviewPanel'
 import { WorkReviewPanel } from '@renderer/components/review/WorkReviewPanel'
 import type { RepoTab } from '@renderer/store/appStore'
+import { AllClear } from './AllClear'
 import { CommitPanel } from './CommitPanel'
 import { ComparePanel } from './ComparePanel'
 import { MultiSelectPanel } from './MultiSelectPanel'
@@ -17,13 +18,18 @@ import { StashPanel } from './StashPanel'
 import { wantsWipPanel, WipPanel } from './WipPanel'
 import './details.css'
 
+function isAllClear(tab: RepoTab): boolean {
+  return !!tab.status && !!tab.refs && !tab.error && !wantsWipPanel(tab) && (tab.info?.state ?? 'none') === 'none'
+}
+
 function PanelContent({ tab }: { tab: RepoTab }) {
   if (tab.center.kind === 'review') return <ReviewPanel key={tab.center.number} tab={tab} number={tab.center.number} />
   if (tab.center.kind === 'work-review') return <WorkReviewPanel tab={tab} />
+  if (tab.center.kind === 'files') return isAllClear(tab) ? <AllClear tab={tab} /> : <WipPanel tab={tab} />
   const sel = tab.selection
   switch (sel.kind) {
     case 'wip':
-      return <WipPanel tab={tab} />
+      return isAllClear(tab) ? <AllClear tab={tab} /> : <WipPanel tab={tab} />
     case 'commit': {
       const multi = tab.multiSelect
       if (multi.length === 2) return <ComparePanel key={`${multi[0]}:${multi[1]}`} tab={tab} a={multi[0]} b={multi[1]} />
@@ -36,10 +42,11 @@ function PanelContent({ tab }: { tab: RepoTab }) {
       return <PullPanel tab={tab} number={sel.number} />
     default:
       if (wantsWipPanel(tab)) return <WipPanel tab={tab} />
+      if (isAllClear(tab)) return <AllClear tab={tab} />
       return (
         <div className="det-panel">
           <EmptyState icon={<MousePointerClick size={28} />} title="Select a commit to see its details">
-            Click a commit in the graph, or the WIP row to stage and commit your changes.
+            Click a commit in the graph, or your uncommitted changes to stage and commit them.
           </EmptyState>
         </div>
       )
@@ -75,6 +82,7 @@ class PanelErrorBoundary extends Component<{ resetKey: string; children: ReactNo
 function selectionKey(tab: RepoTab): string {
   if (tab.center.kind === 'review') return `${tab.path}\u0000review\u0000${tab.center.number}`
   if (tab.center.kind === 'work-review') return `${tab.path}\u0000work-review`
+  if (tab.center.kind === 'files') return `${tab.path}\u0000files`
   const s = tab.selection
   return `${tab.path}\u0000${s.kind}\u0000${'sha' in s ? s.sha : 'number' in s ? s.number : ''}\u0000${tab.multiSelect.join(',')}`
 }

@@ -19,6 +19,6 @@ export interface GraphCtx {
 
 export interface WipInfo {
   counts: WipCounts
-  /** Draft commit summary shown instead of "// WIP" when typed. */
+  /** Draft commit summary shown instead of the count of changes when typed. */
   summary: string
 }

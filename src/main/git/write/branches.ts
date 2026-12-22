@@ -4,6 +4,7 @@ import type { ResetMode } from '@shared/types'
 import type { GitContext } from '../context'
 import type { WriteOps } from '../ops'
 import {
+  assertHead,
   arg,
   currentBranch,
   invalid,
@@ -185,10 +186,11 @@ export function createBranchOps(ctx: GitContext): BranchOps {
       })
     },
 
-    async reset(repo, target, mode) {
+    async reset(repo, target, mode, expect) {
       const t = arg(target, 'target')
       if (!RESET_MODES.includes(mode)) throw invalid(`Invalid reset mode: ${String(mode)}`)
       await ctx.exclusive(repo, async () => {
+        await assertHead(ctx, repo, expect)
         await resolveCommit(ctx, repo, t)
         await worktreeCmd(repo, ['reset', '-q', `--${mode}`, t, '--'])
       })

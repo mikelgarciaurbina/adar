@@ -226,6 +226,25 @@ describe('reset', () => {
   })
 })
 
+describe('reset with an expected HEAD', () => {
+  it('does nothing when a commit that was waiting its turn landed first', async () => {
+    const ctx = testContext()
+    const ops = createBranchOps(ctx)
+    const dir = initRepo()
+    const first = commitFile(dir, 'a.txt', 'a\n', 'a')
+    const second = commitFile(dir, 'b.txt', 'b\n', 'b')
+    const waiting = ctx.exclusive(dir, async () => void commitFile(dir, 'c.txt', 'c\n', 'c'))
+    const undo = ops.reset(dir, first, 'keep', { sha: second, branch: 'main' })
+    await waiting
+    await expectCode(undo, 'HEAD_MOVED')
+    expect(exists(dir, 'c.txt')).toBe(true)
+
+    await expectCode(ops.reset(dir, first, 'keep', { sha: head(dir), branch: 'other' }), 'HEAD_MOVED')
+    await ops.reset(dir, first, 'keep', { sha: head(dir), branch: 'main' })
+    expect(head(dir)).toBe(first)
+  })
+})
+
 describe('moveBranch', () => {
   it('moves a branch that is not checked out, only from where Adar saw it', async () => {
     const ops = createBranchOps(testContext())

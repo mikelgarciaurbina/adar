@@ -5,6 +5,7 @@ import {
   branchTipColors,
   buildDisplayRows,
   buildPillMap,
+  dayStarts,
   findSelectionIndex,
   hasWorkingChanges,
   highlightRanges,
@@ -19,6 +20,7 @@ import {
   oldestFirst,
   pillText,
   pillTitle,
+  remoteMoves,
   rowSelection,
   selectionKey,
   stashKey,
@@ -247,6 +249,30 @@ describe('lanesInRange', () => {
     const stashIdx = withStash.rows.findIndex((r) => r.kind === 'stash')
     expect(lanesInRange(withStash.rows, stashIdx, stashIdx)).toBe(withStash.rows[stashIdx].lane + 1)
     expect(lanesInRange(withStash.rows, 0, withStash.rows.length - 1)).toBe(withStash.maxLanes)
+  })
+})
+
+describe('dayStarts', () => {
+  it('opens each period once and names the day again when author dates go back', () => {
+    const now = new Date(2026, 11, 16, 12).getTime()
+    const at = (sha: string, day: number, parent?: string) => ({ ...commit(sha, ...(parent ? [parent] : [])), authorDate: new Date(2026, 11, day, 10).getTime() / 1000 })
+    const m = model([at('D', 16, 'C'), at('C', 15, 'B'), at('B', 16, 'A'), at('A', 1)])
+    expect([...dayStarts(m.rows, now)]).toEqual([['D', 'first'], ['C', 'next'], ['B', 'again'], ['A', 'next']])
+  })
+})
+
+describe('remoteMoves', () => {
+  const at = (...shas: string[]) => ({ remotes: shas.map((sha, i) => ({ name: `origin/b${i}`, fullName: `refs/remotes/origin/b${i}`, type: 'remote', sha })) }) as unknown as RefsResult
+  const index = new Map([['C', 0], ['B', 1], ['A', 2]])
+
+  it('finds a pushed branch and leaves out what went down, is new or is not in the graph', () => {
+    expect(remoteMoves(at('A'), at('C'), index)).toEqual([{ name: 'origin/b0', from: 2, to: 0 }])
+    expect(remoteMoves(at('C', 'A'), at('A', 'Z', 'B'), index)).toEqual([])
+    expect(remoteMoves(null, at('C'), index)).toEqual([])
+  })
+
+  it('stays still when a fetch moves many at once', () => {
+    expect(remoteMoves(at('A', 'A', 'A', 'A'), at('B', 'B', 'B', 'B'), index)).toEqual([])
   })
 })
 

@@ -15,6 +15,8 @@ export type ToastKind = 'success' | 'error' | 'info' | 'warning' | 'loading' | '
 export interface ToastAction {
   label: string
   onClick: () => void
+  /** Its shortcut, after the label. */
+  hint?: string
   /** Drawn in the quieter text colour: the way out, beside the action the toast is about. */
   quiet?: boolean
 }
@@ -148,6 +150,7 @@ export function ToastHost() {
                     }}
                   >
                     {a.label}
+                    {a.hint && <kbd className="ui-toast-hint">{a.hint}</kbd>}
                   </button>
                 ))}
               </div>

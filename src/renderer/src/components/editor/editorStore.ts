@@ -16,7 +16,7 @@ import { AdarError, describeError } from '@shared/errors'
 import { baseName, contentOf, draftTitle, hasLoneCarriageReturn, type FilePosition, type TextFile } from '@shared/files'
 import type { EditorEvents, EditorState, EditorView } from './cm'
 import { nameDraft } from './drafts'
-import { detectIndent, type Indent } from './model'
+import { detectIndent, type Indent, type LineChange } from './model'
 
 type CodeMirror = typeof import('./cm')
 
@@ -276,6 +276,16 @@ function takeDisk(key: string, file: TextFile, told: boolean): void {
   else session.state = tr.state
   session.saved = tr.state.doc
   patch(key, { ...diskFacts(file), dirty: false, disk: undefined, updated: told ? Date.now() : undefined })
+}
+
+/** Mark the lines that differ from what is staged, beside their numbers. */
+export function showChanges(key: string, lines: readonly LineChange[]): void {
+  const session = sessions.get(key)
+  const state = stateOf(key)
+  if (!session || !codeMirror || !state) return
+  const tr = codeMirror.withChanges(state, lines)
+  if (session.view) session.view.dispatch(tr)
+  else session.state = tr.state
 }
 
 const checking = new Set<string>()

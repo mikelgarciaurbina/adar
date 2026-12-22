@@ -630,6 +630,12 @@ select.ui-input {
   color: var(--text-2);
   user-select: text;
 }
+.ui-toast-hint {
+  margin-left: 6px;
+  font: inherit;
+  font-size: var(--fs-xs);
+  color: var(--text-3);
+}
 .ui-toast-actions {
   display: flex;
   gap: 12px;

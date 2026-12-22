@@ -6,12 +6,13 @@ import * as git from '@renderer/actions/git'
 import { installCliCommand, uninstallCliCommand } from '@renderer/actions/cli'
 import { openMarkdownDialog, openMarkdownWithAdar } from '@renderer/actions/markdown'
 import { closeFiles, closeSheet, newDraft, openFileDialog } from '@renderer/actions/editor'
-import { showSection, toggleBelow, toggleFiles } from '@renderer/actions/view'
+import { showSection, toggleBelow, toggleFiles, type Section } from '@renderer/actions/view'
 import { offeredLaunchers } from '@renderer/components/terminal/model'
 import { useTerminals } from '@renderer/components/terminal/terminalStore'
 import { editorKey, useEditor } from '@renderer/components/editor/editorStore'
 import { closeMarkdown, useMarkdown } from '@renderer/components/markdown/markdownStore'
 import { openBranchCleanup, openKeptBranches } from '@renderer/actions/cleanup'
+import { toggleAgents } from '@renderer/actions/agents'
 import { openReflog } from '@renderer/actions/reflog'
 import { openWorkReview } from '@renderer/actions/workReview'
 import { newWorktree } from '@renderer/actions/worktrees'
@@ -29,8 +30,7 @@ import {
   terminalOwner,
   terminalsAvailable,
   toggleTerminal,
-  zoomTerminal
-} from '@renderer/actions/terminal'
+  zoomTerminal, focusTerminalSoon } from '@renderer/actions/terminal'
 import { openConnect, selectPull, startPullRequest, turnOffPullRequests } from '@renderer/actions/pulls'
 import { openInbox, openReview } from '@renderer/actions/review'
 import { anyPullsOn, hostingOn, pullIndexOf, repoHosting, usePulls } from '@renderer/components/pulls/pullStore'
@@ -38,7 +38,7 @@ import { currentBranch } from '@renderer/lib/refs'
 import { isElectron, platform } from '@renderer/api/client'
 import { FOCUS_FILTER_EVENT } from '@renderer/components/sidebar/LeftPanel'
 import { checkForUpdatesNow } from '@renderer/components/update/UpdateNotice'
-import { getActiveTab, useApp } from '@renderer/store/appStore'
+import { AGENTS_VIEW, getActiveTab, useApp } from '@renderer/store/appStore'
 import { AGENT_KINDS, AGENT_NAMES } from '@shared/terminal'
 import type { MenuCommand } from '@shared/types'
 
@@ -104,7 +104,7 @@ function cycleTab(dir: 1 | -1) {
 
 export const COMMANDS: Command[] = [
   { id: 'open-repo', label: 'Open Repository…', group: 'App', shortcut: 'Mod+O', run: () => git.openRepoDialog() },
-  { id: 'open-repo-path', label: 'Open Repository by Path…', group: 'App', run: () => useApp.getState().openModal({ kind: 'open' }) },
+  { id: 'open-repo-path', label: 'Open Repository by Path…', group: 'App', shortcut: 'Mod+Shift+O', run: () => useApp.getState().openModal({ kind: 'open' }) },
   { id: 'open-repo-wsl', label: 'Open Repository in WSL…', group: 'App', when: () => isElectron && platform === 'win32', run: () => git.openWslRepoDialog() },
   { id: 'clone-repo', label: 'Clone Repository…', group: 'App', shortcut: 'Mod+Shift+N', run: () => useApp.getState().openModal({ kind: 'clone' }) },
   { id: 'init-repo', label: 'Init Repository…', group: 'App', shortcut: 'Mod+Alt+N', run: () => useApp.getState().openModal({ kind: 'init' }) },
@@ -116,6 +116,7 @@ export const COMMANDS: Command[] = [
   { id: 'next-tab', label: 'Next Tab', group: 'App', shortcut: 'Ctrl+Tab', run: () => cycleTab(1) },
   { id: 'prev-tab', label: 'Previous Tab', group: 'App', shortcut: 'Ctrl+Shift+Tab', run: () => cycleTab(-1) },
   { id: 'settings', label: 'Settings…', group: 'App', shortcut: 'Mod+,', run: () => useApp.getState().openModal({ kind: 'settings' }) },
+  { id: 'shortcuts', label: 'Keyboard Shortcuts', group: 'App', shortcut: '?', run: () => useApp.getState().openModal({ kind: 'shortcuts' }) },
   { id: 'about', label: 'About Adar', group: 'App', run: () => useApp.getState().openModal({ kind: 'about' }) },
   { id: 'check-for-updates', label: 'Check for Updates…', group: 'App', run: () => checkForUpdatesNow() },
   { id: 'whats-new', label: "What's New in Adar", group: 'App', run: () => useApp.getState().openModal({ kind: 'whats-new' }) },
@@ -187,10 +188,7 @@ export const COMMANDS: Command[] = [
     label: 'Go to Commit Message',
     group: 'Changes',
     when: hasRepo,
-    run: withRepo((r) => {
-      useApp.getState().select(r, { kind: 'wip' })
-      setTimeout(() => document.querySelector<HTMLElement>('[data-commit-summary]')?.focus(), 50)
-    })
+    run: withRepo((r) => git.focusCommit(r))
   },
   { id: 'undo', label: 'Undo', group: 'Repository', shortcut: 'Mod+Z', when: hasRepo, run: withRepo((r) => git.undo(r)) },
   { id: 'redo', label: 'Redo', group: 'Repository', shortcut: 'Mod+Shift+Z', when: hasRepo, run: withRepo((r) => git.redo(r)) },
@@ -218,6 +216,8 @@ export const COMMANDS: Command[] = [
   { id: 'show-files', label: 'Edit Files', group: 'View', shortcut: 'Mod+Shift+E', when: hasRepo, run: withRepo((r) => toggleFiles(r)) },
   { id: 'toggle-left-panel', label: 'Toggle Left Panel', group: 'View', shortcut: 'Mod+J', run: () => useApp.getState().toggleLeft() },
   { id: 'toggle-right-panel', label: 'Toggle Right Panel', group: 'View', shortcut: 'Mod+K', run: () => useApp.getState().toggleRight() },
+  { id: 'toggle-focus', label: 'Focus Mode', group: 'View', shortcut: 'Mod+.', run: () => useApp.getState().toggleFocus() },
+  { id: 'show-agents', label: 'Agents in Every Project', group: 'View', when: () => terminalsAvailable, run: () => toggleAgents() },
   { id: 'zoom-in', label: 'Zoom In', group: 'View', shortcut: 'Mod+=', run: () => zoom(1) },
   { id: 'zoom-out', label: 'Zoom Out', group: 'View', shortcut: 'Mod+-', run: () => zoom(-1) },
   { id: 'zoom-reset', label: 'Actual Size', group: 'View', shortcut: 'Mod+0', run: () => zoom(0) },
@@ -235,10 +235,20 @@ const isMacApp = platform === 'darwin'
 const hasTerminals = () => terminalsAvailable && hasRepo()
 const terminalShowing = () => !!terminalOwner()
 const offered = (id: string) => offeredLaunchers(useApp.getState().settings.terminalLaunchers, useTerminals.getState().missing, terminalOwner() ?? useApp.getState().activePath ?? '').some((l) => l.id === id)
+// Elsewhere Ctrl+Alt is AltGr, which types characters on many keyboards.
+const sectionKey = (n: number) => (isMacApp ? `Mod+Alt+${n}` : `Alt+${n}`)
+const section = (to: Section) => {
+  const repo = repoPath()
+  if (!repo) return
+  useApp.getState().setGroupView(null)
+  showSection(repo, to)
+  if (to === 'terminal') focusTerminalSoon(repo)
+}
 COMMANDS.push(
   { id: 'toggle-terminal', label: 'Switch Between Graph and Terminal', group: 'View', shortcut: 'Mod+E', when: hasTerminals, run: () => toggleTerminal() },
-  { id: 'view-terminal', label: 'Show the Terminal', group: 'View', when: hasTerminals, run: withRepo((r) => showSection(r, 'terminal')) },
-  { id: 'view-graph', label: 'Show the Graph', group: 'View', when: hasRepo, run: withRepo((r) => showSection(r, 'graph')) },
+  { id: 'view-terminal', label: 'Show the Terminal', group: 'View', shortcut: sectionKey(1), when: hasTerminals, run: () => section('terminal') },
+  { id: 'view-graph', label: 'Show the Graph', group: 'View', shortcut: sectionKey(2), when: hasRepo, run: () => section('graph') },
+  { id: 'view-files', label: 'Show the Files', group: 'View', shortcut: sectionKey(3), when: hasRepo, run: () => section('files') },
   { id: 'view-both', label: 'Terminal Below, On or Off', group: 'View', when: hasTerminals, run: withRepo((r) => toggleBelow(r)) },
   { id: 'terminal-new', label: 'New Terminal', group: 'Terminal', shortcut: isMacApp ? 'Mod+T' : 'Ctrl+Shift+T', when: hasTerminals, run: () => newTerminal() },
   ...AGENT_KINDS.map((k): Command => ({ id: `terminal-${k}`, label: `New Terminal: ${AGENT_NAMES[k]}`, group: 'Terminal', when: () => hasTerminals() && offered(k), run: () => newTerminal(k) })),
@@ -279,6 +289,11 @@ const IN_EDITOR: Record<string, Parameters<typeof editorKey>[0]> = {
   'terminal-prev-pane': 'outdent'
 }
 
+const agentsInFront = (): boolean => useApp.getState().groupView === AGENTS_VIEW
+const REPO_GROUPS = new Set(['Branch', 'Changes', 'Remote', 'Repository', 'Stash'])
+export const actsOnRepo = (c: Command): boolean => REPO_GROUPS.has(c.group) || c.id === 'close-tab'
+const BESIDE_AGENTS = new Set(['show-agents', 'zoom-in', 'zoom-out', 'zoom-reset'])
+
 const filesInFront = (): boolean => getActiveTab()?.center.kind === 'files' && !useApp.getState().groupView
 
 /**
@@ -290,6 +305,7 @@ export function runCommand(id: MenuCommand | string, named = false): void {
     // What is over the window is what ⌘W closes: a file being edited there, a Markdown document.
     if (useEditor.getState().sheet) return void closeSheet()
     if (useMarkdown.getState().doc) return closeMarkdown()
+    if (agentsInFront() && !named) return useApp.getState().setGroupView(null)
     // Among terminals it is theirs: the pane in front and, with none left, their view. Never the project's tab,
     // which ⌘W closes from where its graph shows.
     if (named ? terminalHasKeyboard() : closeIsTerminals()) return void closeFocusedTerminal()
@@ -313,5 +329,10 @@ export function runCommand(id: MenuCommand | string, named = false): void {
     return
   }
   if (cmd.when && !cmd.when()) return
+  if (agentsInFront()) {
+    // Never on a repository nobody sees: this shows it, and the next press acts.
+    if (actsOnRepo(cmd)) return useApp.getState().setGroupView(null)
+    if (cmd.group !== 'App' && !BESIDE_AGENTS.has(cmd.id)) useApp.getState().setGroupView(null)
+  }
   void cmd.run()
 }

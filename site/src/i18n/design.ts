@@ -58,7 +58,7 @@ const en = {
   graph: {
     text: 'The same vocabulary draws the app’s commit graph, the roadmap and the logo. Lanes take colours in a fixed order, so a branch keeps its colour wherever it appears.',
     title: 'Graph vocabulary: lanes, commit, merge, work in progress, head and root',
-    labels: ['HEAD — filled, glowing: where you are', '// WIP — dashed ring: not committed yet', 'merge — small filled dot on the target lane', 'commit — ring in its lane colour', 'planned — dashed lane (roadmap)', 'root — the first commit, bottom of the trunk'],
+    labels: ['HEAD — filled, glowing: where you are', 'Uncommitted changes — dashed ring', 'merge — small filled dot on the target lane', 'commit — ring in its lane colour', 'planned — dashed lane (roadmap)', 'root — the first commit, bottom of the trunk'],
   },
   components: {
     text: 'The building blocks of the website, each built only from tokens. Flip the preview to see them by day.',
@@ -194,7 +194,7 @@ const es: DesignContent = {
   graph: {
     text: 'El mismo vocabulario dibuja el grafo de commits de la app, la hoja de ruta y el logo. Los carriles toman los colores en un orden fijo, así que una rama conserva su color allí donde aparece.',
     title: 'Vocabulario del grafo: carriles, commit, merge, trabajo en curso, HEAD y raíz',
-    labels: ['HEAD — relleno y brillante: dónde estás', '// WIP — anillo discontinuo: aún sin commit', 'merge — punto pequeño en el carril de destino', 'commit — anillo del color de su carril', 'planeado — carril discontinuo (hoja de ruta)', 'raíz — el primer commit, al pie del tronco'],
+    labels: ['HEAD — relleno y brillante: dónde estás', 'Cambios sin commit — anillo discontinuo', 'merge — punto pequeño en el carril de destino', 'commit — anillo del color de su carril', 'planeado — carril discontinuo (hoja de ruta)', 'raíz — el primer commit, al pie del tronco'],
   },
   components: {
     text: 'Las piezas de la web, cada una hecha solo con tokens. Cambia la vista previa para verlas de día.',
@@ -328,7 +328,7 @@ const eu: DesignContent = {
   graph: {
     text: 'Hiztegi berak marrazten ditu aplikazioaren commit grafoa, bide-orria eta logoa. Erreiek kolore-ordena finko bat dute, beraz adar batek bere kolorea gordetzen du agertzen den leku guztietan.',
     title: 'Grafoaren hiztegia: erreiak, commita, merge-a, bidean dagoen lana, HEAD-a eta erroa',
-    labels: ['HEAD — betea eta distiratsua: non zauden', '// WIP — eraztun etena: oraindik commit gabe', 'merge — puntu txiki betea helburuko errean', 'commit — bere erreiaren koloreko eraztuna', 'planifikatua — erreia etena (bide-orria)', 'erroa — lehen commita, enborraren oinean'],
+    labels: ['HEAD — betea eta distiratsua: non zauden', 'Commit gabeko aldaketak — eraztun etena', 'merge — puntu txiki betea helburuko errean', 'commit — bere erreiaren koloreko eraztuna', 'planifikatua — erreia etena (bide-orria)', 'erroa — lehen commita, enborraren oinean'],
   },
   components: {
     text: 'Webgunearen piezak, bakoitza tokenekin bakarrik egina. Aldatu aurrebista egunez ikusteko.',

@@ -17,11 +17,13 @@ import {
   type Commit,
   type CommitSearch,
   type DiffTarget,
+  type FileChange,
   type GroupColor,
   type RecentRepo,
   type RefsResult,
   type RepoInfo,
   type TabGroup,
+  type HeadSnapshot,
   type WorkingStatus
 } from '@shared/types'
 import { arrangeTabs, moveGroupTabs, newGroupId, nextGroupColor, syncGroupOrder, withMembership } from '@renderer/lib/tabGroups'
@@ -31,7 +33,7 @@ import type { HostingProvider } from '@shared/hosting'
 
 export type Selection =
   | { kind: 'none' }
-  /** The "// WIP" node: working tree changes. */
+  /** The uncommitted changes. */
   | { kind: 'wip' }
   | { kind: 'commit'; sha: string }
   | { kind: 'stash'; index: number; sha: string }
@@ -40,8 +42,10 @@ export type Selection =
 
 export type CenterView =
   | { kind: 'graph' }
-  /** File diff replaces the graph (like GitKraken). `siblings` enables prev/next file navigation. */
-  | { kind: 'diff'; target: DiffTarget; siblings?: DiffTarget[] }
+  /** File diff replaces the graph (like GitKraken). `siblings` enables prev/next file navigation, `back` is the view closing it returns to. */
+  | { kind: 'diff'; target: DiffTarget; siblings?: DiffTarget[]; back?: CenterView }
+  /** Every file of a commit, a stash or a comparison, one after another; `n` changes to go to `path` again. */
+  | { kind: 'changes'; files: FileChange[]; targets: DiffTarget[]; path?: string; n?: number }
   | { kind: 'conflict'; path: string }
   | { kind: 'rebase'; base: string }
   | { kind: 'history'; path: string }
@@ -64,17 +68,15 @@ export type CenterView =
 export type ReviewMode = 'all' | 'since'
 export type ReviewTab = 'files' | 'conversation' | 'commits'
 
-export interface HeadSnapshot {
-  sha: string | null
-  branch: string | null
-}
-
 export interface HistoryEntry {
   label: string
-  undo: () => Promise<void>
-  redo: () => Promise<void>
+  /** `at`: the HEAD it may run from; what resets hands it on, to be checked again once its turn comes. */
+  undo: (at?: HeadSnapshot) => Promise<void>
+  redo: (at?: HeadSnapshot) => Promise<void>
   /** HEAD right after the action (captured by pushHistory): undo refuses to run from any other state. */
   head?: HeadSnapshot
+  /** The reading of `head`, while it goes on. */
+  reading?: Promise<void>
   /** HEAD right after the undo: redo refuses to run from any other state. */
   headAfterUndo?: HeadSnapshot
 }
@@ -138,6 +140,7 @@ export type ModalState =
   | { kind: 'identity'; repo: string | null }
   | { kind: 'remotes'; repo: string }
   | { kind: 'about' }
+  | { kind: 'shortcuts' }
   /** from: the version Adar was just updated from ('' when unknown); absent when opened from a command. */
   | { kind: 'whats-new'; from?: string }
   /**
@@ -170,6 +173,8 @@ export function addCloseGuard(guard: CloseGuard): void {
   closeGuards.push(guard)
 }
 
+export const AGENTS_VIEW = 'agents'
+
 export interface AppState {
   ready: boolean
   appInfo: AppInfo | null
@@ -177,10 +182,12 @@ export interface AppState {
   recent: RecentRepo[]
   tabs: RepoTab[]
   activePath: string | null
-  /** A tab group's own view (its terminals) is in front instead of a repository's tab: `group:<id>`. */
+  /** What is in front instead of a repository's tab: a tab group's own view (`group:<id>`) or every agent (AGENTS_VIEW). */
   groupView: string | null
   leftCollapsed: boolean
   rightCollapsed: boolean
+  /** Focus mode: which panels were hidden before it, to put them back as they were. */
+  focus: { left: boolean; right: boolean } | null
   modal: ModalState | null
   paletteOpen: boolean
   /** Long-running operations in flight: key → label (e.g. "push:/repo" → "Pushing…"). */
@@ -246,6 +253,7 @@ export interface AppState {
   setPaletteOpen(open: boolean): void
   toggleLeft(): void
   toggleRight(): void
+  toggleFocus(): void
   setBusy(key: string, label: string | null): void
   setProgress(opId: string, progress: ProgressState | null): void
   pushCredentialRequest(req: CredentialRequest): void
@@ -337,6 +345,15 @@ function sameHead(a: HeadSnapshot, b: HeadSnapshot): boolean {
   return a.sha === b.sha && a.branch === b.branch
 }
 
+async function fromHead(path: string, entry: HistoryEntry, at: HeadSnapshot | undefined, run: (at: HeadSnapshot) => Promise<void>): Promise<void> {
+  if (!at || !sameHead(at, await currentHead(path))) throw new StaleHistoryError(entry.label)
+  try {
+    await run(at)
+  } catch (err) {
+    throw err instanceof AdarError && err.code === 'HEAD_MOVED' ? new StaleHistoryError(entry.label) : err
+  }
+}
+
 let settingsSaveTimer: ReturnType<typeof setTimeout> | null = null
 let pendingSettings: Partial<AppSettings> = {}
 const loadMoreInFlight = new Map<string, Promise<void>>()
@@ -399,6 +416,7 @@ export const useApp = create<AppState>()((set, get) => {
     groupView: null,
     leftCollapsed: false,
     rightCollapsed: false,
+    focus: null,
     modal: null,
     paletteOpen: false,
     busy: {},
@@ -773,7 +791,7 @@ export const useApp = create<AppState>()((set, get) => {
     pushHistory(path, entry) {
       updateTab(path, (t) => ({ undoStack: [...t.undoStack.slice(-49), entry], redoStack: [] }))
       // Record where HEAD is right after the action; undo only runs from exactly that state.
-      if (!entry.head) void currentHead(path).then((h) => (entry.head = entry.head ?? h), () => undefined)
+      if (!entry.head) entry.reading = currentHead(path).then((h) => void (entry.head ??= h), () => undefined)
     },
 
     async undo(path) {
@@ -781,8 +799,8 @@ export const useApp = create<AppState>()((set, get) => {
       if (!entry || historyBusy.has(path)) return false
       historyBusy.add(path)
       try {
-        if (entry.head && !sameHead(entry.head, await currentHead(path))) throw new StaleHistoryError(entry.label)
-        await entry.undo()
+        await entry.reading
+        await fromHead(path, entry, entry.head, entry.undo)
         entry.headAfterUndo = await currentHead(path).catch(() => undefined)
         updateTab(path, (t) => ({ undoStack: t.undoStack.slice(0, -1), redoStack: [...t.redoStack, entry] }))
         return true
@@ -796,8 +814,7 @@ export const useApp = create<AppState>()((set, get) => {
       if (!entry || historyBusy.has(path)) return false
       historyBusy.add(path)
       try {
-        if (entry.headAfterUndo && !sameHead(entry.headAfterUndo, await currentHead(path))) throw new StaleHistoryError(entry.label)
-        await entry.redo()
+        await fromHead(path, entry, entry.headAfterUndo, entry.redo)
         entry.head = await currentHead(path).catch(() => undefined)
         updateTab(path, (t) => ({ redoStack: t.redoStack.slice(0, -1), undoStack: [...t.undoStack, entry] }))
         return true
@@ -835,10 +852,17 @@ export const useApp = create<AppState>()((set, get) => {
       set({ paletteOpen: open })
     },
     toggleLeft() {
-      set((s) => ({ leftCollapsed: !s.leftCollapsed }))
+      set((s) => ({ leftCollapsed: !s.leftCollapsed, focus: null }))
     },
     toggleRight() {
-      set((s) => ({ rightCollapsed: !s.rightCollapsed }))
+      set((s) => ({ rightCollapsed: !s.rightCollapsed, focus: null }))
+    },
+    toggleFocus() {
+      set((s) =>
+        s.focus || (s.leftCollapsed && s.rightCollapsed)
+          ? { leftCollapsed: s.focus?.left ?? false, rightCollapsed: s.focus?.right ?? false, focus: null }
+          : { leftCollapsed: true, rightCollapsed: true, focus: { left: s.leftCollapsed, right: s.rightCollapsed } }
+      )
     },
     setBusy(key, label) {
       set((s) => {

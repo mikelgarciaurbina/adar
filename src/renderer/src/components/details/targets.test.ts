@@ -16,6 +16,12 @@ import {
 
 const commits = [{ sha: 'c3' }, { sha: 'c2' }, { sha: 'c1' }] // newest first
 
+it('knows a stash by its commit when its number changed', () => {
+  const at = (index: number, sha: string) => ({ kind: 'stash' as const, index, sha, path: 'a' })
+  expect(sameScope(at(0, 'x'), at(1, 'x'))).toBe(true)
+  expect(sameScope(at(0, 'x'), at(0, 'y'))).toBe(false)
+})
+
 describe('sameScope / sameTarget', () => {
   it('compares kind and revision, and path for sameTarget', () => {
     const a: DiffTarget = { kind: 'commit', sha: 'x', path: 'a.ts' }
@@ -111,7 +117,7 @@ describe('makeTarget / blameRev', () => {
     expect(makeTarget({ kind: 'commit', sha: 's' }, { path: 'a' })).toEqual({ kind: 'commit', sha: 's', path: 'a' })
     expect(makeTarget({ kind: 'commit', sha: 's' }, { path: 'b', oldPath: 'a' })).toEqual({ kind: 'commit', sha: 's', path: 'b', oldPath: 'a' })
     expect(makeTarget({ kind: 'compare', from: 'x', to: 'y' }, { path: 'a' })).toEqual({ kind: 'compare', from: 'x', to: 'y', path: 'a' })
-    expect(makeTarget({ kind: 'stash', index: 1, sha: 's', baseSha: 'b' }, { path: 'a', oldPath: 'z' })).toEqual({ kind: 'stash', index: 1, path: 'a' })
+    expect(makeTarget({ kind: 'stash', index: 1, sha: 's', baseSha: 'b' }, { path: 'a', oldPath: 'z' })).toMatchObject({ kind: 'stash', index: 1, path: 'a' })
   })
 
   it('blames deleted files on the side that still has them', () => {

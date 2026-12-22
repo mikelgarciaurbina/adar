@@ -5,7 +5,7 @@
 
 import type { ReactNode } from 'react'
 import { Pin } from 'lucide-react'
-import { api, newOpId } from '@renderer/api/client'
+import { api, isMac, newOpId } from '@renderer/api/client'
 import { choose, confirm, form, prompt, validateRefName } from '@renderer/components/common/dialogs'
 import { showContextMenu, type MenuItem } from '@renderer/components/common/ContextMenu'
 import { toast } from '@renderer/components/common/toast'
@@ -18,18 +18,55 @@ import { openFolderOfRepos, suggestGroup } from './groups'
 import { refDropActions } from '@renderer/lib/refDrop'
 import { currentBranch, defaultRemote, localForRemote, mainBranch, remoteBranchName } from '@renderer/lib/refs'
 import { pullNounFor, pullRequestForDrop, shouldOfferPullRequest, usePulls } from '@renderer/components/pulls/pullStore'
-import { StaleHistoryError, useApp, type RefreshScope, type RepoTab } from '@renderer/store/appStore'
+import { StaleHistoryError, useApp, type CenterView, type HistoryEntry, type RefreshScope, type RepoTab } from '@renderer/store/appStore'
 import { describeError, AdarError } from '@shared/errors'
-import type { DiffTarget, OperationResult, PullMode, Ref, ResetMode, RewordInfo } from '@shared/types'
+import type { DiffTarget, FileChange, HeadSnapshot, OperationResult, PullMode, Ref, ResetMode, RewordInfo } from '@shared/types'
 
 // ── Helpers ────────────────────────────────────────────────────────────────
 
 const store = () => useApp.getState()
 const tabOf = (repo: string): RepoTab | undefined => store().tabs.find((t) => t.path === repo)
+const UNDO_MS = 8000
 const ALL: RefreshScope[] = ['info', 'refs', 'log', 'status']
 
 export function refresh(repo: string, scopes: RefreshScope[] = ALL): Promise<void> {
   return store().refresh(repo, scopes)
+}
+
+/** The toast that says an action was done, so that record() can put Undo in it. */
+export interface Note {
+  id?: number
+}
+
+const offers = new Map<string, number>()
+
+function withdrawUndo(repo: string): void {
+  const id = offers.get(repo)
+  if (id !== undefined) toast.update(id, { actions: undefined })
+  offers.delete(repo)
+}
+
+/** Keep how to undo what was just done, and offer it in the toast that says so. Only the newest toast has Undo. */
+export function record(repo: string, entry: HistoryEntry, note: Note = {}, detail?: string): void {
+  store().pushHistory(repo, entry)
+  withdrawUndo(repo)
+  if (note.id === undefined) return
+  offers.set(repo, note.id)
+  toast.update(note.id, { duration: UNDO_MS, ...(detail && { detail }), actions: [{ label: 'Undo', hint: isMac ? '⌘Z' : 'Ctrl+Z', onClick: () => void undo(repo, entry) }] })
+}
+
+/**
+ * After an operation that moved the branch: undo takes it back, keeping uncommitted changes (as unstaged ones). Without
+ * `moved` someone else moved it too, and there is no undo to offer.
+ */
+function recordMove(repo: string, label: string, res: OperationResult | undefined, note: Note): void {
+  const m = res?.moved
+  if (!m) return
+  const go = async (to: string, at?: HeadSnapshot) => {
+    await api.reset(repo, to, 'keep', at)
+    await refresh(repo)
+  }
+  record(repo, { label, head: { sha: m.to, branch: m.branch }, undo: (at) => go(m.from, at), redo: (at) => go(m.to, at) }, note)
 }
 
 interface RunOpts<T> {
@@ -38,6 +75,8 @@ interface RunOpts<T> {
   busyLabel?: string
   /** Toast on success. */
   success?: string | ((value: T) => string | null)
+  /** Filled in with the success toast, for record(). */
+  note?: Note
   /** Show a loading toast while running. */
   loadingToast?: string
   refresh?: RefreshScope[] | false
@@ -55,7 +94,10 @@ async function run<T>(repo: string, opts: RunOpts<T>, fn: () => Promise<T>): Pro
     if (loadingId !== null) {
       if (msg) toast.update(loadingId, { kind: 'success', message: msg })
       else toast.dismiss(loadingId)
-    } else if (msg) toast.success(msg)
+    } else if (msg) {
+      const id = toast.success(msg)
+      if (opts.note) opts.note.id = id
+    }
   } catch (err) {
     if (loadingId !== null) toast.dismiss(loadingId)
     if (!(err instanceof AdarError && err.code === 'CANCELLED')) toast.error(err)
@@ -70,6 +112,12 @@ async function run<T>(repo: string, opts: RunOpts<T>, fn: () => Promise<T>): Pro
 
 function headSha(repo: string): string | null {
   return tabOf(repo)?.refs?.head.sha ?? tabOf(repo)?.info?.head.sha ?? null
+}
+
+/** HEAD as the user sees it: what is done from it is refused when it has moved since. */
+function headSeen(repo: string): HeadSnapshot | undefined {
+  const head = tabOf(repo)?.refs?.head ?? tabOf(repo)?.info?.head
+  return head?.sha ? { sha: head.sha, branch: head.branch ?? null } : undefined
 }
 
 function headLabel(repo: string): string | null {
@@ -94,13 +142,13 @@ const OPERATION_LABEL: Record<string, string> = {
 }
 
 /** Toast + navigation for operations that may stop on conflicts. */
-export function handleOperationResult(repo: string, res: OperationResult | undefined, successMsg: string): boolean {
+export function handleOperationResult(repo: string, res: OperationResult | undefined, successMsg: string, note: Note = {}): boolean {
   if (!res) return false
   if (res.ok) {
     // Some successes come with a caveat worth showing (e.g. a stash applied without restoring its index).
-    const note = /staging was kept|applied as unstaged/i.test(res.message) ? summarizeOutput(res.message) : ''
-    if (note) toast.info(`${successMsg ? successMsg + '. ' : ''}${note}`)
-    else if (successMsg) toast.success(successMsg)
+    const caveat = /staging was kept|applied as unstaged/i.test(res.message) ? summarizeOutput(res.message) : ''
+    if (caveat) note.id = toast.info(`${successMsg ? successMsg + '. ' : ''}${caveat}`)
+    else if (successMsg) note.id = toast.success(successMsg)
     return true
   }
   if (res.conflicts.length) {
@@ -256,8 +304,14 @@ export async function cloneRepo(url: string, parentDir: string, dirName?: string
 
 // ── Navigation helpers ────────────────────────────────────────────────────
 
-export function openDiff(repo: string, target: DiffTarget, siblings?: DiffTarget[]): void {
-  store().setCenter(repo, { kind: 'diff', target, siblings })
+export function openDiff(repo: string, target: DiffTarget, siblings?: DiffTarget[], back?: CenterView): void {
+  store().setCenter(repo, { kind: 'diff', target, siblings, ...(back && { back }) })
+}
+
+let jumps = 0
+
+export function openChanges(repo: string, files: FileChange[], targets: DiffTarget[], path?: string): void {
+  store().setCenter(repo, { kind: 'changes', files, targets, path, n: ++jumps })
 }
 
 export function openConflict(repo: string, path: string): void {
@@ -270,6 +324,12 @@ export function openFileHistory(repo: string, path: string): void {
 
 export function openBlame(repo: string, path: string, rev?: string): void {
   store().setCenter(repo, { kind: 'blame', path, rev })
+}
+
+export function focusCommit(repo: string): void {
+  if (store().rightCollapsed) store().toggleRight()
+  store().select(repo, { kind: 'wip' })
+  setTimeout(() => document.querySelector<HTMLElement>('[data-commit-summary]')?.focus(), 50)
 }
 
 export function showGraph(repo: string): void {
@@ -332,9 +392,9 @@ export async function checkout(repo: string, ref: string, opts: { silent?: boole
         toast.info('Changes were stashed', { actions: [{ label: 'Pop stash', onClick: () => void popStash(repo, 0) }] })
       } else await doCheckout(true)
     }
-    if (!opts.silent) toast.success(`Checked out ${ref}`)
+    const note: Note = opts.silent ? {} : { id: toast.success(`Checked out ${ref}`) }
     if (previous && previous !== ref) {
-      store().pushHistory(repo, {
+      record(repo, {
         label: `Checkout ${ref}`,
         undo: async () => {
           await api.checkout(repo, previous)
@@ -344,7 +404,7 @@ export async function checkout(repo: string, ref: string, opts: { silent?: boole
           await api.checkout(repo, ref)
           await refresh(repo)
         }
-      })
+      }, note)
     }
     return true
   } catch (err) {
@@ -399,12 +459,13 @@ export async function createBranch(repo: string, startPoint?: string, opts: { ch
   const branch = name.trim()
   const checkoutNew = opts.checkout !== false
   const previous = headLabel(repo)
-  const ok = await run(repo, { success: `Created branch ${branch}` }, () =>
+  const note: Note = {}
+  const ok = await run(repo, { note, success: `Created branch ${branch}` }, () =>
     api.createBranch(repo, branch, startPoint, { checkout: checkoutNew }).then(() => true)
   )
   const createdTip = ok ? tabOf(repo)?.refs?.branches.find((b) => b.name === branch)?.sha : undefined
   if (ok) {
-    store().pushHistory(repo, {
+    record(repo, {
       label: `Create branch ${branch}`,
       undo: async () => {
         // Force-delete only while the branch still points where it was created; otherwise let git refuse
@@ -420,7 +481,7 @@ export async function createBranch(repo: string, startPoint?: string, opts: { ch
         await api.createBranch(repo, branch, startPoint, { checkout: checkoutNew })
         await refresh(repo)
       }
-    })
+    }, note)
   }
 }
 
@@ -520,9 +581,8 @@ export async function deleteBranch(repo: string, branch: Ref): Promise<void> {
       }
       await doDelete(true)
     }
-    if (why) toast.success(`Deleted branch ${branch.name}`, { detail: why })
-    else toast.success(`Deleted branch ${branch.name}`)
-    store().pushHistory(repo, {
+    const note: Note = { id: toast.success(`Deleted branch ${branch.name}`) }
+    record(repo, {
       label: `Delete branch ${branch.name}`,
       undo: async () => {
         await api.createBranch(repo, branch.name, sha, { checkout: false })
@@ -533,7 +593,7 @@ export async function deleteBranch(repo: string, branch: Ref): Promise<void> {
         await api.deleteBranch(repo, branch.name, { force: true })
         await refresh(repo)
       }
-    })
+    }, note, why || `It was at ${sha.slice(0, 7)}`)
   } catch (err) {
     toast.error(err)
   } finally {
@@ -572,9 +632,10 @@ export async function renameBranch(repo: string, branch: Ref): Promise<void> {
   })
   if (!name || name.trim() === branch.name) return
   const next = name.trim()
-  const ok = await run(repo, { success: `Renamed to ${next}` }, () => api.renameBranch(repo, branch.name, next).then(() => true))
+  const note: Note = {}
+  const ok = await run(repo, { note, success: `Renamed to ${next}` }, () => api.renameBranch(repo, branch.name, next).then(() => true))
   if (ok)
-    store().pushHistory(repo, {
+    record(repo, {
       label: `Rename ${branch.name}`,
       undo: async () => {
         await api.renameBranch(repo, next, branch.name)
@@ -584,7 +645,7 @@ export async function renameBranch(repo: string, branch: Ref): Promise<void> {
         await api.renameBranch(repo, branch.name, next)
         await refresh(repo)
       }
-    })
+    }, note)
 }
 
 export async function setUpstreamDialog(repo: string, branch: Ref): Promise<void> {
@@ -605,8 +666,9 @@ export async function setUpstreamDialog(repo: string, branch: Ref): Promise<void
 export async function fastForward(repo: string, branch: string, to: string): Promise<void> {
   const cur = currentBranch(tabOf(repo)?.refs ?? null)
   if (cur?.name === branch) {
+    const note: Note = {}
     const res = await run(repo, { busy: 'merge', busyLabel: 'Fast-forwarding…' }, () => api.merge(repo, to, { ffOnly: true }))
-    handleOperationResult(repo, res, `Fast-forwarded ${branch} to ${to}`)
+    if (handleOperationResult(repo, res, `Fast-forwarded ${branch} to ${to}`, note)) recordMove(repo, `Fast-forward ${branch}`, res, note)
   } else {
     await run(repo, { success: `Fast-forwarded ${branch} to ${to}` }, () => api.fastForwardBranch(repo, branch, to))
   }
@@ -624,8 +686,9 @@ export async function merge(repo: string, source: string, into?: string): Promis
     if (!ok || !(await checkout(repo, into, { silent: true }))) return
   }
   const target = into ?? cur?.name ?? 'HEAD'
+  const note: Note = {}
   const res = await run(repo, { busy: 'merge', busyLabel: `Merging ${source}…` }, () => api.merge(repo, source))
-  handleOperationResult(repo, res, `Merged ${source} into ${target}`)
+  if (handleOperationResult(repo, res, `Merged ${source} into ${target}`, note)) recordMove(repo, `Merge ${source}`, res, note)
 }
 
 /** Rebase `branch` (default: current) onto `onto`. */
@@ -640,8 +703,9 @@ export async function rebase(repo: string, onto: string, branch?: string): Promi
     if (!ok || !(await checkout(repo, branch, { silent: true }))) return
   }
   const name = branch ?? cur?.name ?? 'HEAD'
+  const note: Note = {}
   const res = await run(repo, { busy: 'rebase', busyLabel: `Rebasing onto ${onto}…` }, () => api.rebase(repo, onto))
-  handleOperationResult(repo, res, `Rebased ${name} onto ${onto}`)
+  if (handleOperationResult(repo, res, `Rebased ${name} onto ${onto}`, note)) recordMove(repo, `Rebase ${name}`, res, note)
 }
 
 export function startInteractiveRebase(repo: string, base: string): void {
@@ -654,8 +718,9 @@ export function startInteractiveRebase(repo: string, base: string): void {
 
 export async function cherryPick(repo: string, shas: string[]): Promise<void> {
   if (!shas.length) return
+  const note: Note = {}
   const res = await run(repo, { busy: 'cherry-pick', busyLabel: 'Cherry-picking…' }, () => api.cherryPick(repo, shas))
-  handleOperationResult(repo, res, shas.length === 1 ? `Cherry-picked ${shas[0].slice(0, 7)}` : `Cherry-picked ${shas.length} commits`)
+  if (handleOperationResult(repo, res, shas.length === 1 ? `Cherry-picked ${shas[0].slice(0, 7)}` : `Cherry-picked ${shas.length} commits`, note)) recordMove(repo, 'Cherry-pick', res, note)
 }
 
 export async function revert(repo: string, sha: string, isMerge = false): Promise<void> {
@@ -672,8 +737,9 @@ export async function revert(repo: string, sha: string, isMerge = false): Promis
     if (!pick) return
     mainline = pick
   }
+  const note: Note = {}
   const res = await run(repo, { busy: 'revert', busyLabel: 'Reverting…' }, () => api.revert(repo, sha, { mainline }))
-  handleOperationResult(repo, res, `Reverted ${sha.slice(0, 7)}`)
+  if (handleOperationResult(repo, res, `Reverted ${sha.slice(0, 7)}`, note)) recordMove(repo, `Revert ${sha.slice(0, 7)}`, res, note)
 }
 
 export async function reset(repo: string, target: string, mode?: ResetMode): Promise<void> {
@@ -700,24 +766,27 @@ export async function reset(repo: string, target: string, mode?: ResetMode): Pro
     })
     if (!ok) return
   }
-  const before = headSha(repo)
+  const seen = headSeen(repo)
+  const before = seen?.sha
   const m = chosen
-  const ok = await run(repo, { success: `Reset ${label} to ${target.slice(0, 7)} (${m})` }, () => api.reset(repo, target, m).then(() => true))
+  const note: Note = {}
+  const ok = await run(repo, { note, success: `Reset ${label} to ${target.slice(0, 7)} (${m})` }, () => api.reset(repo, target, m, seen).then(() => true))
   if (ok && before)
-    store().pushHistory(repo, {
+    record(repo, {
       label: `Reset (${m})`,
+      ...(/^[0-9a-f]{40,64}$/.test(target) && { head: { sha: target, branch: seen.branch } }),
       // Undo with the same mode: mixed restores the index too (soft would leave a staged revert behind).
-      undo: async () => {
+      undo: async (at) => {
         if (m === 'hard') await guardHardReset(repo, 'Undoing this hard reset')
-        await api.reset(repo, before, m)
+        await api.reset(repo, before, m, at)
         await refresh(repo)
       },
-      redo: async () => {
+      redo: async (at) => {
         if (m === 'hard') await guardHardReset(repo, 'Redoing this hard reset')
-        await api.reset(repo, target, m)
+        await api.reset(repo, target, m, at)
         await refresh(repo)
       }
-    })
+    }, note)
 }
 
 // ── Drag & drop of refs ───────────────────────────────────────────────────
@@ -791,9 +860,10 @@ export async function createTag(repo: string, sha: string): Promise<void> {
   if (!res) return
   const name = String(res.name).trim()
   const message = String(res.message || '').trim() || undefined
-  const ok = await run(repo, { success: `Created tag ${name}` }, () => api.createTag(repo, name, sha, { message }).then(() => true))
+  const note: Note = {}
+  const ok = await run(repo, { note, success: `Created tag ${name}` }, () => api.createTag(repo, name, sha, { message }).then(() => true))
   if (!ok) return
-  store().pushHistory(repo, {
+  record(repo, {
     label: `Create tag ${name}`,
     undo: async () => {
       await api.deleteTag(repo, name)
@@ -803,7 +873,7 @@ export async function createTag(repo: string, sha: string): Promise<void> {
       await api.createTag(repo, name, sha, { message })
       await refresh(repo)
     }
-  })
+  }, note)
   if (res.push) await pushTag(repo, name)
 }
 
@@ -816,10 +886,26 @@ export async function deleteTag(repo: string, tag: Ref): Promise<void> {
     danger: true
   })
   if (!res) return
-  await run(repo, { success: `Deleted tag ${tag.name}` }, async () => {
-    await api.deleteTag(repo, tag.name)
-    if (res.remote && remotes[0]) await api.deleteRemoteTag(repo, remotes[0].name, tag.name)
-  })
+  const note: Note = {}
+  const fromRemote = !!res.remote && !!remotes[0]
+  if (!(await run(repo, { note, success: `Deleted tag ${tag.name}` }, () => api.deleteTag(repo, tag.name).then(() => true)))) return
+  record(
+    repo,
+    {
+      label: `Delete tag ${tag.name}`,
+      undo: async () => {
+        await api.createTag(repo, tag.name, tag.object ?? tag.sha)
+        await refresh(repo)
+      },
+      redo: async () => {
+        await api.deleteTag(repo, tag.name)
+        await refresh(repo)
+      }
+    },
+    note,
+    `It was at ${tag.sha.slice(0, 7)}`
+  )
+  if (fromRemote) await run(repo, { busy: 'push', busyLabel: `Deleting tag ${tag.name}…`, success: `Deleted tag ${tag.name} from ${remotes[0].name}` }, () => api.deleteRemoteTag(repo, remotes[0].name, tag.name))
 }
 
 export async function pushTag(repo: string, name: string): Promise<void> {
@@ -842,13 +928,14 @@ export async function stash(repo: string, opts: { message?: string; askMessage?:
     if (m === null) return false
     message = m || undefined
   }
-  const ok = await run(repo, { busy: 'stash', busyLabel: 'Stashing…', success: 'Changes stashed' }, () =>
+  const note: Note = {}
+  const ok = await run(repo, { busy: 'stash', busyLabel: 'Stashing…', note, success: 'Changes stashed' }, () =>
     api.stashSave(repo, { message, includeUntracked: true, paths: opts.paths }).then(() => true)
   )
   // Remember which stash entry this created, so undo pops that one even if others were added since.
   let stashSha = ok ? tabOf(repo)?.refs?.stashes[0]?.sha : undefined
   if (ok)
-    store().pushHistory(repo, {
+    record(repo, {
       label: 'Stash',
       undo: async () => {
         const stashes = (await api.getRefs(repo)).stashes
@@ -862,7 +949,7 @@ export async function stash(repo: string, opts: { message?: string; askMessage?:
         stashSha = (await api.getRefs(repo)).stashes[0]?.sha
         await refresh(repo)
       }
-    })
+    }, note)
   return !!ok
 }
 
@@ -939,7 +1026,8 @@ export async function pull(repo: string, mode?: PullMode): Promise<void> {
   store().setProgress(opId, null)
   if (!res) return
   if (res.ok) {
-    toast.success(/up to date/i.test(res.message) ? `${cur.name} is already up to date` : `Pulled ${cur.upstream} into ${cur.name}`)
+    const note: Note = { id: toast.success(/up to date/i.test(res.message) ? `${cur.name} is already up to date` : `Pulled ${cur.upstream} into ${cur.name}`) }
+    recordMove(repo, `Pull ${cur.upstream}`, res, note)
     return
   }
   if (m === 'ff-only' && !res.conflicts.length && /not possible to fast-forward|diverg/i.test(res.message)) {
@@ -1043,6 +1131,7 @@ export async function push(
   store().setBusy(`push:${repo}`, 'Pushing…')
   try {
     await doPush()
+    withdrawUndo(repo)
     if (force) toast.success(`Force pushed ${branchName}`)
     else {
       const msg = `Pushed ${branchName}${remote ? ` to ${remote}` : branch?.upstream ? ` to ${branch.upstream}` : ''}`
@@ -1205,29 +1294,32 @@ export async function commit(repo: string, message: string, opts: { amend?: bool
     toast.error('Commit message is required')
     return null
   }
-  const before = headSha(repo)
+  const seen = headSeen(repo)
+  const before = seen?.sha
   const tab = tabOf(repo)
   const hadParent = !!tab?.commits.find((c) => c.sha === before)?.parents.length
+  const note: Note = {}
   const sha = await run(
     repo,
-    { busy: 'commit', busyLabel: 'Committing…', success: (s: string) => `${opts.amend ? 'Amended' : 'Committed'} ${s.slice(0, 7)}` },
-    () => api.commit(repo, { message: msg, amend: opts.amend, noVerify: opts.noVerify })
+    { busy: 'commit', busyLabel: 'Committing…', note, success: (s: string) => `${opts.amend ? 'Amended' : 'Committed'} ${s.slice(0, 7)}` },
+    () => api.commit(repo, { message: msg, amend: opts.amend, noVerify: opts.noVerify, ...(opts.amend && { expect: seen }) })
   )
   if (!sha) return null
   if (before && (opts.amend || hadParent)) {
-    store().pushHistory(repo, {
+    record(repo, {
       label: `${opts.amend ? 'Amend' : 'Commit'} "${msg.split('\n')[0].slice(0, 40)}${msg.split('\n')[0].length > 40 ? '…' : ''}"`,
-      undo: async () => {
+      head: { sha, branch: seen!.branch },
+      undo: async (at) => {
         // Soft reset keeps the committed changes staged.
-        await api.reset(repo, opts.amend ? before : `${sha}~1`, 'soft')
+        await api.reset(repo, opts.amend ? before : `${sha}~1`, 'soft', at)
         useApp.getState().updateDraft(repo, { summary: msg.split('\n')[0], description: msg.split('\n').slice(2).join('\n') })
         await refresh(repo)
       },
-      redo: async () => {
-        await api.commit(repo, { message: msg, amend: opts.amend, noVerify: opts.noVerify })
+      redo: async (at) => {
+        await api.commit(repo, { message: msg, amend: opts.amend, noVerify: opts.noVerify, expect: at })
         await refresh(repo)
       }
-    })
+    }, note)
   }
   return sha
 }
@@ -1299,21 +1391,23 @@ export async function rewordCommit(repo: string, sha: string, message: string): 
 
   const branchName = info.branch
   let pushToast: number | null = null
+  const note: Note = {}
   if (info.upstream && branchName) {
     pushToast = toast.success(`Message updated. ${branchName} now differs from ${info.upstream}.`, {
       duration: 0,
       // The branch that was rewritten, even if another one is checked out by the time this is clicked.
       actions: [{ label: `Force push ${branchName}`, onClick: () => void push(repo, { branch: branchName, force: 'with-lease' }) }]
     })
-  } else toast.success('Commit message updated')
+  } else note.id = toast.success('Commit message updated')
 
   if (previousHead) {
-    store().pushHistory(repo, {
+    record(repo, {
       label: `Edit message of ${sha.slice(0, 7)}`,
+      head: res.head,
       // Only messages changed (same trees): a soft reset to the old HEAD restores the old history
       // without touching the index or the working tree.
-      undo: async () => {
-        await api.reset(repo, previousHead, 'soft')
+      undo: async (at) => {
+        await api.reset(repo, previousHead, 'soft', at)
         if (pushToast !== null) toast.dismiss(pushToast)
         store().select(repo, { kind: 'commit', sha })
         await refresh(repo)
@@ -1326,7 +1420,7 @@ export async function rewordCommit(repo: string, sha: string, message: string): 
         }
         await refresh(repo)
       }
-    })
+    }, note)
   }
   return newSha
 }
@@ -1386,13 +1480,19 @@ export async function skipOperation(repo: string): Promise<void> {
 
 // ── Undo / redo ───────────────────────────────────────────────────────────
 
-export async function undo(repo: string): Promise<void> {
+/** `only`: the action a toast offered to undo; nothing happens once another one is on top. */
+export async function undo(repo: string, only?: HistoryEntry): Promise<void> {
   const tab = tabOf(repo)
   const entry = tab?.undoStack[tab.undoStack.length - 1]
   if (!entry) {
     toast.info('Nothing to undo')
     return
   }
+  if (only && entry !== only) {
+    toast.info(`Undo “${entry.label}” first`)
+    return
+  }
+  withdrawUndo(repo)
   try {
     if (await store().undo(repo)) toast.success(`Undid: ${entry.label}`)
   } catch (err) {
@@ -1409,6 +1509,7 @@ export async function redo(repo: string): Promise<void> {
     toast.info('Nothing to redo')
     return
   }
+  withdrawUndo(repo)
   try {
     if (await store().redo(repo)) toast.success(`Redid: ${entry.label}`)
   } catch (err) {

@@ -304,6 +304,9 @@ describe.skipIf(process.platform === 'win32')('TerminalManager', () => {
     await vi.waitFor(() => expect(infos(info.id).at(-1)?.state).toBe('working'), { timeout: 8000 })
     manager.write(info.id, `printf '\\033]7717;adar;notify;May I run the tests?\\007'\r`)
     await vi.waitFor(() => expect(infos(info.id).at(-1)).toMatchObject({ state: 'needs-you', message: 'May I run the tests?' }), { timeout: 8000 })
+    const asked = infos(info.id).at(-1)?.since
+    expect(asked).toBeGreaterThanOrEqual(info.startedAt)
+    expect(infos(info.id).filter((i) => i.state === 'needs-you').every((i) => i.since === asked)).toBe(true)
     // That line's own Enter came before the question; the next one answers it.
     manager.write(info.id, '\r')
     expect(infos(info.id).at(-1)?.state).toBe('working')

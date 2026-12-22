@@ -1,15 +1,17 @@
 // Commit composer pinned at the bottom of the staging area (GitKraken style):
-// Summary + Description, amend toggle, primary commit button, "Stage all &
-// commit", identity line and in-progress operation hints. The draft lives in
+// Summary + Description, amend toggle, primary commit button, "Commit and
+// push", identity line and in-progress operation hints. The draft lives in
 // tab.draft so it survives selection changes and tab switches.
 
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { Check, GitMerge, Info, TriangleAlert, UserPen } from 'lucide-react'
+import { ArrowUp, Check, GitMerge, Info, TriangleAlert, UserPen } from 'lucide-react'
 import { api } from '@renderer/api/client'
 import * as actions from '@renderer/actions/git'
 import { Button } from '@renderer/components/common/Button'
 import { toast } from '@renderer/components/common/toast'
+import { pluralize } from '@renderer/lib/format'
 import { isMod, shortcutLabel } from '@renderer/lib/keys'
+import { currentBranch } from '@renderer/lib/refs'
 import { useApp, type CommitDraft, type RepoTab } from '@renderer/store/appStore'
 import { useIdentity } from './identity'
 import { prefillMergeMessage } from './mergeDraft'
@@ -85,8 +87,8 @@ export function CommitComposer({ tab, staged, unstaged, conflicted, unavailable 
   // ── Button state ─────────────────────────────────────────────────────────
   let primaryLabel: string
   if (mergeMode) primaryLabel = 'Commit merge'
-  else if (amend) primaryLabel = staged > 0 ? `Amend previous commit with ${staged} file${staged === 1 ? '' : 's'}` : 'Amend previous commit'
-  else primaryLabel = staged > 0 ? `Commit changes to ${staged} file${staged === 1 ? '' : 's'}` : 'Commit changes'
+  else if (amend) primaryLabel = staged > 0 ? `Amend with ${pluralize(staged, 'file')}` : 'Amend'
+  else primaryLabel = staged > 0 ? `Commit ${pluralize(staged, 'file')}` : 'Commit'
 
   const canCommit = !unavailable && !inFlight && conflicted === 0 && (mergeMode || ((staged > 0 || amend) && hasSummary))
   const showStageAll = !unavailable && !mergeMode && conflicted === 0 && staged === 0 && unstaged > 0
@@ -94,7 +96,13 @@ export function CommitComposer({ tab, staged, unstaged, conflicted, unavailable 
   // Nothing staged (and not amending): "Stage all & commit" is the only way to commit, so it
   // becomes the single primary button instead of sitting under a disabled one.
   const stageAllPrimary = showStageAll && !amend
-  const stageAllLabel = amend ? 'Stage all & amend' : `Stage all & commit (${unstaged} file${unstaged === 1 ? '' : 's'})`
+  const stageAllLabel = amend ? 'Stage all & amend' : `Commit all ${unstaged === 1 ? '1 file' : `${unstaged} files`}`
+  const canPrimary = stageAllPrimary ? canStageAll : canCommit
+  const branch = currentBranch(tab.refs)
+  // Amending, or a branch its remote has moved past, would need a force push: that is never one gesture.
+  const offerPush = !!branch && !!tab.info?.remotes.length && !amend && !unavailable
+  const behind = !mergeMode && branch?.upstream && !branch.upstreamGone ? (branch.behind ?? 0) : 0
+  const pushBlocked = behind > 0 ? `Pull first: ${branch!.upstream} has ${pluralize(behind, 'commit')} you do not have` : null
 
   let hint: { text: string; tone: 'muted' | 'warn' } | null = null
   if (unavailable) hint = { text: unavailable, tone: 'warn' }
@@ -107,7 +115,7 @@ export function CommitComposer({ tab, staged, unstaged, conflicted, unavailable 
   const otherOp = !mergeMode && opState !== 'none' && opState !== 'merge' && opState !== 'bisect' ? OP_NAME[opState] : undefined
 
   // ── Actions ──────────────────────────────────────────────────────────────
-  const finishMerge = async () => {
+  const finishMerge = async (): Promise<boolean> => {
     const d = getDraft(repo)
     const message = joinMessage(d.summary, d.description)
     setWorking(true)
@@ -118,51 +126,52 @@ export function CommitComposer({ tab, staged, unstaged, conflicted, unavailable 
       if ((t?.info?.state ?? 'none') !== 'merge') {
         prefilled.current = null
         update({ summary: '', description: '', amend: false })
-        // Like a regular commit: show the new merge commit when nothing else is left to stage.
-        const head = t?.refs?.head.sha ?? t?.info?.head.sha
-        const st = t?.status
-        if (head && st && st.staged.length + st.unstaged.length + st.conflicted.length === 0) useApp.getState().select(repo, { kind: 'commit', sha: head })
+        // With nothing left the panel says what comes next (AllClear).
+        return true
       }
+      return false
     } finally {
       setWorking(false)
     }
   }
 
-  const doCommit = async (stageAllFirst: boolean) => {
-    if (inFlight || unavailable) return
-    if (mergeMode) {
-      await finishMerge()
-      return
-    }
+  const doCommit = async (stageAllFirst: boolean): Promise<boolean> => {
+    if (inFlight || unavailable) return false
+    if (mergeMode) return finishMerge()
     const d = getDraft(repo)
     if (!d.summary.trim()) {
       summaryRef.current?.focus()
       toast.info('Enter a commit summary first')
-      return
+      return false
     }
     setWorking(true)
     try {
       if (stageAllFirst) {
-        if (!(await actions.stageAll(repo))) return
+        if (!(await actions.stageAll(repo))) return false
         const st = getTab(repo)?.status
-        if (!st || (st.staged.length === 0 && !d.amend)) return
+        if (!st || (st.staged.length === 0 && !d.amend)) return false
       } else {
         const st = getTab(repo)?.status
         if (st && st.staged.length === 0 && !d.amend) {
           toast.info('Stage files to commit them')
-          return
+          return false
         }
       }
       const before = getTab(repo)?.status
       const sha = await actions.commit(repo, joinMessage(d.summary, d.description), { amend: d.amend })
-      if (!sha) return
+      if (!sha) return false
       prefilled.current = null
       update({ summary: '', description: '', amend: false })
       const changesRemain = !!before && (before.unstaged.length > 0 || before.conflicted.length > 0)
-      if (!changesRemain) useApp.getState().select(repo, { kind: 'commit', sha })
+      if (!changesRemain) useApp.getState().select(repo, { kind: 'none' })
+      return true
     } finally {
       setWorking(false)
     }
+  }
+
+  const commitAndPush = async () => {
+    if (await doCommit(stageAllPrimary)) await actions.push(repo, { branch: branch!.name })
   }
 
   const toggleAmend = async (on: boolean) => {
@@ -194,7 +203,10 @@ export function CommitComposer({ tab, staged, unstaged, conflicted, unavailable 
     if (e.nativeEvent.isComposing) return
     if (e.key === 'Enter' && isMod(e)) {
       e.preventDefault()
-      if (e.shiftKey && showStageAll) void doCommit(true)
+      if (e.altKey && offerPush) {
+        if (canPrimary && !pushBlocked) void commitAndPush()
+        else toast.info(pushBlocked ?? hint?.text ?? 'Nothing to commit')
+      } else if (e.shiftKey && showStageAll) void doCommit(true)
       else if (canCommit) void doCommit(false)
       else if (showStageAll && hasSummary) toast.info(`Nothing is staged. Press ${shortcutLabel('Mod+Shift+Enter')} to stage all changes and commit.`)
       else if (hint) toast.info(hint.text)
@@ -276,33 +288,46 @@ export function CommitComposer({ tab, staged, unstaged, conflicted, unavailable 
         onKeyDown={onKeyDown}
       />
 
-      {stageAllPrimary ? (
-        <Button
-          variant="primary"
-          className="det-commit-btn"
-          icon={<Check size={14} />}
-          loading={inFlight}
-          disabled={!canStageAll}
-          title={`Stage all changes and commit (${shortcutLabel('Mod+Shift+Enter')})`}
-          onClick={() => void doCommit(true)}
-        >
-          {stageAllLabel}
-          <kbd className="det-commit-kbd">{shortcutLabel('Mod+Shift+Enter')}</kbd>
-        </Button>
-      ) : (
-        <Button
-          variant="primary"
-          className="det-commit-btn"
-          icon={mergeMode ? <GitMerge size={14} /> : <Check size={14} />}
-          loading={inFlight}
-          disabled={!canCommit}
-          title={`${primaryLabel} (${shortcutLabel('Mod+Enter')})`}
-          onClick={() => void doCommit(false)}
-        >
-          {primaryLabel}
-          <kbd className="det-commit-kbd">{shortcutLabel('Mod+Enter')}</kbd>
-        </Button>
-      )}
+      <div className="det-commit-row">
+        {stageAllPrimary ? (
+          <Button
+            variant="primary"
+            className="det-commit-btn"
+            icon={<Check size={14} />}
+            loading={inFlight}
+            disabled={!canStageAll}
+            title={`Stage all changes and commit (${shortcutLabel('Mod+Shift+Enter')})`}
+            onClick={() => void doCommit(true)}
+          >
+            {stageAllLabel}
+            <kbd className="det-commit-kbd">{shortcutLabel('Mod+Shift+Enter')}</kbd>
+          </Button>
+        ) : (
+          <Button
+            variant="primary"
+            className="det-commit-btn"
+            icon={mergeMode ? <GitMerge size={14} /> : <Check size={14} />}
+            loading={inFlight}
+            disabled={!canCommit}
+            title={`${primaryLabel} (${shortcutLabel('Mod+Enter')})`}
+            onClick={() => void doCommit(false)}
+          >
+            {primaryLabel}
+            <kbd className="det-commit-kbd">{shortcutLabel('Mod+Enter')}</kbd>
+          </Button>
+        )}
+        {offerPush && (
+          <Button
+            className="det-commit-btn"
+            icon={<ArrowUp size={14} />}
+            disabled={!canPrimary || !!pushBlocked}
+            title={pushBlocked ?? `Commit, then push ${branch.name} (${shortcutLabel('Mod+Alt+Enter')})`}
+            onClick={() => void commitAndPush()}
+          >
+            Commit and push
+          </Button>
+        )}
+      </div>
       {showStageAll && !stageAllPrimary && (
         <Button className="det-commit-btn det-stage-commit-btn" disabled={!canStageAll} title={`Stage all changes and commit (${shortcutLabel('Mod+Shift+Enter')})`} onClick={() => void doCommit(true)}>
           {stageAllLabel}

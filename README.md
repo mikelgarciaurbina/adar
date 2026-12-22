@@ -40,8 +40,12 @@ branding and is not affiliated with GitKraken or Axosoft. [Compare Adar and GitK
 
 ## Features
 
-- **Commit graph** with coloured lanes, avatars, branch/tag/remote labels, a `// WIP` node and stashes; one search
+- **Commit graph** with coloured lanes, avatars, branch/tag/remote labels, your uncommitted changes and stashes; one search
   for messages, authors, SHAs, branches and tags, and others for files and changed code; smooth scrolling through tens of thousands of commits.
+- **Since you asked**: while an agent works, a small card over its terminal says what changes in the project — files,
+  a new branch, commits, a push, another worktree —, and every agent's row in the agents view does too.
+- **Since your last visit**: back after a few hours, a line above the graph says what is new, how much of it an agent
+  made and which pull requests wait for you.
 - **Drag & drop** a branch onto another to merge, rebase, fast-forward or push.
 - **Pull request reviews** on GitHub, GitLab, Bitbucket and Azure DevOps. Follow threads, mark files as viewed and
   see incoming reviews across open repositories in one inbox.
@@ -51,11 +55,13 @@ branding and is not affiliated with GitKraken or Axosoft. [Compare Adar and GitK
 - **Commits**: summary + description, amend, "stage all & commit", pre-filled merge messages, and **edit the message of
   any commit on your branch** in place (with a warning and a force-push shortcut when it was already pushed).
 - **Diffs** unified or side by side, changed hunks or the full file, syntax highlighting and intra-line changes;
-  image diffs; file history and blame.
+  image diffs; file history and blame. A commit's files read one after another.
 - **Markdown preview**: read a `.md` file as it will look — a plan your agent just wrote, a README — with its outline,
   tables, task lists and highlighted code, following the file while it is being written. Open one from the Finder
   (*Open With → Adar*), with `adar notes.md`, with ⌘-click on its path in Adar's terminal, or with *Preview* on a
   changed file's diff.
+- **Every agent in one place**: who needs your answer, who is working and who finished, across all your projects, with
+  what each one has changed so far.
 - **Terminals that come back**: quit Adar or update it, and its terminals open again where they were, with each Claude
   Code and Codex back in its own conversation (macOS and Linux).
 - **Edit files in Adar**: a quick fix, a `.env` your agent will not touch, a line you spotted while reviewing — without
@@ -154,9 +160,12 @@ already running the repository opens in a new tab. You can also drop a folder on
 | Commit (from the message box) | ⌘↩ |
 | Undo / redo git action | ⌘Z / ⇧⌘Z |
 | Toggle left / right panel | ⌘J / ⌘K |
+| Focus Mode: only the graph, the diff or the file | ⌘. |
 | Next / previous change in a diff | N / P or ⌥↓ / ⌥↑ |
 | Next / previous file in a diff | ] / [ |
+| Terminal / graph / files | ⌥⌘1 / ⌥⌘2 / ⌥⌘3 |
 | Graph ↔ terminal | ⌘E |
+| Every shortcut | ? |
 
 ## Development
 
