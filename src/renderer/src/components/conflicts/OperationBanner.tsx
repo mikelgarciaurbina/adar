@@ -1,8 +1,10 @@
 import { TriangleAlert } from 'lucide-react'
 import { abortOperation, openConflict, skipOperation } from '@renderer/actions/git'
 import { Button } from '@renderer/components/common/Button'
+import { showsChanges } from '@renderer/components/details/WipPanel'
 import { shortSha } from '@renderer/lib/format'
 import { useApp, type RepoTab } from '@renderer/store/appStore'
+import { rightShown } from '@renderer/store/panels'
 import { OPERATION_INFO } from './operationInfo'
 import { continueWithDraft, resolveBusyKey } from './resolveFlow'
 import './conflicts.css'
@@ -14,6 +16,8 @@ export function OperationBanner({ tab }: { tab: RepoTab }) {
   const aborting = useApp((s) => `abort:${repo}` in s.busy)
   const skipping = useApp((s) => `skip:${repo}` in s.busy)
   const resolving = useApp((s) => resolveBusyKey(repo) in s.busy)
+
+  const inPanel = useApp((s) => state === 'merge' && !tab.error && rightShown(s, tab.center.kind) && showsChanges(tab))
 
   if (state === 'none') return null
   const info = OPERATION_INFO[state]
@@ -65,7 +69,7 @@ export function OperationBanner({ tab }: { tab: RepoTab }) {
           Resolve
         </Button>
       )}
-      {info.canContinue && (
+      {info.canContinue && !inPanel && (
         <Button
           size="sm"
           variant={statusKnown && !conflicted.length ? 'primary' : undefined}

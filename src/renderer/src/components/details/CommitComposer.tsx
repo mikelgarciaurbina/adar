@@ -12,6 +12,7 @@ import { pluralize } from '@renderer/lib/format'
 import { isMod, shortcutLabel } from '@renderer/lib/keys'
 import { currentBranch } from '@renderer/lib/refs'
 import { useApp, type CommitDraft, type RepoTab } from '@renderer/store/appStore'
+import { resolveBusyKey } from '@renderer/components/conflicts/resolveFlow'
 import { useIdentity } from './identity'
 import { prefillMergeMessage } from './mergeDraft'
 import { joinMessage, splitMessage, summaryLength, SUMMARY_SOFT_LIMIT, type SplitMessage } from './message'
@@ -73,6 +74,7 @@ export function CommitComposer({ tab, staged, unstaged, conflicted, unavailable 
   const repo = tab.path
   const draft = tab.draft
   const busy = useApp((s) => !!s.busy[`commit:${repo}`] || !!s.busy[`continue:${repo}`])
+  const held = useApp((s) => !!s.busy[`abort:${repo}`] || resolveBusyKey(repo) in s.busy)
   const identity = useIdentity(repo)
   const [working, setWorking] = useState(false)
   const summaryRef = useRef<HTMLInputElement>(null)
@@ -110,10 +112,10 @@ export function CommitComposer({ tab, staged, unstaged, conflicted, unavailable 
   // ── Button state ─────────────────────────────────────────────────────────
   const anySelected = staged > 0 || amend
   const all = staged === 0 && unstaged > 0 && !amend
-  const canStage = !unavailable && !mergeMode && conflicted === 0 && unstaged > 0
-  const canCommit = !unavailable && !inFlight && conflicted === 0 && (mergeMode || anySelected)
+  const canStage = !unavailable && !held && !mergeMode && conflicted === 0 && unstaged > 0
+  const canCommit = !unavailable && !inFlight && !held && conflicted === 0 && (mergeMode || anySelected)
   const canPrimary = canCommit || (canStage && all && !inFlight)
-  const primaryLabel = amend ? 'Amend' : all ? 'Commit all' : 'Commit'
+  const primaryLabel = inMerge ? 'Commit merge' : amend ? 'Amend' : all ? 'Commit all' : 'Commit'
   const branch = currentBranch(tab.refs)
   // Amending what was pushed needs a force push, which the toolbar then offers: never in the same gesture.
   const offerPush = !!branch && !!tab.info?.remotes.length && !amend && !unavailable
@@ -146,7 +148,7 @@ export function CommitComposer({ tab, staged, unstaged, conflicted, unavailable 
   }
 
   const doCommit = async (stageAllFirst: boolean): Promise<boolean> => {
-    if (inFlight || unavailable) return false
+    if (inFlight || held || unavailable) return false
     if (mergeMode) return finishMerge()
     const d = getDraft(repo)
     if (!d.summary.trim()) {
@@ -238,6 +240,7 @@ export function CommitComposer({ tab, staged, unstaged, conflicted, unavailable 
       { push: () => void commitAndPush(), stageAll: () => void doCommit(true), amend: () => void toggleAmend(!amend), identity: setIdentity }
     )
 
+  const mergeTitle = conflicted > 0 ? 'Resolve every conflict to finish the merge' : `Finish the merge (${shortcutLabel('Mod+Enter')})`
   const primaryTitle = `${all ? 'Stage every change and commit' : amend ? 'Replace the last commit' : 'Commit what is staged'} (${shortcutLabel(all ? 'Mod+Shift+Enter' : 'Mod+Enter')})${who && !missingIdentity ? `\nAs ${who.name} <${who.email}>` : ''}`
 
   return (
@@ -274,23 +277,23 @@ export function CommitComposer({ tab, staged, unstaged, conflicted, unavailable 
         />
       </div>
 
-      {!inMerge && (
-        <div className="det-commit-row">
-          {problem ? (
-            <span className="det-commit-note det-warn">{problem}</span>
-          ) : missingIdentity ? (
-            <button type="button" className="det-commit-note det-warn" onClick={setIdentity}>
-              <TriangleAlert size={12} />
-              <span>{identity.error ? 'Could not read who commits' : 'Set who commits: name and email'}</span>
-            </button>
-          ) : null}
-          <span className="det-spacer" />
-          <span className="ui-split">
-            <Button variant={anySelected && canCommit ? 'primary' : undefined} loading={inFlight} disabled={!canPrimary} data-tip={primaryTitle} onClick={() => void doCommit(all)}>
-              {primaryLabel}
-            </Button>
+      <div className="det-commit-row">
+        {problem ? (
+          <span className="det-commit-note det-warn">{problem}</span>
+        ) : missingIdentity ? (
+          <button type="button" className="det-commit-note det-warn" onClick={setIdentity}>
+            <TriangleAlert size={12} />
+            <span>{identity.error ? 'Could not read who commits' : 'Set who commits: name and email'}</span>
+          </button>
+        ) : null}
+        <span className="det-spacer" />
+        <span className={inMerge ? undefined : 'ui-split'}>
+          <Button variant={canCommit ? 'primary' : undefined} loading={inFlight} disabled={!canPrimary} data-tip={inMerge ? mergeTitle : primaryTitle} onClick={() => void doCommit(all)}>
+            {primaryLabel}
+          </Button>
+          {!inMerge && (
             <Button
-              variant={anySelected && canCommit ? 'primary' : undefined}
+              variant={canCommit ? 'primary' : undefined}
               className="ui-split-more"
               data-tip="Commit and push, stage all, amend"
               aria-label="Commit and push, stage all, amend"
@@ -298,9 +301,9 @@ export function CommitComposer({ tab, staged, unstaged, conflicted, unavailable 
             >
               <ChevronDown size={13} />
             </Button>
-          </span>
-        </div>
-      )}
+          )}
+        </span>
+      </div>
     </div>
   )
 }

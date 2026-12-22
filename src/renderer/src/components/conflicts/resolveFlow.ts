@@ -111,7 +111,7 @@ export async function markResolvedAndAdvance(repo: string, path: string): Promis
 
 /**
  * After `path` was resolved and the status refreshed: open the next conflicted file (in the
- * order the files had before), or go back to the graph, whose banner continues the operation.
+ * order the files had before), or go back to the graph, where the operation is finished.
  */
 export function advanceAfterResolve(repo: string, path: string, order: readonly string[], opts: { quiet?: boolean } = {}): void {
   const tab = tabOf(repo)

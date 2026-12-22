@@ -48,6 +48,16 @@ export function wantsWipPanel(tab: Pick<RepoTab, 'status' | 'info' | 'error'>): 
   return hasWorkingChanges(tab.status) || (!!tab.status && !tab.error && tab.info?.state === 'merge')
 }
 
+export function isAllClear(tab: RepoTab): boolean {
+  return !!tab.status && !!tab.refs && !tab.error && !wantsWipPanel(tab) && (tab.info?.state ?? 'none') === 'none'
+}
+
+export function showsChanges(tab: RepoTab): boolean {
+  if (tab.center.kind === 'review' || tab.center.kind === 'work-review') return false
+  if (tab.center.kind === 'files' || tab.selection.kind === 'wip') return !isAllClear(tab)
+  return tab.selection.kind === 'none' && wantsWipPanel(tab)
+}
+
 function getTab(repo: string): RepoTab | undefined {
   return useApp.getState().tabs.find((t) => t.path === repo)
 }

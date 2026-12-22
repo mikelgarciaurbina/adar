@@ -4,7 +4,7 @@
 
 import { renderToString } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
-import type { RepoTab } from '@renderer/store/appStore'
+import { useApp, type RepoTab } from '@renderer/store/appStore'
 import type { ConflictVersions, RepoOperationState, WorkingStatus } from '@shared/types'
 import { ConflictChooser } from './ConflictChooser'
 import { ConflictView, MergeEditor, saveResolution } from './ConflictView'
@@ -63,7 +63,18 @@ describe('OperationBanner', () => {
     expect(html).toContain('>Resolve<')
     expect(html).not.toContain('Skip')
     expect(html).not.toMatch(/\d+ conflict/)
-    expect(html).toMatch(/<button[^>]*disabled=""[^>]*data-tip="Resolve every conflict to finish the merge"[^>]*>(<[^>]*>)*Commit merge/)
+  })
+
+  it('leaves Commit merge under its message, and has it where the message is not in sight', () => {
+    const waiting = makeTab('merge', [])
+    const banner = (tab: RepoTab) => renderToString(<OperationBanner tab={tab} />)
+    expect(banner(waiting)).not.toContain('Commit merge')
+    expect(banner({ ...waiting, selection: { kind: 'commit', sha: 'a'.repeat(40) } })).toContain('Commit merge')
+    expect(banner({ ...waiting, center: { kind: 'history', path: 'a.ts' } })).toContain('Commit merge')
+    Object.assign(useApp.getInitialState(), { rightCollapsed: true })
+    expect(banner(waiting)).toContain('Commit merge')
+    Object.assign(useApp.getInitialState(), { rightCollapsed: false })
+    expect(banner(makeTab('rebase', []))).toContain('Continue')
   })
 
   it('offers Skip for rebases and shows where one stopped to amend', () => {

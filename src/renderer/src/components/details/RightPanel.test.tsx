@@ -131,7 +131,8 @@ describe('RightPanel smoke', () => {
     expect(html).toContain('>-8<')
     const merge = render(makeTab({ selection: { kind: 'wip' }, info: { ...makeTab({}).info!, state: 'merge' } }))
     expect(merge).toContain('data-commit-summary')
-    expect(merge).not.toContain('det-commit-row')
+    expect(merge).toMatch(/<button[^>]*data-tip="Finish the merge[^>]*>(<[^>]*>)*Commit merge/)
+    expect(merge).not.toContain('ui-split')
   })
 
   it('shows conflicts and disables committing', () => {
@@ -247,12 +248,22 @@ describe('RightPanel smoke', () => {
     expect(render(makeTab({ status: clean }))).toContain('Everything is committed')
   })
 
+  it('commits nothing while an abort is under way', () => {
+    const only = makeTab({ selection: { kind: 'wip' }, status: { ...status, staged: [] }, draft: { summary: 'Fix', description: '', amend: false } })
+    const off = /<button[^>]*disabled=""[^>]*>(<[^>]*>)*Commit all/
+    expect(render(only)).not.toMatch(off)
+    Object.assign(useApp.getInitialState(), { busy: { [`abort:${REPO}`]: 'Aborting…' } })
+    expect(render(only)).toMatch(off)
+    Object.assign(useApp.getInitialState(), { busy: {} })
+  })
+
   it('cannot amend during a merge, even with a leftover amend flag', () => {
     const info = { ...makeTab({}).info!, state: 'merge' as const }
     const conflicted = { ...status, conflicted: [{ path: 'README.md', kind: 'both-modified' as const }] }
     const html = render(makeTab({ selection: { kind: 'wip' }, info, status: conflicted, draft: { summary: 'Merge', description: '', amend: true } }))
     expect(html).not.toContain('Replace the last commit')
-    expect(html).not.toContain('det-commit-row')
+    expect(html).toMatch(/<button[^>]*disabled=""[^>]*data-tip="Resolve every conflict to finish the merge"[^>]*>(<[^>]*>)*Commit merge/)
+    expect(html).not.toContain('ui-split')
   })
 
   it('renders a loading WIP panel without status', () => {
