@@ -6,7 +6,7 @@ import { isSafeBranchName } from '@shared/hosting'
 import type { BranchCleanupInfo, RefsResult, Submodule } from '@shared/types'
 import type { GitContext } from '../context'
 import type { ReadOps } from '../ops'
-import {
+import { baseBranch,
   FOR_EACH_REF_FORMAT,
   FOR_EACH_REF_FORMAT_NO_TRACK,
   STASH_FORMAT,
@@ -20,7 +20,7 @@ import {
   parseSubmoduleStatus,
   parseTrack,
   sortBranches,
-  sortByName,
+  sortTags,
   type ParsedRefs,
   type TrackInfo
 } from '../parsers/refs'
@@ -224,11 +224,12 @@ export function createRefsOps(ctx: GitContext): Pick<ReadOps, 'getRefs' | 'getBr
         const tip = [...parsed.remotes, ...parsed.branches].find((r) => r.fullName === upstream)?.sha
         if (tip && (await branchHasContained(ctx, repo, cur.name, tip).catch(() => false))) cur.rewritten = true
       }
+      const base = baseBranch(parsed.branches, parsed.remotes)
       return {
         head,
-        branches: sortBranches(parsed.branches),
-        remotes: sortByName(parsed.remotes),
-        tags: sortByName(parsed.tags),
+        branches: sortBranches(parsed.branches, base),
+        remotes: sortBranches(parsed.remotes, base),
+        tags: sortTags(parsed.tags),
         stashes: stashRes.code === 0 ? parseStashList(stashRes.stdout) : [],
         submodules,
         ...(elsewhere.heads.length ? { worktreeHeads: elsewhere.heads } : {})

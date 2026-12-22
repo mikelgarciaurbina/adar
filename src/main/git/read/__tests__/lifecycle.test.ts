@@ -180,6 +180,20 @@ describe('initRepo', () => {
     const def = await backend.initRepo(path.join(tempDir(), 'default'))
     expect(def.head.branch).toBe('main')
     await backend.closeRepo(def.path)
+    const config = process.env.GIT_CONFIG_GLOBAL
+    try {
+      process.env.GIT_CONFIG_GLOBAL = path.join(tempDir(), 'config')
+      writeFileSync(process.env.GIT_CONFIG_GLOBAL, '[init]\n\tdefaultBranch = trunk\n')
+      const own = await backend.initRepo(path.join(tempDir(), 'own'))
+      expect(own.head.branch).toBe('trunk')
+      await backend.closeRepo(own.path)
+      writeFileSync(process.env.GIT_CONFIG_GLOBAL, '[init]\n\tdefaultBranch = my branch\n')
+      const odd = await backend.initRepo(path.join(tempDir(), 'odd'))
+      expect(odd.head.branch).toBe('main')
+      await backend.closeRepo(odd.path)
+    } finally {
+      process.env.GIT_CONFIG_GLOBAL = config
+    }
     await expect(backend.initRepo(path.join(tempDir(), 'bad'), { initialBranch: 'bad..name' })).rejects.toMatchObject({ code: 'INVALID_ARGUMENT' })
   })
 })
@@ -220,15 +234,15 @@ describe('cloneRepo', () => {
 
 describe('settings via the backend', () => {
   it('persists across backend instances', async () => {
-    const merged = await backend.updateSettings({ theme: 'light', graphPageSize: 500 })
+    const merged = await backend.updateSettings({ theme: 'light', autoFetchMinutes: 15 })
     expect(merged.theme).toBe('light')
-    expect(merged.graphPageSize).toBe(500)
+    expect(merged.autoFetchMinutes).toBe(15)
     expect(merged.zoom).toBe(1)
     const second = makeBackend(userDataDir)
     try {
       const s = await second.backend.getSettings()
       expect(s.theme).toBe('light')
-      expect(s.graphPageSize).toBe(500)
+      expect(s.autoFetchMinutes).toBe(15)
     } finally {
       await second.backend.dispose()
     }

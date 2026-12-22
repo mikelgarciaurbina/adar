@@ -104,4 +104,14 @@ describe('reviewing an agent’s work', () => {
     expect(range).toMatchObject({ branch: 'main', baseRef: null, base: head(repo), tip: head(repo), uncommitted: 1 })
     expect(paths(await history.getCompareFiles(repo, range.base, range.head))).toEqual(['a.txt'])
   })
+
+  it('leaves out the commits of the base branch the remote lacks', async () => {
+    const { repo, work, history } = setup()
+    git(repo, ['update-ref', 'refs/remotes/origin/main', 'HEAD'])
+    commitFile(repo, 'b.txt', 'b\n', 'Not pushed')
+    write(repo, 'a.txt', 'changed\n')
+    const range = await work.prepareWorkReview(repo)
+    expect(range).toMatchObject({ branch: 'main', baseRef: null, base: head(repo) })
+    expect(paths(await history.getCompareFiles(repo, range.base, range.head))).toEqual(['a.txt'])
+  })
 })

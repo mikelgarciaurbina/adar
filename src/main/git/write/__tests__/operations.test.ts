@@ -1,5 +1,8 @@
+import { readFileSync, writeFileSync } from 'node:fs'
+import path from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { createConflictOps } from '../conflicts'
+import { createOperationNames } from '../../operationNames'
 import { createOperationOps } from '../operations'
 import {
   cleanupTmp,
@@ -20,7 +23,8 @@ import {
 
 function operationAndConflictOps() {
   const ctx = testContext()
-  return { ...createOperationOps(ctx), ...createConflictOps(ctx) }
+  const { operationNames } = createOperationNames(ctx)
+  return { ...createOperationOps(ctx), ...createConflictOps(ctx), names: async (dir: string) => operationNames(dir, await ctx.operationState(dir)) }
 }
 
 beforeAll(isolateGitConfig)
@@ -80,6 +84,7 @@ describe('merge', () => {
     const { dir } = conflictRepo()
     const res = await ops.merge(dir, 'other')
     expect(res).toMatchObject({ ok: false, conflicts: ['f.txt'], state: 'merge' })
+    expect(await ops.names(dir)).toEqual({ what: 'other', onto: 'main' })
 
     const versions = await ops.getConflictVersions(dir, 'f.txt')
     expect(versions).toMatchObject({
@@ -202,7 +207,18 @@ describe('rebase', () => {
     expect(res).toMatchObject({ ok: false, conflicts: ['f.txt'], state: 'rebase' })
 
     const v = await ops.getConflictVersions(dir, 'f.txt')
-    expect(v.oursLabel).toBe('main (upstream)')
+    expect(v.oursLabel).toBe('main')
+    expect(await ops.names(dir)).toEqual({ what: 'other', onto: 'main' })
+    git(dir, ['branch', 'aaa-new', 'main'])
+    expect(await ops.names(dir)).toEqual({ what: 'other', onto: 'main' })
+    git(dir, ['branch', '-m', 'main', 'trunk'])
+    git(dir, ['branch', '-D', 'aaa-new'])
+    expect(await ops.names(dir)).toEqual({ what: 'other', onto: 'trunk' })
+    const ontoFile = path.join(dir, '.git', 'rebase-merge', 'onto')
+    const onto = readFileSync(ontoFile)
+    writeFileSync(ontoFile, '--all\n')
+    expect(await ops.names(dir)).toEqual({ what: 'other', onto: null })
+    writeFileSync(ontoFile, onto)
     expect(v.theirsLabel).toMatch(/^[0-9a-f]{7,} theirs change$/)
     expect(v.ours).toBe('ours\n')
     expect(v.theirs).toBe('theirs\n')

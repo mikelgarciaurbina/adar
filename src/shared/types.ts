@@ -35,6 +35,11 @@ export interface RemoteInfo {
   pushUrl: string
 }
 
+export interface RepoOperation {
+  what: string | null
+  onto: string | null
+}
+
 export interface RepoInfo {
   /** Absolute path of the worktree root (git rev-parse --show-toplevel). */
   path: string
@@ -45,6 +50,7 @@ export interface RepoInfo {
   isBare: boolean
   head: HeadInfo
   state: RepoOperationState
+  operation?: RepoOperation
   remotes: RemoteInfo[]
   /** A linked worktree: the main worktree's root; null for the main one (or a repository without worktrees). */
   mainWorktree?: string | null
@@ -182,6 +188,8 @@ export interface Ref {
   type: 'branch' | 'remote' | 'tag'
   /** Commit the ref points at (annotated tags are peeled to their commit). */
   sha: string
+  /** Branches: when their last commit was made (Unix seconds). */
+  date?: number
   /** Local branches: true when it is the checked-out branch. */
   isHead?: boolean
   /** Local branches: short upstream name, e.g. "origin/main". */
