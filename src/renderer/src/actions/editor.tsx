@@ -306,12 +306,6 @@ export function closeFiles(repo: string): void {
   if (draft) void tidyDraft(repo, draft)
 }
 
-export function toggleFiles(repo: string): void {
-  const tab = useApp.getState().tabs.find((t) => t.path === repo)
-  if (tab?.center.kind === 'files') closeFiles(repo)
-  else showFiles(repo)
-}
-
 /**
  * Open any file to edit, by its full path: in its repository's tab when that is open, else in the sheet over the
  * window. `terminal` is the terminal it was opened from, which gets the keyboard back when the sheet closes.

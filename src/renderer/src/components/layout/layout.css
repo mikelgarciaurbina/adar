@@ -705,16 +705,6 @@
   white-space: nowrap;
 }
 /* Agents at work: a dot while an agent works; the count of quiet ones in sun. */
-.tb-badge-dot {
-  position: absolute;
-  top: -2px;
-  left: calc(100% - 3px);
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: var(--success);
-  box-shadow: 0 0 0 2px var(--bg-2);
-}
 .tb-badge {
   position: absolute;
   top: -7px;
@@ -793,15 +783,22 @@
   background: var(--bg-3);
   color: var(--text-0);
 }
-.tb-util-active,
-.tb-util-active:hover {
+
+.tb-view {
+  margin-right: 4px;
+}
+.tb-below {
+  margin-right: 8px;
+}
+.tb-below[aria-pressed='true'] {
   color: var(--accent);
   background: var(--accent-soft);
 }
-
-/* Graph / Both / Terminal: what the tab shows. */
-.tb-view {
-  margin-right: 8px;
+.tb-view-unsaved {
+  width: 6px;
+  height: 6px;
+  border-radius: var(--radius-full);
+  background: var(--warning);
 }
 .tb-view-count {
   display: inline-flex;
@@ -968,7 +965,6 @@
 /* ── Status bar ────────────────────────────────────────────────────────── */
 
 .tb-statusbar {
-  order: 2; /* after the Git console drawer, see palette.css */
   flex: none;
   height: var(--statusbar-h);
   display: flex;

@@ -5,7 +5,8 @@
 import * as git from '@renderer/actions/git'
 import { installCliCommand, uninstallCliCommand } from '@renderer/actions/cli'
 import { openMarkdownDialog, openMarkdownWithAdar } from '@renderer/actions/markdown'
-import { closeFiles, closeSheet, newDraft, openFileDialog, toggleFiles } from '@renderer/actions/editor'
+import { closeFiles, closeSheet, newDraft, openFileDialog } from '@renderer/actions/editor'
+import { showSection, toggleBelow, toggleFiles } from '@renderer/actions/view'
 import { editorKey, useEditor } from '@renderer/components/editor/editorStore'
 import { closeMarkdown, useMarkdown } from '@renderer/components/markdown/markdownStore'
 import { openBranchCleanup, openKeptBranches } from '@renderer/actions/cleanup'
@@ -20,7 +21,6 @@ import {
   findInTerminal,
   focusPane,
   newTerminal,
-  setTerminalView,
   splitTerminal,
   stepTerminalTab,
   terminalHasKeyboard,
@@ -126,7 +126,7 @@ export const COMMANDS: Command[] = [
     shortcut: 'Mod+F',
     when: hasRepo,
     run: withRepo((r) => {
-      useApp.getState().setCenter(r, { kind: 'graph' })
+      showSection(r, 'graph')
       useApp.getState().setSearch(r, { open: true })
     })
   },
@@ -213,7 +213,6 @@ export const COMMANDS: Command[] = [
     }
   },
   { id: 'show-files', label: 'Edit Files', group: 'View', shortcut: 'Mod+Shift+E', when: hasRepo, run: withRepo((r) => toggleFiles(r)) },
-  { id: 'show-graph', label: 'Show Graph', group: 'View', when: hasRepo, run: withRepo((r) => git.showGraph(r)) },
   { id: 'toggle-left-panel', label: 'Toggle Left Panel', group: 'View', shortcut: 'Mod+J', run: () => useApp.getState().toggleLeft() },
   { id: 'toggle-right-panel', label: 'Toggle Right Panel', group: 'View', shortcut: 'Mod+K', run: () => useApp.getState().toggleRight() },
   { id: 'zoom-in', label: 'Zoom In', group: 'View', shortcut: 'Mod+=', run: () => zoom(1) },
@@ -235,9 +234,9 @@ const terminalShowing = () => !!terminalOwner()
 const launcher = (id: string) => useApp.getState().settings.terminalLaunchers.find((l) => l.id === id)
 COMMANDS.push(
   { id: 'toggle-terminal', label: 'Switch Between Graph and Terminal', group: 'View', shortcut: 'Mod+E', when: hasTerminals, run: () => toggleTerminal() },
-  { id: 'view-graph', label: 'Show the Graph Only', group: 'View', when: hasTerminals, run: withRepo((r) => setTerminalView(r, 'graph')) },
-  { id: 'view-both', label: 'Show the Graph and the Terminal', group: 'View', when: hasTerminals, run: withRepo((r) => setTerminalView(r, 'both')) },
-  { id: 'view-terminal', label: 'Show the Terminal Only', group: 'View', when: hasTerminals, run: withRepo((r) => setTerminalView(r, 'terminal')) },
+  { id: 'view-terminal', label: 'Show the Terminal', group: 'View', when: hasTerminals, run: withRepo((r) => showSection(r, 'terminal')) },
+  { id: 'view-graph', label: 'Show the Graph', group: 'View', when: hasRepo, run: withRepo((r) => showSection(r, 'graph')) },
+  { id: 'view-both', label: 'Terminal Below, On or Off', group: 'View', when: hasTerminals, run: withRepo((r) => toggleBelow(r)) },
   { id: 'terminal-new', label: 'New Terminal', group: 'Terminal', shortcut: isMacApp ? 'Mod+T' : 'Ctrl+Shift+T', when: hasTerminals, run: () => newTerminal() },
   { id: 'terminal-claude', label: 'New Terminal: Claude Code', group: 'Terminal', when: () => hasTerminals() && !!launcher('claude'), run: () => newTerminal('claude') },
   { id: 'terminal-codex', label: 'New Terminal: Codex', group: 'Terminal', when: () => hasTerminals() && !!launcher('codex'), run: () => newTerminal('codex') },

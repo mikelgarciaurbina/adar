@@ -231,6 +231,9 @@ private hosts). Clean-room implementation: never copy GitKraken code, assets or 
     notification's click does. `components/agents/` — `agentStore.ts` (`useAgentSync`: which repositories the main
     process follows, and its events turned into notifications) and `model.ts` (pure: `noticesFor`, what each
     notification says — "Pushed 1 commit to origin/main", "Basoa › landing · with Claude" — and which are left out).
+  - `actions/view.ts` — what a project's tab shows, on the toolbar's switch: Terminal, Graph or Files (`sectionOf`,
+    `showSection`), and the button beside it that keeps the terminal below (`toggleBelow`, the 'both' of
+    `settings.terminalViews`).
   - `actions/terminal.tsx` — terminals: what a project's tab shows (`settings.terminalViews`: graph, both, terminal),
     the terminal commands of the menu and the palette, and showing the terminal a notification was about.
     `components/terminal/` — `terminalStore.ts` (one xterm.js instance per terminal, kept while it lives and moved in
@@ -259,8 +262,8 @@ private hosts). Clean-room implementation: never copy GitKraken code, assets or 
     `settings.terminalPressAndHold` too), `GroupView.tsx` (a tab group's own view: its terminals in the folder its
     repositories share — `groupFolder`, or `TabGroup.folder` — with the group's repositories on the left) and
     `parts.tsx` (`StateDot`, the status bar's word, and `ReminderMark`: the clock on a terminal's tab and in its pane's
-    header while its agent has something set for later, with when). The tab bar, the toolbar's Graph / Both / Terminal
-    switch and the worktrees section show the state too. Closing a pane, a terminal tab, a project's tab or a group
+    header while its agent has something set for later, with when). The tab bar, the toolbar's Terminal
+    segment and the worktrees section show the state too. Closing a pane, a terminal tab, a project's tab or a group
     (`forgetGroup`) and quitting ask first about a program that runs there (`settings.terminalConfirmClose`) and,
     whatever that setting says, about what an agent set for later (`closeQuestion` in `model.ts`): nothing on screen
     shows a reminder going. The question says how it is had back (`claude --resume` restores a session's reminders,
@@ -302,7 +305,7 @@ private hosts). Clean-room implementation: never copy GitKraken code, assets or 
     view's tree and the changes panel stays on the right), any other file in a sheet over the window (`openFile`,
     `FileSheet.tsx`); `openPath` opens what Adar is handed from outside by what it is; `settle` asks before text
     that was not saved is left for good (another file of the view, the sheet, the tab — a close guard —, quitting:
-    `unsavedFileLines`), while leaving the Files view keeps its text. Opened by: the toolbar's Files button and
+    `unsavedFileLines`), while leaving the Files view keeps its text. Opened by: Files on the toolbar's switch and
     ⌘⇧E, a file's name in the palette (`findFiles`), Edit on a diff (at the change in view: `lineOfChange`), on a
     file of the review of the worktree's own work (not of a pull request, whose branch may not be the one checked
     out) and on the file menus, ⌘-click on a path in a terminal (`links.ts`: kind 'code', with its `:line:column`), a file
@@ -485,7 +488,7 @@ private hosts). Clean-room implementation: never copy GitKraken code, assets or 
   when it is opened with Adar (`.doc-sheet` is the reader, `.doc-body` the document); the diff's toggle is
   `.diff-toggle[title^=Preview]`. The Finder's Open With and the default-app command need an installed build.
 - The file editor in a scripted run: `setCenter(repo, { kind: 'files', path: 'src/a.ts' })` on the store (or the
-  toolbar's Files button and a click on an `.ed-row`) shows a file; `E2E_OPEN=/abs/file.json` starts the app with a
+  toolbar's Files and a click on an `.ed-row`) shows a file; `E2E_OPEN=/abs/file.json` starts the app with a
   file that is in no open repository, which opens in the sheet (`.ed-sheet`). Give the editor the keyboard with
   `editorView(path).focus()`, then type with `Input.insertText` and press keys (⌘S: `"modifiers":4`) through `cdp`
   steps; `.ed-find` is the find bar, `.ed-notice` what the file says (it changed on disk), `.ed-bar-dot` text that

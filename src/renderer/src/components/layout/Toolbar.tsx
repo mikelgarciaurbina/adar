@@ -27,13 +27,12 @@ import {
   UserRound
 } from 'lucide-react'
 import { isMac } from '@renderer/api/client'
-import { setTerminalView, terminalsAvailable } from '@renderer/actions/terminal'
-import { toggleFiles } from '@renderer/actions/editor'
+import { terminalsAvailable } from '@renderer/actions/terminal'
+import { sectionOf, showSection, toggleBelow, type Section } from '@renderer/actions/view'
 import { useEditor } from '@renderer/components/editor/editorStore'
 import { ownerCount, ownerState } from '@renderer/components/terminal/model'
 import { StateDot } from '@renderer/components/terminal/parts'
 import { useTerminals } from '@renderer/components/terminal/terminalStore'
-import type { TerminalViewMode } from '@shared/terminal'
 import * as git from '@renderer/actions/git'
 import { openReflog } from '@renderer/actions/reflog'
 import { selectPull } from '@renderer/actions/pulls'
@@ -82,12 +81,10 @@ interface ToolButtonProps {
   dim?: boolean
   busy?: boolean
   badge?: string
-  /** A small dot instead of a count (an agent is working). */
-  dot?: boolean
   className?: string
 }
 
-function ToolButton({ icon, label, title, onClick, onContextMenu, disabled, dim, busy, badge, dot, className }: ToolButtonProps) {
+function ToolButton({ icon, label, title, onClick, onContextMenu, disabled, dim, busy, badge, className }: ToolButtonProps) {
   return (
     <button
       className={`tb-tool${dim ? ' tb-tool-dim' : ''}${className ? ' ' + className : ''}`}
@@ -100,7 +97,6 @@ function ToolButton({ icon, label, title, onClick, onContextMenu, disabled, dim,
       <span className="tb-tool-icon">
         {busy ? <Spinner size="md" /> : icon}
         {badge && !busy && <span className="tb-badge">{badge}</span>}
-        {dot && !badge && !busy && <span className="tb-badge-dot" />}
       </span>
       <span className="tb-tool-label">{label}</span>
     </button>
@@ -139,34 +135,16 @@ function ReviewsButton({ repo }: { repo: string }) {
   )
 }
 
-/** The repository's files, to edit one in Adar; a dot while a file has text that was not saved. */
-function FilesButton({ repo }: { repo: string }) {
-  const shown = useApp((s) => s.tabs.find((t) => t.path === repo)?.center.kind === 'files')
-  const unsaved = useEditor((s) => Object.values(s.docs).some((d) => d.repo === repo && d.dirty))
-  return (
-    <>
-      <span className="tb-tool-sep" aria-hidden="true" />
-      <ToolButton
-        icon={<FileCode2 size={18} />}
-        label="Files"
-        title={withShortcut(unsaved ? 'Edit this repository’s files (a file has changes that were not saved)' : 'Edit this repository’s files', 'show-files')}
-        dot={unsaved}
-        className={shown ? 'tb-tool-on' : undefined}
-        onClick={() => toggleFiles(repo)}
-      />
-    </>
-  )
-}
-
-/** What the tab shows: the graph, the graph with the terminal under it, or the terminal alone. */
 function ViewSwitch({ repo }: { repo: string }) {
-  const view = useApp((s) => s.settings.terminalViews[repo] ?? 'graph')
+  const view = useApp((s) => (terminalsAvailable ? (s.settings.terminalViews[repo] ?? 'graph') : 'graph'))
+  const center = useApp((s) => s.tabs.find((t) => t.path === repo)?.center.kind ?? 'graph')
   const infos = useTerminals((s) => s.infos)
-  if (!terminalsAvailable) return null
+  const unsaved = useEditor((s) => Object.values(s.docs).some((d) => d.repo === repo && d.dirty))
   const count = ownerCount(infos, repo)
   const state = ownerState(infos, repo)
-  const seg = (to: TerminalViewMode, label: string, icon: ReactNode, title: string, extra?: ReactNode) => (
-    <button aria-pressed={view === to} title={title} onClick={() => setTerminalView(repo, to)}>
+  const section = sectionOf(view, center)
+  const seg = (to: Section, label: string, icon: ReactNode, title: string, extra?: ReactNode) => (
+    <button aria-pressed={section === to} title={title} aria-label={label} onClick={() => showSection(repo, to)}>
       {icon}
       <span className="tb-view-label">{label}</span>
       {extra}
@@ -174,23 +152,43 @@ function ViewSwitch({ repo }: { repo: string }) {
   )
   const running = count ? `${count === 1 ? 'One terminal' : `${count} terminals`} running` : 'A terminal in this repository'
   return (
-    <div className="ui-seg ui-seg-lg tb-view" role="group" aria-label="What this tab shows">
-      {seg('graph', 'Graph', <GitGraph size={14} />, 'The commit graph')}
-      {seg('both', 'Both', <PanelBottom size={14} />, 'The graph, with the terminal under it')}
-      {seg(
-        'terminal',
-        'Terminal',
-        <SquareTerminal size={14} />,
-        withShortcut(running, 'toggle-terminal'),
-        // While the terminal is out of sight, what runs there shows here.
-        view === 'graph' && count > 0 ? (
-          <span className="tb-view-count">
-            {state && <StateDot state={state} />}
-            {count}
-          </span>
-        ) : null
+    <>
+      <div className="ui-seg ui-seg-lg tb-view" role="group" aria-label="What this tab shows">
+        {terminalsAvailable &&
+          seg(
+            'terminal',
+            'Terminal',
+            <SquareTerminal size={14} />,
+            withShortcut(running, 'toggle-terminal'),
+            // While the terminal is out of sight, what runs there shows here.
+            view === 'graph' && count > 0 ? (
+              <span className="tb-view-count">
+                {state && <StateDot state={state} />}
+                {count}
+              </span>
+            ) : null
+          )}
+        {seg('graph', 'Graph', <GitGraph size={14} />, 'The commit graph')}
+        {seg(
+          'files',
+          'Files',
+          <FileCode2 size={14} />,
+          withShortcut(unsaved ? 'Edit this repository’s files (a file has changes that were not saved)' : 'Edit this repository’s files', 'show-files'),
+          unsaved ? <span className="tb-view-unsaved" /> : null
+        )}
+      </div>
+      {terminalsAvailable && (
+        <button
+          className="tb-util tb-below"
+          aria-pressed={view === 'both'}
+          aria-label="Terminal below"
+          title={view === 'both' ? 'Hide the terminal below' : `Keep the terminal below the ${center === 'files' ? 'files' : 'graph'}`}
+          onClick={() => toggleBelow(repo)}
+        >
+          <PanelBottom size={16} />
+        </button>
       )}
-    </div>
+    </>
   )
 }
 
@@ -381,7 +379,6 @@ export function Toolbar({ tab }: { tab: RepoTab }) {
           onClick={() => void git.popStash(repo)}
         />
         <ReviewsButton repo={repo} />
-        <FilesButton repo={repo} />
       </div>
 
       <div className="tb-toolbar-right">

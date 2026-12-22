@@ -624,9 +624,9 @@ function buildMenu(): void {
       label: 'Terminal',
       submenu: [
         item('Switch Between Graph and Terminal', 'toggle-terminal', 'CmdOrCtrl+E'),
-        item('Show the Graph Only', 'view-graph'),
-        item('Show the Graph and the Terminal', 'view-both'),
-        item('Show the Terminal Only', 'view-terminal'),
+        item('Show the Terminal', 'view-terminal'),
+        item('Show the Graph', 'view-graph'),
+        item('Terminal Below, On or Off', 'view-both'),
         { type: 'separator' },
         item('New Terminal', 'terminal-new', isMac ? 'Cmd+T' : 'Ctrl+Shift+T'),
         item('New Terminal: Claude Code', 'terminal-claude'),
