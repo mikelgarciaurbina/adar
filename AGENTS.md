@@ -211,6 +211,9 @@ private hosts). Clean-room implementation: never copy GitKraken code, assets or 
     forgetting one — `forgetGroup`: its own terminals end with it, so it asks first as closing a tab does);
     groups are saved in `settings.tabGroups`, pure helpers in `lib/tabGroups.ts`
     (dragging a group's label, or Move Group Left/Right on its menu, moves the whole group: `moveGroupTabs`).
+    A tab in no group can have a colour of its own (`setTabColor`, `settings.tabColors` by path, kept while it is closed
+    or in a group, whose colour is the one drawn). Colour only marks: a group's label and the line under its tabs, a
+    single tab's icon and line. New groups take theirs from `NEW_GROUP_COLORS`.
   - `actions/pulls.tsx` — pull request actions (turn on, create after pushing, check out, merge, clean up, bring the base
     branch in); `components/pulls/` — the store and its sync (`pullStore.ts`: the active repository after each fetch, on
     focus, at most once a minute; every open one every three minutes), the chip on branch labels, the details panel and
@@ -389,8 +392,13 @@ private hosts). Clean-room implementation: never copy GitKraken code, assets or 
   inside a rounded one takes the outer radius minus the gap; interface text is `--fs-xs/-sm/-md/-lg` and never under
   11px (an avatar's initials scale with it); anything rounded has a real `border`, inset shadows are for straight marks; focus is a 2px `--focus` ring,
   inside in bars and lists, outside for a button on its own (`.ui-btn`); `--text-3` keeps 4.5:1 up to `--bg-3`, so a
-  selected row sets `--text-3: var(--text-2)`; what is selected gets a fill, and in a terminal the fern line only means
-  the pane has the keyboard; the toolbar, the
+  selected row sets `--text-3: var(--text-2)`; what is selected gets one grey fill (`--bg-4`) everywhere, fern being for the
+  current branch, the main action and a toggle that is on, and in a terminal the fern line only means the pane has the
+  keyboard; a choice out of a few is `.ui-seg` (`.ui-seg-lg` in a main bar; the chosen one by its ARIA state), a name or a
+  state is `.ui-tag`, grey unless it tells of an exception (`--tag`, `--tag-ink`), and pills are only for counts; heights
+  are `--control-h`, `--control-h-row`, `--count-h` and `--field-h`; a colour behind or around something is a named share
+  of it (`--tint`, `--wash`, `--wash-strong`, `--edge`, `--halo`); section titles in capitals share one style
+  (`--tracking-caps`); the toolbar, the
   terminal's bars and the status bar start their content at `--bar-gutter`. `--chrome` is repeated in
   `src/main/windowTheme.ts` for the native window's background (`nativeTheme` follows the theme setting).
 - Icons: `lucide-react`. Virtualised lists: `@tanstack/react-virtual`. Syntax highlighting: `highlight.js`.

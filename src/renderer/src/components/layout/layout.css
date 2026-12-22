@@ -168,8 +168,6 @@
   right: -2px;
 }
 
-/* Colour marks, it never fills: a group's is on its label and on a line under its tabs, a single tab's on
-   its icon and the same line. The active tab of a group covers the line, as it covers the bar's base line. */
 .tb-group {
   position: relative;
   /* flex and max-width come inline: the group takes the room its tabs would. */

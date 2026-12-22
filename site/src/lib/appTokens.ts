@@ -19,8 +19,9 @@ export function appToken(name: string): string {
 }
 
 const USED = ['--chrome', '--bg-0', '--bg-1', '--bg-2', '--bg-3', '--bg-4', '--bg-input', '--border', '--border-strong', '--text-0', '--text-1', '--text-2', '--text-3',
-  '--accent', '--accent-fill', '--accent-text', '--accent-edge', '--accent-soft', '--accent-line', '--focus', '--danger', '--shadow-2', '--lane-1', '--lane-1-ink'];
-const METRICS = ['--radius-xs', '--radius-sm', '--radius', '--radius-lg', '--radius-full', '--fs-xs', '--fs-sm', '--fs-md', '--fs-lg', '--tabbar-h', '--tab-h', '--toolbar-h', '--bar-gutter'];
+  '--accent', '--accent-fill', '--accent-text', '--accent-edge', '--accent-soft', '--accent-line', '--focus', '--danger', '--shadow-2', '--lane-3', '--lane-3-ink', '--lane-4', '--lane-4-ink', '--lane-5', '--lane-5-ink'];
+const METRICS = ['--radius-xs', '--radius-sm', '--radius', '--radius-lg', '--radius-full', '--fs-xs', '--fs-sm', '--fs-md', '--fs-lg', '--tabbar-h', '--tab-h', '--toolbar-h', '--bar-gutter',
+  '--control-h-row', '--count-h', '--wash', '--edge'];
 
 /** Inline custom properties (`--app-…`) that dress a preview in one theme of the app. */
 export const appThemes = [night, day].map((theme) =>

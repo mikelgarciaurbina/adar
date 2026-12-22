@@ -300,7 +300,7 @@ const head = (n: number, key: keyof typeof id, title = t.nav[key]) => ({ n: Stri
                 <figcaption class="mono">{i === 0 ? t.app.night : t.app.day}</figcaption>
                 <div class="appui" style={theme} role="img" aria-label={`${t.app.previewAria} · ${i === 0 ? t.app.night : t.app.day}`}>
                   <div class="au-tabs">
-                    <span class="au-tab"><Icon name="folder" />alf</span>
+                    <span class="au-tab au-tab--colour"><Icon name="folder" />alf</span>
                     <span class="au-group"><span class="au-chip"><i></i>mirai</span><span class="au-tab au-tab--on"><Icon name="folder" />web</span><span class="au-tab">api</span></span>
                     <span class="au-tab au-hover">hover</span>
                   </div>
@@ -321,6 +321,7 @@ const head = (n: number, key: keyof typeof id, title = t.nav[key]) => ({ n: Stri
                     </div>
                     <div class="au-stack">
                       <div class="au-menu"><div>Checkout</div><div class="au-menu--on">active</div><div class="au-off">disabled</div><div class="au-danger">Delete</div></div>
+                      <div class="au-tags"><span class="au-tag">commit</span><span class="au-tag au-tag--reset">reset</span><b class="au-count">3</b></div>
                     </div>
                     <div class="au-dialog">
                       <h4>New branch</h4>
