@@ -61,6 +61,8 @@ export function focusedView(): EditorView | null {
   return null
 }
 
+export const shownView = (): EditorView | null => [...views].at(-1) ?? null
+
 // ── Looks: Adar's tokens, so both themes work and follow a theme switch live ──────────────────────────────────────
 
 const theme = EditorView.theme({

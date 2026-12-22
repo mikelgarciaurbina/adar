@@ -30,9 +30,7 @@ export interface GraphRowProps {
   /** 0 = not a search match, 1 = match, 2 = current match. */
   match: 0 | 1 | 2
   dim: boolean
-  /** Text to highlight and where. */
   hl: string
-  hlField: 'message' | 'author' | null
   dateMode: 'relative' | 'absolute'
   /** Minute tick so relative dates refresh. */
   now: number
@@ -101,7 +99,7 @@ function dateText(ts: number, mode: 'relative' | 'absolute', now: number): strin
 }
 
 export const GraphRow = memo(function GraphRow(props: GraphRowProps) {
-  const { row, index, start, h, graphWidth, pinWidth, pills, selected, multi, match, dim, hl, hlField, dateMode, now, wip, fresh, mark, loose, ctx } = props
+  const { row, index, start, h, graphWidth, pinWidth, pills, selected, multi, match, dim, hl, dateMode, now, wip, fresh, mark, loose, ctx } = props
   const color = colorOf(row.color)
   const head = row.kind === 'commit' && !!pills?.some((p) => p.isHead || p.kind === 'detached')
   const cls =
@@ -127,14 +125,14 @@ export const GraphRow = memo(function GraphRow(props: GraphRowProps) {
     const c = row.commit
     message = (
       <span className="gr-subject">
-        <Highlighted text={c.subject} query={hlField === 'message' ? hl : ''} />
+        <Highlighted text={c.subject} query={hl} />
       </span>
     )
     author = (
       <>
         <Avatar name={c.authorName} email={c.authorEmail} sha={c.sha} size={18} />
         <span className="gr-author-name">
-          <Highlighted text={c.authorName} query={hlField === 'author' ? hl : ''} />
+          <Highlighted text={c.authorName} query={hl} />
         </span>
       </>
     )

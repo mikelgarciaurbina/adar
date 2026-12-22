@@ -2,7 +2,7 @@
 
 import { promises as fs } from 'node:fs'
 import path from 'node:path'
-import type { Commit, CommitDetails, CommitPage, FileChange, LogOptions } from '@shared/types'
+import type { Commit, CommitSearch, CommitDetails, CommitPage, FileChange, LogOptions } from '@shared/types'
 import type { GitContext } from '../context'
 import type { ReadOps } from '../ops'
 import { parseBlamePorcelain } from '../parsers/blame'
@@ -106,8 +106,25 @@ async function showCommit(ctx: GitContext, repo: string, rev: string): Promise<C
 }
 
 export function createHistoryOps(ctx: GitContext): HistoryOps {
-  return {
+  const ops: HistoryOps = {
     async getLog(repo, opts = {}): Promise<CommitPage> {
+      if (opts.search?.mode === 'all' && opts.search.text?.trim()) {
+        const text = opts.search.text.trim()
+        const skip = clampInt(opts.skip, 0, 0, Number.MAX_SAFE_INTEGER)
+        const maxCount = clampInt(opts.maxCount, 2000, 1, MAX_PAGE)
+        // git asks for --grep AND --author, never either: one log each.
+        const modes: CommitSearch['mode'][] = /^[0-9a-f]{4,64}$/i.test(text) ? ['sha', 'message', 'author'] : ['message', 'author']
+        const pages = await Promise.all(modes.map((mode) => ops.getLog(repo, { ...opts, skip: 0, maxCount: Math.min(MAX_PAGE, skip + maxCount), search: { text, mode } })))
+        if (modes[0] === 'sha' && pages[0].commits.length) {
+          // A commit that is in none of these revisions has no row to go to.
+          const revisions = opts.revisions?.length ? opts.revisions.map((r) => validateRev(r)) : DEFAULT_LOG_REVISIONS
+          const out = await ctx.git(repo, ['rev-list', '--max-count=1', pages[0].commits[0].sha, '--not', ...revisions, '--'], { allowFailure: true })
+          if (out.code !== 0 || out.stdout.trim()) pages.shift()
+        }
+        const found = new Map(pages.flatMap((p) => p.commits).map((c) => [c.sha, c]))
+        const commits = [...found.values()].sort((a, b) => b.committerDate - a.committerDate)
+        return { commits: commits.slice(skip, skip + maxCount), hasMore: commits.length > skip + maxCount || pages.some((p) => p.hasMore) }
+      }
       await assertRepo(ctx, repo)
       const maxCount = clampInt(opts.maxCount, 2000, 1, MAX_PAGE)
       const skip = clampInt(opts.skip, 0, 0, Number.MAX_SAFE_INTEGER)
@@ -270,4 +287,5 @@ export function createHistoryOps(ctx: GitContext): HistoryOps {
       return { commit, files, ...totals(files) }
     }
   }
+  return ops
 }

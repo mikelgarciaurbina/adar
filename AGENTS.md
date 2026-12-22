@@ -274,8 +274,8 @@ private hosts). Clean-room implementation: never copy GitKraken code, assets or 
     (`forgetGroup`) and quitting ask first about a program that runs there (`settings.terminalConfirmClose`) and,
     whatever that setting says, about what an agent set for later (`closeQuestion` in `model.ts`): nothing on screen
     shows a reminder going. The question says how it is had back (`claude --resume` restores a session's reminders,
-    a single time only before it passed). While a terminal has the keyboard, ⌘F and ⌘K mean find and clear
-    (`commands.ts`: `IN_TERMINAL`) and ⌘W closes its pane; elsewhere than macOS the native menu's shortcuts are turned
+    a single time only before it passed). While a terminal has the keyboard, ⌘K means clear (`commands.ts`:
+    `IN_TERMINAL`), ⌘F finds in what the tab shows — its terminals, the open file, else the graph (`runCommand`) — and ⌘W closes its pane; elsewhere than macOS the native menu's shortcuts are turned
     off meanwhile (`terminalFocusChanged`), since Ctrl belongs to the shell. ⌘W is the terminals' in more places
     (`closeIsTerminals` in `actions/terminal.tsx`): wherever terminals are all there is in front — a tab's Terminal
     view, a group's view — whatever has the keyboard. It

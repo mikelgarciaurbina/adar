@@ -577,7 +577,7 @@ function buildMenu(): void {
         { role: 'paste' },
         { role: 'selectAll' },
         { type: 'separator' },
-        item('Find Commit…', 'search-commits', 'CmdOrCtrl+F'),
+        item('Find…', 'search-commits', 'CmdOrCtrl+F'),
         item('Command Palette…', 'command-palette', 'CmdOrCtrl+P')
       ]
     },

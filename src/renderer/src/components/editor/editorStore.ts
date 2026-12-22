@@ -469,11 +469,11 @@ export function editorHasKeyboard(): boolean {
 
 /**
  * What a key of the git side means while an editor has the keyboard (macOS's menu may take it first): find in the
- * file, the next occurrence of the selection, indent. False when no editor has the keyboard.
+ * file, the next occurrence of the selection, indent. False when no editor has the keyboard (`anywhere`: is shown).
  */
-export function editorKey(what: 'find' | 'next-occurrence' | 'indent' | 'outdent'): boolean {
+export function editorKey(what: 'find' | 'next-occurrence' | 'indent' | 'outdent', anywhere = false): boolean {
   const cm = codeMirror
-  const view = cm?.focusedView()
+  const view = cm?.focusedView() ?? (anywhere ? cm?.shownView() : null)
   if (!cm || !view) return false
   if (what === 'find') cm.askFind(view, false)
   else if (what === 'next-occurrence') cm.selectNextOccurrence(view)

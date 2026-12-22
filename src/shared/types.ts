@@ -280,8 +280,8 @@ export interface LogOptions {
 
 export interface CommitSearch {
   text: string
-  /** message: --grep, author: --author, sha: prefix match, content: -G (pickaxe regex), path: -- <path> */
-  mode: 'message' | 'author' | 'sha' | 'content' | 'path'
+  /** all: message, author or sha; message: --grep, author: --author, sha: prefix match, content: -G (pickaxe regex), path: -- <path> */
+  mode: 'all' | 'message' | 'author' | 'sha' | 'content' | 'path'
 }
 
 export interface CommitPage {

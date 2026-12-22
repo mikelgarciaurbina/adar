@@ -9,12 +9,10 @@ import { IconButton, Spinner } from '@renderer/components/common/Button'
 import { toast } from '@renderer/components/common/toast'
 import { useApp, type RepoTab, type SearchState } from '@renderer/store/appStore'
 
-const MODES: Array<{ value: SearchState['mode']; label: string; placeholder: string }> = [
-  { value: 'message', label: 'Message', placeholder: 'Search commit messages' },
-  { value: 'author', label: 'Author', placeholder: 'Author name or email' },
-  { value: 'sha', label: 'SHA', placeholder: 'Commit SHA (prefix)' },
-  { value: 'content', label: 'Content', placeholder: 'Changed lines (regex)' },
-  { value: 'path', label: 'File path', placeholder: 'Path or glob' }
+const MODES: Array<{ value: SearchState['mode']; label: string; title: string; placeholder: string }> = [
+  { value: 'all', label: 'Commits', title: 'Message, author, SHA, branch or tag', placeholder: 'Message, author, SHA, branch…' },
+  { value: 'path', label: 'Files', title: 'Commits that changed a file', placeholder: 'File path, such as src/*.ts' },
+  { value: 'content', label: 'Code', title: 'Commits whose changed lines have this', placeholder: 'Text in the changed lines (regex)' }
 ]
 
 /** Matches the maxCount store.runSearch asks for. */
@@ -124,49 +122,55 @@ export function GraphSearch({ tab, onClose }: { tab: RepoTab; onClose: () => voi
   const placeholder = MODES.find((m) => m.value === mode)?.placeholder ?? 'Search'
 
   return (
-    <div className="gr-search" role="search" onMouseDown={(e) => e.stopPropagation()}>
-      <Search size={14} className="gr-search-icon" />
-      <input
-        ref={inputRef}
-        className="gr-search-input"
-        value={query}
-        placeholder={placeholder}
-        spellCheck={false}
-        autoComplete="off"
-        aria-label="Search commits"
-        onChange={(e) => {
-          useApp.getState().setSearch(path, { query: e.target.value })
-          if (!e.target.value.trim()) run()
-          else schedule()
-        }}
-        onKeyDown={onKeyDown}
-      />
-      <select
-        className="gr-search-mode"
-        value={mode}
-        aria-label="Search in"
-        onChange={(e) => {
-          useApp.getState().setSearch(path, { mode: e.target.value as SearchState['mode'] })
-          if (getSearch()?.query.trim()) run()
-          inputRef.current?.focus()
-        }}
-      >
+    <div className="gr-search-wrap" role="search" onMouseDown={(e) => e.stopPropagation()}>
+      <div className="gr-search">
+        <Search size={13} className="gr-search-icon" />
+        <input
+          ref={inputRef}
+          className="gr-search-input"
+          value={query}
+          placeholder={placeholder}
+          spellCheck={false}
+          autoComplete="off"
+          aria-label="Search the graph"
+          onChange={(e) => {
+            useApp.getState().setSearch(path, { query: e.target.value })
+            if (!e.target.value.trim()) run()
+            else schedule()
+          }}
+          onKeyDown={onKeyDown}
+        />
+        {count && <span className={`gr-search-count${noResults ? ' gr-none' : ''}`}>{count}</span>}
+      </div>
+      <div className="ui-seg" role="radiogroup" aria-label="Search in">
         {MODES.map((m) => (
-          <option key={m.value} value={m.value}>
+          <button
+            key={m.value}
+            type="button"
+            role="radio"
+            aria-checked={mode === m.value}
+            title={m.title}
+            onClick={() => {
+              useApp.getState().setSearch(path, { mode: m.value })
+              if (getSearch()?.query.trim()) run()
+              inputRef.current?.focus()
+            }}
+          >
             {m.label}
-          </option>
+          </button>
         ))}
-      </select>
-      <span className={`gr-search-count${noResults ? ' gr-none' : ''}`}>{count}</span>
-      <IconButton size="sm" label="Previous result (Shift+Enter)" disabled={!results.length} onClick={() => go(index - 1)}>
-        <ChevronUp size={14} />
-      </IconButton>
-      <IconButton size="sm" label="Next result (Enter)" disabled={!results.length} onClick={() => go(index + 1)}>
-        <ChevronDown size={14} />
-      </IconButton>
-      <IconButton size="sm" label="Close (Esc)" onClick={close}>
-        <X size={14} />
-      </IconButton>
+      </div>
+      <div className="gr-search-steps">
+        <IconButton size="sm" label="Previous result (Shift+Enter)" disabled={!results.length} onClick={() => go(index - 1)}>
+          <ChevronUp size={14} />
+        </IconButton>
+        <IconButton size="sm" label="Next result (Enter)" disabled={!results.length} onClick={() => go(index + 1)}>
+          <ChevronDown size={14} />
+        </IconButton>
+        <IconButton size="sm" label="Close (Esc)" onClick={close}>
+          <X size={14} />
+        </IconButton>
+      </div>
     </div>
   )
 }

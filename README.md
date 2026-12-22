@@ -40,8 +40,8 @@ branding and is not affiliated with GitKraken or Axosoft. [Compare Adar and GitK
 
 ## Features
 
-- **Commit graph** with coloured lanes, avatars, branch/tag/remote labels, a `// WIP` node and stashes; search by
-  message, author, SHA, content or path; smooth scrolling through tens of thousands of commits.
+- **Commit graph** with coloured lanes, avatars, branch/tag/remote labels, a `// WIP` node and stashes; one search
+  for messages, authors, SHAs, branches and tags, and others for files and changed code; smooth scrolling through tens of thousands of commits.
 - **Drag & drop** a branch onto another to merge, rebase, fast-forward or push.
 - **Pull request reviews** on GitHub, GitLab, Bitbucket and Azure DevOps. Follow threads, mark files as viewed and
   see incoming reviews across open repositories in one inbox.
@@ -143,7 +143,7 @@ already running the repository opens in a new tab. You can also drop a folder on
 | Action | Shortcut |
 | --- | --- |
 | Command palette | ⌘P |
-| Find commit | ⌘F |
+| Find in the graph, the terminal or the file in front | ⌘F |
 | Open / clone repository | ⌘O / ⇧⌘N |
 | Fetch / pull / push | ⇧⌘F / ⇧⌘↓ / ⇧⌘↑ |
 | Create branch | ⌘B |

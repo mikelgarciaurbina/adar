@@ -91,7 +91,7 @@ export interface SearchState {
   open: boolean
   query: string
   mode: CommitSearch['mode']
-  /** Matching shas, newest first. */
+  /** Matching shas: the branches and tags of that name, then newest first. */
   results: string[]
   index: number
   loading: boolean
@@ -256,7 +256,7 @@ export type RefreshScope = 'info' | 'refs' | 'log' | 'status'
 
 // ── Helpers ────────────────────────────────────────────────────────────────
 
-const EMPTY_SEARCH: SearchState = { open: false, query: '', mode: 'message', results: [], index: 0, loading: false }
+const EMPTY_SEARCH: SearchState = { open: false, query: '', mode: 'all', results: [], index: 0, loading: false }
 
 function newTab(path: string, name: string): RepoTab {
   return {
@@ -286,6 +286,15 @@ function newTab(path: string, name: string): RepoTab {
 function basename(p: string): string {
   const parts = p.replace(/[\\/]+$/, '').split(/[\\/]/)
   return parts[parts.length - 1] || p
+}
+
+export function refTips(tab: RepoTab, settings: AppSettings, query: string): string[] {
+  const q = query.trim().toLowerCase()
+  const { refs } = tab
+  if (!q || !refs) return []
+  const all = [...refs.branches, ...(settings.graphShowRemotes ? refs.remotes : []), ...refs.tags]
+  const shown = all.filter((r) => (tab.soloRef ? r.fullName === tab.soloRef : !tab.hiddenRefs.includes(r.fullName)) && r.name.toLowerCase().includes(q))
+  return shown.sort((a, b) => Number(b.name.toLowerCase() === q) - Number(a.name.toLowerCase() === q)).map((r) => r.sha)
 }
 
 /** Revisions the graph should show given hidden/solo refs and settings. undefined = --all. */
@@ -717,7 +726,7 @@ export const useApp = create<AppState>()((set, get) => {
         if (!cur) return
         // A newer search superseded this one: let it own the loading flag.
         if (cur.search.query !== query || cur.search.mode !== mode) return
-        get().setSearch(path, { results: page.commits.map((c) => c.sha), index: 0, loading: false })
+        get().setSearch(path, { results: [...new Set([...(mode === 'all' ? refTips(cur, get().settings, query) : []), ...page.commits.map((c) => c.sha)])], index: 0, loading: false })
       } catch (err) {
         const cur = getTab(path)
         if (cur && cur.search.query === query && cur.search.mode === mode) get().setSearch(path, { results: [], index: 0, loading: false })

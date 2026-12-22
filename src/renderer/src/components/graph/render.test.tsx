@@ -75,7 +75,6 @@ describe('GraphRow rendering', () => {
         match={0}
         dim={false}
         hl=""
-        hlField={null}
         dateMode="absolute"
         now={Date.now()}
         wip={row.kind === 'wip' ? { counts: { modified: 2, added: 1, deleted: 0, conflicts: 1 }, summary: '' } : undefined}
@@ -104,7 +103,7 @@ describe('GraphRow rendering', () => {
 
   it('renders an avatar node, escapes text and highlights matches', () => {
     const idx = model.rows.findIndex((r) => r.key === 'f000000000')
-    const html = render(idx, { match: 2, hl: 'feature', hlField: 'message' })
+    const html = render(idx, { match: 2, hl: 'feature' })
     expect(html).toContain('gr-node')
     expect(html).toContain('&lt;b&gt;bold&lt;/b&gt;')
     expect(html).toContain('<mark class="gr-hl">feature</mark>')
@@ -167,6 +166,12 @@ describe('GraphHeader', () => {
     expect(html).toContain('+6')
     expect(html).toContain('6 lanes hidden — drag to widen')
     expect(header(1)).toContain('1 lane hidden — drag to widen')
+  })
+
+  it('has the search over the messages, until it is open', () => {
+    const find = (onFind?: () => void) => renderToStaticMarkup(<GraphHeader widths={widths} scrollbar={0} loading={false} hiddenLanes={0} onFitLanes={noop} onResize={noop} onContextMenu={noop} onFind={onFind} />)
+    expect(find(noop)).toContain('aria-label="Find commit (')
+    expect(find()).not.toContain('Find commit')
   })
 
   it('shows no badge when every lane fits', () => {

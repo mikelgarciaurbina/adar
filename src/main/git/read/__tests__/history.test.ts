@@ -117,6 +117,17 @@ describe('getLog', () => {
     expect(sha.hasMore).toBe(false)
     expect((await backend.getLog(repo, { search: { mode: 'sha', text: 'deadbeefdeadbeef' } })).commits).toEqual([])
 
+    const all = async (text: string, page = {}) => (await backend.getLog(repo, { ...page, search: { mode: 'all', text } })).commits.map((c) => c.subject)
+    expect(await all('important bug')).toEqual(['Fix: Important BUG'])
+    expect(await all('ann other')).toEqual(['commit 5'])
+    expect(await all(shas[6].slice(0, 9))).toEqual(['commit 7'])
+    expect(await all(shas[6].slice(0, 9), { revisions: [shas[2]] })).toEqual([])
+    expect(await all(shas[2].slice(0, 9), { revisions: [shas[6]] })).toEqual(['Fix: Important BUG'])
+    const both = await all('commit')
+    expect(both.length).toBeGreaterThan(3)
+    expect(new Set(both).size).toBe(both.length)
+    expect(await all('commit', { skip: 1, maxCount: 2 })).toEqual(both.slice(1, 3))
+
     const content = await backend.getLog(repo, { search: { mode: 'content', text: 'needle' } })
     expect(content.commits.map((c) => c.subject)).toEqual(['commit 7'])
 

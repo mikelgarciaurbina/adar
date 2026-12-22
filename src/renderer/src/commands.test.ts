@@ -52,6 +52,9 @@ vi.stubGlobal('document', {
   }
 })
 
+const editorKey = vi.hoisted(() => vi.fn((_what: string, _anywhere?: boolean) => false))
+vi.mock('@renderer/components/editor/editorStore', async (original) => ({ ...(await original<typeof import('@renderer/components/editor/editorStore')>()), editorKey }))
+const { useEditor } = await import('@renderer/components/editor/editorStore')
 const { useApp } = await import('@renderer/store/appStore')
 const { pane, splitPane } = await import('@renderer/components/terminal/layout')
 const { useTerminals, workspaceOf } = await import('@renderer/components/terminal/terminalStore')
@@ -189,5 +192,55 @@ describe('⌘W among terminals', () => {
     await settled()
     expect(calls.terminalClose).toHaveBeenCalledWith('t1')
     expect(view()).toBe('graph')
+  })
+})
+
+describe('⌘F', () => {
+  const search = () => useApp.getState().tabs[0].search?.open
+  const found = vi.fn()
+  beforeEach(() => {
+    found.mockClear()
+    editorKey.mockReset().mockReturnValue(false)
+    useEditor.setState({ sheet: null })
+    vi.stubGlobal('window', { dispatchEvent: found })
+    useApp.setState({ tabs: [{ ...tab(REPO), search: { open: false, query: '', mode: 'all', results: [], index: 0, loading: false } }, tab(OTHER)] })
+  })
+
+  it('finds in the terminals while they are all the tab shows, whatever has the keyboard', () => {
+    given('terminal', one('t1'))
+    runCommand('search-commits')
+    expect(found).toHaveBeenCalledTimes(1)
+    expect(search()).toBe(false)
+  })
+
+  it('finds in the file over the window, never behind it', () => {
+    given('terminal', one('t1'))
+    useEditor.setState({ sheet: '/x/notes.txt' } as never)
+    runCommand('search-commits')
+    expect(editorKey).toHaveBeenCalledWith('find', true)
+    expect(found).not.toHaveBeenCalled()
+  })
+
+  it('finds in the open file of the Files view, whatever has the keyboard', () => {
+    given('graph', null)
+    editorKey.mockImplementation((_what, anywhere) => !!anywhere)
+    useApp.getState().setCenter(REPO, { kind: 'files', path: 'a.ts' })
+    runCommand('search-commits')
+    expect(search()).toBe(false)
+    expect(editorKey).toHaveBeenLastCalledWith('find', true)
+  })
+
+  it('finds in the graph beside a terminal that has no keyboard', () => {
+    given('both', one('t1'))
+    runCommand('search-commits')
+    expect(found).not.toHaveBeenCalled()
+    expect(search()).toBe(true)
+  })
+
+  it('shows the graph when Find Commit is picked by its name', () => {
+    given('terminal', one('t1'))
+    runCommand('search-commits', true)
+    expect(view()).toBe('graph')
+    expect(search()).toBe(true)
   })
 })

@@ -93,6 +93,10 @@
   white-space: nowrap;
 }
 
+.gr-find {
+  margin-left: auto;
+}
+
 /* "+N" lanes hidden in the GRAPH header (click = widen to fit). */
 .gr-lanes-more {
   flex: none;
@@ -724,8 +728,9 @@
   flex: none;
   display: flex;
   align-items: center;
+  gap: 8px;
   height: 40px;
-  padding: 0 10px;
+  padding: 0 8px;
   background: var(--bg-1);
   border-bottom: 1px solid var(--border);
   animation: ui-fade 0.12s var(--ease);
@@ -733,12 +738,11 @@
 .gr-search {
   flex: 1;
   min-width: 0;
-  max-width: 640px;
   display: flex;
   align-items: center;
-  gap: 4px;
+  gap: 6px;
   height: var(--field-h);
-  padding: 0 3px 0 9px;
+  padding: 0 8px;
   background: var(--bg-input);
   border: 1px solid var(--border-strong);
   border-radius: var(--radius);
@@ -749,41 +753,33 @@
 }
 .gr-search-icon {
   flex: none;
-  color: var(--text-2);
+  color: var(--text-3);
 }
 .gr-search-input {
   flex: 1;
   width: 0;
   min-width: 60px;
-  padding: 0 4px;
+  padding: 0;
   border: none;
   outline: none;
   background: transparent;
   color: var(--text-0);
-  font-size: var(--fs-md);
+  font-size: var(--fs-sm);
   user-select: text;
+}
+.gr-search-input:focus-visible {
+  outline: none;
 }
 .gr-search-input::placeholder {
   color: var(--text-3);
 }
-.gr-search-mode {
-  height: 22px;
-  padding: 0 4px;
-  background: var(--bg-2);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-sm);
-  color: var(--text-1);
-  font-size: var(--fs-xs);
-  outline: none;
-}
-.gr-search-mode:focus {
-  border-color: var(--accent);
+.gr-search-steps {
+  flex: none;
+  display: flex;
 }
 .gr-search-count {
+  flex: none;
   display: inline-flex;
-  justify-content: flex-end;
-  min-width: 70px;
-  padding: 0 4px;
   font-size: var(--fs-xs);
   color: var(--text-2);
   font-variant-numeric: tabular-nums;

@@ -20,7 +20,6 @@ import {
   PanelBottom,
   Redo2,
   RefreshCw,
-  Search,
   Settings,
   SquareTerminal,
   Undo2,

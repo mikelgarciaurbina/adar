@@ -257,10 +257,10 @@ COMMANDS.push(
 
 /**
  * While a terminal has the keyboard, these shortcuts of the git side mean the terminal's own (as in any terminal
- * app): ⌘F finds in it, ⌘K clears it. macOS's menu takes those keys before the page sees them. ⌘W is the terminals'
- * too, and in more places than where one has the keyboard: see `runCommand`.
+ * app): ⌘K clears it. macOS's menu takes those keys before the page sees them. ⌘W and ⌘F are the terminals' too, and
+ * in more places than where one has the keyboard: see `runCommand`.
  */
-const IN_TERMINAL: Record<string, string> = { 'search-commits': 'terminal-find', 'toggle-right-panel': 'terminal-clear' }
+const IN_TERMINAL: Record<string, string> = { 'toggle-right-panel': 'terminal-clear' }
 
 const byId = new Map(COMMANDS.map((c) => [c.id, c]))
 
@@ -270,15 +270,16 @@ export function getCommand(id: string): Command | undefined {
 
 /**
  * While an editor has the keyboard, these shortcuts of the git and terminal sides mean the editor's own (as in any
- * editor): ⌘F finds in the file, ⌘D selects the next occurrence, ⌘] and ⌘[ indent. The editor takes those keys
+ * editor): ⌘D selects the next occurrence, ⌘] and ⌘[ indent. The editor takes those keys
  * itself when the page sees them first; this is for when the menu does.
  */
 const IN_EDITOR: Record<string, Parameters<typeof editorKey>[0]> = {
-  'search-commits': 'find',
   'terminal-split-right': 'next-occurrence',
   'terminal-next-pane': 'indent',
   'terminal-prev-pane': 'outdent'
 }
+
+const filesInFront = (): boolean => getActiveTab()?.center.kind === 'files' && !useApp.getState().groupView
 
 /**
  * Run a command as its key or its menu item asks for it. `named`: it was picked by its name (the palette), so Close
@@ -296,9 +297,17 @@ export function runCommand(id: MenuCommand | string, named = false): void {
     const tab = getActiveTab()
     if (tab?.center.kind === 'files' && !useApp.getState().groupView) return closeFiles(tab.path)
   }
+  if (id === 'search-commits' && !named) {
+    // ⌘F looks in what the tab shows, whatever has the keyboard; the commits are the graph's.
+    if (useEditor.getState().sheet) return void editorKey('find', true)
+    if (useMarkdown.getState().doc) return
+    if (editorKey('find')) return
+    if (closeIsTerminals()) return findInTerminal()
+    if (filesInFront() && editorKey('find', true)) return
+  }
   const inEditor = IN_EDITOR[id]
-  if (inEditor && editorKey(inEditor)) return
-  const cmd = byId.get(terminalHasKeyboard() ? (IN_TERMINAL[id] ?? id) : id)
+  if (!named && inEditor && editorKey(inEditor)) return
+  const cmd = byId.get(!named && terminalHasKeyboard() ? (IN_TERMINAL[id] ?? id) : id)
   if (!cmd) {
     console.warn('[adar] unknown command', id)
     return
