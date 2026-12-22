@@ -422,6 +422,16 @@ export interface AdarApi {
    */
   checkGithubSignIn(id: string): Promise<GithubConnection | null>
   cancelGithubSignIn(id: string): Promise<void>
+  /**
+   * Whether the github.com sign-in has starred Adar's own repository: null while GitHub pull requests are off or when
+   * GitHub would not say. Asked by the one-time star prompt and by About, never on a timer.
+   */
+  getAdarStar(): Promise<boolean | null>
+  /**
+   * Star Adar's own repository with the github.com sign-in, after the user clicked to. False when it could not be done
+   * from Adar (pull requests off, a token without that permission, GitHub out of reach): the page is opened instead.
+   */
+  starAdar(): Promise<boolean>
   /** Bitbucket Cloud and the Bitbucket Data Center servers pull requests are on for, and who is signed in to each. */
   getBitbucketConnections(): Promise<BitbucketConnections>
   /**
@@ -620,6 +630,8 @@ export const API_METHODS = [
   'startGithubSignIn',
   'checkGithubSignIn',
   'cancelGithubSignIn',
+  'getAdarStar',
+  'starAdar',
   'getAuthorAvatars',
   'getBitbucketConnections',
   'connectBitbucket',

@@ -35,6 +35,7 @@ import { TerminalLinkLayer } from '@renderer/components/terminal/LinkLayer'
 import { MarkdownReader } from '@renderer/components/markdown/MarkdownReader'
 import { FilesView } from '@renderer/components/editor/FilesView'
 import { FileSheet } from '@renderer/components/editor/FileSheet'
+import { useStarPrompt } from '@renderer/actions/star'
 import { showTerminal, terminalsAvailable } from '@renderer/actions/terminal'
 import { useAutoFetch, useBackendEvents, useGlobalShortcuts, useOpenRequests, useRefreshOnFocus, useTheme } from '@renderer/hooks/useAppEffects'
 import { useActiveTab, useApp, type RepoTab } from '@renderer/store/appStore'
@@ -161,6 +162,7 @@ export function App() {
   useTheme()
   usePullRequestSync()
   useAgentSync()
+  useStarPrompt(ready)
   useTerminalSync(showTerminal)
 
   return (

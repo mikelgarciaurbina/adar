@@ -7,6 +7,7 @@ import { AdarError } from '@shared/errors'
 import { azureErrorMessage, azureUser, type AzureUser } from '@shared/azure'
 import { bitbucketErrorMessage, cloudViewer, type CloudViewer } from '@shared/bitbucket'
 import { gitlabErrorMessage, gitlabUser, type GitlabUser } from '@shared/gitlab'
+import { UPDATE_REPO } from '@shared/update'
 import {
   AZURE_DEVOPS,
   BITBUCKET_API,
@@ -583,6 +584,29 @@ export function createHostingOps(ctx: GitContext, services: Pick<SystemServices,
 
     async cancelGithubSignIn(id) {
       if (typeof id === 'string') device.cancel(id)
+    },
+
+    // Adar's own repository, starred or not by the github.com sign-in (GitHub answers 204 when it is, 404 when not).
+    async getAdarStar() {
+      const m = (await settings()).githubAuth || null
+      if (!m) return null
+      try {
+        await githubClient(await githubTokenFor(m)).rest('GET', `/user/starred/${UPDATE_REPO}`)
+        return true
+      } catch (err) {
+        return err instanceof AdarError && err.code === 'NOT_FOUND' ? false : null
+      }
+    },
+
+    async starAdar() {
+      const m = (await settings()).githubAuth || null
+      if (!m) return false
+      try {
+        await githubClient(await githubTokenFor(m)).rest('PUT', `/user/starred/${UPDATE_REPO}`)
+        return true
+      } catch {
+        return false
+      }
     },
 
     async disconnectGithub(server) {

@@ -1,11 +1,13 @@
 import { useEffect, useRef, useState } from 'react'
-import { ExternalLink, Info, RefreshCw } from 'lucide-react'
+import { ExternalLink, Info, RefreshCw, Star } from 'lucide-react'
 import { api } from '@renderer/api/client'
+import { starAdar } from '@renderer/actions/star'
 import { Button } from '@renderer/components/common/Button'
 import { Modal } from '@renderer/components/common/Modal'
 import { toast } from '@renderer/components/common/toast'
 import { formatGitVersion } from '@renderer/components/layout/chrome'
 import { AdarLogo } from '@renderer/components/layout/Logo'
+import { usePulls } from '@renderer/components/pulls/pullStore'
 import { checkForUpdatesNow } from '@renderer/components/update/UpdateNotice'
 import { useApp } from '@renderer/store/appStore'
 import { closeIfTopmost } from './controls'
@@ -28,6 +30,29 @@ export function AboutModal() {
       mounted.current = false
     }
   }, [])
+
+  // Starred or not by the github.com sign-in, asked each time About opens (null: no sign-in, or GitHub would not say).
+  const signedIn = usePulls((s) => !!s.connection?.method && !!s.connection.login)
+  const [starred, setStarred] = useState<boolean | null>(null)
+  const [starring, setStarring] = useState(false)
+  useEffect(() => {
+    if (!signedIn) return
+    api
+      .getAdarStar()
+      .then((s) => {
+        if (mounted.current) setStarred(s)
+      })
+      .catch(() => undefined)
+  }, [signedIn])
+
+  const star = async () => {
+    setStarring(true)
+    try {
+      if ((await starAdar(false)) && mounted.current) setStarred(true)
+    } finally {
+      if (mounted.current) setStarring(false)
+    }
+  }
 
   const check = async () => {
     setChecking(true)
@@ -88,6 +113,23 @@ export function AboutModal() {
           <ExternalLink size={13} />
           {REPO_URL.replace(/^https:\/\//, '')}
         </a>
+        {starred ? (
+          <span className="md-about-starred">
+            <Star size={14} fill="currentColor" />
+            Starred · thank you
+          </span>
+        ) : (
+          <Button
+            size="sm"
+            className="md-about-star"
+            icon={<Star size={14} />}
+            loading={starring}
+            title={signedIn ? 'Star Adar with your GitHub sign-in' : 'Opens Adar’s page on GitHub, where you can star it'}
+            onClick={() => void star()}
+          >
+            Star on GitHub
+          </Button>
+        )}
         <p className="md-about-note">
           Free and open source under the MIT License. Independent project inspired by GitKraken&apos;s UX; not affiliated with GitKraken/Axosoft.
         </p>

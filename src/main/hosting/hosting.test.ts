@@ -41,7 +41,7 @@ function fakeGithub(routes: Record<string, (body: unknown) => { status?: number;
     const route = routes[`${method} ${url.replace('https://api.github.com', '')}`]
     if (!route) return new Response(JSON.stringify({ message: 'Not Found' }), { status: 404 })
     const { status = 200, json } = route(body)
-    return new Response(JSON.stringify(json), { status })
+    return new Response(status === 204 ? null : JSON.stringify(json), { status })
   }
   return { calls, fetchFn }
 }
@@ -851,6 +851,45 @@ describe('Azure DevOps pull requests', () => {
       [`GET ${ORG}/_apis/connectionData`]: () => ({ status: 203, text: '<html>Sign in</html>' })
     })
     await expect(ops.connectAzure({ url: ORG, token: AZ_TOKEN })).rejects.toMatchObject({ code: 'AUTH_FAILED' })
+  })
+})
+
+describe('A star for Adar on GitHub', () => {
+  const STARRED = '/user/starred/mikelgarciaurbina/adar'
+
+  it('asks GitHub nothing while pull requests are off', async () => {
+    const { ops, calls } = setup({})
+    expect(await ops.getAdarStar()).toBeNull()
+    expect(await ops.starAdar()).toBe(false)
+    expect(calls).toEqual([])
+  })
+
+  it('says whether the sign-in starred Adar, and stars it with that sign-in', async () => {
+    let starred = false
+    const { ops, calls } = setup({
+      ...userRoute,
+      [`GET ${STARRED}`]: () => (starred ? { status: 204, json: null } : { status: 404, json: { message: 'Not Found' } }),
+      [`PUT ${STARRED}`]: () => {
+        starred = true
+        return { status: 204, json: null }
+      }
+    })
+    await ops.connectGithub('token', TOKEN)
+    expect(await ops.getAdarStar()).toBe(false)
+    expect(await ops.starAdar()).toBe(true)
+    expect(calls.at(-1)).toMatchObject({ method: 'PUT', url: `https://api.github.com${STARRED}`, auth: `Bearer ${TOKEN}` })
+    expect(await ops.getAdarStar()).toBe(true)
+  })
+
+  it('cannot tell, or cannot star, when GitHub refuses or fails', async () => {
+    const { ops } = setup({
+      ...userRoute,
+      [`GET ${STARRED}`]: () => ({ status: 500, json: { message: 'Server Error' } }),
+      [`PUT ${STARRED}`]: () => ({ status: 403, json: { message: 'Resource not accessible by personal access token' } })
+    })
+    await ops.connectGithub('token', TOKEN)
+    expect(await ops.getAdarStar()).toBeNull()
+    expect(await ops.starAdar()).toBe(false)
   })
 })
 

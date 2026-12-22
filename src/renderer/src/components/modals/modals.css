@@ -727,6 +727,21 @@
   outline: 2px solid var(--focus);
   outline-offset: 1px;
 }
+.md-about-star svg {
+  color: var(--lane-6-ink);
+}
+.md-about-starred {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 24px;
+  padding: 0 8px;
+  border-radius: var(--radius);
+  background: color-mix(in srgb, var(--lane-6) var(--wash), transparent);
+  color: var(--lane-6-ink);
+  font-size: var(--fs-sm);
+  font-weight: 500;
+}
 .md-modal .md-footer-start {
   margin-right: auto;
 }

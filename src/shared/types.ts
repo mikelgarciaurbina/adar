@@ -690,6 +690,8 @@ export interface AppSettings {
   skippedUpdateVersion: string
   /** Adar version that last ran with these settings ('' = none recorded): a newer one shows What's new once. */
   lastRunVersion: string
+  /** Adar asked once for a star on GitHub (or knows it has one): it never asks again. */
+  starAsked: boolean
   /** GitHub pull requests: off (''), with the GitHub CLI's sign-in ('gh') or a stored personal access token. */
   githubAuth: '' | 'gh' | 'token' | 'browser'
   /** GitHub Enterprise servers pull requests are on for (auth: the GitHub CLI's sign-in or a stored token). */
@@ -778,6 +780,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   notifyAgentCommits: true,
   skippedUpdateVersion: '',
   lastRunVersion: '',
+  starAsked: false,
   githubAuth: '',
   bitbucketAuth: '',
   bitbucketEmail: '',
