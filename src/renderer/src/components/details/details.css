@@ -982,6 +982,17 @@
 .det-commit-row {
   display: flex;
   gap: 6px;
+  container-type: inline-size;
+}
+/* Narrow panel: with two buttons the shortcut and some of the space around give way to their words (the shortcut is in
+   the tooltip too). */
+@container (max-width: 345px) {
+  .det-commit-btn:not(:only-child) {
+    padding: 0 8px;
+  }
+  .det-commit-btn:not(:only-child) .det-commit-kbd {
+    display: none;
+  }
 }
 .det-commit-btn {
   flex: 1 1 auto;
