@@ -42,6 +42,8 @@ branding and is not affiliated with GitKraken or Axosoft. [Compare Adar and GitK
 
 - **Commit graph** with coloured lanes, avatars, branch/tag/remote labels, your uncommitted changes and stashes; one search
   for messages, authors, SHAs, branches and tags, and others for files and changed code; smooth scrolling through tens of thousands of commits.
+- **Since you asked**: while an agent works, a small card over its terminal says what changes in the project — files,
+  a new branch, commits, a push, another worktree —, and every agent's row in the agents view does too.
 - **Since your last visit**: back after a few hours, a line above the graph says what is new, how much of it an agent
   made and which pull requests wait for you.
 - **Drag & drop** a branch onto another to merge, rebase, fast-forward or push.

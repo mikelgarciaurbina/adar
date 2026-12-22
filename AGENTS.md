@@ -276,6 +276,13 @@ private hosts). Clean-room implementation: never copy GitKraken code, assets or 
     with its repository's branch and changes and since when (`TerminalInfo.since`). It is in front instead of a tab
     as a group's view is (`groupView` is `AGENTS_VIEW`); a command that would act on the repository behind it only leaves
     the view (`runCommand`), as ⌘W and Esc do, and the palette does not offer it. It only shows a terminal: what an agent asks is answered there.
+    What changed since an agent was last asked something is a *turn*: `turn.ts` (pure: the files written since then —
+    by their time on disk, `getFileTimes`, so what was changed before is told apart —, the branch, commits and push of
+    its repository, and a worktree made meanwhile), kept by `activityStore.ts` from the terminals' states and the tabs'
+    refreshes. Adar sees what changes, not who changes it, so its words are "Since you asked", never "by Claude". It
+    shows in the agents view and in the terminal (`Activity.tsx`, `settings.terminalActivity`): a card over the corner
+    while no text is there (`textInCorner`), else a line on the strip, never over text; a finished one goes when the
+    user types. It is no notification.
   - `components/since/` — the line above the graph after some hours away (`AWAY_MS`): the commits no branch had at the
     last visit (git says which: `getCommitsSince`; `newCommits` leaves the user's own out, except an agent's) and the pull requests that wait. A visit is
     what the user does in front of the repository, never a fetch (`useVisits`), and counts for its worktrees too; where its branches were is kept in

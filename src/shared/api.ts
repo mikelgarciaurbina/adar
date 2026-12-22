@@ -250,6 +250,8 @@ export interface AdarApi {
 
   // ── Working tree & index ────────────────────────────────────────────────
   getStatus(repo: string): Promise<WorkingStatus>
+  /** When each file was last written (ms), by path; without the ones that are not there. */
+  getFileTimes(repo: string, paths: string[]): Promise<Record<string, number>>
   getDiff(repo: string, target: DiffTarget, opts?: DiffOptions): Promise<FileDiff>
   stageFiles(repo: string, paths: string[]): Promise<void>
   stageAll(repo: string): Promise<void>
@@ -570,6 +572,7 @@ export const API_METHODS = [
   'getBlame',
   'getFileContent',
   'getStatus',
+  'getFileTimes',
   'getDiff',
   'stageFiles',
   'stageAll',

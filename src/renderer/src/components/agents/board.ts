@@ -51,7 +51,7 @@ export function changedFiles(status: WorkingStatus | null | undefined): FileChan
 }
 
 /** The open repository a terminal is in: the innermost around its folder (a group's terminal has none of its own). */
-function tabOf(info: TerminalInfo, tabs: readonly BoardTab[]): BoardTab | null {
+export function tabOf<T extends { path: string }>(info: TerminalInfo, tabs: readonly T[]): T | null {
   const inside = (p: string) => info.cwd === p || info.cwd.startsWith(`${p}/`) || info.cwd.startsWith(`${p}\\`)
   return tabs.filter((t) => inside(t.path)).sort((a, b) => b.path.length - a.path.length)[0] ?? tabs.find((t) => t.path === info.owner) ?? null
 }

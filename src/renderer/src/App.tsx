@@ -28,6 +28,7 @@ import { usePullRequestSync } from '@renderer/components/pulls/pullStore'
 import { ReflogView } from '@renderer/components/reflog/ReflogView'
 import { ReviewView } from '@renderer/components/review/ReviewView'
 import { InboxView } from '@renderer/components/pulls/InboxView'
+import { useAgentActivity } from '@renderer/components/agents/activityStore'
 import { useAgentSync } from '@renderer/components/agents/agentStore'
 import { ChangesView } from '@renderer/components/diff/ChangesView'
 import { LeftPanel } from '@renderer/components/sidebar/LeftPanel'
@@ -179,6 +180,7 @@ export function App() {
   useTheme()
   usePullRequestSync()
   useAgentSync()
+  useAgentActivity()
   useVisits()
   useStarPrompt(ready)
   useAccent(group)

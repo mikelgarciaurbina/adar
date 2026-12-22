@@ -524,6 +524,9 @@ function TerminalSection() {
             <Switch label="Reopen terminals when Adar opens" checked={s.terminalReopen} onChange={(terminalReopen) => update({ terminalReopen })} />
           </SettingRow>
         )}
+        <SettingRow label="Show what changes while an agent works" description="The files, branches and commits since you asked, over its terminal.">
+          <Switch label="Show what changes while an agent works" checked={s.terminalActivity} onChange={(terminalActivity) => update({ terminalActivity })} />
+        </SettingRow>
         <SettingRow label="Ask before closing a terminal with a program running">
           <Switch label="Ask before closing a terminal with a program running" checked={s.terminalConfirmClose} onChange={(terminalConfirmClose) => update({ terminalConfirmClose })} />
         </SettingRow>

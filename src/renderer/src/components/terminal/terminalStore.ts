@@ -43,7 +43,7 @@ import {
 import { accentStep, type AccentMenu } from './accents'
 import { findPaths, linkTarget, type LinkTarget } from './links'
 import { openMarkdown } from '@renderer/components/markdown/markdownStore'
-import { closeQuestion, noticeFor, shouldNotify } from './model'
+import { closeQuestion, noticeFor, reaches, shouldNotify } from './model'
 
 export interface TermTab {
   id: string
@@ -623,6 +623,19 @@ export function cursorCell(id: string, box: Element): { left: number; top: numbe
   const col = Math.max(0, buf.cursorX - 1)
   const row = Math.min(entry.term.rows - 1, Math.max(0, buf.cursorY + buf.baseY - buf.viewportY))
   return { left: s.left - b.left + col * width, top: s.top - b.top + row * height, width, height }
+}
+
+export function textInCorner(id: string, width: number, height: number): boolean {
+  const entry = entries.get(id)
+  const screen = entry?.host.querySelector('.xterm-screen')
+  if (!entry || !screen || !entry.term.cols || !entry.term.rows) return false
+  const box = screen.getBoundingClientRect()
+  if (!box.width || !box.height) return false
+  const buf = entry.term.buffer.active
+  const from = Math.max(0, entry.term.cols - Math.ceil((width / box.width) * entry.term.cols))
+  const rows = Math.min(entry.term.rows, Math.ceil((height / box.height) * entry.term.rows))
+  for (let y = 0; y < rows; y++) if (reaches(buf.getLine(buf.viewportY + y)?.translateToString(true) ?? '', from)) return true
+  return false
 }
 
 /** Is this terminal on screen right now, in a window the user is looking at? (Then it needs no notification.) */
