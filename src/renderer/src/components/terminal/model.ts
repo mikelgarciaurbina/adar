@@ -78,12 +78,17 @@ export function tabLabel(info: TerminalInfo | undefined, folder: string): TabLab
   return { text: placeOf(info.cwd, folder) || info.process || 'shell', detail: '' }
 }
 
-/** Each tab's label, in order: the user's own name for it, else `tabLabel`; those that would read the same are numbered. */
-export function tabLabels(tabs: ReadonlyArray<{ name: string; info: TerminalInfo | undefined }>, folder: string): TabLabel[] {
+/** A split tab names all its panes, so its words stay when the focus moves; how many they are is the count beside it. */
+function splitLabel(panes: ReadonlyArray<TerminalInfo | undefined>, folder: string): TabLabel {
+  return { text: [...new Set(panes.map((p) => tabLabel(p, folder).text))].join(' + '), detail: '' }
+}
+
+/** Each tab's label, in order: the user's own name for it, else its panes'; those that would read the same are numbered. */
+export function tabLabels(tabs: ReadonlyArray<{ name: string; panes: ReadonlyArray<TerminalInfo | undefined> }>, folder: string): TabLabel[] {
   const seen = new Map<string, number>()
   return tabs.map((t) => {
     if (t.name) return { text: t.name, detail: '' }
-    const label = tabLabel(t.info, folder)
+    const label = t.panes.length > 1 ? splitLabel(t.panes, folder) : tabLabel(t.panes[0], folder)
     const key = labelText(label)
     const n = (seen.get(key) ?? 0) + 1
     seen.set(key, n)

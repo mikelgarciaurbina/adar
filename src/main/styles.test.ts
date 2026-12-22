@@ -163,7 +163,7 @@ describe('contrast', () => {
     }
     const ink = share('.tb-group-chip', 'color')
     for (const color of TAB_GROUP_COLORS) expect(ratio(mix(token(`group-${color}-ink`), token('text-0'), ink), token('chrome')), `${color} on its count`).toBeGreaterThanOrEqual(4.5)
-    expect(rules.find((r) => r.where === 'layout.css .tb-group-count')!.values).toContainEqual({ name: 'background', value: 'var(--chrome)' })
+    expect(rules.find((r) => r.where === 'common.css .ui-badge')!.values).toContainEqual({ name: 'background', value: 'var(--chrome)' })
     for (const color of TAB_GROUP_COLORS)
       for (const where of ['.tb-group-chip', '.tb-group-chip:hover'])
         expect(

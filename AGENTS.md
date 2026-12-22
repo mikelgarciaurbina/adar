@@ -250,7 +250,7 @@ private hosts). Clean-room implementation: never copy GitKraken code, assets or 
     pane, its tab's focused one, so a pane on screen beside it keeps its dot; the layout survives a reload in
     localStorage), `layout.ts` (pure: the split
     tree, a pane moved to a side of another one — `movePane` — and a tab moved along the strip), `model.ts` (pure: what a terminal's tab says — `tabLabels`: an agent with the task its terminal title names,
-    the command a shell runs, an idle shell's folder or name, numbered when two would read the same —, an owner's
+    the command a shell runs, an idle shell's folder or name, numbered when two would read the same, and every pane of a split —, an owner's
     state, `noticeFor`), `TerminalView.tsx` (the strip with terminal tabs
     and split controls, the panes, find; a tab is dragged to another place on the strip and a pane by its header
     onto a side of another pane of its tab, both also on their menus; files dropped on a pane from outside type

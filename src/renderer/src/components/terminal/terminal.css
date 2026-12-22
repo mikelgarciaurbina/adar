@@ -115,6 +115,9 @@
   overflow: hidden;
   text-overflow: ellipsis;
 }
+.tm-tab-name-split {
+  max-width: 280px;
+}
 /* What an agent says it is doing, after its name. */
 .tm-tab-task {
   grid-area: 1 / task;
@@ -132,13 +135,9 @@
 .tm-tab-active .tm-tab-task {
   color: var(--text-2);
 }
-.tm-tab-count {
+.tm-tab-main > .ui-badge {
   grid-area: 1 / count;
   margin-left: 8px;
-  font-family: var(--font-mono);
-  font-size: var(--fs-xs);
-  font-weight: 400;
-  color: var(--text-3);
 }
 /* An agent in it has something set for later (a reminder, a task that repeats): gone with the terminal. */
 .tm-reminder {

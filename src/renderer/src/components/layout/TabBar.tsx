@@ -604,7 +604,7 @@ export function TabBar() {
               >
                 <span className="tb-group-mark" aria-hidden="true" />
                 <span className="tb-group-name">{label}</span>
-                {group.collapsed && <span className="tb-group-count">{seg.tabs.length}</span>}
+                {group.collapsed && <span className="ui-badge">{seg.tabs.length}</span>}
                 {group.collapsed && <GroupTabsDot paths={seg.tabs.map((x) => x.tab.path)} />}
               </button>
               {terminalsAvailable && <GroupTerminalButton group={group} label={label} front={groupView === groupOwner(group.id)} />}

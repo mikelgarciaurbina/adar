@@ -152,7 +152,7 @@ describe('chrome render smoke tests', () => {
 
     seed({ settings: { ...DEFAULT_SETTINGS, tabGroups: [{ ...group, collapsed: true }] } })
     html = renderToStaticMarkup(<TabBar />)
-    expect(html).toContain('tb-group-count">2<')
+    expect(html).toContain('ui-badge">2<')
     expect(html).not.toContain('>api<')
     expect(html).toContain('>app<') // active
     expect(html).toContain('>other<')

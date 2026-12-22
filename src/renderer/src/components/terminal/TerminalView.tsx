@@ -116,7 +116,7 @@ export function TerminalWorkspace({ owner, cwd }: { owner: string; cwd: string }
   const [finding, setFinding] = useState(false)
   const tab = ws.tabs.find((t) => t.id === ws.active) ?? ws.tabs[0]
   const labels = tabLabels(
-    ws.tabs.map((t) => ({ name: t.name, info: infos[t.focused] })),
+    ws.tabs.map((t) => ({ name: t.name, panes: panesOf(t.tree).map((id) => infos[id]) })),
     cwd
   )
   /** The tab a dragged one would land beside, and on which side. */
@@ -302,7 +302,8 @@ function TabButton({ owner, tab, label, active, infos, place, next, drop, onOver
     return rank(s) > rank(top) ? s : top
   }, null)
   const full = labelText(label)
-  const folder = infos[tab.focused]?.cwd
+  const agents = [...new Set(ids.map((id) => agentIn(infos[id])).filter((a) => a !== null))]
+  const about = ids.map((id) => infos[id]).filter((t) => t !== undefined)
   // What any of its panes has set for later.
   const waiting = ids.flatMap((id) => (infos[id]?.reminders.length ? [infos[id]] : []))
   return (
@@ -338,7 +339,7 @@ function TabButton({ owner, tab, label, active, infos, place, next, drop, onOver
         className="tm-tab-main"
         role="tab"
         aria-selected={active}
-        title={folder ? `${full} — ${shortFolder(folder)}` : full}
+        title={(about.length > 1 ? [full, ...about.map((t) => [labelText(tabLabel(t, t.cwd)), shortFolder(t.cwd), t.message].filter(Boolean).join(' — '))] : [about[0] ? `${full} — ${shortFolder(about[0].cwd)}` : full, about[0]?.message]).filter(Boolean).join('\n')}
         onClick={() => selectTermTab(owner, tab.id)}
         onDoubleClick={() => void renameTab(owner, tab, label)}
         onAuxClick={(e) => e.button === 1 && void closeTermTab(owner, tab.id)}
@@ -353,9 +354,20 @@ function TabButton({ owner, tab, label, active, infos, place, next, drop, onOver
         }
       >
         {state && <StateDot state={state} />}
-        <span className="tm-tab-name">{label.text}</span>
+        {agents.length > 0 && (
+          <span className="tm-tab-marks">
+            {agents.map((a) => (
+              <AgentIcon key={a} agent={a} size={13} />
+            ))}
+          </span>
+        )}
+        <span className={`tm-tab-name${ids.length > 1 ? ' tm-tab-name-split' : ''}`}>{label.text}</span>
         {label.detail && <span className="tm-tab-task">{label.detail}</span>}
-        {ids.length > 1 && <span className="tm-tab-count">{ids.length} panes</span>}
+        {ids.length > 1 && (
+          <span className="ui-badge" aria-label={`${ids.length} panes`}>
+            {ids.length}
+          </span>
+        )}
         <ReminderMark reminders={waiting.flatMap((t) => t.reminders)} who={[...new Set(waiting.map((t) => t.name || 'an agent'))].join(', ')} />
       </button>
       <button className="tm-tab-close" title="Close tab" aria-label={`Close ${full}`} onClick={() => void closeTermTab(owner, tab.id)}>

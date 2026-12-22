@@ -78,6 +78,14 @@ describe('the terminals of a project', () => {
     expect(html()).not.toContain('tm-pane-head')
   })
 
+  it('shows the mark of the agent that runs in a tab', () => {
+    app({ settings: { ...DEFAULT_SETTINGS, terminalLaunchers: [] } })
+    terminals({ infos: { t1: info('t1', { busy: true, name: 'Claude Code', process: 'claude' }) }, workspaces: one })
+    expect(html()).toContain('tm-mark-claude')
+    terminals({ infos: { t1: info('t1') } })
+    expect(html()).not.toContain('tm-mark')
+  })
+
   it('marks the terminal whose agent has something set for later, on its tab', () => {
     const info = (id: string, reminders: TerminalInfo['reminders']): TerminalInfo => ({
       id,
