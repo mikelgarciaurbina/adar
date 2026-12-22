@@ -43,11 +43,18 @@ export async function snapshotTree(ctx: GitContext, dir: string, tip: string): P
   const tmp = await fs.mkdtemp(path.join(os.tmpdir(), 'adar-review-'))
   const copy = path.join(tmp, 'index')
   try {
-    // A copy keeps the index's file stats, so only files that changed are read again.
-    const copied = await fs.copyFile(index, copy).then(
-      () => true,
-      () => false
-    )
+    // A copy keeps the index's file stats, so only files that changed are read again. It keeps the index's time too:
+    // git looks inside a file written in the same second as the index, and with a newer copy it would take one that
+    // changed then without changing size for the one it knows.
+    const copied = await fs
+      .stat(index)
+      .then(async ({ mtimeMs }) => {
+        await fs.copyFile(index, copy)
+        const second = Math.floor(mtimeMs / 1000)
+        await fs.utimes(copy, second, second)
+        return true
+      })
+      .catch(() => false)
     const env = { GIT_INDEX_FILE: copy, GIT_OPTIONAL_LOCKS: '0' }
     if (!copied) await ctx.git(dir, ['read-tree', tip], { env })
     await ctx.git(dir, ['add', '--all'], { env })

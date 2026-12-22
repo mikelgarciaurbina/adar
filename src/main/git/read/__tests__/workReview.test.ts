@@ -59,6 +59,15 @@ describe('reviewing an agent’s work', () => {
     expect((await work.prepareWorkReview(wt)).head).toBe(range.head)
   })
 
+  it('takes a change of the same size made in the second the worktree was made', async () => {
+    const { wt, work, history } = setup()
+    write(wt, 'a.txt', 'two\n')
+    // Reviewed later: in that same second git would look inside the file anyway.
+    await new Promise((done) => setTimeout(done, 1050))
+    const range = await work.prepareWorkReview(wt)
+    expect(paths(await history.getCompareFiles(wt, range.base, range.head))).toEqual(['a.txt'])
+  })
+
   it('says how the work moved on since the version reviewed', async () => {
     const { wt, work, history } = setup()
     commitFile(wt, 'b.txt', 'b\n', 'Add b')
