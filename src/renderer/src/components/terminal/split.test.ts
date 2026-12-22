@@ -1,14 +1,11 @@
-// Splitting a terminal's pane, or a new terminal tab (⌘T): the new pane offers what to start there (the shell or a
-// launcher) and nothing runs until the user says which; what is chosen takes the pane's place — in the folder of the
-// pane it was split from, or the owner's for a tab — and a choice closed with nothing chosen gives the keyboard back to
-// the pane it came from.
-
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { TerminalInfo } from '@shared/terminal'
 import { DEFAULT_SETTINGS } from '@shared/types'
 
 const api = vi.hoisted(() => ({
   terminalOpen: vi.fn(),
+  terminalRun: vi.fn(),
+  terminalMissing: vi.fn(),
   terminalClose: vi.fn(async () => undefined),
   terminalList: vi.fn(async () => []),
   terminalSeen: vi.fn(async () => undefined),
@@ -33,22 +30,19 @@ vi.mock('@xterm/xterm', () => ({
   }
 }))
 
-/** What took the keyboard, by the selector a choice's first option is found with. */
-const focused: string[] = []
 vi.stubGlobal('requestAnimationFrame', (run: () => void) => (run(), 0))
 vi.stubGlobal('CSS', { escape: (s: string) => s })
 vi.stubGlobal('getComputedStyle', () => ({ getPropertyValue: () => '' }))
 vi.stubGlobal('document', {
   documentElement: {},
   createElement: () => ({ className: '', addEventListener() {}, remove() {} }),
-  querySelector: (selector: string) => ({ focus: () => focused.push(selector) }),
   hasFocus: () => false,
   visibilityState: 'hidden'
 })
 
 const { useApp } = await import('@renderer/store/appStore')
-const { isChoice, pane, panesOf } = await import('./layout')
-const { closeTerminal, offerSplit, offerTab, openTerminal, useTerminals, workspaceOf } = await import('./terminalStore')
+const { pane } = await import('./layout')
+const { closeTerminal, ensureTerminal, lookUpLaunchers, openTerminal, runLauncher, splitFocused, useTerminals, workspaceOf } = await import('./terminalStore')
 
 const OWNER = '/p/landing'
 const info = (id: string, cwd: string): TerminalInfo => ({
@@ -70,7 +64,6 @@ const tabs = () => workspaceOf(OWNER).tabs
 
 describe('splitting a terminal', () => {
   beforeEach(() => {
-    focused.length = 0
     api.terminalOpen.mockReset()
     api.terminalClose.mockClear()
     useApp.setState({ settings: { ...DEFAULT_SETTINGS } })
@@ -79,109 +72,125 @@ describe('splitting a terminal', () => {
       infos: { t1: info('t1', '/p/landing/site') },
       workspaces: { [OWNER]: { tabs: [{ id: 'tab1', tree: pane('t1'), focused: 't1', zoomed: false, name: '' }], active: 'tab1' } },
       focus: 't1',
-      choices: {}
+      starting: {}
     })
   })
 
-  it('offers what to start in the new pane, and starts nothing', () => {
-    const id = offerSplit(OWNER, OWNER, 'row')
-    expect(id && isChoice(id)).toBe(true)
-    expect(panesOf(tabs()[0].tree)).toEqual(['t1', id])
-    expect(tabs()[0].focused).toBe(id)
-    // What starts there starts where the shell beside it is.
-    expect(useTerminals.getState().choices[id!]).toEqual({ cwd: '/p/landing/site', from: 't1' })
-    expect(api.terminalOpen).not.toHaveBeenCalled()
-    // Its first option, the shell, has the keyboard: Enter starts it.
-    expect(focused).toEqual([`[data-choice="${id}"] .tm-empty-button`])
-  })
-
-  it('starts what was chosen in that pane', async () => {
-    const id = offerSplit(OWNER, OWNER, 'column')!
+  it('starts a shell beside it, in the folder it is in', async () => {
     api.terminalOpen.mockResolvedValue(info('t2', '/p/landing/site'))
-    expect(await openTerminal(OWNER, '/p/landing/site', { launcher: 'claude', into: id })).toBe('t2')
-    expect(api.terminalOpen).toHaveBeenCalledWith({ owner: OWNER, cwd: '/p/landing/site', cols: 80, rows: 24, launcher: 'claude' })
+    expect(await splitFocused(OWNER, OWNER, 'column')).toBe('t2')
+    expect(api.terminalOpen).toHaveBeenCalledWith({ owner: OWNER, cwd: '/p/landing/site', cols: 80, rows: 24, launcher: 'shell' })
     expect(tabs()).toHaveLength(1)
     expect(tabs()[0].tree).toEqual({ kind: 'split', dir: 'column', ratio: 0.5, a: pane('t1'), b: pane('t2') })
     expect(tabs()[0].focused).toBe('t2')
-    expect(useTerminals.getState().choices).toEqual({})
   })
 
-  it('closed with nothing chosen, gives the keyboard back to the pane it was split from', async () => {
-    const id = offerSplit(OWNER, OWNER, 'row')!
-    // Its options have the keyboard (Esc, ⌘W, its ×).
-    useTerminals.setState({ focus: id })
-    expect(await closeTerminal(id)).toBe(true)
-    expect(tabs()[0].tree).toEqual(pane('t1'))
-    expect(tabs()[0].focused).toBe('t1')
-    expect(useTerminals.getState().choices).toEqual({})
-    expect(useTerminals.getState().focus).toBeNull()
-    // Nothing ran there: nothing to stop.
-    expect(api.terminalClose).not.toHaveBeenCalled()
-  })
-
-  it('opens what was chosen in a tab of its own when the choice was closed meanwhile', async () => {
-    const id = offerSplit(OWNER, OWNER, 'row')!
+  it('gives the shell a tab of its own when the pane was closed meanwhile', async () => {
     api.terminalOpen.mockImplementation(async () => {
-      await closeTerminal(id)
+      await closeTerminal('t1')
       return info('t2', '/p/landing/site')
     })
-    await openTerminal(OWNER, OWNER, { into: id })
-    expect(tabs().map((t) => t.tree)).toEqual([pane('t1'), pane('t2')])
-  })
-
-  it('splits nothing while there is no terminal: the view offers what to start', () => {
-    useTerminals.setState({ workspaces: {}, focus: null })
-    expect(offerSplit(OWNER, OWNER, 'row')).toBeNull()
-    expect(offerTab(OWNER, OWNER)).toBeNull()
-    expect(useTerminals.getState().workspaces).toEqual({})
+    await splitFocused(OWNER, OWNER, 'row')
+    expect(tabs().map((t) => t.tree)).toEqual([pane('t2')])
   })
 })
 
-describe('a new terminal tab', () => {
+describe('a view with no terminal', () => {
   beforeEach(() => {
-    focused.length = 0
     api.terminalOpen.mockReset()
-    useApp.setState({ settings: { ...DEFAULT_SETTINGS } })
+    useTerminals.setState({ infos: {}, workspaces: {}, focus: null, starting: {}, ready: true })
+  })
+
+  it('starts one shell, however often it is asked', async () => {
+    api.terminalOpen.mockResolvedValue(info('t1', OWNER))
+    await Promise.all([ensureTerminal(OWNER, OWNER), ensureTerminal(OWNER, OWNER)])
+    await ensureTerminal(OWNER, OWNER)
+    expect(api.terminalOpen).toHaveBeenCalledTimes(1)
+    expect(tabs().map((t) => t.tree)).toEqual([pane('t1')])
+    expect(useTerminals.getState().starting[OWNER]).toBe(0)
+  })
+
+  it('starts none beside a launcher on its way, nor before the running ones are known', async () => {
+    api.terminalOpen.mockResolvedValue(info('t1', OWNER))
+    const opening = openTerminal(OWNER, OWNER, { launcher: 'claude' })
+    await ensureTerminal(OWNER, OWNER)
+    await opening
+    expect(api.terminalOpen).toHaveBeenCalledTimes(1)
+    useTerminals.setState({ workspaces: {}, ready: false })
+    await ensureTerminal(OWNER, OWNER)
+    expect(api.terminalOpen).toHaveBeenCalledTimes(1)
+  })
+
+  it('is no longer starting one that could not start', async () => {
+    api.terminalOpen.mockRejectedValue(new Error('no'))
+    await ensureTerminal(OWNER, OWNER)
+    expect(useTerminals.getState().starting[OWNER]).toBe(0)
+    expect(tabs()).toEqual([])
+  })
+})
+
+describe('a launcher’s button', () => {
+  beforeEach(() => {
+    api.terminalOpen.mockReset()
+    api.terminalRun.mockReset()
     useTerminals.setState({
-      infos: { t1: info('t1', '/p/landing/site') },
+      infos: { t1: info('t1', OWNER) },
       workspaces: { [OWNER]: { tabs: [{ id: 'tab1', tree: pane('t1'), focused: 't1', zoomed: false, name: '' }], active: 'tab1' } },
-      focus: 't1',
-      choices: {}
+      focus: null,
+      starting: {}
     })
   })
 
-  it('offers what to start in it, in the folder of its owner, and starts nothing', () => {
-    const id = offerTab(OWNER, OWNER)!
-    expect(isChoice(id)).toBe(true)
-    expect(tabs().map((t) => t.tree)).toEqual([pane('t1'), pane(id)])
-    expect(workspaceOf(OWNER).active).toBe(tabs()[1].id)
-    expect(tabs()[1].focused).toBe(id)
-    expect(useTerminals.getState().choices[id]).toEqual({ cwd: OWNER, from: 't1' })
+  it('turns the terminal in front into the launcher’s', async () => {
+    api.terminalRun.mockResolvedValue(true)
+    await runLauncher(OWNER, OWNER, 'claude')
+    expect(api.terminalRun).toHaveBeenCalledWith('t1', 'claude')
     expect(api.terminalOpen).not.toHaveBeenCalled()
-    expect(focused).toEqual([`[data-choice="${id}"] .tm-empty-button`])
   })
 
-  it('becomes the tab of what was chosen there', async () => {
-    const id = offerTab(OWNER, OWNER)!
+  it('starts one agent for two quick presses', async () => {
+    api.terminalRun.mockResolvedValue(true)
+    await Promise.all([runLauncher(OWNER, OWNER, 'claude'), runLauncher(OWNER, OWNER, 'claude')])
+    expect(api.terminalRun).toHaveBeenCalledTimes(1)
+    expect(api.terminalOpen).not.toHaveBeenCalled()
+  })
+
+  it('opens a tab when that terminal is not free', async () => {
+    api.terminalRun.mockResolvedValue(false)
     api.terminalOpen.mockResolvedValue(info('t2', OWNER))
-    await openTerminal(OWNER, OWNER, { launcher: 'codex', into: id })
-    expect(api.terminalOpen).toHaveBeenCalledWith({ owner: OWNER, cwd: OWNER, cols: 80, rows: 24, launcher: 'codex' })
+    await runLauncher(OWNER, OWNER, 'claude')
+    expect(api.terminalOpen).toHaveBeenCalledWith(expect.objectContaining({ launcher: 'claude' }))
     expect(tabs().map((t) => t.tree)).toEqual([pane('t1'), pane('t2')])
-    expect(workspaceOf(OWNER).active).toBe(tabs()[1].id)
-    expect(useTerminals.getState().choices).toEqual({})
   })
+})
 
-  it('closed with nothing chosen, goes with its tab and gives the keyboard back to the tab it was opened from', async () => {
-    // A second tab beside the first, the one in front when ⌘T was pressed.
-    useTerminals.setState({ infos: { t1: info('t1', OWNER), t3: info('t3', OWNER) } })
-    useTerminals.setState((s) => ({ workspaces: { [OWNER]: { tabs: [...s.workspaces[OWNER].tabs, { id: 'tab3', tree: pane('t3'), focused: 't3', zoomed: false, name: '' }], active: 'tab1' } } }))
-    const id = offerTab(OWNER, OWNER)!
-    useTerminals.setState({ focus: id })
-    expect(await closeTerminal(id)).toBe(true)
-    expect(tabs().map((t) => t.id)).toEqual(['tab1', 'tab3'])
-    // Not the tab beside it: the one it came from.
-    expect(workspaceOf(OWNER).active).toBe('tab1')
-    expect(useTerminals.getState().choices).toEqual({})
-    expect(api.terminalClose).not.toHaveBeenCalled()
-  })
+it('looks the agents up once, and again only while one is missing', async () => {
+  vi.useFakeTimers()
+  try {
+    useTerminals.setState({ missing: null })
+    api.terminalMissing.mockResolvedValue(['codex'])
+    await Promise.all([lookUpLaunchers(), lookUpLaunchers()])
+    expect(api.terminalMissing).toHaveBeenCalledTimes(1)
+    expect(useTerminals.getState().missing).toEqual(['codex'])
+    vi.advanceTimersByTime(61_000)
+    api.terminalMissing.mockResolvedValue([])
+    await lookUpLaunchers()
+    expect(useTerminals.getState().missing).toEqual([])
+    vi.advanceTimersByTime(61_000)
+    await lookUpLaunchers()
+    expect(api.terminalMissing).toHaveBeenCalledTimes(2)
+  } finally {
+    vi.useRealTimers()
+  }
+})
+
+it('keeps the answer to the last look for agents, whichever comes last', async () => {
+  let first: (ids: string[]) => void = () => undefined
+  useTerminals.setState({ missing: null })
+  api.terminalMissing.mockImplementationOnce(() => new Promise((done) => (first = done))).mockResolvedValueOnce(['grok'])
+  const old = lookUpLaunchers({ again: true })
+  await lookUpLaunchers({ again: true })
+  first(['codex'])
+  await old
+  expect(useTerminals.getState().missing).toEqual(['grok'])
 })

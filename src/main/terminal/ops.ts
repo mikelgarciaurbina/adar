@@ -3,16 +3,19 @@
 
 import type { AdarApi } from '@shared/api'
 import { AdarError } from '@shared/errors'
-import { parseTerminalNotice, type TerminalNotice } from '@shared/terminal'
+import { parseTerminalNotice, type TerminalLauncher, type TerminalNotice } from '@shared/terminal'
 import { openableFile, readTerminalImage } from './files'
 import type { TerminalManager } from './manager'
+import { missingLaunchers } from './programs'
 
-type TerminalMethods = 'terminalOpen' | 'terminalAttach' | 'terminalWrite' | 'terminalResize' | 'terminalAck' | 'terminalSeen' | 'terminalClose' | 'terminalList' | 'terminalImage' | 'terminalOpenFile' | 'notifyTerminal'
+type TerminalMethods = 'terminalOpen' | 'terminalAttach' | 'terminalWrite' | 'terminalRun' | 'terminalMissing' | 'terminalResize' | 'terminalAck' | 'terminalSeen' | 'terminalClose' | 'terminalList' | 'terminalImage' | 'terminalOpenFile' | 'notifyTerminal'
 
 export function createTerminalOps(services: {
   terminals: TerminalManager | null
   notifyTerminal(notice: TerminalNotice): void
   openFile(path: string): Promise<void>
+  launchers(): Promise<readonly TerminalLauncher[]>
+  launchersFound?(ids: string[]): void
 }): Pick<AdarApi, TerminalMethods> {
   const need = (): TerminalManager => {
     if (!services.terminals) throw new AdarError({ message: 'Terminals are only available in the desktop app', code: 'INVALID_ARGUMENT' })
@@ -27,6 +30,16 @@ export function createTerminalOps(services: {
     },
     async terminalWrite(id, data) {
       need().write(id, data)
+    },
+    async terminalRun(id, launcher) {
+      return need().run(id, launcher)
+    },
+    async terminalMissing() {
+      need()
+      const launchers = await services.launchers()
+      const missing = await missingLaunchers(launchers)
+      services.launchersFound?.(launchers.map((l) => l.id).filter((id) => !missing.includes(id)))
+      return missing
     },
     async terminalResize(id, cols, rows) {
       need().resize(id, cols, rows)

@@ -5,7 +5,7 @@
 import { randomBytes } from 'node:crypto'
 import { promises as fs } from 'node:fs'
 import path from 'node:path'
-import { sanitizeTerminalLaunchers, TERMINAL_CURSORS, TERMINAL_VIEWS, type TerminalViewMode } from '@shared/terminal'
+import { agentOfCommand, DEFAULT_TERMINAL_LAUNCHERS, MAX_TERMINAL_LAUNCHERS, sanitizeTerminalLaunchers, TERMINAL_CURSORS, TERMINAL_VIEWS, type TerminalViewMode } from '@shared/terminal'
 import type { HostingServer, ServerAuth } from '@shared/hosting'
 import { normalizeHexColor } from '@shared/groupColor'
 import {
@@ -205,6 +205,10 @@ export function sanitizeSettings(base: AppSettings, rawPatch: unknown): AppSetti
       if (launchers) target[key] = launchers
       continue
     }
+    if (key === 'terminalAgentsOffered') {
+      if (Array.isArray(value)) target[key] = DEFAULT_TERMINAL_LAUNCHERS.map((l) => l.id).filter((id) => value.includes(id))
+      continue
+    }
     if (key === 'terminalViews') {
       if (isPlainObject(value)) {
         const views: Record<string, TerminalViewMode> = {}
@@ -297,6 +301,16 @@ export async function writeJsonAtomic(file: string, data: unknown): Promise<void
   }
 }
 
+/** Launchers saved by an Adar that knew fewer agents get the new ones, once. */
+export function offerNewAgents(settings: AppSettings, saved: unknown): void {
+  if (!isPlainObject(saved) || !Array.isArray(saved.terminalLaunchers)) return
+  const offered = Array.isArray(saved.terminalAgentsOffered) ? settings.terminalAgentsOffered : ['claude', 'codex']
+  const has = settings.terminalLaunchers
+  const added = DEFAULT_TERMINAL_LAUNCHERS.filter((l) => !offered.includes(l.id) && !has.some((h) => h.id === l.id || agentOfCommand(h.command) === l.id))
+  settings.terminalLaunchers = [...has, ...added.map((l) => ({ ...l }))].slice(0, MAX_TERMINAL_LAUNCHERS)
+  settings.terminalAgentsOffered = [...DEFAULT_SETTINGS.terminalAgentsOffered]
+}
+
 export class SettingsStore {
   private readonly settingsFile: string
   private readonly recentsFile: string
@@ -318,6 +332,7 @@ export class SettingsStore {
       this.loading = (async () => {
         const [s, r, t] = await Promise.all([readJson(this.settingsFile), readJson(this.recentsFile), readJson(this.trustedFile)])
         this.settings = sanitizeSettings(DEFAULT_SETTINGS, s)
+        offerNewAgents(this.settings, s)
         // Saved by an Adar that did not record lastRunVersion yet (Adar writes every setting, unlike hand-written seeds
         // such as the e2e ones): this run follows an update, so What's new shows once.
         if (isPlainObject(s) && !('lastRunVersion' in s) && 'skippedUpdateVersion' in s) this.settings.lastRunVersion = UNRECORDED_VERSION

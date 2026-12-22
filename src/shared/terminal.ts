@@ -21,7 +21,9 @@ export interface TerminalLauncher {
 export const SHELL_LAUNCHER = 'shell'
 export const DEFAULT_TERMINAL_LAUNCHERS: TerminalLauncher[] = [
   { id: 'claude', name: 'Claude Code', command: 'claude' },
-  { id: 'codex', name: 'Codex', command: 'codex' }
+  { id: 'codex', name: 'Codex', command: 'codex' },
+  { id: 'gemini', name: 'Gemini CLI', command: 'gemini' },
+  { id: 'grok', name: 'Grok', command: 'grok' }
 ]
 export const MAX_TERMINAL_LAUNCHERS = 12
 export const MAX_TERMINALS = 64
@@ -113,7 +115,7 @@ export function sanitizeTerminalLaunchers(v: unknown): TerminalLauncher[] | null
     const id = typeof l.id === 'string' ? l.id.trim().slice(0, 40) : ''
     const name = typeof l.name === 'string' ? l.name.trim().slice(0, 40) : ''
     const command = typeof l.command === 'string' ? l.command.trim().slice(0, 500) : ''
-    if (!/^[a-z0-9][a-z0-9_-]*$/i.test(id) || seen.has(id) || !name || !command || /[\r\n\0]/.test(command)) continue
+    if (!/^[a-z0-9][a-z0-9_-]*$/i.test(id) || seen.has(id) || !name || !command || /[\x00-\x1f\x7f]/.test(command)) continue
     seen.add(id)
     out.push({ id, name, command })
     if (out.length >= MAX_TERMINAL_LAUNCHERS) break
@@ -122,15 +124,15 @@ export function sanitizeTerminalLaunchers(v: unknown): TerminalLauncher[] | null
 }
 
 /** What an agent is called when nothing else names it (typed by hand into a shell). */
-export const AGENT_NAMES: Record<'claude' | 'codex', string> = { claude: 'Claude Code', codex: 'Codex' }
+export type AgentKind = 'claude' | 'codex' | 'gemini' | 'grok'
+export const AGENT_NAMES: Record<AgentKind, string> = { claude: 'Claude Code', codex: 'Codex', gemini: 'Gemini CLI', grok: 'Grok' }
+export const AGENT_KINDS = Object.keys(AGENT_NAMES) as AgentKind[]
 
 /** The agent a command starts, by its first word ("claude --resume" → claude). */
-export function agentOfCommand(command: string): 'claude' | 'codex' | null {
+export function agentOfCommand(command: string): AgentKind | null {
   const first = command.trim().split(/\s+/)[0] ?? ''
   const base = first.split(/[\\/]/).pop() ?? ''
-  if (base === 'claude') return 'claude'
-  if (base === 'codex') return 'codex'
-  return null
+  return AGENT_KINDS.find((k) => k === base) ?? null
 }
 
 // ── Files dropped on a terminal ────────────────────────────────────────────
@@ -195,7 +197,9 @@ export type TerminalSignal =
   | { kind: 'attention'; message: string }
   | { kind: 'title'; title: string }
   | { kind: 'cwd'; cwd: string }
-  /** The shell started what was typed (what Adar adds to zsh says so); '' when it is back at its prompt. */
+  /** The shell is at its prompt, waiting for a command (what Adar adds to zsh says so). */
+  | { kind: 'prompt' }
+  /** The shell started what was typed; '' for a line that is kept out of its history (it starts with a space). */
   | { kind: 'command'; command: string }
   /** What the agent's session has set for later, all of it, as it says when a turn ends (Claude Code's Stop hook). */
   | { kind: 'reminders'; reminders: ReminderSeen[] }
@@ -312,6 +316,7 @@ function oscSignal(body: string): TerminalSignal | null {
     if (what === 'working' || what === 'asks' || what === 'notify' || what === 'finished' || what === 'idle') {
       return { kind: 'agent', what, message: cleanText(more.join(';')) }
     }
+    if (what === 'prompt') return { kind: 'prompt' }
     if (what === 'command') return { kind: 'command', command: shownCommand(more.join(';')) }
   }
   if (code === AGENT_STATE_OSC) return agentState(rest)
@@ -411,13 +416,27 @@ export function afterSignal(cur: RunState, sig: TerminalSignal): RunState {
 
 /**
  * What a terminal sends by itself, not typed: focus reports (a program can ask to hear when its pane takes or loses
- * the keyboard, and Claude Code and Codex do) and mouse reports.
+ * the keyboard, and Claude Code and Codex do), mouse reports and its answers to what a program asks it.
  */
-const REPORTS = /\x1b\[[IO]|\x1b\[<\d+;\d+;\d+[Mm]|\x1b\[M[\s\S]{3}/g
+const REPORTS = /\x1b\[[?>]?[\d;]*(?:c|\$y|n|R)|\x1b[\]P][^\x07\x1b]*(?:\x07|\x1b\\)|\x1b\[[IO]|\x1b\[<\d+;\d+;\d+[Mm]|\x1b\[M[\s\S]{3}/g
 
 /** What the user typed, in what a terminal sends: without its focus and mouse reports. */
 export function typedOf(data: string): string {
-  return data.includes('\x1b[') ? data.replace(REPORTS, '') : data
+  return data.includes('\x1b') ? data.replace(REPORTS, '') : data
+}
+
+/** What Gemini CLI and Grok say in their terminal's title: the mark in front is their state. */
+export function titleState(agent: AgentKind | null, title: string): 'working' | 'asks' | 'ready' | null {
+  if (agent === 'gemini') return /^✋/u.test(title) ? 'asks' : /^[✦⏲]/u.test(title) ? 'working' : /^◇/u.test(title) ? 'ready' : null
+  if (agent === 'grok') return /^⚠/u.test(title) ? 'asks' : /^[\u2801-\u28ff]/.test(title) ? 'working' : 'ready'
+  return null
+}
+
+export function afterTitle(cur: RunState, said: 'working' | 'asks' | 'ready'): RunState {
+  if (said === 'asks') return cur.state === 'needs-you' && cur.by === 'agent' ? cur : { state: 'needs-you', message: 'Waits for your approval', by: 'agent' }
+  // Grok's title blinks between asking and working while it waits: only the user's answer ends that.
+  if (said === 'working') return cur.by === 'agent' && (cur.state === 'working' || cur.state === 'needs-you') ? cur : { state: 'working', message: '', by: 'agent' }
+  return cur.by === 'agent' && (cur.state === 'working' || cur.state === 'needs-you') ? { state: 'finished', message: '', by: 'agent' } : cur
 }
 
 /** The state after the user typed into the terminal (moving to another pane or tab is no answer to anything). */

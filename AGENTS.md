@@ -77,15 +77,23 @@ private hosts). Clean-room implementation: never copy GitKraken code, assets or 
     `session_crons`, what the session has set for later, without what each reminder will ask or anything else the hook
     was handed: `TerminalInfo.reminders`, each with the moment Adar first heard of it, emptied when the agent's program
     is gone), and Codex with its terminal
-    notifications on (Codex also tells its state with OSC 7501, which is what the dot follows; its bell then counts
+    notifications on (Gemini CLI and Grok put their state in their terminal's title, read only while that agent is the one
+    started there: `titleState`; Codex also tells its state with OSC 7501, which is what the dot follows; its bell then counts
     for nothing; a launcher's tab keeps the program's name while the login shell starts it); a terminal's environment never carries an agent session Adar itself was started from), `shell.ts` (what Adar adds to zsh: `$ZDOTDIR` points at start-up files of
     Adar's own that run the user's first and give `$ZDOTDIR` back, then report the folder with OSC 7 and the command
     the shell runs (`OSC 7717;adar;command;…`: shown without the variables set in front of it, and never a line that
     starts with a space), complete file and folder names in any case and start `claude` and `codex` typed by hand the way a launcher does; history, key
     bindings and prompt stay the user's), `files.ts` (the files a terminal links to: a picture read to show it,
     `terminalImage`, and `terminalOpenFile` — pictures, web pages and PDFs only, by the type of the real file behind
-    any link, never a program or a script) and `ops.ts` (the `terminal*` API
+    any link, never a program or a script), `programs.ts` (`missingLaunchers`: which agents are on this computer, asked
+    of the user's interactive login shell, since a program may be a function of theirs; names go as arguments, and a
+    shell that does not answer hides nothing) and `ops.ts` (the `terminal*` API
     methods; none over the HTTP bridge).
+    `run` types a launcher's command, from the settings, at an open terminal's prompt, only once its shell said
+    it is there (`OSC 7717;adar;prompt`, zsh with Adar's start-up files) and nothing was typed since (what was typed ahead to a
+    program that has ended is dropped): a shell's own
+    `read` looks idle too. Any other terminal, bash and fish included, is left alone and a new tab opens. A new agent goes in `AGENT_NAMES` and `DEFAULT_TERMINAL_LAUNCHERS` (`src/shared/terminal.ts`), the menu
+    commands and `LauncherIcon.tsx`; saved launchers get it once (`offerNewAgents`).
     Terminals outlive the window: they end when closed, when their shell exits or when Adar quits.
   - `menuBar.ts` — macOS menu bar extra: the tray icon (template images in `resources/tray`, drawn by
     `scripts/render-tray-icons.cjs`: at rest, a dot for new commits, four fetch-animation frames), the panel window
@@ -246,14 +254,13 @@ private hosts). Clean-room implementation: never copy GitKraken code, assets or 
     state, `noticeFor`), `TerminalView.tsx` (the strip with terminal tabs
     and split controls, the panes, find; a tab is dragged to another place on the strip and a pane by its header
     onto a side of another pane of its tab, both also on their menus; files dropped on a pane from outside type
-    their paths there — `dropFiles` —, which is how an agent is handed a screenshot; with no terminal yet — the view
-    was just opened, or its last terminal closed — nothing starts on its own: `StartChoice` offers the shell and the
-    launchers, and takes the keyboard when the view is opened, `focusTerminalSoon`; a split (⌘D, ⌘⇧D, the strip's
-    buttons, a pane's menu: `offerSplit`) makes a pane that offers the same — a choice, `isChoice` in `layout.ts`, kept
-    in the tree until what is chosen takes its place (`openTerminal` with `into`), never stored —, and so does a new
-    tab (⌘T, New Terminal: `offerTab`, in the owner's folder; the strip's + and the launchers' own commands start what
-    they name): Enter starts the shell, 1–9 an option, Esc or ⌘W closes it (a tab of its own with it) and gives the
-    keyboard back to the pane it was split or opened from; links — the web, hyperlinks a
+    their paths there — `dropFiles` —, which is how an agent is handed a screenshot; a view of
+    terminals opened with none starts the login shell — `ensureTerminal`, only then: when its last terminal closes or
+    its shell ends, the view goes, `leaveTerminals` —, and so do ⌘T and a split (`splitFocused`: a split in the folder
+    of the pane beside it). The launchers are buttons on the strip: `runLauncher` turns the focused terminal into the
+    launcher's, or opens a tab when something runs or is half typed there; `offeredLaunchers` in `model.ts` says which
+    are shown, by what `lookUpLaunchers` found on this computer; their marks are in `LauncherIcon.tsx`. A pane has a
+    header only beside another one, since its tab says the rest; links — the web, hyperlinks a
     program prints (OSC 8) and the paths of pictures, web pages and PDFs in the text, `links.ts`, pure — show a picture
     over its link and, with ⌘-click, open it large in Adar (`LinkLayer.tsx`), a web page or a PDF with its app and the
     web in the browser; Adar takes that ⌘-click from the program, which keeps plain clicks; a letter held offers its accents as
@@ -271,7 +278,7 @@ private hosts). Clean-room implementation: never copy GitKraken code, assets or 
     (`commands.ts`: `IN_TERMINAL`) and ⌘W closes its pane; elsewhere than macOS the native menu's shortcuts are turned
     off meanwhile (`terminalFocusChanged`), since Ctrl belongs to the shell. ⌘W is the terminals' in more places
     (`closeIsTerminals` in `actions/terminal.tsx`): wherever terminals are all there is in front — a tab's Terminal
-    view, a group's view — whatever has the keyboard, and beside the graph also on the choice of what to start. It
+    view, a group's view — whatever has the keyboard. It
     closes the pane in front and, with none left or none there, their view (`closeFocusedTerminal`: the tab shows its
     graph again, a group's view gives way to the tab behind), so a project's tab is only closed by ⌘W from where its
     graph shows. Close Tab picked by its name in the palette is the tab (`runCommand(id, true)`).
@@ -476,8 +483,8 @@ private hosts). Clean-room implementation: never copy GitKraken code, assets or 
   and rows; `editor` is the files open to edit — `useEditor` —, `editorText(path)` a file's text as the editor has it
   and `editorView(path)` its CodeMirror view, by the file's full path).
   Seed `<workdir>/ud/settings.json` with `{"openTabs":["/abs/repo"],"activeTab":"/abs/repo","autoFetchMinutes":0}`.
-- Terminals in a scripted run: a view of terminals starts empty, so click a `.tm-empty-button` first (the first starts
-  a shell, the others the launchers), and so does a split's new pane or ⌘T's new tab (`.tm-pane-choice .tm-empty-button`); `window.__adar.api.terminalList()` / `terminalWrite(id, 'echo hi\\r')` drive a
+- Terminals in a scripted run: a view of terminals starts a shell by itself; `.tm-launcher` are the launchers'
+  buttons; `window.__adar.api.terminalList()` / `terminalWrite(id, 'echo hi\\r')` drive a
   terminal (it runs the developer's own login shell); appending `"$ADAR_TERMINAL" working` (or `asks <text>`, `notify <text>`,
   `finished`, `idle`, `reminders [{"id":"a1","schedule":"0 9 * * *","recurring":false}]` for what the session has set
   for later: the whole list each time, `[]` for none) as a line to `"$ADAR_SIGNALS"` there is what Claude Code's hooks do. Started from inside an agent's

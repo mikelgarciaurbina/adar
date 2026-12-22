@@ -87,6 +87,8 @@
 
   /* Graph lanes in the order Adar assigns them: iratze, goroldio, itsaso, txilar, txingar, eguzki.
      The -ink variants are for text on a lane's wash. */
+  --mark-claude: #d97757;
+  --mark-gemini: #8ab4f8;
   --lane-1: #c5f56a;
   --lane-2: #46e2b4;
   --lane-3: #6cb4ff;
@@ -206,6 +208,8 @@
   --ref-head: #3f6a06;
   --ref-stash: #5b3cc0;
 
+  --mark-claude: #c15f3c;
+  --mark-gemini: #1a73e8;
   --lane-1: #5f9a12;
   --lane-2: #12a07a;
   --lane-3: #2b7fe0;

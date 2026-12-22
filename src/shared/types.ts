@@ -611,6 +611,8 @@ export interface AppSettings {
   terminalApp: string
   /** Terminals inside Adar: the programs a new terminal can start with, besides the shell. */
   terminalLaunchers: TerminalLauncher[]
+  /** The agents whose launcher was offered once: one removed by the user is not added again. */
+  terminalAgentsOffered: string[]
   /** Start the agents Adar knows so that they say what they are doing (the dot on a tab, its notifications). */
   terminalAgentState: boolean
   /** The terminals' font; '' is Geist Mono, the bundled one. */
@@ -732,6 +734,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   editorCommand: '',
   terminalApp: 'Terminal',
   terminalLaunchers: DEFAULT_TERMINAL_LAUNCHERS.map((l) => ({ ...l })),
+  terminalAgentsOffered: DEFAULT_TERMINAL_LAUNCHERS.map((l) => l.id),
   terminalAgentState: true,
   terminalFontFamily: '',
   terminalFontSize: 13,
@@ -951,6 +954,8 @@ export const MENU_COMMANDS = [
   'terminal-new',
   'terminal-claude',
   'terminal-codex',
+  'terminal-gemini',
+  'terminal-grok',
   'terminal-split-right',
   'terminal-split-down',
   'terminal-zoom',

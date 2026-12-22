@@ -11,14 +11,15 @@ import {
   closeTerminal,
   currentTerminal,
   cwdOf,
+  ensureTerminal,
   equalizeSplits,
   FIND_EVENT,
   focusTerminal,
+  keyboardWhenOpen,
   moveFocus,
-  offerSplit,
-  offerTab,
   openTerminal,
   resizeSplit,
+  splitFocused,
   stepTermTab,
   toggleZoom,
   useTerminals,
@@ -45,15 +46,12 @@ export function setTerminalView(path: string, view: TerminalViewMode): void {
   if (view !== 'graph') focusTerminalSoon(path)
 }
 
-/**
- * Give the keyboard to the owner's terminal once its view is on the page; with none there yet, to the choice of what
- * to start (Enter starts a shell).
- */
+/** Give the keyboard to the owner's terminal once its view is on the page, or to the one that starts there. */
 export function focusTerminalSoon(owner: string): void {
   setTimeout(() => {
     const id = currentTerminal(owner)
-    if (id) return focusTerminal(id)
-    document.querySelector<HTMLElement>(`.tm-empty[data-owner="${CSS.escape(owner)}"] .tm-empty-button`)?.focus()
+    if (id) focusTerminal(id)
+    else keyboardWhenOpen(owner)
   }, 60)
 }
 
@@ -90,43 +88,27 @@ function ownerOrShow(): string | null {
   return path
 }
 
-/** A new terminal tab: with a launcher, that one starts; with none (⌘T), the tab offers what to start (the shell or a launcher). */
 export function newTerminal(launcher?: string): void {
   const owner = ownerOrShow()
-  if (!owner) return
-  if (launcher) return void openTerminal(owner, cwdOf(owner), { launcher })
-  // No tab yet: the view offers what to start, over all of it.
-  if (!workspaceOf(owner).tabs.length) return focusTerminalSoon(owner)
-  offerTab(owner, cwdOf(owner))
+  if (owner) void openTerminal(owner, cwdOf(owner), { launcher })
 }
 
-/** A new pane beside the focused one, offering what to start there (the shell or a launcher). */
 export function splitTerminal(dir: 'row' | 'column'): void {
   const owner = ownerOrShow()
   if (!owner) return
-  // Nothing to split yet: the view offers what to start, over all of it.
-  if (!workspaceOf(owner).tabs.length) return focusTerminalSoon(owner)
-  offerSplit(owner, cwdOf(owner), dir)
+  if (!workspaceOf(owner).tabs.length) return void ensureTerminal(owner, cwdOf(owner))
+  void splitFocused(owner, cwdOf(owner), dir)
 }
 
-/**
- * Is ⌘W the terminals', and not the project's tab? While one has the keyboard, and wherever terminals are all there
- * is in front (a tab's Terminal view, a group's view) whatever has the keyboard: a project is not closed from among
- * its terminals. Beside the graph the keyboard says which, the choice of what to start included.
- */
+/** Among terminals (a tab's Terminal view, a group's view) ⌘W never closes the project, whatever has the keyboard. */
 export function closeIsTerminals(): boolean {
   if (terminalHasKeyboard()) return true
   const owner = terminalOwner()
   if (!owner) return false
-  if (isGroupOwner(owner) || viewOf(owner) === 'terminal') return true
-  return !!document.activeElement?.closest('.tm-empty[data-owner]')
+  return isGroupOwner(owner) || viewOf(owner) === 'terminal'
 }
 
-/**
- * ⌘W among terminals: the pane in front goes and, with none left — or none there, only the choice of what to start —
- * their view does: the tab shows its graph again, a group's view gives way to the tab behind it. One more ⌘W is
- * then the tab's, with the graph in front.
- */
+/** With no pane left or none there, their view closes instead: one more ⌘W is then the tab's. */
 export async function closeFocusedTerminal(): Promise<void> {
   const owner = terminalOwner()
   const id = currentTerminal(owner)
@@ -136,7 +118,7 @@ export async function closeFocusedTerminal(): Promise<void> {
 }
 
 /** An owner's terminals are no longer what shows: its tab's graph is, or the tab behind a group's view. */
-function leaveTerminals(owner: string): void {
+export function leaveTerminals(owner: string): void {
   if (!isGroupOwner(owner)) return setTerminalView(owner, 'graph')
   const s = useApp.getState()
   if (s.groupView === owner) s.setGroupView(null)

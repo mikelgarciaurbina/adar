@@ -7,7 +7,7 @@ import type { AppSettings, MenuCommand, AdarEvent, RepoInfo } from '@shared/type
 import { UPDATE_METHODS, type UpdateMethod } from '@shared/update'
 import { CLI_METHODS, parseOpenRepoArgs, type CliMethod } from '@shared/cli'
 import { parsePathArgs } from '@shared/files'
-import { TERMINAL_WINDOW_METHODS } from '@shared/terminal'
+import { AGENT_KINDS, AGENT_NAMES, TERMINAL_WINDOW_METHODS } from '@shared/terminal'
 import { toErrorPayload } from '@shared/errors'
 import { createBackend, type Backend } from './backend'
 import { dispatch } from './dispatch'
@@ -294,6 +294,12 @@ const platform: PlatformAdapter = {
   },
   notifyTerminal(notice) {
     showNotice(notice, { kind: 'terminal', ...notice.open })
+  },
+  launchersFound(ids) {
+    for (const id of AGENT_KINDS) {
+      const entry = Menu.getApplicationMenu()?.getMenuItemById(`terminal-${id}`)
+      if (entry) entry.visible = ids.includes(id)
+    }
   },
   fetch: (input, init) => net.fetch(input, init),
   // Development only (scripted e2e runs): a fake GitHub API on this machine.
@@ -629,8 +635,8 @@ function buildMenu(): void {
         item('Terminal Below, On or Off', 'view-both'),
         { type: 'separator' },
         item('New Terminal', 'terminal-new', isMac ? 'Cmd+T' : 'Ctrl+Shift+T'),
-        item('New Terminal: Claude Code', 'terminal-claude'),
-        item('New Terminal: Codex', 'terminal-codex'),
+        // Shown once their program was found on this computer (launchersFound).
+        ...AGENT_KINDS.map((k) => ({ ...item(`New Terminal: ${AGENT_NAMES[k]}`, `terminal-${k}`), id: `terminal-${k}`, visible: false })),
         item('Split Right', 'terminal-split-right', isMac ? 'Cmd+D' : 'Ctrl+Shift+D'),
         item('Split Down', 'terminal-split-down', isMac ? 'Cmd+Shift+D' : undefined),
         { type: 'separator' },

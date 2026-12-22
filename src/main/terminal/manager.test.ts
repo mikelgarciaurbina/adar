@@ -195,6 +195,7 @@ describe.skipIf(process.platform === 'win32')('TerminalManager', () => {
   const dirs: string[] = []
   const shellBefore = process.env.SHELL
   const zdotdirBefore = process.env.ZDOTDIR
+  const homeBefore = process.env.HOME
   let exited: string[] = []
   afterEach(async () => {
     const m = manager
@@ -209,6 +210,7 @@ describe.skipIf(process.platform === 'win32')('TerminalManager', () => {
     }
     exited = []
     process.env.SHELL = shellBefore
+    process.env.HOME = homeBefore
     if (zdotdirBefore === undefined) delete process.env.ZDOTDIR
     else process.env.ZDOTDIR = zdotdirBefore
     for (const d of dirs.splice(0)) {
@@ -235,7 +237,8 @@ describe.skipIf(process.platform === 'win32')('TerminalManager', () => {
       userDataDir: dir,
       appVersion: '0.0.0-test',
       flushMs: 1,
-      typingBellMs: 150
+      typingBellMs: 150,
+      firstPromptMs: 3000
     })
     const output = (id: string) => events.map((e) => (e.type === 'terminal-data' && e.id === id ? e.data : '')).join('')
     const infos = (id: string) => events.flatMap((e): TerminalInfo[] => (e.type === 'terminal-info' && e.info.id === id ? [e.info] : []))
@@ -404,6 +407,94 @@ describe.skipIf(process.platform === 'win32')('TerminalManager', () => {
     await vi.waitFor(() => expect(infos(launched.id).at(-1)).toMatchObject({ command: '', busy: false, name: '' }), { timeout: 15000 })
   })
 
+  it.skipIf(!fs.existsSync('/bin/zsh'))('turns an open terminal into a launcher’s, never over what runs or is typed there', async () => {
+    const { manager, dir, output } = start([{ id: 'wait', name: 'Wait', command: 'cat -u' }], '/bin/zsh')
+    process.env.ZDOTDIR = dir
+    const info = await manager.open({ owner: dir, cwd: dir, cols: 80, rows: 24 })
+    manager.attach(info.id)
+    await expect(manager.run(info.id, 'rm -rf')).rejects.toThrow(/Unknown launcher/)
+    // Asked while the shell starts: it waits for the first prompt. The second press finds it taken.
+    expect(await Promise.all([manager.run(info.id, 'wait'), manager.run(info.id, 'wait')])).toEqual([true, false])
+    await vi.waitFor(() => expect(manager.list()[0]).toMatchObject({ busy: true, name: 'Wait', process: 'cat' }), { timeout: 8000 })
+    expect(await manager.run(info.id, 'wait')).toBe(false)
+    manager.write(info.id, '\x03')
+    await vi.waitFor(() => expect(manager.list()[0]).toMatchObject({ busy: false, name: '' }), { timeout: 8000 })
+    manager.write(info.id, 'echo half')
+    expect(await manager.run(info.id, 'wait')).toBe(false)
+    // A line kept out of the history whose builtin asks something: the shell itself is in front, not at its prompt.
+    manager.write(info.id, '\x15 read "X?Name? "\r')
+    await vi.waitFor(() => expect(output(info.id)).toMatch(/Name\? $/), { timeout: 8000 })
+    expect(await manager.run(info.id, 'wait')).toBe(false)
+    manager.write(info.id, 'me\r')
+    await vi.waitFor(async () => {
+      // What the terminal answers by itself, and clearing it, is not typing.
+      manager.write(info.id, '\x1b[?1;2c')
+      manager.write(info.id, '\x0c')
+      expect(await manager.run(info.id, 'wait')).toBe(true)
+    }, { timeout: 8000 })
+  })
+
+  it.skipIf(!fs.existsSync('/bin/zsh'))('types nothing into a start-up file that asks', async () => {
+    const { manager, dir, output } = start([{ id: 'wait', name: 'Wait', command: 'cat -u' }], '/bin/zsh')
+    process.env.ZDOTDIR = dir
+    fs.writeFileSync(path.join(dir, '.zshrc'), 'read "X?Update? "\necho "got:$X"\n')
+    const info = await manager.open({ owner: dir, cwd: dir, cols: 80, rows: 24 })
+    manager.attach(info.id)
+    await vi.waitFor(() => expect(output(info.id)).toContain('Update? '), { timeout: 8000 })
+    const asked = manager.run(info.id, 'wait')
+    manager.write(info.id, 'no\r')
+    expect(await asked).toBe(false)
+    await vi.waitFor(() => expect(output(info.id)).toContain('got:no'), { timeout: 8000 })
+  })
+
+  it.skipIf(!fs.existsSync('/bin/zsh'))('keeps what was typed while the shell started', async () => {
+    const { manager, dir } = start([{ id: 'wait', name: 'Wait', command: 'cat -u' }], '/bin/zsh')
+    process.env.ZDOTDIR = dir
+    fs.writeFileSync(path.join(dir, '.zshrc'), 'sleep 0.5\n')
+    const info = await manager.open({ owner: dir, cwd: dir, cols: 80, rows: 24 })
+    manager.write(info.id, 'echo half')
+    expect(await manager.run(info.id, 'wait')).toBe(false)
+    expect(manager.list()[0].name).toBe('')
+  })
+
+  it.skipIf(!fs.existsSync('/bin/zsh') || !fs.existsSync('/bin/bash'))('waits once at most for a zsh that hands over to another shell', async () => {
+    const { manager, dir } = start([{ id: 'wait', name: 'Wait', command: 'cat -u' }], '/bin/zsh')
+    process.env.ZDOTDIR = dir
+    fs.writeFileSync(path.join(dir, '.zshrc'), 'exec /bin/bash --norc\n')
+    const info = await manager.open({ owner: dir, cwd: dir, cols: 80, rows: 24 })
+    expect(await manager.run(info.id, 'wait')).toBe(false)
+    const again = Date.now()
+    expect(await manager.run(info.id, 'wait')).toBe(false)
+    expect(Date.now() - again).toBeLessThan(1000)
+  })
+
+  it.skipIf(!fs.existsSync('/bin/bash'))('types nothing in a shell that does not say when it is at its prompt', async () => {
+    const { manager, dir, output } = start([{ id: 'wait', name: 'Wait', command: 'cat -u' }], '/bin/bash')
+    process.env.HOME = dir
+    const info = await manager.open({ owner: dir, cwd: dir, cols: 80, rows: 24 })
+    manager.attach(info.id)
+    manager.write(info.id, `echo re''ady\r`)
+    await vi.waitFor(() => expect(output(info.id)).toContain('ready'), { timeout: 8000 })
+    expect(await manager.run(info.id, 'wait')).toBe(false)
+  })
+
+  it.skipIf(!fs.existsSync('/bin/zsh'))('waits for zsh to be back at its prompt, and leaves no name behind a program that is not there', async () => {
+    const { manager, dir, output } = start([{ id: 'none', name: 'None', command: 'not-there-at-all' }], '/bin/zsh')
+    process.env.ZDOTDIR = dir
+    const info = await manager.open({ owner: dir, cwd: dir, cols: 80, rows: 24 })
+    manager.attach(info.id)
+    manager.write(info.id, `echo re''ady\r`)
+    await vi.waitFor(() => expect(output(info.id)).toContain('ready'), { timeout: 8000 })
+    await vi.waitFor(() => expect(manager.list()[0].command).toBe(''), { timeout: 8000 })
+    manager.write(info.id, 'echo "\r')
+    await vi.waitFor(() => expect(output(info.id)).toContain('dquote'), { timeout: 8000 })
+    expect(await manager.run(info.id, 'none')).toBe(false)
+    manager.write(info.id, '"\r')
+    await vi.waitFor(async () => expect(await manager.run(info.id, 'none')).toBe(true), { timeout: 8000 })
+    await vi.waitFor(() => expect(output(info.id)).toContain('command not found: not-there-at-all'), { timeout: 8000 })
+    await vi.waitFor(() => expect(manager.list()[0]).toMatchObject({ busy: false, name: '', command: '' }), { timeout: 8000 })
+  })
+
   it('refuses what it cannot start', async () => {
     const { manager, dir } = start()
     await expect(manager.open({ owner: dir, cwd: 'relative/path', cols: 80, rows: 24 })).rejects.toMatchObject({ code: 'INVALID_ARGUMENT' })
@@ -445,7 +536,10 @@ describe.skipIf(process.platform === 'win32')('TerminalManager, with a stand-in 
     const m = new TerminalManager({
       emit: () => undefined,
       settings: async () => ({
-        terminalLaunchers: [{ id: 'codex', name: 'Codex', command: 'codex' }],
+        terminalLaunchers: [
+          { id: 'codex', name: 'Codex', command: 'codex' },
+          { id: 'gemini', name: 'Gemini CLI', command: 'gemini' }
+        ],
         terminalAgentState: true,
         terminalShellIntegration: false,
         terminalCompleteAnyCase: false
@@ -479,6 +573,27 @@ describe.skipIf(process.platform === 'win32')('TerminalManager, with a stand-in 
     prints('\x1b]7717;adar;idle\x07')
     proc.process = 'sh'
     expect(now()).toMatchObject({ process: 'sh', busy: false, state: null })
+  })
+
+  it('follows the state an agent puts in its title, and nobody else’s', async () => {
+    const plain = await open()
+    plain.prints('\x1b]0;✦  Working… (landing)\x07')
+    expect(plain.now().state).toBeNull()
+    plain.m.dispose()
+    const { m, proc, info, now, prints } = await open('gemini')
+    proc.process = 'node'
+    expect(now()).toMatchObject({ busy: true, name: 'Gemini CLI' })
+    prints('\x1b]0;✦  Working… (site)\x07')
+    expect(now().state).toBe('working')
+    prints('\x1b]0;✋  Action Required (site)\x07')
+    expect(now().state).toBe('needs-you')
+    m.write(info.id, '\r')
+    prints('\x1b]0;◇  Ready (site)\x07')
+    expect(now().state).toBe('finished')
+    proc.process = 'sh'
+    expect(now()).toMatchObject({ busy: false, state: null })
+    prints('\x1b]0;✦  Working… (site)\x07')
+    expect(now().state).toBeNull()
   })
 
   it('calls an agent typed by hand by the name it gives, and takes no focus report for an answer', async () => {

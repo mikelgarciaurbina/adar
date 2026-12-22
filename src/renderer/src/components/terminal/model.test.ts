@@ -53,6 +53,10 @@ describe('terminals in the UI', () => {
     // A title that only says what runs is no task: the launcher, the program, or the command a shell put there.
     expect(taskOf(info({ name: 'Claude (fast)', title: 'Claude (fast)' }))).toBe('')
     expect(taskOf(info({ title: 'CLAUDE' }))).toBe('')
+    const gemini = (title: string) => taskOf(info({ name: 'Gemini CLI', process: 'node', busy: true, title }))
+    expect(['◇  Ready (web)', '✦  Working… (web)', '✋  Action Required (web)', '✦  Reading the form (web)'].map(gemini)).toEqual(['', '', '', 'Reading the form'])
+    const grok = (title: string) => taskOf(info({ name: 'Grok', process: 'grok', busy: true, title }))
+    expect(['grok', '⠙ - Thinking - grok', '⚠ Action Required - ⠙ - Waiting - Fix it - grok', 'Fix it - grok'].map(grok)).toEqual(['', '', 'Fix it', 'Fix it'])
     expect(taskOf(info({ name: 'Codex', process: 'codex', title: 'codex' }))).toBe('')
     expect(taskOf(info({ command: 'claude --resume --model opus', title: 'claude --resume' }))).toBe('')
     expect(taskOf(info({ command: 'claude --resume --model opus', title: 'claude --resume --mo…' }))).toBe('')

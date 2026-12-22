@@ -55,7 +55,7 @@ _adar_report_command() {
   line=\${line//[[:cntrl:]]/ }
   builtin printf '\\e]7717;adar;command;%s\\a' "\${line[1,400]}"
 }
-_adar_report_prompt() { builtin printf '\\e]7717;adar;command;\\a' }
+_adar_report_prompt() { builtin printf '\\e]7717;adar;prompt\\a' }
 typeset -ga preexec_functions precmd_functions
 preexec_functions=(_adar_report_command \${preexec_functions:#_adar_report_command})
 precmd_functions=(_adar_report_prompt \${precmd_functions:#_adar_report_prompt})

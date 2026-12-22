@@ -212,6 +212,10 @@ export interface AdarApi {
   terminalAttach(id: string): Promise<TerminalAttach>
   /** What the user typed or pasted. */
   terminalWrite(id: string, data: string): Promise<void>
+  /** Start a launcher at an open terminal's prompt; false, with nothing typed, when it is not free. */
+  terminalRun(id: string, launcher: string): Promise<boolean>
+  /** The ids of the agents' launchers whose program is not on this computer. */
+  terminalMissing(): Promise<string[]>
   terminalResize(id: string, cols: number, rows: number): Promise<void>
   /** This much output was drawn (a terminal far ahead of its window is held back). */
   terminalAck(id: string, chars: number): Promise<void>
@@ -533,6 +537,8 @@ export const API_METHODS = [
   'terminalOpen',
   'terminalAttach',
   'terminalWrite',
+  'terminalRun',
+  'terminalMissing',
   'terminalResize',
   'terminalAck',
   'terminalSeen',

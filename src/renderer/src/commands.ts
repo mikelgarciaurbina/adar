@@ -7,6 +7,8 @@ import { installCliCommand, uninstallCliCommand } from '@renderer/actions/cli'
 import { openMarkdownDialog, openMarkdownWithAdar } from '@renderer/actions/markdown'
 import { closeFiles, closeSheet, newDraft, openFileDialog } from '@renderer/actions/editor'
 import { showSection, toggleBelow, toggleFiles } from '@renderer/actions/view'
+import { offeredLaunchers } from '@renderer/components/terminal/model'
+import { useTerminals } from '@renderer/components/terminal/terminalStore'
 import { editorKey, useEditor } from '@renderer/components/editor/editorStore'
 import { closeMarkdown, useMarkdown } from '@renderer/components/markdown/markdownStore'
 import { openBranchCleanup, openKeptBranches } from '@renderer/actions/cleanup'
@@ -37,6 +39,7 @@ import { isElectron, platform } from '@renderer/api/client'
 import { FOCUS_FILTER_EVENT } from '@renderer/components/sidebar/LeftPanel'
 import { checkForUpdatesNow } from '@renderer/components/update/UpdateNotice'
 import { getActiveTab, useApp } from '@renderer/store/appStore'
+import { AGENT_KINDS, AGENT_NAMES } from '@shared/terminal'
 import type { MenuCommand } from '@shared/types'
 
 export interface Command {
@@ -231,15 +234,14 @@ export const COMMANDS: Command[] = [
 const isMacApp = platform === 'darwin'
 const hasTerminals = () => terminalsAvailable && hasRepo()
 const terminalShowing = () => !!terminalOwner()
-const launcher = (id: string) => useApp.getState().settings.terminalLaunchers.find((l) => l.id === id)
+const offered = (id: string) => offeredLaunchers(useApp.getState().settings.terminalLaunchers, useTerminals.getState().missing, terminalOwner() ?? useApp.getState().activePath ?? '').some((l) => l.id === id)
 COMMANDS.push(
   { id: 'toggle-terminal', label: 'Switch Between Graph and Terminal', group: 'View', shortcut: 'Mod+E', when: hasTerminals, run: () => toggleTerminal() },
   { id: 'view-terminal', label: 'Show the Terminal', group: 'View', when: hasTerminals, run: withRepo((r) => showSection(r, 'terminal')) },
   { id: 'view-graph', label: 'Show the Graph', group: 'View', when: hasRepo, run: withRepo((r) => showSection(r, 'graph')) },
   { id: 'view-both', label: 'Terminal Below, On or Off', group: 'View', when: hasTerminals, run: withRepo((r) => toggleBelow(r)) },
   { id: 'terminal-new', label: 'New Terminal', group: 'Terminal', shortcut: isMacApp ? 'Mod+T' : 'Ctrl+Shift+T', when: hasTerminals, run: () => newTerminal() },
-  { id: 'terminal-claude', label: 'New Terminal: Claude Code', group: 'Terminal', when: () => hasTerminals() && !!launcher('claude'), run: () => newTerminal('claude') },
-  { id: 'terminal-codex', label: 'New Terminal: Codex', group: 'Terminal', when: () => hasTerminals() && !!launcher('codex'), run: () => newTerminal('codex') },
+  ...AGENT_KINDS.map((k): Command => ({ id: `terminal-${k}`, label: `New Terminal: ${AGENT_NAMES[k]}`, group: 'Terminal', when: () => hasTerminals() && offered(k), run: () => newTerminal(k) })),
   { id: 'terminal-split-right', label: 'Split Terminal Right', group: 'Terminal', shortcut: isMacApp ? 'Mod+D' : 'Ctrl+Shift+D', when: hasTerminals, run: () => splitTerminal('row') },
   { id: 'terminal-split-down', label: 'Split Terminal Down', group: 'Terminal', shortcut: isMacApp ? 'Mod+Shift+D' : undefined, when: hasTerminals, run: () => splitTerminal('column') },
   { id: 'terminal-zoom', label: 'Zoom Terminal Pane', group: 'Terminal', shortcut: isMacApp ? 'Mod+Shift+Enter' : 'Ctrl+Shift+Enter', when: terminalShowing, run: () => zoomTerminal() },

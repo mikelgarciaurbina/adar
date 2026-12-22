@@ -39,13 +39,13 @@ export function extractMarkedPath(stdout: string): string | null {
   return stdout.slice(start + MARKER.length, end)
 }
 
-/** Run the login shell and print its PATH. Resolves null on error or timeout. */
-export function readLoginShellPath(timeoutMs = 3000): Promise<string | null> {
+/** Run the login shell on something and read its answer; null on error or timeout, unless the answer was already there. */
+export function askLoginShell<T>(args: string[], read: (stdout: string) => T | null, timeoutMs: number): Promise<T | null> {
   const shell = process.env.SHELL || '/bin/zsh'
   return new Promise((resolve) => {
     let settled = false
     let out = ''
-    const done = (v: string | null) => {
+    const done = (v: T | null) => {
       if (settled) return
       settled = true
       clearTimeout(timer)
@@ -53,7 +53,7 @@ export function readLoginShellPath(timeoutMs = 3000): Promise<string | null> {
     }
     let child: ReturnType<typeof spawn>
     try {
-      child = spawn(shell, ['-ilc', `printf '%s%s%s' '${MARKER}' "$PATH" '${MARKER}'`], {
+      child = spawn(shell, args, {
         stdio: ['ignore', 'pipe', 'ignore'],
         env: {
           ...process.env,
@@ -76,17 +76,21 @@ export function readLoginShellPath(timeoutMs = 3000): Promise<string | null> {
       } catch {
         /* ignore */
       }
-      done(extractMarkedPath(out))
+      done(read(out))
     }, timeoutMs)
     child.stdout?.on('data', (c: Buffer) => {
       out += c.toString('utf8')
       if (out.length > 1_000_000) out = out.slice(-100_000)
-      const p = extractMarkedPath(out)
-      if (p !== null) done(p)
+      const v = read(out)
+      if (v !== null) done(v)
     })
     child.on('error', () => done(null))
-    child.on('close', () => done(extractMarkedPath(out)))
+    child.on('close', () => done(read(out)))
   })
+}
+
+export function readLoginShellPath(timeoutMs = 3000): Promise<string | null> {
+  return askLoginShell(['-ilc', `printf '%s%s%s' '${MARKER}' "$PATH" '${MARKER}'`], extractMarkedPath, timeoutMs)
 }
 
 let fixPromise: Promise<void> | null = null

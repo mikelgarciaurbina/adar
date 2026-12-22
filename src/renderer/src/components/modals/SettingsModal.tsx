@@ -15,6 +15,8 @@ import { toast } from '@renderer/components/common/toast'
 import { formatGitVersion } from '@renderer/components/layout/chrome'
 import { checkForUpdatesNow, installUpdate, startUpdate } from '@renderer/components/update/UpdateNotice'
 import { useUpdates } from '@renderer/components/update/updateStore'
+import { LauncherIcon } from '@renderer/components/terminal/LauncherIcon'
+import { lookUpLaunchers, useTerminals } from '@renderer/components/terminal/terminalStore'
 import { useApp, useSettings } from '@renderer/store/appStore'
 import type { AppSettings, DiffViewMode, Identity, PullMode, ThemeSetting } from '@shared/types'
 import { MAX_TERMINAL_LAUNCHERS, type TerminalLauncher } from '@shared/terminal'
@@ -300,13 +302,13 @@ function TerminalSection() {
   }
   return (
     <>
-      <SettingGroup title="Launchers" description="What a new terminal can start with, besides your shell: each runs its command in your login shell, in the project's folder.">
+      <SettingGroup title="Launchers" description="Buttons over a terminal that run a program in it, in your login shell. Claude Code, Codex, Gemini CLI and Grok are offered when they are on this computer.">
         <SettingRow label="Programs" stacked>
           <LauncherEditor value={s.terminalLaunchers} />
         </SettingRow>
         <SettingRow
           label="Let agents say what they are doing"
-          description="Claude Code is started with hooks that tell Adar when it works, asks or finishes (they do nothing outside Adar), and Codex with its terminal notifications on, which say when it asks or finishes. That is what the dot on a tab shows."
+          description="Claude Code is started with hooks that tell Adar when it works, asks or finishes (they do nothing outside Adar), and Codex with its terminal notifications on, which say when it asks or finishes. Gemini CLI and Grok say it in their terminal's title. That is what the dot on a tab shows."
         >
           <Switch label="Let agents say what they are doing" checked={s.terminalAgentState} onChange={(terminalAgentState) => update({ terminalAgentState })} />
         </SettingRow>
@@ -414,6 +416,8 @@ function TerminalSection() {
 }
 
 function LauncherEditor({ value }: { value: TerminalLauncher[] }) {
+  const missing = useTerminals((t) => t.missing)
+  useEffect(() => void lookUpLaunchers(), [])
   const [adding, setAdding] = useState(false)
   const [name, setName] = useState('')
   const [command, setCommand] = useState('')
@@ -434,7 +438,9 @@ function LauncherEditor({ value }: { value: TerminalLauncher[] }) {
     <div className="md-prefixes">
       {value.map((l) => (
         <span key={l.id} className="md-prefix">
+          <LauncherIcon launcher={l} />
           {l.name} → <code>{l.command}</code>
+          {missing?.includes(l.id) && <span className="ui-tag">not installed</span>}
           <button type="button" aria-label={`Remove ${l.name}`} onClick={() => set(value.filter((x) => x.id !== l.id))}>
             <X size={11} />
           </button>

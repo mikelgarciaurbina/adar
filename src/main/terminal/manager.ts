@@ -16,14 +16,17 @@ import {
   afterInput,
   afterSeen,
   afterSignal,
+  afterTitle,
   agentOfCommand,
   cleanText,
+  titleState,
   typedOf,
   IDLE_RUN,
   MAX_TERMINALS,
   newScan,
   scanOutput,
   SHELL_LAUNCHER,
+  type AgentKind,
   type RunState,
   type ScanState,
   type TerminalAttach,
@@ -51,6 +54,7 @@ export interface TerminalDeps {
   flushMs?: number
   /** Tests: how long after a key a bell is still the shell's answer to it (default TYPING_BELL_MS). */
   typingBellMs?: number
+  firstPromptMs?: number
 }
 
 /** Output kept per terminal for a UI that starts drawing it later (characters). */
@@ -70,6 +74,7 @@ const LOW = 300_000
 const PROCESS_POLL_MS = 1500
 /** After the shell says it started a command, how long until the program is the one in front. */
 const COMMAND_LOOK_MS = 150
+const FIRST_PROMPT_MS = 4000
 const MAX_WRITE = 2_000_000
 
 const invalid = (message: string) => new AdarError({ message, code: 'INVALID_ARGUMENT' })
@@ -85,6 +90,19 @@ interface Session {
   launcherName: string
   /** A launcher's program has not been seen in front yet: the login shell that starts it is no program of its own. */
   starting: boolean
+  /** Its shell says when it is at its prompt (Adar's start-up files). */
+  integrated: boolean
+  agent: AgentKind | null
+  /** That agent's titles count for its state. */
+  titles: boolean
+  /** Its shell said it is at its prompt, and nothing was typed since. */
+  atPrompt: boolean
+  /** It said so at least once: its start-up files, which may ask something, are over. */
+  prompted: boolean
+  /** Typed while it started and not sent: it waits at the first prompt. */
+  typedAhead: boolean
+  /** The launcher `run` just started in it, until its program is in front. */
+  running: string
   replay: string
   pending: string
   timer: NodeJS.Timeout | null
@@ -443,6 +461,13 @@ export class TerminalManager {
       shell: plan.shell,
       launcherName: launcher?.name ?? '',
       starting: !!launcher && process.platform !== 'win32',
+      integrated,
+      agent: launcher ? agentOfCommand(launcher.command) : null,
+      titles: settings.terminalAgentState,
+      atPrompt: false,
+      prompted: false,
+      typedAhead: false,
+      running: '',
       replay: '',
       pending: '',
       timer: null,
@@ -492,7 +517,29 @@ export class TerminalManager {
     // Focus and mouse reports go to the program, but nobody typed them.
     if (!typedOf(data)) return
     s.lastInput = Date.now()
+    if (typedOf(data) !== '\x0c') s.atPrompt = false
+    if (!s.prompted) s.typedAhead = !/[\r\x03\x15]$/.test(typedOf(data))
     this.setRun(s, afterInput(s.run, data))
+  }
+
+  /** False, with nothing typed, unless its shell said it waits for a command: only zsh does, and a shell's own `read` looks idle too. */
+  async run(id: unknown, launcherId: unknown): Promise<boolean> {
+    const s = this.get(id)
+    const typed = s.lastInput
+    const launcher = (await this.deps.settings()).terminalLaunchers.find((l) => l.id === launcherId)
+    if (!launcher) throw invalid('Unknown launcher')
+    // Counted from its start: a start-up file that hands over to another shell never gets to a prompt of zsh's.
+    const until = s.info.startedAt + (this.deps.firstPromptMs ?? FIRST_PROMPT_MS)
+    while (s.integrated && !s.prompted && !s.ended && s.lastInput === typed && Date.now() < until) await new Promise((done) => setTimeout(done, 50))
+    this.readProcess(s)
+    if (s.ended || s.starting || s.info.busy || !s.atPrompt) return false
+    s.atPrompt = false
+    s.running = launcher.name
+    s.launcherName = ''
+    s.lastInput = Date.now()
+    // Ctrl-U first: what was typed ahead while the last program ran would otherwise be part of the command.
+    s.pty.write(`\x15${launcher.command}\r`)
+    return true
   }
 
   resize(id: unknown, cols: unknown, rows: unknown): void {
@@ -595,9 +642,14 @@ export class TerminalManager {
 
   private onSignal(s: Session, sig: TerminalSignal): void {
     if (sig.kind === 'title') {
-      if (sig.title !== s.info.title) this.change(s, { title: sig.title })
+      if (sig.title === s.info.title) return
+      this.change(s, { title: sig.title })
+      const said = s.titles ? titleState(s.agent, sig.title) : null
+      if (said) this.setRun(s, afterTitle(s.run, said))
     } else if (sig.kind === 'cwd') {
       if (path.isAbsolute(sig.cwd) && sig.cwd !== s.info.cwd) this.change(s, { cwd: sig.cwd })
+    } else if (sig.kind === 'prompt') {
+      this.onPrompt(s)
     } else if (sig.kind === 'command') {
       this.onCommand(s, sig.command)
     } else if (sig.kind === 'reminders') {
@@ -616,23 +668,28 @@ export class TerminalManager {
     }
   }
 
-  /** The shell says it runs what was typed, or ('') that it is back at its prompt. */
-  private onCommand(s: Session, command: string): void {
-    const patch: Partial<TerminalInfo> = {}
-    if (command !== s.info.command) patch.command = command
+  private onPrompt(s: Session): void {
+    s.atPrompt = !s.typedAhead
+    s.typedAhead = false
+    s.prompted = true
+    s.agent = null
+    s.running = ''
     // The title on the terminal was the last program's.
-    if (s.info.title) patch.title = ''
-    if (command) {
-      // Typed by hand: a launcher's program is over by now, and an agent goes by its own name.
-      s.launcherName = ''
-      const agent = agentOfCommand(command)
-      const name = agent ? AGENT_NAMES[agent] : ''
-      if (name !== s.info.name) patch.name = name
-    }
-    if (Object.keys(patch).length) this.change(s, patch)
-    // The program in front changes with it: the shell again at a prompt, the command once it had time to start.
-    if (command) setTimeout(() => this.readProcess(s), COMMAND_LOOK_MS).unref?.()
-    else this.readProcess(s)
+    if (s.info.command || s.info.title) this.change(s, { command: '', title: '' })
+    this.readProcess(s)
+    // A command that never came to the front (not found) leaves no name behind.
+    if (!s.info.busy && s.info.name !== s.launcherName) this.change(s, { name: s.launcherName })
+  }
+
+  private onCommand(s: Session, command: string): void {
+    s.atPrompt = false
+    // Typed by hand: a launcher's program is over by now, and an agent goes by its own name.
+    s.launcherName = ''
+    s.agent = agentOfCommand(command)
+    const name = s.running || (s.agent ? AGENT_NAMES[s.agent] : '')
+    s.running = ''
+    this.change(s, { command, title: '', name })
+    setTimeout(() => this.readProcess(s), COMMAND_LOOK_MS).unref?.()
   }
 
   /** What the agent's session has set for later, as it just said: each one keeps the moment Adar first heard of it. */
@@ -685,7 +742,10 @@ export class TerminalManager {
     if (name !== s.info.process || busy !== s.info.busy) {
       // Back at the shell: whatever ran there said its last word, and what it had set for later went with it.
       if (!busy && s.run !== IDLE_RUN && s.run.by === 'agent') s.run = IDLE_RUN
-      const gone = busy ? {} : { name: s.launcherName, ...(s.info.reminders.length ? { reminders: [] } : {}) }
+      if (!busy) s.agent = null
+      const named = busy && s.running ? { name: s.running } : {}
+      if (busy) s.running = ''
+      const gone = busy ? named : { name: s.launcherName, ...(s.info.reminders.length ? { reminders: [] } : {}) }
       this.change(s, { process: name, busy, state: s.run.state, message: s.run.message, ...gone })
     }
   }

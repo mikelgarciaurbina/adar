@@ -1,26 +1,7 @@
 // Terminals, the shared rules: what is read from a terminal's output, and the state it adds up to.
 
 import { describe, expect, it } from 'vitest'
-import {
-  afterInput,
-  afterSeen,
-  afterSignal,
-  agentOfCommand,
-  cleanText,
-  IDLE_RUN,
-  newScan,
-  parseTerminalNotice,
-  pathInWsl,
-  sanitizeTerminalLaunchers,
-  scanOutput,
-  shownCommand,
-  topState,
-  typedOf,
-  typedPaths,
-  wslDistroOf,
-  type RunState,
-  type TerminalSignal
-} from './terminal'
+import { IDLE_RUN, afterInput, afterSeen, afterSignal, afterTitle, agentOfCommand, cleanText, newScan, parseTerminalNotice, pathInWsl, sanitizeTerminalLaunchers, scanOutput, shownCommand, titleState, topState, type RunState, type TerminalSignal, typedOf, typedPaths, wslDistroOf } from './terminal'
 
 const scan = (...chunks: string[]): TerminalSignal[] => {
   const st = newScan()
@@ -59,6 +40,8 @@ describe('scanOutput', () => {
   })
 
   it('reads what the shell says it runs, and that it is back at its prompt', () => {
+    expect(scan('\x1b]7717;adar;prompt\x07')).toEqual([{ kind: 'prompt' }])
+    expect(['\x1b[?1;2c', '\x1b[>0;276;0c', '\x1b[12;4R', '\x1b[?2026;2$y', '\x1b]11;rgb:0b0b/0d0d/0c0c\x1b\\', '\x1b[A'].map(typedOf)).toEqual(['', '', '', '', '', '\x1b[A'])
     expect(scan('\x1b]7717;adar;command;npm run dev\x07')).toEqual([{ kind: 'command', command: 'npm run dev' }])
     expect(scan('\x1b]7717;adar;command;echo a; echo b\x07')).toEqual([{ kind: 'command', command: 'echo a; echo b' }])
     expect(scan('\x1b]7717;adar;command;\x07', '\x1b]7717;adar;command\x1b\\')).toEqual([
@@ -255,6 +238,27 @@ describe('launchers and notices', () => {
     expect(agentOfCommand('claude --resume')).toBe('claude')
     expect(agentOfCommand('/opt/homebrew/bin/codex')).toBe('codex')
     expect(agentOfCommand('npx claude')).toBeNull()
+    expect(agentOfCommand('gemini -m pro')).toBe('gemini')
+    expect(agentOfCommand('grok')).toBe('grok')
+    expect(agentOfCommand('toString')).toBeNull()
+  })
+
+  it('reads the state Gemini CLI and Grok put in their title', () => {
+    expect(['✋  Action Required (landing)', '✦  Working… (landing)', '⏲  Working… (landing)', '◇  Ready (landing)', 'Gemini CLI (landing)'].map((t) => titleState('gemini', t))).toEqual(['asks', 'working', 'working', 'ready', null])
+    expect(['⚠ Action Required - ⠙ - Waiting - grok', '⠙ - Thinking - grok', 'Fix the form - grok', 'grok'].map((t) => titleState('grok', t))).toEqual(['asks', 'working', 'ready', 'ready'])
+    expect(titleState('claude', '✦ Something')).toBeNull()
+    expect(titleState(null, '✋  Action Required')).toBeNull()
+  })
+
+  it('follows those titles through a turn', () => {
+    const working = afterTitle(IDLE_RUN, 'working')
+    expect(working.state).toBe('working')
+    const asks = afterTitle(working, 'asks')
+    expect(asks.state).toBe('needs-you')
+    // Grok's label blinks: that is no answer.
+    expect(afterTitle(asks, 'working')).toBe(asks)
+    expect(afterTitle(afterInput(asks, 'y'), 'ready').state).toBe('finished')
+    expect(afterTitle(IDLE_RUN, 'ready')).toBe(IDLE_RUN)
   })
 
   it('validates a notice from the UI', () => {

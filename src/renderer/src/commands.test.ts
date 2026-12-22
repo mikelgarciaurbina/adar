@@ -38,8 +38,6 @@ vi.mock('@xterm/xterm', () => ({
   }
 }))
 
-/** What has the keyboard on the page: null, or the choice of what to start of a view with no terminal. */
-let onChoice = false
 vi.stubGlobal('requestAnimationFrame', (run: () => void) => (run(), 0))
 vi.stubGlobal('CSS', { escape: (s: string) => s })
 vi.stubGlobal('getComputedStyle', () => ({ getPropertyValue: () => '' }))
@@ -50,7 +48,7 @@ vi.stubGlobal('document', {
   hasFocus: () => true,
   visibilityState: 'visible',
   get activeElement() {
-    return { closest: (selector: string) => (onChoice && selector === '.tm-empty[data-owner]' ? {} : null) }
+    return { closest: (selector: string) => null }
   }
 })
 
@@ -78,11 +76,10 @@ const settled = async () => {
 /** The project's tab in front, showing `shows`, with these terminals and the keyboard in `focus`. */
 function given(shows: 'graph' | 'both' | 'terminal', workspace: ReturnType<typeof one> | null, focus: string | null = null): void {
   useApp.setState({ settings: { ...DEFAULT_SETTINGS, terminalViews: shows === 'graph' ? {} : { [REPO]: shows } } })
-  useTerminals.setState({ infos: {}, workspaces: workspace ? { [REPO]: workspace } : {}, focus, choices: {} })
+  useTerminals.setState({ infos: {}, workspaces: workspace ? { [REPO]: workspace } : {}, focus })
 }
 
 beforeEach(() => {
-  onChoice = false
   calls.terminalClose.mockClear()
   calls.closeRepo.mockClear()
   calls.terminalList.mockReset().mockResolvedValue([])
@@ -125,7 +122,7 @@ describe('⌘W among terminals', () => {
     expect(open()).toEqual([REPO, OTHER])
   })
 
-  it('closes the view when no terminal is there, only the choice of what to start', async () => {
+  it('closes the view when no terminal is there', async () => {
     given('terminal', null)
     runCommand('close-tab')
     await settled()
@@ -142,17 +139,8 @@ describe('⌘W among terminals', () => {
     expect(view()).toBe('graph')
     expect(open()).toEqual([REPO, OTHER])
 
-    // On the choice of what to start: the same.
-    given('both', null)
-    onChoice = true
-    runCommand('close-tab')
-    await settled()
-    expect(view()).toBe('graph')
-    expect(open()).toEqual([REPO, OTHER])
-
     // In the graph: the tab, as ever.
     given('both', one('t1'))
-    onChoice = false
     runCommand('close-tab')
     await settled()
     expect(open()).toEqual([OTHER])
@@ -171,7 +159,7 @@ describe('⌘W among terminals', () => {
   })
 
   it('leaves a group’s view, and never closes the tab behind it', async () => {
-    useTerminals.setState({ infos: {}, workspaces: { [GROUP]: { ...one('g1'), tabs: one('g1').tabs } }, focus: null, choices: {} })
+    useTerminals.setState({ infos: {}, workspaces: { [GROUP]: { ...one('g1'), tabs: one('g1').tabs } }, focus: null })
     useApp.setState({ settings: { ...DEFAULT_SETTINGS }, groupView: GROUP })
     runCommand('close-tab')
     await settled()
