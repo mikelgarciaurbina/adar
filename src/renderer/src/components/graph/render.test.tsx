@@ -5,7 +5,7 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
 import type { Commit, RefsResult, Stash } from '@shared/types'
 import { graphContentWidth } from './geometry'
-import { GraphHeader } from './GraphHeader'
+import { GraphColumns } from './GraphColumns'
 import { GraphRow, type GraphRowProps } from './GraphRow'
 import { computeGraph } from './layout'
 import { buildDisplayRows, buildPillMap } from './model'
@@ -75,7 +75,6 @@ describe('GraphRow rendering', () => {
         match={0}
         dim={false}
         hl=""
-        dateMode="absolute"
         now={Date.now()}
         wip={row.kind === 'wip' ? { counts: { modified: 2, added: 1, deleted: 0, conflicts: 1 }, summary: '' } : undefined}
         ctx={ctx}
@@ -84,11 +83,11 @@ describe('GraphRow rendering', () => {
     )
   }
 
-  it('says how many changes there are, and which', () => {
+  it('says how many changes there are, once', () => {
     const html = render(0)
     expect(html).toContain('4 uncommitted changes')
-    expect(html).toContain('2 modified, 1 new<')
-    expect(html).toContain('1 conflict<')
+    expect(html).not.toContain('modified')
+    expect(html).not.toContain('conflict')
     expect(html).toContain('gr-wip-node')
   })
 
@@ -122,10 +121,16 @@ describe('GraphRow rendering', () => {
     expect(html).not.toContain('gr-row-head')
   })
 
+  it('writes the date of the first commit of a day, and the others quietly', () => {
+    expect(render(1, { dayStart: 'first' })).not.toContain('gr-date-quiet')
+    expect(render(1)).toContain('gr-date-quiet')
+  })
+
   it('renders stash rows with a dashed connector', () => {
     const idx = model.rows.findIndex((r) => r.kind === 'stash')
     const html = render(idx)
-    expect(html).toContain('stash@{0}')
+    expect(html).toContain('>WIP: tweak<')
+    expect(html).not.toContain('>stash@{0}')
     expect(html).toContain('gr-node-stash')
     expect(html).toContain('stroke-dasharray')
   })
@@ -153,12 +158,9 @@ describe('GraphRow rendering', () => {
   })
 })
 
-describe('GraphHeader', () => {
+describe('GraphColumns', () => {
   const widths = { refs: 170, graph: 120, author: 130, date: 104, sha: 80 }
-  const header = (hiddenLanes: number) =>
-    renderToStaticMarkup(
-      <GraphHeader widths={widths} scrollbar={0} loading={false} hiddenLanes={hiddenLanes} onFitLanes={noop} onResize={noop} onContextMenu={noop} />
-    )
+  const header = (hiddenLanes: number) => renderToStaticMarkup(<GraphColumns widths={widths} scrollbar={0} hiddenLanes={hiddenLanes} onFitLanes={noop} onResize={noop} />)
 
   it('shows a "+N" badge when lanes are hidden', () => {
     const html = header(6)
@@ -168,10 +170,9 @@ describe('GraphHeader', () => {
     expect(header(1)).toContain('1 lane hidden — drag to widen')
   })
 
-  it('has the search, until it is open', () => {
-    const find = (onFind?: () => void) => renderToStaticMarkup(<GraphHeader widths={widths} scrollbar={0} loading={false} hiddenLanes={0} onFitLanes={noop} onResize={noop} onContextMenu={noop} onFind={onFind} />)
-    expect(find(noop)).toContain('title="Find commit (')
-    expect(find()).not.toContain('Find commit')
+  it('has a handle for each column and no title', () => {
+    expect(header(0).match(/role="separator"/g)).toHaveLength(5)
+    expect(header(0).replace(/<[^>]+>/g, '')).toBe('')
   })
 
   it('shows no badge when every lane fits', () => {

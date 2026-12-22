@@ -48,7 +48,7 @@ type Pty = typeof import('node-pty')
 export interface TerminalDeps {
   emit(event: AdarEvent): void
   settings(): Promise<
-    Pick<AppSettings, 'terminalLaunchers' | 'terminalAgentState' | 'terminalShellIntegration' | 'terminalCompleteAnyCase'> & Partial<Pick<AppSettings, 'terminalReopen' | 'openTabs' | 'tabGroups'>>
+    Pick<AppSettings, 'terminalLaunchers'> & Partial<Pick<AppSettings, 'terminalReopen' | 'openTabs' | 'tabGroups'>>
   >
   /** Where the agents' settings file is kept. */
   userDataDir: string
@@ -104,8 +104,6 @@ interface Session {
   /** Its shell says when it is at its prompt (Adar's start-up files). */
   integrated: boolean
   agent: AgentKind | null
-  /** That agent's titles count for its state. */
-  titles: boolean
   /** Its shell said it is at its prompt, and nothing was typed since. */
   atPrompt: boolean
   /** It said so at least once: its start-up files, which may ask something, are over. */
@@ -463,15 +461,15 @@ export class TerminalManager {
     const extra: Record<string, string> = { ADAR_TERMINAL: id }
     const posix = process.platform !== 'win32'
     // What agents need to say what they are doing: the file their hooks write to, and Claude Code's hooks.
-    if (settings.terminalAgentState && posix) {
+    if (posix) {
       const [signals, hooks] = await Promise.all([this.signalsFile(), this.claudeSettings()])
       if (signals) extra.ADAR_SIGNALS = signals
       if (signals && hooks) extra.ADAR_CLAUDE_SETTINGS = hooks
     }
     const shell = process.env.SHELL || ''
     let integrated = false
-    if (settings.terminalShellIntegration && integrates(shell)) {
-      const env = await shellIntegration(this.deps.userDataDir, { anyCase: settings.terminalCompleteAnyCase, userZdotdir: process.env.ZDOTDIR })
+    if (integrates(shell)) {
+      const env = await shellIntegration(this.deps.userDataDir, { userZdotdir: process.env.ZDOTDIR })
       if (env) {
         Object.assign(extra, env)
         integrated = true
@@ -521,7 +519,6 @@ export class TerminalManager {
       starting: !!launcher && process.platform !== 'win32',
       integrated,
       agent: launcher ? agentOfCommand(launcher.command) : null,
-      titles: settings.terminalAgentState,
       atPrompt: false,
       prompted: false,
       typedAhead: false,
@@ -814,7 +811,7 @@ export class TerminalManager {
     if (sig.kind === 'title') {
       if (sig.title === s.info.title) return
       this.change(s, { title: sig.title })
-      const said = s.titles ? titleState(s.agent, sig.title) : null
+      const said = titleState(s.agent, sig.title)
       if (said) this.setRun(s, afterTitle(s.run, said))
     } else if (sig.kind === 'cwd') {
       if (path.isAbsolute(sig.cwd) && sig.cwd !== s.info.cwd) {

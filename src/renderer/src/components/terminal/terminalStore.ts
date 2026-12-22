@@ -15,9 +15,10 @@ import { WebLinksAddon } from '@xterm/addon-web-links'
 import { WebglAddon } from '@xterm/addon-webgl'
 import '@xterm/xterm/css/xterm.css'
 import type { AppSettings } from '@shared/types'
-import { isGroupOwner, SHELL_LAUNCHER, typedPaths, wslDistroOf, type PathStyle, type TerminalInfo } from '@shared/terminal'
+import { isGroupOwner, SHELL_LAUNCHER, typedPaths, wslDistroOf, type AgentRunState, type PathStyle, type TerminalInfo } from '@shared/terminal'
 import { api, filePath, isElectron, isMac, onAdarEvent, platform, terminalWindow } from '@renderer/api/client'
 import { confirm } from '@renderer/components/common/dialogs'
+import { returnKeyboardTo } from '@renderer/components/common/modalFocus'
 import { toast } from '@renderer/components/common/toast'
 import { describeError } from '@shared/errors'
 import { addCloseGuard, useApp } from '@renderer/store/appStore'
@@ -43,7 +44,7 @@ import {
 import { accentStep, type AccentMenu } from './accents'
 import { findPaths, linkTarget, type LinkTarget } from './links'
 import { openMarkdown } from '@renderer/components/markdown/markdownStore'
-import { closeQuestion, noticeFor, reaches, shouldNotify } from './model'
+import { closeQuestion, noticeFor, ownerNews, reaches, shouldNotify, toldAfter } from './model'
 
 export interface TermTab {
   id: string
@@ -65,6 +66,8 @@ export interface Workspace {
 interface TerminalsState {
   /** Every running terminal, by id. */
   infos: Record<string, TerminalInfo>
+  /** Those with nothing to tell on the tab bar (`toldAfter`). */
+  told: readonly string[]
   /** Terminal tabs by owner: a repository's path, or `group:<id>`. */
   workspaces: Record<string, Workspace>
   focus: string | null
@@ -81,7 +84,7 @@ interface TerminalsState {
   viewer: { id: string; path: string } | null
 }
 
-export const useTerminals = create<TerminalsState>()(() => ({ infos: {}, workspaces: {}, focus: null, starting: {}, missing: null, ready: false, accents: null, link: null, viewer: null }))
+export const useTerminals = create<TerminalsState>()(() => ({ infos: {}, told: [], workspaces: {}, focus: null, starting: {}, missing: null, ready: false, accents: null, link: null, viewer: null }))
 
 const EMPTY: Workspace = { tabs: [], active: '' }
 
@@ -227,7 +230,9 @@ export function terminalTheme(): ITheme {
 /** Geist Mono, then fonts with the symbols prompts like to use, when the system has one. */
 const FONT_FALLBACK = "'Geist Mono', 'Symbols Nerd Font Mono', 'SF Mono', ui-monospace, Menlo, Consolas, monospace"
 
-type TermSettings = Pick<AppSettings, 'terminalFontFamily' | 'terminalFontSize' | 'terminalCursor' | 'terminalCursorBlink' | 'terminalScrollback' | 'terminalOptionAsMeta'>
+const SCROLLBACK = 10_000
+
+type TermSettings = Pick<AppSettings, 'terminalFontFamily' | 'terminalFontSize' | 'terminalCursor' | 'terminalOptionAsMeta'>
 
 function fontOf(s: TermSettings): string {
   const own = s.terminalFontFamily.trim().replace(/["\\]/g, '')
@@ -238,8 +243,6 @@ function applySettings(term: Terminal, s: TermSettings): void {
   term.options.fontFamily = fontOf(s)
   term.options.fontSize = s.terminalFontSize
   term.options.cursorStyle = s.terminalCursor
-  term.options.cursorBlink = s.terminalCursorBlink
-  term.options.scrollback = s.terminalScrollback
   term.options.macOptionIsMeta = s.terminalOptionAsMeta
 }
 
@@ -371,9 +374,9 @@ function createEntry(id: string): Entry {
     fontWeightBold: 600,
     lineHeight: 1.2,
     cursorStyle: s.terminalCursor,
-    cursorBlink: s.terminalCursorBlink,
+    cursorBlink: true,
     cursorInactiveStyle: 'outline',
-    scrollback: s.terminalScrollback,
+    scrollback: SCROLLBACK,
     macOptionIsMeta: s.terminalOptionAsMeta,
     macOptionClickForcesSelection: true,
     drawBoldTextInBrightColors: false,
@@ -467,12 +470,14 @@ export function mountTerminal(id: string, container: HTMLElement): () => void {
     area?.addEventListener('blur', () => onBlur(id))
   }
   entry.mounted = true
+  noteSight()
   // Only the terminals on screen hold a GPU context (browsers allow few).
   useGpu(entry)
   fitTerminal(id)
   markSeenIfLookedAt(id)
   return () => {
     entry.mounted = false
+    noteSight()
     entry.webgl?.dispose()
     entry.webgl = null
     entry.host.remove()
@@ -538,7 +543,9 @@ function onBlur(id: string): void {
 /** The keyboard to a terminal, once React put it on the page. `then` runs after. */
 function giveKeyboard(id: string, then?: () => void): void {
   requestAnimationFrame(() => {
-    entries.get(id)?.term.focus()
+    const term = entries.get(id)?.term
+    if (document.querySelector('.ui-modal, .doc-sheet')) returnKeyboardTo(term?.textarea)
+    else term?.focus()
     then?.()
   })
 }
@@ -641,6 +648,17 @@ export function textInCorner(id: string, width: number, height: number): boolean
 /** Is this terminal on screen right now, in a window the user is looking at? (Then it needs no notification.) */
 function onScreen(id: string): boolean {
   return !!entries.get(id)?.mounted && document.hasFocus() && document.visibilityState === 'visible'
+}
+
+function noteSight(): void {
+  const before = useTerminals.getState()
+  const told = toldAfter(before.told, before.infos, onScreen)
+  if (told.join() !== before.told.join()) useTerminals.setState({ told })
+}
+
+/** For the marks outside the terminals' own view. */
+export function useNews(owner: string): AgentRunState | null {
+  return useTerminals((s) => ownerNews(s.infos, owner, s.told))
 }
 
 /**
@@ -1060,6 +1078,7 @@ function restore(list: readonly TerminalInfo[]): void {
 function onInfo(info: TerminalInfo): void {
   const before = useTerminals.getState().infos[info.id]
   useTerminals.setState((s) => ({ infos: { ...s.infos, [info.id]: info } }))
+  noteSight()
   if (!info.state || info.state === before?.state) return
   if (onScreen(info.id)) return markSeenIfLookedAt(info.id)
   const app = useApp.getState()
@@ -1119,8 +1138,7 @@ export function useTerminalSync(onOpen: (owner: string, id: string) => void): vo
     return () => clearTimeout(timer)
   }, [ready, launchers])
 
-  // Fonts, cursor and scrollback follow the settings; colours follow the theme.
-  const font = useApp((s) => `${s.settings.terminalFontFamily}|${s.settings.terminalFontSize}|${s.settings.terminalCursor}|${s.settings.terminalCursorBlink}|${s.settings.terminalScrollback}|${s.settings.terminalOptionAsMeta}`)
+  const font = useApp((s) => `${s.settings.terminalFontFamily}|${s.settings.terminalFontSize}|${s.settings.terminalCursor}|${s.settings.terminalOptionAsMeta}`)
   useEffect(() => applyToAll(), [font])
   useEffect(() => {
     const watch = new MutationObserver(() => requestAnimationFrame(applyToAll))
@@ -1141,10 +1159,12 @@ export function useTerminalSync(onOpen: (owner: string, id: string) => void): vo
   // Back in front: what finished meanwhile and is on screen has been seen.
   useEffect(() => {
     const seen = () => {
+      noteSight()
       for (const id of entries.keys()) markSeenIfLookedAt(id)
     }
-    window.addEventListener('focus', seen)
-    return () => window.removeEventListener('focus', seen)
+    const changes = ['focus', 'blur', 'visibilitychange']
+    for (const c of changes) window.addEventListener(c, seen, true)
+    return () => changes.forEach((c) => window.removeEventListener(c, seen, true))
   }, [])
 }
 

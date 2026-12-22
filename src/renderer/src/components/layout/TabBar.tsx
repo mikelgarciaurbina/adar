@@ -3,7 +3,7 @@
 
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
-import { ArrowLeft, ArrowRight, ChevronDown, CircleArrowUp, Copy, Download, Folder, FolderInput, FolderOpen, FolderPlus, GitBranch, Layers, Palette, Plus, RefreshCw, SquareTerminal, Terminal, X } from 'lucide-react'
+import { ArrowLeft, ArrowRight, ChevronDown, CircleArrowUp, Code, Copy, Download, Folder, FolderInput, FolderOpen, FolderPlus, GitBranch, Layers, Network, Palette, Plus, RefreshCw, SquareTerminal, Terminal, UserRound, X } from 'lucide-react'
 import { isElectron, isMac, platform } from '@renderer/api/client'
 import * as git from '@renderer/actions/git'
 import { closeGroup, fetchGroup, forgetGroup, newGroup, openGroup, renameGroup, setGroupColor, setTabColor } from '@renderer/actions/groups'
@@ -11,17 +11,17 @@ import { showContextMenu, showMenuBelow, type MenuItem } from '@renderer/compone
 import { getCommand } from '@renderer/commands'
 import { useUpdates } from '@renderer/components/update/updateStore'
 import { focusTerminalSoon, terminalsAvailable } from '@renderer/actions/terminal'
-import { ownerState } from '@renderer/components/terminal/model'
+import { ownerNews } from '@renderer/components/terminal/model'
 import { AgentsButton } from '@renderer/components/agents/AgentsButton'
 import { StateDot } from '@renderer/components/terminal/parts'
-import { useTerminals } from '@renderer/components/terminal/terminalStore'
+import { useNews, useTerminals } from '@renderer/components/terminal/terminalStore'
 import { groupOwner, topState } from '@shared/terminal'
-import { customColorsInUse, GROUP_COLOR_LABELS, groupLine } from '@renderer/lib/groupColors'
+import { customColorsInUse, GROUP_COLOR_LABELS, groupInk, groupLine } from '@renderer/lib/groupColors'
 import { isMod, shortcutLabel } from '@renderer/lib/keys'
 import { dropPlacement, groupOf, tabSegments } from '@renderer/lib/tabGroups'
 import { useApp } from '@renderer/store/appStore'
 import { TAB_GROUP_COLORS, type GroupColor, type TabGroup } from '@shared/types'
-import { groupWidth, pendingUpdateVersion, tabHints, tabWidth } from './chrome'
+import { distinctParents, groupWidth, pendingUpdateVersion, tabHints, tabWidth } from './chrome'
 import { GroupColourPopover } from './GroupColourPopover'
 import { groupStyle } from './GroupTray'
 import { useWindowFullscreen } from './hooks'
@@ -105,16 +105,25 @@ export function openGroupItems(): MenuItem[] {
   ]
 }
 
-/** Items of the "+" menu, also reused by the toolbar's repository dropdown. */
+function recentItems(): MenuItem[] {
+  const s = useApp.getState()
+  const open = new Set(s.tabs.map((t) => t.path))
+  const recent = [...s.recent].sort((a, b) => b.lastOpened - a.lastOpened).filter((r) => !open.has(r.path)).slice(0, 8)
+  if (!recent.length) return []
+  const hints = distinctParents(recent)
+  return [{ type: 'separator' }, { type: 'header', label: 'Recent' }, ...recent.map((r): MenuItem => ({ label: hints.has(r.path) ? `${r.name} — ${hints.get(r.path)}` : r.name, onClick: () => git.openRepoAt(r.path) }))]
+}
+
 export function repoLifecycleItems(): MenuItem[] {
   const s = useApp.getState()
   return [
     { label: 'Open Repository…', icon: <FolderOpen size={14} />, shortcut: shortcutOf('open-repo'), onClick: () => git.openRepoDialog() },
-    { label: 'Open by Path…', icon: <FolderInput size={14} />, shortcut: shortcutOf('open-repo-path'), onClick: () => s.openModal({ kind: 'open' }) },
+    ...(isElectron ? [] : [{ label: 'Open by Path…', icon: <FolderInput size={14} />, onClick: () => s.openModal({ kind: 'open' }) }]),
     ...(isElectron && platform === 'win32' ? [{ label: 'Open in WSL…', icon: <Terminal size={14} />, onClick: () => git.openWslRepoDialog() }] : []),
     { label: 'Clone Repository…', icon: <Download size={14} />, shortcut: shortcutOf('clone-repo'), onClick: () => s.openModal({ kind: 'clone' }) },
     { label: 'Init Repository…', icon: <FolderPlus size={14} />, shortcut: shortcutOf('init-repo'), onClick: () => s.openModal({ kind: 'init' }) },
-    ...openGroupItems()
+    ...openGroupItems(),
+    ...recentItems()
   ]
 }
 
@@ -274,7 +283,11 @@ export function TabBar() {
       ...(groupOf(groups, tab.path) ? [] : [tabColourItem(tab, anchor)]),
       ...groupItems(tab),
       { type: 'separator' },
+      { label: 'Manage Remotes…', icon: <Network size={14} />, onClick: () => useApp.getState().openModal({ kind: 'remotes', repo: tab.path }) },
+      { label: 'Author Identity…', icon: <UserRound size={14} />, onClick: () => useApp.getState().openModal({ kind: 'identity', repo: tab.path }) },
+      { type: 'separator' },
       { label: isMac ? 'Reveal in Finder' : 'Show in Folder', icon: <FolderOpen size={14} />, onClick: () => git.showInFolder(tab.path) },
+      { label: 'Open in Editor', icon: <Code size={14} />, onClick: () => git.openInEditor(tab.path) },
       { label: 'Open in Terminal', icon: <SquareTerminal size={14} />, onClick: () => git.openInTerminal(tab.path) },
       { label: 'Copy Path', icon: <Copy size={14} />, onClick: () => git.copyText(tab.path, 'Path copied') }
     ])
@@ -437,7 +450,7 @@ export function TabBar() {
     // While a group's own view is in front, no tab is.
     const active = tab.path === activePath && !groupView
     const isBusy = busyRepos.has(tab.path)
-    const color = group ? null : colourPreview?.id === tab.path ? colourPreview.color : tabColors[tab.path]
+    const color = colourPreview?.id === (group?.id ?? tab.path) ? colourPreview?.color : (group?.color ?? tabColors[tab.path])
     const groupHere = !group && groupDrop?.key === `tab:${tab.path}` ? groupDrop : null
     const indicator = groupHere
       ? groupHere.after
@@ -455,8 +468,8 @@ export function TabBar() {
           if (el) tabEls.current.set(tab.path, el)
           else tabEls.current.delete(tab.path)
         }}
-        className={`tb-tab${active ? ' tb-tab-active' : ''}${isBusy ? ' tb-tab-busy' : ''}${group ? ' tb-tab-grouped' : ''}${color ? ' tb-tab-coloured' : ''}${indicator}`}
-        style={{ ...(color ? groupStyle(color) : {}), flexBasis: tabWidth(tab, hints.get(tab.path)) }}
+        className={`tb-tab${active ? ' tb-tab-active' : ''}${isBusy ? ' tb-tab-busy' : ''}${group ? ' tb-tab-grouped' : ''}${color && !group ? ' tb-tab-coloured' : ''}${indicator}`}
+        style={{ ...(color && !group ? groupStyle(color) : {}), flexBasis: tabWidth(tab, hints.get(tab.path)) }}
         role="tab"
         aria-selected={active}
         tabIndex={active ? 0 : -1}
@@ -509,11 +522,11 @@ export function TabBar() {
           }
         }}
       >
+        <TabDot path={tab.path} color={color} />
         <span className="tb-tab-name">
           {tab.name}
           {hints.has(tab.path) && <span className="tb-tab-hint">{hints.get(tab.path)}</span>}
         </span>
-        <TabTerminalDot path={tab.path} />
         {tab.mainWorktree && (
           <span className="tb-tab-worktree" aria-label="Worktree">
             <GitBranch size={10} />
@@ -647,22 +660,22 @@ export function TabBar() {
   )
 }
 
-/** What the agents in a tab's terminals are doing: working, needs you or finished (the most urgent of them). */
-function TabTerminalDot({ path }: { path: string }) {
-  const state = useTerminals((s) => ownerState(s.infos, path))
-  return state ? <StateDot state={state} /> : null
+function TabDot({ path, color }: { path: string; color?: GroupColor }) {
+  const news = useNews(path)
+  const accent = useApp((s) => s.settings.accentColor)
+  return news && <StateDot state={news} color={groupInk(color ?? accent)} />
 }
 
 /** A collapsed group hides its tabs: their dots add up on its label. */
 function GroupTabsDot({ paths }: { paths: string[] }) {
-  const state = useTerminals((s) => topState(paths.map((p) => ownerState(s.infos, p))))
-  return state ? <StateDot state={state} /> : null
+  const state = useTerminals((s) => topState(paths.map((p) => ownerNews(s.infos, p, s.told))))
+  return state ? <StateDot state={state} color="var(--tb-group-ink)" /> : null
 }
 
 /** The group's own terminals, started in the folder its repositories share: opens their view; says what runs there. */
 function GroupTerminalButton({ group, label, front }: { group: TabGroup; label: string; front: boolean }) {
   const owner = groupOwner(group.id)
-  const state = useTerminals((s) => ownerState(s.infos, owner))
+  const state = useNews(owner)
   return (
     <button
       className={`tb-group-term${front ? ' tb-group-term-on' : ''}`}
@@ -675,7 +688,7 @@ function GroupTerminalButton({ group, label, front }: { group: TabGroup; label: 
       }}
     >
       <SquareTerminal size={13} />
-      {state && <StateDot state={state} />}
+      {state && <StateDot state={state} color="var(--tb-group-ink)" />}
     </button>
   )
 }

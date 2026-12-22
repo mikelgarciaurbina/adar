@@ -7,8 +7,11 @@ import type { MenuItem } from '@renderer/components/common/ContextMenu'
 import { markResolvedAndAdvance } from '@renderer/components/conflicts/resolveFlow'
 import { openMarkdown } from '@renderer/components/markdown/markdownStore'
 import { isMarkdownPath } from '@shared/markdown'
+import { useApp } from '@renderer/store/appStore'
 import type { DiffTarget, FileChange } from '@shared/types'
 import { escapeGitignore, ignoreOptions } from './ignore'
+import { listViewItems } from './parts'
+import { withRenameSources } from './targets'
 
 const ICON = 14
 
@@ -41,7 +44,9 @@ export function readOnlyFileMenu(
       label: 'Copy full path',
       icon: <ClipboardCopy size={ICON} />,
       onClick: () => actions.copyText(actions.absPath(repo, file.path), 'Full path copied')
-    }
+    },
+    { type: 'separator' },
+    ...listViewItems()
   ]
 }
 
@@ -60,6 +65,16 @@ export interface WipMenuContext {
 
 function countLabel(n: number, one: string, many: string): string {
   return n === 1 ? one : many.replace('{n}', String(n))
+}
+
+export function changesMenu(repo: string, unstaged: number, total: number): MenuItem[] {
+  return [
+    { label: 'Stash changes', icon: <ArchiveRestore size={ICON} />, disabled: !total, onClick: () => actions.stash(repo) },
+    { label: 'Stash with a message…', icon: <ArchiveRestore size={ICON} />, disabled: !total, onClick: () => actions.stash(repo, { askMessage: true }) },
+    { label: 'Discard unstaged changes…', icon: <Undo2 size={ICON} />, danger: true, disabled: !unstaged, onClick: () => actions.discardAll(repo) },
+    { type: 'separator' },
+    ...listViewItems()
+  ]
 }
 
 /** Menu for a file of the staging area. */
@@ -86,6 +101,7 @@ export function wipFileMenu(ctx: WipMenuContext): MenuItem[] {
   items.push({
     label: countLabel(n, 'Stash this file', 'Stash {n} files'),
     icon: <ArchiveRestore size={ICON} />,
+    disabled: splitsRename(repo, paths),
     onClick: () => actions.stash(repo, { paths, message: single ? `Stash of ${file.path}` : undefined })
   })
 
@@ -126,6 +142,12 @@ export function wipFileMenu(ctx: WipMenuContext): MenuItem[] {
   return items
 }
 
+/** git stashes a staged rename only as a whole: given its new path alone, the old one stays staged as deleted. */
+function splitsRename(repo: string, paths: string[]): boolean {
+  const staged = useApp.getState().tabs.find((t) => t.path === repo)?.status?.staged ?? []
+  return withRenameSources(paths, staged).length > paths.length
+}
+
 /** Menu for a folder row of the staging area tree view. */
 export function wipDirMenu(opts: {
   repo: string
@@ -148,7 +170,7 @@ export function wipDirMenu(opts: {
     items.push({ label: `Unstage folder (${paths.length})`, icon: <Minus size={ICON} />, onClick: () => opts.unstage(paths) })
   }
   items.push(
-    { label: 'Stash folder changes', icon: <ArchiveRestore size={ICON} />, onClick: () => actions.stash(repo, { paths, message: `Stash of ${dir}/` }) },
+    { label: 'Stash folder changes', icon: <ArchiveRestore size={ICON} />, disabled: splitsRename(repo, paths), onClick: () => actions.stash(repo, { paths, message: `Stash of ${dir}/` }) },
     { type: 'separator' },
     { label: 'Show in folder', icon: <FolderOpen size={ICON} />, onClick: () => actions.showInFolder(actions.absPath(repo, dir)) },
     { label: 'Copy path', icon: <Copy size={ICON} />, onClick: () => actions.copyText(dir, 'Path copied') }

@@ -38,6 +38,8 @@ export const TERMINAL_CURSORS = ['block', 'bar', 'underline'] as const
 export type TerminalCursor = (typeof TERMINAL_CURSORS)[number]
 /** What a project's tab shows: the graph, the terminal, or the graph with the terminal docked below. */
 export const TERMINAL_VIEWS = ['graph', 'both', 'terminal'] as const
+
+export const terminalViewOf = (views: Readonly<Record<string, TerminalViewMode>>, path: string): TerminalViewMode => views[path] ?? 'terminal'
 export type TerminalViewMode = (typeof TERMINAL_VIEWS)[number]
 
 export interface TerminalInfo {
@@ -479,8 +481,6 @@ export function topState(states: ReadonlyArray<AgentRunState | null | undefined>
   for (const s of states) if (s && (!top || URGENCY[s] > URGENCY[top])) top = s
   return top
 }
-
-export const STATE_LABEL: Record<AgentRunState, string> = { working: 'working', 'needs-you': 'needs you', finished: 'finished' }
 
 /** The key of a tab group's terminals. */
 export const groupOwner = (groupId: string): string => `group:${groupId}`

@@ -375,8 +375,8 @@ export function wipCounts(status: WorkingStatus | null | undefined): WipCounts {
 }
 
 /**
- * Going down the graph, where a period starts (today, yesterday, this week, a year) for the first time ('next', or
- * 'first' at the top) and where the day has to be named again, since author dates come in any order ('again').
+ * Going down the graph, where the date is written: a period that starts (today, yesterday, this week, a year: 'next', or
+ * 'first' at the top) and any other commit of another day than the one above ('again').
  */
 export function dayStarts(rows: readonly DisplayRow[], now: number): Map<string, 'first' | 'next' | 'again'> {
   const out = new Map<string, 'first' | 'next' | 'again'>()
@@ -384,8 +384,8 @@ export function dayStarts(rows: readonly DisplayRow[], now: number): Map<string,
   let above = ''
   for (const row of rows) {
     if (row.kind !== 'commit') continue
-    const { group, word } = commitDay(row.commit.authorDate, now)
-    const here = `${group}${word}`
+    const { group } = commitDay(row.commit.authorDate, now)
+    const here = new Date(row.commit.authorDate * 1000).toDateString()
     if (group > last) out.set(row.key, out.size ? 'next' : 'first')
     else if (here !== above) out.set(row.key, 'again')
     last = Math.max(last, group)
@@ -398,10 +398,6 @@ export function dayStarts(rows: readonly DisplayRow[], now: number): Map<string,
 export function wipTitle({ modified, added, deleted, conflicts }: WipCounts): string {
   const n = modified + added + deleted + conflicts
   return n ? pluralize(n, 'uncommitted change') : 'Merge to finish'
-}
-
-export function wipDetail({ modified, added, deleted }: WipCounts): string {
-  return [modified && `${modified} modified`, added && `${added} new`, deleted && `${deleted} deleted`].filter(Boolean).join(', ')
 }
 
 export interface LabelMove {

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { LostCommit, LostGroup } from '@shared/types'
-import { groupDetail, groupOf, groupTitle, keptText, moveDetail, moveTarget, recoveredName, rewrittenText, splitGroups } from './model'
+import { groupDetail, groupOf, groupTitle, keptText, moveTarget, moveText, recoveredName, rewrittenText, splitGroups } from './model'
 
 const sha = (c: string) => c.repeat(40)
 const commit = (c: string, subject = `Commit ${c}`): LostCommit => ({ sha: sha(c), parents: [], subject, author: 'Ane', email: 'ane@x', date: 1 })
@@ -19,36 +19,39 @@ const group = (p: Partial<LostGroup>): LostGroup => ({
 
 describe('reflog words', () => {
   it('says what left each group behind', () => {
-    expect(groupTitle(group({}))).toBe('main moved back 3 commits')
+    expect(groupTitle(group({}))).toBe('Left behind by a reset of main')
     expect(groupDetail(group({}))).toBe('From aaaaaaa to 7777777 (reset to HEAD~3)')
     expect(groupDetail(group({ move: `reset: moving to ${sha('7')}` }))).toBe('From aaaaaaa to 7777777')
 
     const deleted = group({ kind: 'deleted', branch: 'feat/old-cards', move: 'checkout: moving from feat/old-cards to main', commits: [commit('e')] })
-    expect(groupTitle(deleted)).toBe('feat/old-cards was deleted with 1 commit')
+    expect(groupTitle(deleted)).toBe('From feat/old-cards, deleted')
     expect(groupDetail(deleted)).toBe('Its last commit, eeeeeee, was checked out before you left it for main')
 
     const detached = group({ kind: 'detached', branch: null, move: `checkout: moving from ${sha('3')} to main`, commits: [commit('3')] })
-    expect(groupTitle(detached)).toBe('1 commit made on a detached HEAD')
+    expect(groupTitle(detached)).toBe('Made on no branch')
     expect(groupDetail(detached)).toBe('Then you checked out main')
 
-    expect(groupTitle(group({ kind: 'rewritten', commits: [commit('f')] }))).toBe('An old version of a commit you rewrote')
+    expect(groupTitle(group({ kind: 'rewritten', move: 'commit (amend): Fix' }))).toBe('Before an amend')
+    expect(groupTitle(group({ kind: 'rewritten', move: 'rebase (finish)' }))).toBe('Before a rebase')
     expect(groupDetail(group({ kind: 'rewritten', move: 'commit (amend): Fix' }))).toBe('Amended: the new version is on the branch')
     expect(groupDetail(group({ kind: 'other', move: '' }))).toBe('No reflog says what left it behind')
     expect(moveTarget('checkout: moving from refs/heads/a to refs/heads/b')).toBe('b')
     expect(moveTarget('commit: x')).toBeNull()
   })
 
-  it('says what a move did without repeating the subject', () => {
-    expect(moveDetail({ kind: 'commit', detail: 'Fix', subject: 'Fix' })).toBe('new commit')
-    expect(moveDetail({ kind: 'amend', detail: 'Fix', subject: 'Fix' })).toBe('amended')
-    expect(moveDetail({ kind: 'reset', detail: 'moving to HEAD~3', subject: 'Release' })).toBe('moving to HEAD~3')
-    expect(moveDetail({ kind: 'merge', detail: 'feat: Fast-forward', subject: 'feat: Fast-forward' })).toBe('feat: Fast-forward')
+  it('says what a move did in one line, without repeating the subject', () => {
+    expect(moveText({ kind: 'commit', detail: 'Fix', subject: 'Fix' })).toBe('new commit')
+    expect(moveText({ kind: 'amend', detail: 'Fix', subject: 'Fix' })).toBe('amended')
+    expect(moveText({ kind: 'reset', detail: 'moving to HEAD~3', subject: 'Release' })).toBe('reset · moving to HEAD~3')
+    expect(moveText({ kind: 'merge', detail: 'feat: Fast-forward', subject: 'feat: Fast-forward' })).toBe('merge · feat: Fast-forward')
+    expect(moveText({ kind: 'pull', detail: '', subject: 'Release' })).toBe('pull')
   })
 
-  it('says how long git keeps them', () => {
-    expect(keptText(24)).toBe('kept 24 more days')
-    expect(keptText(1)).toBe('kept 1 more day')
-    expect(keptText(0)).toBe('git may forget them at its next cleanup')
+  it('says how long git keeps them only when they are about to go', () => {
+    expect(keptText(24)).toBeNull()
+    expect(keptText(7)).toBe('Git forgets them in 7 days')
+    expect(keptText(1)).toBe('Git forgets them in 1 day')
+    expect(keptText(0)).toBe('Git may forget them any time now')
     expect(keptText(null)).toBeNull()
   })
 

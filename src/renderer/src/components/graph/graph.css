@@ -47,92 +47,55 @@
   padding: 0 12px;
   font-size: var(--fs-sm);
   color: var(--text-1);
-  background: var(--accent-soft);
+  background: var(--bg-2);
   border-bottom: 1px solid var(--border);
 }
 .gr-filterbar b {
   color: var(--text-0);
   font-weight: 600;
+  font-family: var(--font-name);
 }
 .gr-filterbar svg {
-  color: var(--accent);
+  color: var(--text-2);
   flex: none;
 }
 
-/* ── Header ────────────────────────────────────────────────────────────── */
 
-.gr-header {
-  flex: none;
-  display: flex;
-  height: 30px;
-  background: var(--bg-0);
-  border-bottom: 1px solid var(--border);
-  color: var(--text-1);
-  font-size: var(--fs-sm);
-  font-weight: 500;
-  position: relative;
-  z-index: 3;
-  overflow: hidden;
-}
-.gr-hcell {
-  position: relative;
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  min-width: 0;
-  padding: 0 8px;
-}
-.gr-hlabel {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.gr-find {
+.gr-columns {
   position: absolute;
-  inset: 2px 6px 2px auto;
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 0 8px;
-  border: none;
-  border-radius: var(--radius-sm);
-  background: var(--bg-0);
-  color: var(--text-1);
-  font: inherit;
+  inset: 0;
   z-index: 3;
+  display: flex;
+  overflow: hidden;
+  pointer-events: none;
 }
-.gr-find:hover {
-  background: var(--bg-3);
-  color: var(--text-0);
-}
-.gr-find kbd {
-  color: var(--text-3);
-  font: inherit;
-  font-size: var(--fs-xs);
+.gr-column {
+  position: relative;
+  min-width: 0;
 }
 
-/* "+N" lanes hidden in the GRAPH header (click = widen to fit). */
 .gr-lanes-more {
-  flex: none;
-  margin-left: auto;
   height: 16px;
   min-width: 22px;
   padding: 0 5px;
-  border: 1px solid color-mix(in srgb, var(--accent) var(--edge), transparent);
+  border: 1px solid var(--border-strong);
   border-radius: var(--radius-full);
-  background: var(--accent-soft);
-  color: var(--accent);
+  background: var(--bg-3);
+  color: var(--text-1);
   font: inherit;
   font-size: var(--fs-xs);
-  font-weight: 700;
+  font-weight: 600;
   letter-spacing: 0;
   line-height: 14px;
   font-variant-numeric: tabular-nums;
   cursor: pointer;
+  position: absolute;
+  top: 6px;
+  right: 6px;
+  pointer-events: auto;
 }
 .gr-lanes-more:hover {
-  background: color-mix(in srgb, var(--accent) var(--wash-strong), transparent);
+  background: var(--bg-4);
 }
 .gr-lanes-more:focus-visible {
   outline: 2px solid var(--focus);
@@ -147,6 +110,7 @@
   cursor: col-resize;
   z-index: 4;
   touch-action: none;
+  pointer-events: auto;
 }
 .gr-col-resizer-end {
   right: -4px;
@@ -157,8 +121,8 @@
 .gr-col-resizer::after {
   content: '';
   position: absolute;
-  top: 4px;
-  bottom: 4px;
+  top: 0;
+  bottom: 0;
   left: 3px;
   width: 2px;
   border-radius: 1px;
@@ -167,7 +131,7 @@
 }
 .gr-col-resizer:hover::after,
 .gr-col-resizer.gr-active::after {
-  background: var(--accent);
+  background: var(--border-strong);
 }
 
 /* ── Columns (shared by header and rows) ───────────────────────────────── */
@@ -245,9 +209,6 @@
 .gr-row:hover {
   background: color-mix(in srgb, var(--text-0) 4.5%, transparent);
 }
-.gr-row-wip {
-  background: color-mix(in srgb, var(--gr-lane) var(--tint), transparent);
-}
 /* Commits in no branch, kept only by a detached HEAD: their lines are dashed and their words faded. */
 .gr-row-loose .gr-c-msg,
 .gr-row-loose .gr-c-author,
@@ -270,7 +231,6 @@
 .gr-row.gr-multi:hover,
 .gr-row.gr-selected,
 .gr-row.gr-selected:hover {
-  --text-3: var(--text-2);
   background: var(--bg-4);
 }
 .gr-scroll:focus-visible .gr-row.gr-selected {
@@ -328,7 +288,7 @@
   line-height: var(--gr-row-h);
   text-overflow: ellipsis;
   color: var(--text-2);
-  font-size: var(--fs-sm);
+  font-size: var(--fs-md);
 }
 .gr-row .gr-c-author {
   display: flex;
@@ -348,13 +308,21 @@
   text-overflow: ellipsis;
 }
 .gr-row .gr-c-date {
-  color: var(--text-3);
+  color: var(--text-2);
   text-align: right;
   font-variant-numeric: tabular-nums;
 }
 .gr-day {
-  color: var(--text-0);
-  font-weight: 500;
+  color: inherit;
+  font-weight: 400;
+}
+.gr-date-quiet {
+  opacity: 0;
+}
+.gr-row:hover .gr-date-quiet,
+.gr-row.gr-selected .gr-date-quiet,
+.gr-row-stash .gr-date-quiet {
+  opacity: 1;
 }
 .gr-row-day::before {
   content: '';
@@ -364,9 +332,9 @@
   pointer-events: none;
 }
 .gr-row .gr-c-sha {
-  font-family: var(--font-mono);
+  font-family: var(--font-name);
   font-size: var(--fs-sm);
-  color: var(--text-3);
+  color: var(--text-2);
 }
 .gr-row.gr-selected .gr-c-sha {
   color: var(--text-1);
@@ -521,7 +489,7 @@
   pointer-events: none;
 }
 .gr-node-stash {
-  border: 1.5px dashed var(--text-3);
+  border: 1.5px dashed var(--text-2);
   border-radius: var(--radius-xs);
   color: var(--text-2);
 }
@@ -542,7 +510,7 @@
   border-color: transparent;
 }
 .gr-node-pinned-stash {
-  border: 1.5px dashed var(--text-3);
+  border: 1.5px dashed var(--text-2);
   border-radius: var(--radius-xs);
   color: var(--text-2);
 }
@@ -560,36 +528,12 @@
   overflow: hidden;
   text-overflow: ellipsis;
   font-weight: 500;
-  color: var(--gr-lane-ink);
-}
-.gr-wip-draft {
-  font-weight: 400;
   color: var(--text-0);
-}
-.gr-wip-detail,
-.gr-wip-conflict {
-  flex: 0 1 auto;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  color: var(--text-2);
-  font-size: var(--fs-sm);
-}
-.gr-wip-conflict {
-  color: var(--c-conflict);
-}
-
-.gr-stash-ref {
-  flex: none;
-  font-family: var(--font-mono);
-  font-size: var(--fs-xs);
-  color: var(--text-3);
 }
 .gr-stash-msg {
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
-  font-style: italic;
   color: var(--text-2);
 }
 
@@ -620,15 +564,16 @@
   min-width: 0;
   max-width: calc(100% - 8px);
   height: 20px;
-  padding: 0 7px 0 6px;
+  padding: 0 7px;
   border: 1px solid color-mix(in srgb, var(--gr-lane) var(--edge), transparent);
   border-radius: var(--radius-sm);
   background: color-mix(in srgb, var(--gr-lane) 14%, var(--bg-0));
   color: var(--gr-lane-ink);
-  font-size: var(--fs-sm);
+  font-size: var(--fs-md);
   font-weight: 500;
   line-height: 1;
   transition: background 0.1s var(--ease);
+  font-family: var(--font-name);
 }
 .gr-pill:hover {
   background: color-mix(in srgb, var(--gr-lane) 24%, var(--bg-0));
@@ -649,7 +594,6 @@
 .gr-pill-remote {
   background: color-mix(in srgb, var(--gr-lane) 8%, var(--bg-0));
 }
-/* Tags are hezur (bone), the antler's colour, so they read apart from every lane. */
 .gr-pill-tag {
   border-color: color-mix(in srgb, var(--ref-tag) var(--edge), transparent);
   background: color-mix(in srgb, var(--ref-tag) 9%, var(--bg-0));
@@ -675,10 +619,6 @@
   color: currentColor;
   opacity: 0.85;
 }
-.gr-pill-check {
-  flex: none;
-  color: currentColor;
-}
 .gr-pill-label {
   min-width: 0;
   overflow: hidden;
@@ -698,7 +638,7 @@
   background: var(--bg-3);
   color: var(--text-1);
   font-size: var(--fs-xs);
-  font-weight: 700;
+  font-weight: 600;
 }
 .gr-pill-more:hover,
 .gr-pill-more.gr-open {
@@ -772,7 +712,7 @@
   gap: 8px;
   height: 40px;
   padding: 0 8px;
-  background: var(--bg-1);
+  background: var(--bg-0);
   border-bottom: 1px solid var(--border);
   animation: ui-fade 0.12s var(--ease);
 }
@@ -794,7 +734,7 @@
 }
 .gr-search-icon {
   flex: none;
-  color: var(--text-3);
+  color: var(--text-2);
 }
 .gr-search-input {
   flex: 1;
@@ -812,7 +752,7 @@
   outline: none;
 }
 .gr-search-input::placeholder {
-  color: var(--text-3);
+  color: var(--text-2);
 }
 .gr-search-steps {
   flex: none;

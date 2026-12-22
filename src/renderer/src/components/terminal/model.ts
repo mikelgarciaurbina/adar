@@ -78,7 +78,6 @@ export function tabLabel(info: TerminalInfo | undefined, folder: string): TabLab
   return { text: placeOf(info.cwd, folder) || info.process || 'shell', detail: '' }
 }
 
-/** A split tab names all its panes, so its words stay when the focus moves; how many they are is the count beside it. */
 function splitLabel(panes: ReadonlyArray<TerminalInfo | undefined>, folder: string): TabLabel {
   return { text: [...new Set(panes.map((p) => tabLabel(p, folder).text))].join(' + '), detail: '' }
 }
@@ -102,11 +101,14 @@ export function shortFolder(cwd: string): string {
   return m ? `~${cwd.slice(m[1].length)}` : cwd
 }
 
-/** The state of an owner's terminals taken together. */
-export function ownerState(infos: Record<string, TerminalInfo>, owner: string): AgentRunState | null {
-  const states: Array<AgentRunState | null> = []
-  for (const t of Object.values(infos)) if (t.owner === owner) states.push(t.state)
-  return topState(states)
+/** What an owner's terminals have to tell the user: one needs them or finished, and they were not `told`. An agent at work is no news. */
+export function ownerNews(infos: Record<string, TerminalInfo>, owner: string, told: readonly string[] = []): AgentRunState | null {
+  return topState(Object.values(infos).map((t) => (t.owner === owner && t.state !== 'working' && !told.includes(t.id) ? t.state : null)))
+}
+
+/** The terminals with nothing to tell: in sight now, or seen when they finished. What needs the user is news again once out of sight. */
+export function toldAfter(before: readonly string[], infos: Record<string, TerminalInfo>, inSight: (id: string) => boolean): string[] {
+  return Object.keys(infos).filter((id) => inSight(id) || (infos[id].state === 'finished' && before.includes(id)))
 }
 
 /** How many terminals an owner has running. */

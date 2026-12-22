@@ -7,6 +7,7 @@ import { AlertTriangle, ArrowLeft, Code, Eye, FileText, FolderOpen, ListTree, Sq
 import { api, isMac } from '@renderer/api/client'
 import { editMarkdown } from '@renderer/actions/editor'
 import { Button, EmptyState, IconButton, Spinner } from '@renderer/components/common/Button'
+import { useModalFocus } from '@renderer/components/common/modalFocus'
 import { toast } from '@renderer/components/common/toast'
 import { focusTerminal } from '@renderer/components/terminal/terminalStore'
 import { useApp } from '@renderer/store/appStore'
@@ -68,6 +69,8 @@ function Reader({ doc }: { doc: OpenDocument }) {
   const [mode, setMode] = useState<'preview' | 'source'>('preview')
   const [outline, setOutline] = useState(outlinePref)
   const scroll = useRef<HTMLDivElement>(null)
+  const sheet = useRef<HTMLDivElement>(null)
+  useModalFocus(sheet)
   const version = useRef<string | null>(null)
 
   const close = useCallback(() => {
@@ -173,8 +176,8 @@ function Reader({ doc }: { doc: OpenDocument }) {
   const failed = (err: unknown) => toast.error(describeError(err))
 
   return (
-    <div className="ui-backdrop doc-reader" role="dialog" aria-label={name} onMouseDown={(e) => e.target === e.currentTarget && close()}>
-      <div className="doc-sheet">
+    <div className="ui-backdrop doc-reader" role="dialog" aria-label={name} onMouseDown={(e) => e.target === e.currentTarget && (e.preventDefault(), close())}>
+      <div ref={sheet} tabIndex={-1} className="doc-sheet">
         <div className="doc-bar">
           {doc.back.length > 0 && (
             <IconButton size="sm" label={`Back to ${nameOf(doc.back[doc.back.length - 1])}`} onClick={markdownBack}>

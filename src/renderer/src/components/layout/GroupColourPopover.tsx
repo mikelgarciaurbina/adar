@@ -164,14 +164,14 @@ export function GroupColourPopover(props: {
           <div className="tb-colour-theme" data-theme="dark">
             <Preview name={name} color={color} />
             <span className="tb-colour-cap">
-              <span>Gaua</span>
+              <span>Dark</span>
               {variants && <span>{variants.night.toUpperCase()}</span>}
             </span>
           </div>
           <div className="tb-colour-theme" data-theme="light">
             <Preview name={name} color={color} />
             <span className="tb-colour-cap">
-              <span>Eguna</span>
+              <span>Light</span>
               {variants && <span>{variants.day.toUpperCase()}</span>}
             </span>
           </div>

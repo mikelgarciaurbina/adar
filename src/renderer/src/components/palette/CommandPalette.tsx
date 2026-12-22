@@ -23,6 +23,7 @@ import {
 } from 'lucide-react'
 import * as git from '@renderer/actions/git'
 import { editFile } from '@renderer/actions/editor'
+import { openedOver, returnKeyboard } from '@renderer/components/common/modalFocus'
 import { loadFiles, useFileLists } from '@renderer/components/editor/fileList'
 import { findFiles } from '@renderer/components/editor/model'
 import { openGroup } from '@renderer/actions/groups'
@@ -62,7 +63,6 @@ interface Snapshot {
   entries: Entry[]
   now: Entry[]
   recent: Entry[]
-  commands: number
 }
 
 const GROUP_ORDER: Command['group'][] = ['Remote', 'Branch', 'Stash', 'Changes', 'Repository', 'Terminal', 'View', 'App']
@@ -90,7 +90,7 @@ export function buildSnapshot(): Snapshot {
   const home = s.appInfo?.homeDir
   const out: Entry[] = []
 
-  const commands = COMMANDS.filter((c) => c.id !== 'command-palette' && !(s.groupView === AGENTS_VIEW && actsOnRepo(c)) && (!c.when || c.when()))
+  const commands = COMMANDS.filter((c) => !c.unlisted && c.id !== 'command-palette' && !(s.groupView === AGENTS_VIEW && actsOnRepo(c)) && (!c.when || c.when()))
   const commandEntry = (c: Command): Entry => ({
     id: `cmd:${c.id}`,
     label: c.label,
@@ -234,7 +234,7 @@ export function buildSnapshot(): Snapshot {
       })
     : []
   const starters = tab ? others : [...others, ...out.filter((e) => e.id.startsWith('recent:')), ...out.filter((e) => e.id === 'cmd:open-repo' || e.id === 'cmd:clone-repo')]
-  return { entries: out, now, recent: recentEntries(out, loadStringList(RECENT_KEY), starters), commands: commands.length }
+  return { entries: out, now, recent: recentEntries(out, loadStringList(RECENT_KEY), starters) }
 }
 
 /** The command a step stands for, for its shortcut. */
@@ -305,8 +305,10 @@ function PalettePanel() {
     setActive(0)
   }, [deferredQuery])
 
+  const [before] = useState(() => openedOver())
   useEffect(() => {
     inputRef.current?.focus()
+    return () => returnKeyboard(before)
   }, [])
 
   useEffect(() => {
@@ -374,7 +376,7 @@ function PalettePanel() {
           <input
             ref={inputRef}
             className="pal-input"
-            placeholder="Type a command, branch, file or repository"
+            placeholder="Commands, branches, files, projects"
             value={query}
             spellCheck={false}
             autoComplete="off"
@@ -392,7 +394,7 @@ function PalettePanel() {
             results.map((r, i) => {
               const e = r.item
               const isActive = i === active
-              const header = typed ? null : i === 0 && snapshot.now.length ? 'Now' : i === snapshot.now.length ? 'Recent' : null
+              const header = typed || !snapshot.now.length || !snapshot.recent.length ? null : i === 0 && snapshot.now.length ? 'Now' : i === snapshot.now.length ? 'Recent' : null
               return (
                 <div key={e.id}>
                   {header && <div className="pal-group-header">{header}</div>}
@@ -429,28 +431,12 @@ function PalettePanel() {
                         ))}
                     </span>
                     {typed && <span className="ui-tag">{e.group}</span>}
-                    {e.shortcut && <kbd className="ui-kbd pal-item-kbd">{e.shortcut}</kbd>}
+                    {e.shortcut && <kbd className="pal-item-kbd">{e.shortcut}</kbd>}
                   </div>
                 </div>
               )
             })
           )}
-        </div>
-        <div className="pal-footer">
-          <span className="pal-footer-count">
-            {!typed
-              ? `Type to find any of ${snapshot.commands} commands`
-              : results.length >= MAX_RESULTS
-                ? `${MAX_RESULTS}+ results`
-                : `${results.length} result${results.length === 1 ? '' : 's'}`}
-          </span>
-          <span>
-            <kbd className="ui-kbd">↑</kbd>
-            <kbd className="ui-kbd">↓</kbd> move
-          </span>
-          <span>
-            <kbd className="ui-kbd">↵</kbd> run
-          </span>
         </div>
       </div>
     </div>

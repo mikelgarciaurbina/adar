@@ -2,9 +2,10 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { MenuItem } from '@renderer/components/common/ContextMenu'
 import type { Commit, RefsResult } from '@shared/types'
 
-const state: { tabs: unknown[] } = { tabs: [] }
-vi.mock('@renderer/store/appStore', () => ({ useApp: { getState: () => state } }))
-vi.mock('@renderer/actions/git', () => ({
+const state = { tabs: [] as unknown[], settings: { bitbucketServers: [], gitlabServers: [], githubServers: [] }, hiddenRefs: [] }
+vi.mock('@renderer/store/appStore', async (original) => ({ ...(await original<object>()), useApp: Object.assign(() => undefined, { getState: () => state, subscribe: () => () => undefined }) }))
+vi.mock('@renderer/actions/git', async (original) => ({
+  ...(await original<object>()),
   checkout: vi.fn(),
   checkoutRef: vi.fn(),
   createBranch: vi.fn(),
@@ -17,7 +18,8 @@ vi.mock('@renderer/actions/git', () => ({
 }))
 
 const worktreeLists: { lists: Record<string, Array<{ path: string; locked: boolean }>> } = { lists: {} }
-vi.mock('@renderer/actions/worktrees', () => ({
+vi.mock('@renderer/actions/worktrees', async (original) => ({
+  ...(await original<object>()),
   openWorktree: vi.fn(),
   removeWorktreeAt: vi.fn(),
   forgetMissingWorktrees: vi.fn(),
@@ -28,6 +30,7 @@ const git = await import('@renderer/actions/git')
 const worktrees = await import('@renderer/actions/worktrees')
 const { commitMenu, refMenu } = await import('./menus')
 const { buildPillMap } = await import('./model')
+const { localBranchMenu } = await import('../sidebar/menus')
 
 function commit(sha: string, ...parents: string[]): Commit {
   return {
@@ -142,5 +145,15 @@ describe('refMenu — another worktree\'s detached HEAD', () => {
   it('is listed in the commit\'s menu as HEAD · its folder', () => {
     setTab([b, a, root], a.sha)
     expect(labels(commitMenu('/repo', b, [pillOf(head)]))[0]).toBe('HEAD · repo-pre')
+  })
+})
+
+describe('refMenu — a branch', () => {
+  it('is the menu the left panel has', () => {
+    setTab([b, a, root], b.sha)
+    const all = refs(b.sha)
+    const pill = buildPillMap(all, { hidden: new Set(), showRemotes: true, showTags: true }).get(b.sha)![0]
+    expect(labels(refMenu('/repo', pill))).toEqual(labels(localBranchMenu({ repo: '/repo', refs: all, remotes: [], hidden: new Set(), soloRef: null }, all.branches[0])))
+    expect(labels(refMenu('/repo', pill))).toContain('Rename…')
   })
 })

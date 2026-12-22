@@ -5,10 +5,11 @@
 
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useVirtualizer, type Virtualizer } from '@tanstack/react-virtual'
-import { ArrowRight, ChevronDown, ChevronRight, Folder, FolderOpen } from 'lucide-react'
+import { ChevronDown, ChevronRight, Folder, FolderOpen } from 'lucide-react'
 import { STATUS_LETTER, statusColor } from '@renderer/lib/format'
 import { isMod } from '@renderer/lib/keys'
 import type { FileChange, FileStatusCode } from '@shared/types'
+import { LineCounts } from '@renderer/components/common/LineCounts'
 import { buildRows, fileBaseName, fileDirName, type FileRow, type FileViewMode } from './fileTree'
 
 export const ROW_HEIGHT = 28
@@ -78,6 +79,15 @@ interface RowCallbacks {
   contextMenu(row: FileRow, e: React.MouseEvent): void
 }
 
+/** Where focus goes when its row leaves the list: from a file to a file, so that Enter goes on staging. */
+export function nextFocus(rows: readonly Pick<FileRow, 'kind'>[], at: number, wasFile: boolean): number {
+  const from = Math.min(at, rows.length - 1)
+  if (!wasFile) return from
+  for (let i = from; i < rows.length; i++) if (rows[i].kind === 'file') return i
+  for (let i = from; i >= 0; i--) if (rows[i].kind === 'file') return i
+  return from
+}
+
 export function FileList(props: FileListProps) {
   const { files, mode, activePath, selected, pending, ariaLabel, multiselectable, className } = props
   const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(() => new Set())
@@ -118,7 +128,7 @@ export function FileList(props: FileListProps) {
   // When the focused row disappears (e.g. the file was staged), keep focus at the same position.
   useEffect(() => {
     if (focusKey && focusIndex < 0 && rows.length && lastIndex.current >= 0) {
-      setFocusKey(rows[Math.min(lastIndex.current, rows.length - 1)].key)
+      setFocusKey(rows[nextFocus(rows, lastIndex.current, focusKey.startsWith('f:'))].key)
     }
   }, [focusKey, focusIndex, rows])
 
@@ -139,16 +149,23 @@ export function FileList(props: FileListProps) {
   }, [])
 
   // Follow the open diff (e.g. prev/next navigation in the diff view).
+  const shown = useRef('')
   useLayoutEffect(() => {
-    if (!activePath) return
+    const now = activePath ? `${mode}:${activePath}` : ''
+    if (shown.current === now) return
     const key = `f:${activePath}`
     const idx = rows.findIndex((r) => r.key === key)
-    if (idx >= 0) {
-      setFocusKey(key)
-      scrollToIndex(idx)
+    const folded = activePath ? [...collapsed].filter((dir) => activePath.startsWith(`${dir}/`)) : []
+    if (idx < 0 && folded.length && files.some((f) => f.path === activePath)) {
+      setCollapsed((prev) => new Set([...prev].filter((dir) => !folded.includes(dir))))
+      return
     }
-    // Only when the active file changes, not on every row rebuild.
-  }, [activePath])
+    const reopened = shown.current.endsWith(`:${activePath}`)
+    shown.current = now
+    if (idx < 0) return
+    if (!reopened) setFocusKey(key)
+    scrollToIndex(idx)
+  }, [activePath, mode, rows])
 
   const toggleDir = useCallback((path: string, force?: boolean) => {
     setCollapsed((prev) => {
@@ -381,7 +398,7 @@ interface RowProps {
 }
 
 const Row = memo(function Row({ row, index, mode, style, active, selected, focused, pending, callbacks, meta, actions }: RowProps) {
-  const indent = mode === 'tree' ? 8 + row.depth * 14 : 8
+  const indent = mode === 'tree' ? 14 + row.depth * 14 : 14
   const cls =
     'det-row' +
     (row.kind === 'dir' ? ' det-row-dir-node' : '') +
@@ -408,7 +425,7 @@ const Row = memo(function Row({ row, index, mode, style, active, selected, focus
         <span className="det-row-label">
           <span className="det-row-name det-row-dirname">{row.name}</span>
         </span>
-        <span className="det-row-count">{row.count}</span>
+        {row.count > 1 && <span className="det-row-count">{row.count}</span>}
         {actions && <span className="det-row-actions" onClick={(e) => e.stopPropagation()} onDoubleClick={(e) => e.stopPropagation()}>{actions}</span>}
       </div>
     )
@@ -466,7 +483,7 @@ const Row = memo(function Row({ row, index, mode, style, active, selected, focus
     )
   }
 
-  const hasStats = f.binary || f.additions !== undefined || f.deletions !== undefined
+  const hasStats = f.binary || !!f.additions || !!f.deletions
   return (
     <div
       className={cls}
@@ -487,10 +504,7 @@ const Row = memo(function Row({ row, index, mode, style, active, selected, focus
           {f.binary ? (
             <span className="det-row-bin">BIN</span>
           ) : (
-            <>
-              {!!f.additions && <span className="det-add">+{f.additions}</span>}
-              {!!f.deletions && <span className="det-del">−{f.deletions}</span>}
-            </>
+            <LineCounts additions={f.additions} deletions={f.deletions} />
           )}
         </span>
       )}

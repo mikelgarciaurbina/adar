@@ -4,108 +4,39 @@
 /* ── Operation banner ──────────────────────────────────────────────────── */
 
 .cf-banner {
-  container-type: inline-size;
   flex: none;
   display: flex;
   align-items: center;
   gap: 8px;
-  min-height: 34px;
-  padding: 3px 8px 3px 12px;
-  background: color-mix(in srgb, var(--warning) 15%, var(--bg-1));
-  border-bottom: 1px solid color-mix(in srgb, var(--warning) var(--edge), transparent);
-  box-shadow: inset 3px 0 0 var(--warning);
-  color: var(--text-0);
-  font-size: var(--fs-sm);
+  min-height: 44px;
+  padding: 0 8px 0 var(--bar-gutter);
+  background: color-mix(in srgb, var(--warning) var(--tint), var(--bg-0));
+  border-bottom: 1px solid var(--border);
+  white-space: nowrap;
   animation: cf-slide-in 0.16s var(--ease);
-  overflow: hidden;
 }
 .cf-banner-icon {
-  display: inline-flex;
+  flex: none;
   color: var(--warning);
-  flex: none;
 }
-.cf-banner-title {
-  flex: none;
-  font-weight: 600;
-  white-space: nowrap;
-}
-.cf-banner-sep {
-  width: 1px;
-  height: 16px;
-  background: color-mix(in srgb, var(--warning) 40%, transparent);
-  flex: none;
-}
-.cf-banner-state {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  white-space: nowrap;
-  min-width: 0;
-  overflow: hidden;
-}
-.cf-banner-state > svg,
-.cf-banner-state > .ui-btn {
-  flex: none;
-}
-.cf-banner-text {
-  min-width: 0;
+.cf-banner-title,
+.cf-banner-paused {
   overflow: hidden;
   text-overflow: ellipsis;
-}
-.cf-banner-conflicts {
-  color: var(--c-conflict);
-  font-weight: 600;
-}
-.cf-banner-ok {
-  color: var(--success);
-  font-weight: 600;
-}
-.cf-banner-resolve {
-  margin-left: 4px;
 }
 .cf-banner-paused {
-  color: var(--text-1);
-  overflow: hidden;
-}
-.cf-banner-paused > svg {
-  color: var(--info);
-  flex: none;
-}
-.cf-banner-paused-text {
-  display: inline-flex;
-  align-items: baseline;
-  gap: 6px;
-  min-width: 60px;
-  overflow: hidden;
-}
-.cf-banner-sha {
-  font-family: var(--font-mono);
-  font-size: var(--fs-xs);
-  color: var(--text-0);
-}
-.cf-banner-subject {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  color: var(--text-0);
-  font-weight: 600;
-}
-.cf-banner-hint {
-  /* Gives way first when the banner is narrow (the commit subject matters more). */
-  flex-shrink: 50;
-  min-width: 0;
   color: var(--text-2);
-  overflow: hidden;
-  text-overflow: ellipsis;
 }
-.cf-banner-spacer {
+.cf-banner b {
+  font-family: var(--font-name);
+  font-weight: 500;
+  color: var(--text-0);
+}
+.cf-spacer {
   flex: 1;
-  min-width: 8px;
+  min-width: 0;
 }
-.cf-banner-actions {
-  display: flex;
-  align-items: center;
-  gap: 6px;
+.cf-banner .ui-btn {
   flex: none;
 }
 .cf-banner .ui-btn-ghost {
@@ -114,22 +45,6 @@
 .cf-banner .ui-btn-ghost:hover:not(:disabled) {
   background: color-mix(in srgb, var(--warning) var(--wash-strong), transparent);
   color: var(--text-0);
-}
-.cf-banner .cf-banner-abort:hover:not(:disabled) {
-  background: var(--danger-soft);
-  color: var(--danger);
-}
-@container (max-width: 920px) {
-  /* Narrow centre panel: keep the commit subject, drop the hint (still in the tooltip). */
-  .cf-banner-hint {
-    display: none;
-  }
-}
-@container (max-width: 560px) {
-  /* Very narrow: the operation icon (title in its tooltip) is enough. */
-  .cf-banner-title {
-    display: none;
-  }
 }
 @keyframes cf-slide-in {
   from {
@@ -142,9 +57,6 @@
 
 .cf-root {
   container-type: inline-size;
-  /* Side colours: A (ours) and B (theirs). */
-  --cf-a: var(--ref-local);
-  --cf-b: var(--ref-stash);
   flex: 1;
   min-height: 0;
   display: flex;
@@ -153,78 +65,18 @@
   color: var(--text-0);
 }
 
-.cf-header {
-  flex: none;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  height: var(--panel-header-h);
-  padding: 0 6px 0 12px;
-  background: var(--bg-2);
-  border-bottom: 1px solid var(--border);
-}
-.cf-header-icon {
-  color: var(--c-conflict);
-  flex: none;
-}
-.cf-header-path {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-size: var(--fs-md);
-  direction: ltr;
-}
-.cf-header-dir {
-  color: var(--text-2);
-}
-.cf-header-file {
-  color: var(--text-0);
-  font-weight: 600;
-}
-.cf-kind {
-  --tag: var(--c-conflict);
-  --tag-ink: var(--c-conflict);
-}
-.cf-header-spacer,
-.cf-toolbar-spacer,
-.cf-pane-header-spacer {
-  flex: 1;
-  min-width: 0;
-}
-.cf-file-nav {
-  display: flex;
-  align-items: center;
-  gap: 1px;
-  margin-right: 4px;
-  color: var(--text-2);
-  font-size: var(--fs-sm);
-  flex: none;
-}
-.cf-file-nav-label {
-  margin-right: 4px;
-  white-space: nowrap;
-  font-variant-numeric: tabular-nums;
-}
-
 .cf-notice {
   flex: none;
   display: flex;
   align-items: center;
   gap: 8px;
-  padding: 6px 12px;
-  font-size: var(--fs-sm);
+  padding: 8px 12px;
+  color: var(--text-1);
   border-bottom: 1px solid var(--border);
 }
-.cf-notice-info {
-  background: var(--diff-hunk-bg);
-  color: var(--text-1);
-}
-.cf-notice-info svg {
-  color: var(--info);
+.cf-notice svg {
   flex: none;
 }
-
 .cf-center {
   flex: 1;
   display: flex;
@@ -245,14 +97,6 @@
   gap: 8px;
 }
 
-@container (max-width: 640px) {
-  .cf-file-nav-label,
-  .cf-wide-only {
-    display: none;
-  }
-}
-
-/* ── Toolbar ───────────────────────────────────────────────────────────── */
 
 .cf-editor {
   flex: 1;
@@ -265,74 +109,9 @@
   /* Focused programmatically so the keyboard shortcuts work; the current chunk is the focus cue. */
   outline: none;
 }
-.cf-toolbar {
+.cf-root .diff-bar {
   flex: none;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 6px;
-  min-height: 38px;
-  padding: 6px 10px;
-  background: var(--bg-1);
   border-bottom: 1px solid var(--border);
-}
-.cf-toolbar-sep {
-  width: 1px;
-  height: 18px;
-  margin: 0 4px;
-  background: var(--border-strong);
-  flex: none;
-}
-.cf-toolbar-info {
-  color: var(--info);
-  flex: none;
-}
-.cf-toolbar-text {
-  font-size: var(--fs-sm);
-  color: var(--text-1);
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.cf-chunk-nav {
-  display: flex;
-  align-items: center;
-  gap: 1px;
-  flex: none;
-}
-.cf-chunk-nav-label {
-  min-width: 96px;
-  text-align: center;
-  font-size: var(--fs-sm);
-  color: var(--text-1);
-  white-space: nowrap;
-  font-variant-numeric: tabular-nums;
-}
-.cf-seg {
-  margin-left: 6px;
-}
-.cf-progress {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  flex: none;
-  padding: 2px 9px;
-  border-radius: var(--radius-full);
-  font-size: var(--fs-sm);
-  font-weight: 600;
-  white-space: nowrap;
-  font-variant-numeric: tabular-nums;
-  color: var(--c-conflict);
-  background: color-mix(in srgb, var(--c-conflict) var(--wash), transparent);
-}
-.cf-progress-done {
-  color: var(--success);
-  background: color-mix(in srgb, var(--success) var(--wash), transparent);
-}
-.cf-progress-manual {
-  color: var(--warning);
-  background: var(--warning-soft);
 }
 
 /* ── Split: panes / output ─────────────────────────────────────────────── */
@@ -390,65 +169,16 @@ body.cf-resizing * {
 .cf-pane + .cf-pane {
   border-left: 1px solid var(--border);
 }
-.cf-pane-ours {
-  --cf-side: var(--cf-a);
-}
-.cf-pane-theirs {
-  --cf-side: var(--cf-b);
-}
 .cf-pane-header {
   flex: none;
-  display: flex;
-  align-items: center;
-  gap: 7px;
-  height: 30px;
-  padding: 0 4px 0 7px;
-  background: var(--bg-2);
+  height: 32px;
+  padding: 0 12px;
   border-bottom: 1px solid var(--border);
-  box-shadow: inset 0 2px 0 var(--cf-side);
-  font-size: var(--fs-sm);
-}
-.cf-pane-checkall {
-  display: inline-flex;
-  align-items: center;
-}
-.cf-pane-checkall input,
-.cf-check input {
-  margin: 0;
-  cursor: pointer;
-  accent-color: var(--cf-side);
-}
-.cf-pane-checkall input:disabled {
-  cursor: default;
-}
-.cf-pane-letter {
-  flex: none;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 18px;
-  height: 18px;
-  border-radius: var(--radius-sm);
-  font-size: var(--fs-xs);
-  font-weight: 800;
-  color: var(--cf-side);
-  background: color-mix(in srgb, var(--cf-side) var(--wash-strong), transparent);
-  border: 1px solid color-mix(in srgb, var(--cf-side) var(--edge), transparent);
-}
-.cf-pane-label {
-  min-width: 0;
+  font: 500 var(--fs-md) / 32px var(--font-name);
+  color: var(--text-0);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-weight: 600;
-  color: var(--text-0);
-}
-.cf-pane-header .ui-btn-ghost {
-  color: var(--text-2);
-  flex: none;
-}
-.cf-pane-header .ui-btn-ghost:hover:not(:disabled) {
-  color: var(--text-0);
 }
 
 .cf-pane-scroll {
@@ -481,59 +211,40 @@ body.cf-resizing * {
   width: calc(var(--cf-gutter-ch, 4) * 1ch + 14px);
   padding-right: 8px;
   text-align: right;
-  color: var(--text-3);
+  color: var(--text-2);
   background: var(--diff-gutter);
   user-select: none;
   font-variant-numeric: tabular-nums;
 }
-.cf-check {
-  flex: none;
-  width: 24px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
 .cf-text {
   flex: 1;
   min-width: 0;
-  padding-right: 12px;
+  padding: 0 12px;
   tab-size: 4;
 }
 .cf-text-placeholder {
   font-family: var(--font-ui);
-  font-size: var(--fs-xs);
-  font-style: italic;
-  color: var(--text-3);
+  color: var(--text-2);
 }
 
-/* Chunk rows: unresolved (orange), taken (side colour), rejected (dimmed). */
 .cf-row-chunk {
   cursor: pointer;
 }
-.cf-row-chunk .cf-check {
-  box-shadow: inset 3px 0 0 var(--cf-bar, var(--c-conflict));
-}
 .cf-row-chunk.cf-unresolved {
-  background-color: color-mix(in srgb, var(--c-conflict) var(--tint), transparent);
+  background-color: color-mix(in srgb, var(--danger) var(--wash), transparent);
   color: var(--text-0);
 }
 .cf-row-chunk.cf-taken {
-  --cf-bar: var(--cf-side);
-  background-color: color-mix(in srgb, var(--cf-side) var(--wash-strong), transparent);
+  background-color: color-mix(in srgb, var(--success) var(--wash), transparent);
   color: var(--text-0);
 }
 .cf-row-chunk.cf-rejected,
 .cf-row-chunk.cf-neither {
-  --cf-bar: var(--border-strong);
-  background-color: color-mix(in srgb, var(--text-3) var(--tint), transparent);
-  color: var(--text-3);
+  color: var(--text-2);
 }
 .cf-row-chunk.cf-rejected .cf-text {
   text-decoration: line-through;
-  text-decoration-color: color-mix(in srgb, var(--text-3) 70%, transparent);
-}
-.cf-row-chunk:hover {
-  filter: brightness(1.08);
+  text-decoration-color: color-mix(in srgb, var(--text-2) 70%, transparent);
 }
 .cf-row-filler {
   background-image: repeating-linear-gradient(
@@ -542,28 +253,44 @@ body.cf-resizing * {
     color-mix(in srgb, var(--border-strong) 45%, transparent) 5px 6px
   );
 }
-.cf-chunk-first::before,
-.cf-chunk-last::after {
-  content: '';
-  position: absolute;
-  left: 0;
-  right: 0;
-  height: 1px;
-  background: color-mix(in srgb, var(--cf-bar, var(--c-conflict)) 55%, transparent);
-  pointer-events: none;
-}
-.cf-chunk-first::before {
-  top: 0;
-}
-.cf-chunk-last::after {
-  bottom: 0;
-}
 .cf-current .cf-gutter {
   color: var(--text-0);
-  background: color-mix(in srgb, var(--accent) 22%, var(--diff-gutter));
+  background: var(--bg-4);
 }
-.cf-current .cf-check {
-  box-shadow: inset 4px 0 0 var(--cf-bar, var(--c-conflict));
+.cf-use {
+  position: sticky;
+  right: 4px;
+  display: flex;
+  align-items: center;
+  border-radius: var(--radius-sm);
+  background: var(--bg-2);
+  font-family: var(--font-ui);
+}
+.cf-use-btn {
+  display: inline-flex;
+  align-items: center;
+  height: 20px;
+  padding: 0 6px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  font: 500 var(--fs-sm) / 1 var(--font-ui);
+  color: var(--text-0);
+}
+.cf-use-btn:hover {
+  background: var(--bg-4);
+}
+.cf-use-btn[aria-pressed='true'] {
+  color: var(--text-2);
+}
+.cf-use-more {
+  padding: 0 3px;
+  opacity: 0;
+}
+.cf-row:hover .cf-use-more,
+.cf-current .cf-use-more,
+.cf-use-more:focus-visible {
+  opacity: 1;
 }
 
 /* ── Output ────────────────────────────────────────────────────────────── */
@@ -579,30 +306,15 @@ body.cf-resizing * {
   display: flex;
   align-items: center;
   gap: 10px;
-  height: 34px;
+  height: 40px;
   padding: 0 8px 0 12px;
-  background: var(--bg-2);
   border-bottom: 1px solid var(--border);
-  font-size: var(--fs-sm);
   overflow: hidden;
 }
 .cf-output-title {
   flex: none;
-  font-size: var(--fs-xs);
-  font-weight: 600;
-  letter-spacing: var(--tracking-caps);
-  text-transform: uppercase;
+  font-weight: 500;
   color: var(--text-2);
-}
-.cf-output-hint {
-  color: var(--success);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  min-width: 0;
-}
-.cf-output-hint-warn {
-  color: var(--c-conflict);
 }
 .cf-manual {
   display: inline-flex;
@@ -612,7 +324,7 @@ body.cf-resizing * {
   padding: 2px 6px;
   margin-left: -6px;
   border-radius: var(--radius-sm);
-  color: var(--warning);
+  color: var(--text-1);
   white-space: nowrap;
   overflow: hidden;
 }
@@ -637,13 +349,6 @@ body.cf-resizing * {
 .cf-output-header .ui-btn {
   flex: none;
 }
-.cf-output-meta {
-  flex: none;
-  font-family: var(--font-mono);
-  font-size: var(--fs-xs);
-  color: var(--text-3);
-}
-
 .cf-out-editor {
   flex: 1;
   min-height: 0;
@@ -659,7 +364,7 @@ body.cf-resizing * {
   overflow: hidden;
   background: var(--diff-gutter);
   border-right: 1px solid var(--border);
-  color: var(--text-3);
+  color: var(--text-2);
   user-select: none;
 }
 .cf-out-gutter pre {
@@ -689,32 +394,18 @@ body.cf-resizing * {
   left: 0;
   right: 0;
 }
-.cf-band-ours {
-  background: color-mix(in srgb, var(--cf-a) var(--wash), transparent);
-  box-shadow: inset 3px 0 0 var(--cf-a);
-}
+.cf-band-ours,
 .cf-band-theirs {
-  background: color-mix(in srgb, var(--cf-b) var(--wash), transparent);
-  box-shadow: inset 3px 0 0 var(--cf-b);
+  background: color-mix(in srgb, var(--success) var(--wash), transparent);
 }
 .cf-band-unresolved {
-  background: color-mix(in srgb, var(--c-conflict) var(--wash), transparent);
-  box-shadow: inset 3px 0 0 var(--c-conflict);
+  background: color-mix(in srgb, var(--danger) var(--wash), transparent);
 }
 .cf-band-none {
-  background: var(--text-3);
-}
-.cf-band-current.cf-band-ours {
-  background: color-mix(in srgb, var(--cf-a) var(--wash-strong), transparent);
-}
-.cf-band-current.cf-band-theirs {
-  background: color-mix(in srgb, var(--cf-b) var(--wash-strong), transparent);
+  background: var(--text-2);
 }
 .cf-band-current.cf-band-unresolved {
-  background: color-mix(in srgb, var(--c-conflict) var(--wash-strong), transparent);
-}
-.cf-band-current.cf-band-none {
-  background: var(--accent);
+  background: color-mix(in srgb, var(--danger) var(--wash-strong), transparent);
 }
 .cf-out-textarea {
   position: absolute;
@@ -749,19 +440,9 @@ body.cf-resizing * {
   flex-direction: column;
   gap: 16px;
   width: 100%;
-  max-width: 780px;
+  max-width: 640px;
   margin: 0 auto;
   padding: 24px 20px;
-}
-.cf-chooser-intro {
-  display: flex;
-  align-items: flex-start;
-  gap: 12px;
-}
-.cf-chooser-intro > svg {
-  color: var(--c-conflict);
-  flex: none;
-  margin-top: 1px;
 }
 .cf-chooser-title {
   font-size: var(--fs-lg);
@@ -773,57 +454,15 @@ body.cf-resizing * {
   color: var(--text-2);
 }
 .cf-chooser-sides {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 10px;
-}
-.cf-side-card {
-  position: relative;
   display: flex;
-  align-items: flex-start;
-  gap: 10px;
-  padding: 10px 12px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  background: var(--bg-1);
-  min-width: 0;
-}
-/* Drawn as a mark of its own: an inset shadow would bend with the rounded corners. */
-.cf-side-card::before {
-  content: '';
-  position: absolute;
-  top: 8px;
-  bottom: 8px;
-  left: 0;
-  width: 3px;
-  border-radius: 0 2px 2px 0;
-  background: var(--cf-side);
-}
-.cf-side-card-ours {
-  --cf-side: var(--cf-a);
-}
-.cf-side-card-theirs {
-  --cf-side: var(--cf-b);
-}
-.cf-side-card-body {
-  min-width: 0;
-}
-.cf-side-card-label {
-  font-weight: 600;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.cf-side-card-text {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  margin-top: 3px;
-  font-size: var(--fs-sm);
+  flex-direction: column;
+  gap: 4px;
   color: var(--text-1);
 }
-.cf-side-card-missing .cf-side-card-text {
-  color: var(--c-deleted);
+.cf-chooser-sides b {
+  font-family: var(--font-name);
+  font-weight: 500;
+  color: var(--text-0);
 }
 .cf-chooser-options {
   display: flex;
@@ -838,7 +477,7 @@ body.cf-resizing * {
   text-align: left;
   border: 1px solid var(--border-strong);
   border-radius: var(--radius);
-  background: var(--bg-1);
+  background: var(--bg-0);
   color: var(--text-0);
   transition:
     border-color 0.12s var(--ease),
@@ -846,8 +485,8 @@ body.cf-resizing * {
 }
 .cf-option:hover:not(:disabled),
 .cf-option:focus-visible {
-  border-color: var(--accent);
-  background: var(--accent-soft);
+  border-color: var(--text-2);
+  background: var(--bg-2);
 }
 .cf-option-danger:hover:not(:disabled),
 .cf-option-danger:focus-visible {
@@ -857,9 +496,6 @@ body.cf-resizing * {
 .cf-option:disabled {
   opacity: 0.45;
   cursor: default;
-}
-.cf-option-recommended {
-  border-color: color-mix(in srgb, var(--accent) 60%, var(--border-strong));
 }
 .cf-option-icon {
   display: inline-flex;
@@ -941,7 +577,6 @@ body.cf-resizing * {
 .cf-preview-more {
   padding: 6px 12px;
   font-family: var(--font-ui);
-  font-size: var(--fs-xs);
-  font-style: italic;
-  color: var(--text-3);
+  font-size: var(--fs-sm);
+  color: var(--text-2);
 }

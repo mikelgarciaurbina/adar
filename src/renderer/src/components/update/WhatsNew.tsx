@@ -2,7 +2,6 @@
 // "What's New in Adar" command. The notes are build/release-notes.md (the GitHub release body),
 // bundled at build time, so showing them needs no network.
 
-import { ExternalLink, Sparkles } from 'lucide-react'
 import releaseNotes from '../../../../../build/release-notes.md?raw'
 import { api, isElectron } from '@renderer/api/client'
 import { Button } from '@renderer/components/common/Button'
@@ -40,29 +39,10 @@ export function WhatsNewModal({ from }: { from?: string }) {
 
   return (
     <Modal
-      title={
-        <span className="md-title">
-          <Sparkles size={16} /> What&apos;s new
-        </span>
-      }
+      title="What’s new"
       className="md-modal up-whats-new"
       width={560}
       onClose={close}
-      footer={
-        <>
-          <Button
-            className="md-footer-start"
-            icon={<ExternalLink size={14} />}
-            title="Release notes of every version on GitHub"
-            onClick={() => api.openExternal(`${REPO_URL}/releases`).catch((err) => toast.error(err))}
-          >
-            All releases
-          </Button>
-          <Button variant="primary" onClick={close} autoFocus>
-            Got it
-          </Button>
-        </>
-      }
     >
       <div className="up-wn-head">
         <AdarLogo size={40} />
@@ -70,6 +50,9 @@ export function WhatsNewModal({ from }: { from?: string }) {
           <div className="up-wn-version">Adar {version}</div>
           <div className="up-wn-sub">{subtitle(from)}</div>
         </div>
+        <Button className="up-wn-all" onClick={() => api.openExternal(`${REPO_URL}/releases`).catch((err) => toast.error(err))}>
+          All releases
+        </Button>
       </div>
       <ReleaseNotes markdown={NOTES} />
     </Modal>

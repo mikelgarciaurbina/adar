@@ -101,7 +101,7 @@ export function ReviewDiff({ repo, number, pull, diff, path, threads, drafts, ag
     <div className="rv-diff">
       {diff.hunks.map((hunk, h) => (
         <Fragment key={h}>
-          <div className="rv-hunk">{hunk.header}</div>
+          {h > 0 && <div className="rv-gap" />}
           {hunk.lines.map((line, i) => {
             if (!all && shown >= FIRST_LINES) {
               hidden++
@@ -133,7 +133,6 @@ export function ReviewDiff({ repo, number, pull, diff, path, threads, drafts, ag
                       </button>
                     )}
                   </span>
-                  <span className="rv-sign">{line.type === 'add' ? '+' : line.type === 'del' ? '−' : ' '}</span>
                   <Code text={line.content} tokens={tokens} ranges={wordsFor(h, i, line)} type={line.type} noNewline={!!line.noNewline} />
                 </div>
                 {here?.map((t) => (

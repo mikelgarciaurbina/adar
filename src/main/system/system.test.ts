@@ -5,6 +5,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { afterAll, describe, expect, it, vi } from 'vitest'
 import { DEFAULT_SETTINGS, type AdarEvent } from '@shared/types'
+import { terminalViewOf } from '@shared/terminal'
 import { UNRECORDED_VERSION } from '@shared/update'
 import { ASKPASS_TOKEN_HEADER, AskpassService, askpassShellScript, askpassWslScript, classifyPrompt, shDoubleQuote } from './askpass'
 import { ignoredPaths, parseGitVersion, worktreeSignature } from './index'
@@ -278,12 +279,11 @@ describe('settings', () => {
     expect(sanitizeSettings(DEFAULT_SETTINGS, 'garbage')).toEqual(DEFAULT_SETTINGS)
     expect(sanitizeSettings(DEFAULT_SETTINGS, { theme: 'purple', diffViewMode: 'split' })).toMatchObject({ theme: 'dark', diffViewMode: 'split' })
     // Settings of features that are gone (Agents at work) are dropped when read.
-    expect(sanitizeSettings(DEFAULT_SETTINGS, { agentsOn: true, agentsScope: 'all', worktreesSeen: {} })).toEqual(DEFAULT_SETTINGS)
+    expect(sanitizeSettings(DEFAULT_SETTINGS, { agentsOn: true, agentsScope: 'all', worktreesSeen: {}, dateFormat: 'absolute', confirmDangerous: false, terminalScrollback: 5 })).toEqual(DEFAULT_SETTINGS)
     // Terminals: launchers and numbers are kept well formed, views only for real folders.
-    expect(sanitizeSettings(DEFAULT_SETTINGS, { terminalCursor: 'bar', terminalFontSize: 99, terminalScrollback: 3, terminalDockHeight: 400.4 })).toMatchObject({
+    expect(sanitizeSettings(DEFAULT_SETTINGS, { terminalCursor: 'bar', terminalFontSize: 99, terminalDockHeight: 400.4 })).toMatchObject({
       terminalCursor: 'bar',
       terminalFontSize: 32,
-      terminalScrollback: 500,
       terminalDockHeight: 400
     })
     expect(sanitizeSettings(DEFAULT_SETTINGS, { terminalCursor: 'beam' as never }).terminalCursor).toBe('block')
@@ -292,7 +292,7 @@ describe('settings', () => {
         terminalLaunchers: [{ id: 'aider', name: 'Aider', command: 'aider' }, { id: 'x y', name: 'bad', command: 'x' }],
         terminalViews: { '/p/landing': 'terminal', '/p/api': 'graph', 'relative/path': 'both', '/p/web': 'sideways' }
       })
-    ).toMatchObject({ terminalLaunchers: [{ id: 'aider', name: 'Aider', command: 'aider' }], terminalViews: { '/p/landing': 'terminal' } })
+    ).toMatchObject({ terminalLaunchers: [{ id: 'aider', name: 'Aider', command: 'aider' }], terminalViews: { '/p/landing': 'terminal', '/p/api': 'graph' } })
     expect(DEFAULT_SETTINGS).toMatchObject({ imageDiffMode: 'side', imageDiffIgnoreAntialiasing: true })
     expect(sanitizeSettings(DEFAULT_SETTINGS, { imageDiffMode: 'difference', imageDiffIgnoreAntialiasing: false })).toMatchObject({
       imageDiffMode: 'difference',
@@ -362,6 +362,21 @@ describe('settings', () => {
     expect(files.some((f) => f.endsWith('.tmp'))).toBe(false)
     const again = await new SettingsStore(dir).getSettings()
     expect(again).toEqual(merged)
+  })
+
+  it('keeps the graph of the projects known when it was what they showed; a new one shows its terminal', async () => {
+    const dir = tmp()
+    const write = async (saved: object) => {
+      await fs.writeFile(path.join(dir, 'settings.json'), JSON.stringify({ openTabs: ['/open', '/both'], terminalViews: { '/both': 'both' }, ...saved }))
+      await fs.writeFile(path.join(dir, 'recents.json'), JSON.stringify([{ path: '/recent', name: 'recent', lastOpened: 1 }]))
+      await fs.writeFile(path.join(dir, 'trusted.json'), JSON.stringify({ version: 1, repos: Array.from({ length: 400 }, (_, i) => `/trusted${i}`) }))
+      return (await new SettingsStore(dir).getSettings()).terminalViews
+    }
+    const views = await write({ graphPageSize: 2000, tabGroups: [{ id: 'g', name: 'g', color: 'mist', repos: ['/grouped'] }] })
+    expect(['/open', '/recent', '/both', '/new'].map((p) => terminalViewOf(views, p))).toEqual(['graph', 'graph', 'both', 'terminal'])
+    expect(['/grouped', '/trusted0', '/trusted399'].map((p) => terminalViewOf(views, p))).toEqual(['graph', 'graph', 'terminal'])
+    expect(Object.keys(views)).toHaveLength(300)
+    expect(await write({})).toEqual({ '/both': 'both' })
   })
 
   it("treats settings saved by an Adar without lastRunVersion as an update (What's new shows once)", async () => {

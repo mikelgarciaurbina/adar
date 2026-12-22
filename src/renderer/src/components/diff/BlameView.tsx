@@ -4,7 +4,7 @@
 
 import { memo, useCallback, useEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { useVirtualizer } from '@tanstack/react-virtual'
-import { AlertTriangle, Copy, ExternalLink, GitCommitHorizontal, History, ScanText, X } from 'lucide-react'
+import { AlertTriangle, Copy, GitCommitHorizontal, History, ScanText, X } from 'lucide-react'
 import { api } from '@renderer/api/client'
 import * as git from '@renderer/actions/git'
 import { Avatar } from '@renderer/components/common/Avatar'
@@ -21,8 +21,7 @@ import { visualWidth } from './diffModel'
 import type { Token } from './highlight'
 import { groupBlame, heatScale, isUncommittedSha, type BlameGroup } from './history'
 import { revealCommit, revealWorkingTree } from './nav'
-import { PathLabel } from './parts'
-import { useDiffPrefs } from './prefs'
+import { DiffMoreButton, FileBar } from './parts'
 import { shortRev } from './targets'
 import { useSyntax } from './useSyntax'
 import './diff.css'
@@ -41,7 +40,6 @@ function readGutterWidth(): number {
 
 export function BlameView({ tab, path, rev }: { tab: RepoTab; path: string; rev?: string }) {
   const repo = tab.path
-  const { dateFormat } = useDiffPrefs()
   const [lines, setLines] = useState<BlameLine[] | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [reloadTick, setReloadTick] = useState(0)
@@ -145,27 +143,12 @@ export function BlameView({ tab, path, rev }: { tab: RepoTab; path: string; rev?
   return (
     <div className="diff-view diff-blame">
       <div className="diff-header">
-        <div className="diff-titlebar">
-          <ScanText size={15} className="diff-title-icon" />
-          <span className="diff-title-label">Blame</span>
-          <PathLabel path={path} />
-          <span className="diff-target">{rev ? `at ${shortRev(rev)}` : 'Working tree'}</span>
-          {lines && (
-            <span className="diff-target">
-              {groups.length} change{groups.length === 1 ? '' : 's'}
-            </span>
-          )}
-          <span className="diff-spacer" />
-          <Button size="sm" variant="ghost" icon={<History size={14} />} onClick={() => git.openFileHistory(repo, path)}>
-            History
-          </Button>
-          <IconButton size="sm" label="Open in editor" onClick={() => void git.openInEditor(git.absPath(repo, path))}>
-            <ExternalLink size={14} />
+        <FileBar path={path} what={rev ? `Blame at ${shortRev(rev)}` : 'Blame'}>
+          <DiffMoreButton repo={repo} path={path} exists first={[{ label: 'File history', icon: <History size={14} />, onClick: () => git.openFileHistory(repo, path) }]} />
+          <IconButton size="sm" label="Close (Esc)" onClick={() => git.showGraph(repo)}>
+            <X size={15} />
           </IconButton>
-          <IconButton label="Close (Esc)" onClick={() => git.showGraph(repo)}>
-            <X size={16} />
-          </IconButton>
-        </div>
+        </FileBar>
       </div>
       <div className="diff-body">
         {error ? (
@@ -208,7 +191,6 @@ export function BlameView({ tab, path, rev }: { tab: RepoTab; path: string; rev?
                       hovered={hovered === g}
                       heat={isUncommittedSha(group.line.sha) ? null : heat(group.line.authorDate)}
                       tokens={lookup(0, v.index)}
-                      dateFormat={dateFormat}
                       onHover={setHovered}
                       onOpen={openGroup}
                       onMenu={groupMenu}
@@ -250,7 +232,6 @@ interface BlameRowProps {
   hovered: boolean
   heat: number | null
   tokens: Token[] | null
-  dateFormat: 'relative' | 'absolute'
   onHover(group: number): void
   onOpen(group: BlameGroup): void
   onMenu(e: React.MouseEvent, group: BlameGroup): void
@@ -266,14 +247,13 @@ const BlameRow = memo(function BlameRow({
   hovered,
   heat,
   tokens,
-  dateFormat,
   onHover,
   onOpen,
   onMenu
 }: BlameRowProps) {
   const info = group.line
   const uncommitted = heat === null
-  const stripe = uncommitted ? 'var(--lane-1)' : `color-mix(in srgb, var(--c-conflict) ${Math.round(heat * 100)}%, var(--c-renamed))`
+  const stripe = uncommitted ? 'var(--lane-1)' : `color-mix(in srgb, var(--lane-5) ${Math.round(heat * 100)}%, var(--c-renamed))`
   const title = uncommitted
     ? 'Not committed yet'
     : `${info.summary}\n\n${info.authorName} <${info.authorEmail}>\n${absoluteTime(info.authorDate)}\n${info.sha}`
@@ -295,7 +275,7 @@ const BlameRow = memo(function BlameRow({
                 <Avatar name={info.authorName} email={info.authorEmail} sha={info.sha} size={16} />
                 <span className="diff-blame-author">{info.authorName}</span>
                 <span className="diff-blame-summary">{info.summary}</span>
-                <span className="diff-blame-date">{formatDate(info.authorDate, dateFormat)}</span>
+                <span className="diff-blame-date">{formatDate(info.authorDate)}</span>
                 <span className="diff-blame-sha">{info.sha.slice(0, 7)}</span>
               </span>
             ))}

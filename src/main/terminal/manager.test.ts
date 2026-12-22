@@ -216,9 +216,9 @@ describe('what Adar adds to zsh', () => {
     for (const [name, text] of Object.entries(files)) expect(text).toContain(`builtin source "\${ZDOTDIR:-$HOME}/${name}"`)
     // The history file the system put beside Adar's files goes back with the user's.
     expect(files['.zshrc']).toContain('[[ $HISTFILE == "$ADAR_ZDOTDIR/.zsh_history" ]] && HISTFILE=${ADAR_USER_ZDOTDIR:-$HOME}/.zsh_history')
-    // Names of files and folders in any case, only when asked; commands are left exact.
+    // Names of files and folders complete in any case; commands are left exact.
     expect(files['.zshrc']).toContain("zstyle ':completion:*:*:*:*:(local-|path-|)directories' matcher 'm:{a-z}={A-Z}'")
-    expect(files['.zshrc'].indexOf('ADAR_COMPLETE_ANY_CASE')).toBeLessThan(files['.zshrc'].indexOf('compinit'))
+    expect(files['.zshrc'].indexOf('_adar_report_prompt')).toBeLessThan(files['.zshrc'].indexOf('compinit'))
     // .zlogin is the last one: nothing sets Adar's folder again after it.
     expect(files['.zlogin']).not.toContain('ZDOTDIR=$ADAR_ZDOTDIR')
   })
@@ -267,7 +267,7 @@ describe.skipIf(process.platform === 'win32')('TerminalManager', () => {
         events.push(e)
         if (e.type === 'terminal-exit') exited.push(e.id)
       },
-      settings: async () => ({ terminalLaunchers: launchers, terminalAgentState: true, terminalShellIntegration: true, terminalCompleteAnyCase: true }),
+      settings: async () => ({ terminalLaunchers: launchers }),
       userDataDir: dir,
       appVersion: '0.0.0-test',
       flushMs: 1,
@@ -591,10 +591,7 @@ describe.skipIf(process.platform === 'win32')('TerminalManager, with a stand-in 
         terminalLaunchers: [
           { id: 'codex', name: 'Codex', command: 'codex' },
           { id: 'gemini', name: 'Gemini CLI', command: 'gemini' }
-        ],
-        terminalAgentState: true,
-        terminalShellIntegration: false,
-        terminalCompleteAnyCase: false
+        ]
       }),
       userDataDir: dir,
       appVersion: '0.0.0-test',
@@ -660,9 +657,6 @@ describe.skipIf(process.platform === 'win32')('TerminalManager, with a stand-in 
             { id: 'codex', name: 'Codex', command: 'codex' },
             { id: 'dev', name: 'Dev', command: 'npm run dev' }
           ],
-          terminalAgentState: true,
-          terminalShellIntegration: false,
-          terminalCompleteAnyCase: false,
           terminalReopen: reopen,
           openTabs: [dir],
           tabGroups: []

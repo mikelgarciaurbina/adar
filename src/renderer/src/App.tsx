@@ -14,7 +14,6 @@ import { BlameView } from '@renderer/components/diff/BlameView'
 import { DiffView } from '@renderer/components/diff/DiffView'
 import { FileHistoryView } from '@renderer/components/diff/FileHistoryView'
 import { CommitGraph } from '@renderer/components/graph/CommitGraph'
-import { StatusBar } from '@renderer/components/layout/StatusBar'
 import { TabBar } from '@renderer/components/layout/TabBar'
 import { Toolbar } from '@renderer/components/layout/Toolbar'
 import { Welcome } from '@renderer/components/layout/Welcome'
@@ -46,7 +45,9 @@ import { useStarPrompt } from '@renderer/actions/star'
 import { showTerminal, terminalsAvailable } from '@renderer/actions/terminal'
 import { useAutoFetch, useBackendEvents, useGlobalShortcuts, useOpenRequests, useRefreshOnFocus, useTheme } from '@renderer/hooks/useAppEffects'
 import { AGENTS_VIEW, useActiveTab, useApp, type RepoTab } from '@renderer/store/appStore'
+import { rightShown } from '@renderer/store/panels'
 import type { TabGroup } from '@shared/types'
+import { terminalViewOf } from '@shared/terminal'
 
 function CenterPanel({ tab }: { tab: RepoTab }) {
   const view = tab.center
@@ -80,16 +81,15 @@ function CenterPanel({ tab }: { tab: RepoTab }) {
 
 function RepoWorkspace({ tab }: { tab: RepoTab }) {
   const leftCollapsed = useApp((s) => s.leftCollapsed)
-  const rightCollapsed = useApp((s) => s.rightCollapsed)
+  const right = useApp((s) => rightShown(s, tab.center.kind))
   const leftWidth = useApp((s) => s.settings.leftPanelWidth)
   const rightWidth = useApp((s) => s.settings.rightPanelWidth)
   const updateSettings = useApp((s) => s.updateSettings)
   // A review has its own file list on the left, and so has the Files view (its tree); the inbox spans the window.
   const wide = tab.center.kind === 'inbox'
   const left = !leftCollapsed && tab.center.kind !== 'review' && tab.center.kind !== 'work-review' && tab.center.kind !== 'files' && !wide
-  const right = !rightCollapsed && !wide
   // What the tab shows: the graph, the terminal, or the graph with the terminal docked under it.
-  const view = useApp((s) => (terminalsAvailable ? (s.settings.terminalViews[tab.path] ?? 'graph') : 'graph'))
+  const view = useApp((s) => (terminalsAvailable ? terminalViewOf(s.settings.terminalViews, tab.path) : 'graph'))
   const dock = useApp((s) => s.settings.terminalDockHeight)
 
   if (view === 'terminal') {
@@ -202,7 +202,6 @@ export function App() {
       ) : (
         <Welcome />
       )}
-      <StatusBar />
       <ModalHost />
       <CommandPalette />
       <CredentialDialog />

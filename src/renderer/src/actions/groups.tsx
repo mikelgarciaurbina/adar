@@ -125,7 +125,7 @@ export async function newGroup(paths: string[]): Promise<string | null> {
         custom: {
           label: 'Custom colour',
           initial: store().settings.recentGroupColors[0] ?? '#e8559a',
-          note: (c) => `Custom · ${c.toUpperCase()}${usedBy.has(c) ? ` · used by ${usedBy.get(c)}` : ''} · lighter in Gaua, deeper in Eguna`,
+          note: (c) => `Custom · ${c.toUpperCase()}${usedBy.has(c) ? ` · used by ${usedBy.get(c)}` : ''}`,
           preview: (c, values) => <GroupTrayPreview name={String(values.name)} color={c} />
         }
       }

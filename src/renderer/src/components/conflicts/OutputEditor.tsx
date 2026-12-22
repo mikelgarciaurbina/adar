@@ -1,9 +1,3 @@
-// Editable merged output: a monospace <textarea> (wrap off) with a line-number
-// gutter and, while the output is generated from chunk choices, coloured bands
-// behind the text showing which lines came from A, from B, or are still
-// unresolved. Gutter and bands follow the textarea scroll via transforms so
-// scrolling never re-renders React.
-
 import { forwardRef, memo, useCallback, useImperativeHandle, useLayoutEffect, useMemo, useRef } from 'react'
 import type { OutputRegion } from './conflictParser'
 
@@ -105,7 +99,7 @@ export const OutputEditor = forwardRef<OutputEditorHandle, OutputEditorProps>(fu
           spellCheck={false}
           autoCorrect="off"
           autoCapitalize="off"
-          aria-label={ariaLabel ?? 'Merged output'}
+          aria-label={ariaLabel ?? 'Result'}
           style={{ paddingTop: PAD_TOP }}
           onChange={(e) => onChange(e.target.value)}
           onScroll={syncScroll}

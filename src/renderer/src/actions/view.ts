@@ -26,6 +26,10 @@ export function showSection(repo: string, to: Section): void {
   if (centerOf(repo)?.kind !== 'graph') useApp.getState().setCenter(repo, { kind: 'graph' })
 }
 
+export function reachGraph(repo: string): void {
+  if (viewOf(repo) === 'terminal' || centerOf(repo)?.kind === 'inbox') showSection(repo, 'graph')
+}
+
 /** The Files view, and back to where it was opened from. */
 export function toggleFiles(repo: string): void {
   if (viewOf(repo) !== 'terminal' && centerOf(repo)?.kind === 'files') closeFiles(repo)

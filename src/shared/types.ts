@@ -616,7 +616,6 @@ export interface AppSettings {
   gravatar: boolean
   /** Authors' pictures from GitHub, GitLab or Bitbucket for repositories whose pull requests are on (after Gravatar). */
   providerAvatars: boolean
-  dateFormat: 'relative' | 'absolute'
   diffViewMode: DiffViewMode
   /** Show the whole file instead of only the changed hunks (applies to both layouts). */
   diffFullFile: boolean
@@ -626,8 +625,6 @@ export interface AppSettings {
   imageDiffIgnoreAntialiasing: boolean
   diffIgnoreWhitespace: boolean
   diffContextLines: number
-  /** Commits loaded per page in the graph. */
-  graphPageSize: number
   /** UI zoom factor (1 = 100%). */
   zoom: number
   /** Shell command used for "Open in editor", e.g. "code" or "cursor". Empty = system default. */
@@ -638,35 +635,23 @@ export interface AppSettings {
   terminalLaunchers: TerminalLauncher[]
   /** The agents whose launcher was offered once: one removed by the user is not added again. */
   terminalAgentsOffered: string[]
-  /** Start the agents Adar knows so that they say what they are doing (the dot on a tab, its notifications). */
-  terminalAgentState: boolean
   /** The terminals' font; '' is Geist Mono, the bundled one. */
   terminalFontFamily: string
   terminalFontSize: number
   terminalCursor: TerminalCursor
-  terminalCursorBlink: boolean
-  /** Lines of output kept per terminal. */
-  terminalScrollback: number
   /** macOS: Option sends Meta (Alt) instead of typing its characters. */
   terminalOptionAsMeta: boolean
   /** macOS: holding a letter offers its accents, as in the Mac's text fields (while the Mac's own is on); off, it repeats. */
   terminalPressAndHold: boolean
   terminalCopyOnSelect: boolean
-  /** Panes without focus are drawn dimmer. */
-  terminalDimUnfocused: boolean
   /** Ask before closing a terminal with a program running in it. */
   terminalConfirmClose: boolean
   /** What changes in the repository while an agent works, over its terminal. */
   terminalActivity: boolean
   /** Open the terminals there were when Adar starts, with Claude Code and Codex back in their conversations; see src/main/terminal/reopen.ts. */
   terminalReopen: boolean
-  /** zsh tells Adar the folder it is in (a new pane starts where its neighbour is); see src/main/terminal/shell.ts. */
-  terminalShellIntegration: boolean
-  /** With the above: file and folder names complete whatever their case ("cd adar" + Tab finds Adar). */
-  terminalCompleteAnyCase: boolean
   /** Height of the terminal docked under the graph (the "Both" view). */
   terminalDockHeight: number
-  /** What each project's tab shows (path → view); the graph where absent. */
   terminalViews: Record<string, TerminalViewMode>
   /** A notification when an agent in a terminal asks something or waits for an answer. */
   notifyTerminalNeedsYou: boolean
@@ -686,6 +671,7 @@ export interface AppSettings {
   /** Folders whose "group these repositories?" suggestion the user turned off. */
   groupSuggestionsDismissed: string[]
   leftPanelWidth: number
+  filesPanel: boolean
   rightPanelWidth: number
   /** Show remote branches in the graph. */
   graphShowRemotes: boolean
@@ -693,8 +679,6 @@ export interface AppSettings {
   graphShowStashes: boolean
   /** Column visibility in the graph (`hash` is the SHA: `sha`, on by default until 0.37, is no longer read). */
   graphColumns: { author: boolean; date: boolean; hash: boolean }
-  /** Prompt for confirmation before force push / hard reset / discard. */
-  confirmDangerous: boolean
   /** Check GitHub Releases for new Adar versions in the background. */
   checkForUpdates: boolean
   /** macOS: the antlers in the menu bar, with a panel for the active project. */
@@ -755,34 +739,26 @@ export const DEFAULT_SETTINGS: AppSettings = {
   defaultPullMode: 'ff-only',
   gravatar: false,
   providerAvatars: true,
-  dateFormat: 'relative',
   diffViewMode: 'unified',
   diffFullFile: false,
   imageDiffMode: 'side',
   imageDiffIgnoreAntialiasing: true,
   diffIgnoreWhitespace: false,
   diffContextLines: 3,
-  graphPageSize: 2000,
   zoom: 1,
   editorCommand: '',
   terminalApp: 'Terminal',
   terminalLaunchers: DEFAULT_TERMINAL_LAUNCHERS.map((l) => ({ ...l })),
   terminalAgentsOffered: DEFAULT_TERMINAL_LAUNCHERS.map((l) => l.id),
-  terminalAgentState: true,
   terminalFontFamily: '',
   terminalFontSize: 13,
   terminalCursor: 'block',
-  terminalCursorBlink: true,
-  terminalScrollback: 10000,
   terminalOptionAsMeta: true,
   terminalPressAndHold: true,
   terminalCopyOnSelect: false,
-  terminalDimUnfocused: true,
   terminalConfirmClose: true,
   terminalActivity: true,
   terminalReopen: true,
-  terminalShellIntegration: true,
-  terminalCompleteAnyCase: true,
   terminalDockHeight: 340,
   terminalViews: {},
   notifyTerminalNeedsYou: true,
@@ -795,12 +771,12 @@ export const DEFAULT_SETTINGS: AppSettings = {
   recentGroupColors: [],
   groupSuggestionsDismissed: [],
   leftPanelWidth: 260,
+  filesPanel: false,
   rightPanelWidth: 380,
   graphShowRemotes: true,
   graphShowTags: true,
   graphShowStashes: true,
   graphColumns: { author: true, date: true, hash: false },
-  confirmDangerous: true,
   checkForUpdates: true,
   menuBarIcon: true,
   notifyNewCommits: true,
@@ -1020,7 +996,6 @@ export const MENU_COMMANDS = [
   'install-cli',
   'uninstall-cli',
   'focus-branch-filter',
-  'open-repo-path',
   'open-repo-wsl',
   'open-markdown',
   'stage-all',

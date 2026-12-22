@@ -102,11 +102,7 @@ export function CreatePullDialog({ repo, head: initialHead, base: initialBase }:
   const pushes = plan?.kind === 'publish' || plan?.kind === 'push'
   return (
     <Modal
-      title={
-        <span className="md-title">
-          <GitPullRequest size={16} /> Create {noun}
-        </span>
-      }
+      title={<>Create {noun}</>}
       className="md-modal pr-create"
       width={600}
       onClose={close}

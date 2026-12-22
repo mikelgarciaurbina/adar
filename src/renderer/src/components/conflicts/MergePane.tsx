@@ -1,8 +1,5 @@
-// One read-only side ("A — ours" / "B — theirs") of the merge tool. Rows are
-// virtualised and aligned with the other side (see buildPaneRows) so both
-// panes can scroll in lock-step.
-
-import { forwardRef, memo, useCallback, useImperativeHandle, useRef, type ReactNode } from 'react'
+import { forwardRef, memo, useImperativeHandle, useRef } from 'react'
+import { Ellipsis } from 'lucide-react'
 import { useVirtualizer } from '@tanstack/react-virtual'
 import type { ChunkChoice, PaneRow, Side } from './conflictParser'
 import { sideChecked } from './conflictParser'
@@ -17,8 +14,6 @@ export interface MergePaneHandle {
 
 export interface MergePaneProps {
   side: Side
-  /** "A" / "B" */
-  letter: string
   label: string
   rows: PaneRow[]
   choices: ReadonlyArray<ChunkChoice | null | undefined>
@@ -27,19 +22,14 @@ export interface MergePaneProps {
   columns: number
   /** Per-chunk tooltip with the common-ancestor lines (diff3), if any. */
   baseTitles?: ReadonlyArray<string | undefined>
-  /** State of the "take all" checkbox in the header. */
-  allState: 'all' | 'some' | 'none'
-  chunkCount: number
-  headerExtra?: ReactNode
-  onToggle(chunk: number): void
-  onToggleAll(): void
+  onUse(chunk: number): void
   onSelectChunk(chunk: number): void
   onChunkMenu(e: React.MouseEvent, chunk: number): void
   onScroll(side: Side, el: HTMLDivElement): void
 }
 
 export const MergePane = forwardRef<MergePaneHandle, MergePaneProps>(function MergePane(props, ref) {
-  const { side, letter, label, rows, choices, currentChunk, columns, baseTitles, allState, chunkCount, headerExtra } = props
+  const { side, label, rows, choices, currentChunk, columns, baseTitles } = props
   const scrollRef = useRef<HTMLDivElement | null>(null)
 
   const virtualizer = useVirtualizer({
@@ -68,31 +58,10 @@ export const MergePane = forwardRef<MergePaneHandle, MergePaneProps>(function Me
   const gutterCh = Math.max(3, String(maxLineNo).length)
   const sizerWidth = `max(100%, calc(${columns + gutterCh + 4}ch + 34px))`
 
-  const checkAllRef = useCallback(
-    (el: HTMLInputElement | null) => {
-      if (el) el.indeterminate = allState === 'some'
-    },
-    [allState]
-  )
-
   return (
-    <section className={`cf-pane cf-pane-${side}`} aria-label={`${letter} — ${label}`}>
-      <header className="cf-pane-header">
-        <label className="cf-pane-checkall" title={chunkCount ? `Take every conflict from ${letter}` : 'No conflicts'}>
-          <input
-            ref={checkAllRef}
-            type="checkbox"
-            checked={allState === 'all'}
-            disabled={!chunkCount}
-            onChange={() => props.onToggleAll()}
-          />
-        </label>
-        <span className="cf-pane-letter">{letter}</span>
-        <span className="cf-pane-label" title={label}>
-          {label}
-        </span>
-        <span className="cf-pane-header-spacer" />
-        {headerExtra}
+    <section className={`cf-pane cf-pane-${side}`} aria-label={label}>
+      <header className="cf-pane-header" title={label}>
+        {label}
       </header>
       <div
         ref={scrollRef}
@@ -113,8 +82,8 @@ export const MergePane = forwardRef<MergePaneHandle, MergePaneProps>(function Me
                 choice={chunk >= 0 ? (choices[chunk] ?? null) : null}
                 current={chunk >= 0 && chunk === currentChunk}
                 baseTitle={chunk >= 0 && row.kind !== 'common' && row.first ? baseTitles?.[chunk] : undefined}
-                letter={letter}
-                onToggle={props.onToggle}
+                label={label}
+                onUse={props.onUse}
                 onSelectChunk={props.onSelectChunk}
                 onChunkMenu={props.onChunkMenu}
               />
@@ -141,19 +110,18 @@ interface RowProps {
   choice: ChunkChoice | null
   current: boolean
   baseTitle?: string
-  letter: string
-  onToggle(chunk: number): void
+  label: string
+  onUse(chunk: number): void
   onSelectChunk(chunk: number): void
   onChunkMenu(e: React.MouseEvent, chunk: number): void
 }
 
-const PaneRowView = memo(function PaneRowView({ row, side, top, choice, current, baseTitle, letter, onToggle, onSelectChunk, onChunkMenu }: RowProps) {
+export const PaneRowView = memo(function PaneRowView({ row, side, top, choice, current, baseTitle, label, onUse, onSelectChunk, onChunkMenu }: RowProps) {
   const style = { transform: `translateY(${top}px)`, height: PANE_ROW_H }
   if (row.kind === 'common') {
     return (
       <div className="cf-row" style={style}>
         <span className="cf-gutter">{row.lineNo}</span>
-        <span className="cf-check" />
         <span className="cf-text">{row.text || ' '}</span>
       </div>
     )
@@ -166,8 +134,6 @@ const PaneRowView = memo(function PaneRowView({ row, side, top, choice, current,
     'cf-row',
     'cf-row-chunk',
     state,
-    row.first ? 'cf-chunk-first' : '',
-    row.last ? 'cf-chunk-last' : '',
     row.kind === 'filler' ? 'cf-row-filler' : '',
     current ? 'cf-current' : ''
   ]
@@ -186,24 +152,29 @@ const PaneRowView = memo(function PaneRowView({ row, side, top, choice, current,
       title={baseTitle}
     >
       <span className="cf-gutter">{row.kind === 'chunk' ? row.lineNo : ''}</span>
-      <span className="cf-check">
-        {row.first && (
-          <input
-            type="checkbox"
-            checked={taken}
-            aria-label={`Take conflict ${row.chunk + 1} from ${letter}`}
-            onMouseDown={(e) => e.stopPropagation()}
-            onChange={() => {
-              onSelectChunk(row.chunk)
-              onToggle(row.chunk)
-            }}
-          />
-        )}
-      </span>
       {row.kind === 'chunk' ? (
         <span className="cf-text">{row.text || ' '}</span>
       ) : (
-        <span className="cf-text cf-text-placeholder">{row.first && row.empty ? `No lines in ${letter}` : ''}</span>
+        <span className="cf-text cf-text-placeholder">{row.first && row.empty ? 'No lines here' : ''}</span>
+      )}
+      {row.first && (
+        <span className="cf-use" onMouseDown={(e) => e.stopPropagation()}>
+          <button
+            type="button"
+            className="cf-use-btn"
+            aria-pressed={taken}
+            aria-label={`Use conflict ${row.chunk + 1} from ${label}`}
+            onClick={() => {
+              onSelectChunk(row.chunk)
+              onUse(row.chunk)
+            }}
+          >
+            {taken ? 'Used' : 'Use this'}
+          </button>
+          <button type="button" className="cf-use-btn cf-use-more" aria-label="Both, neither" title="Both, neither" onClick={(e) => onChunkMenu(e, row.chunk)}>
+            <Ellipsis size={13} />
+          </button>
+        </span>
       )}
     </div>
   )

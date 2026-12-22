@@ -5,7 +5,7 @@ html:has(body.mb-body) {
   background: transparent;
 }
 body.mb-body {
-  background: color-mix(in srgb, var(--bg-1) 90%, transparent);
+  background: color-mix(in srgb, var(--bg-0) 90%, transparent);
   height: auto;
 }
 body.mb-body #root {
@@ -96,7 +96,7 @@ body.mb-body #root {
 }
 .mb-project-path {
   display: block;
-  color: var(--text-3);
+  color: var(--text-2);
   direction: rtl;
   text-align: left;
 }
@@ -178,7 +178,7 @@ body.mb-body #root {
   color: var(--accent-text);
 }
 .mb-btn:disabled {
-  color: var(--text-3);
+  color: var(--text-2);
   opacity: 0.6;
   cursor: default;
 }
@@ -217,9 +217,8 @@ body.mb-body #root {
   text-overflow: ellipsis;
 }
 .mb-branch-up {
-  font-family: var(--font-mono);
   font-size: var(--fs-sm);
-  color: var(--text-3);
+  color: var(--text-2);
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
@@ -323,7 +322,7 @@ body.mb-body #root {
 }
 .mb-age {
   font-size: var(--fs-sm);
-  color: var(--text-3);
+  color: var(--text-2);
   text-align: right;
   white-space: nowrap;
 }
@@ -353,9 +352,8 @@ body.mb-body #root {
 .mb-fetched {
   flex: 1;
   min-width: 0;
-  font-family: var(--font-mono);
   font-size: var(--fs-sm);
-  color: var(--text-3);
+  color: var(--text-2);
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
@@ -377,7 +375,7 @@ body.mb-body #root {
   border-radius: var(--radius);
   background: var(--bg-input);
   border: 1px solid var(--border-strong);
-  color: var(--text-3);
+  color: var(--text-2);
 }
 .mb-search input {
   flex: 1;
@@ -417,7 +415,6 @@ body.mb-body #root {
 }
 .mb-option-selected,
 .mb-option-selected[data-active='true'] {
-  --text-3: var(--text-2);
   background: var(--bg-4);
   color: var(--text-0);
   font-weight: 500;
@@ -441,7 +438,6 @@ body.mb-body #root {
 }
 .mb-badge {
   flex: none;
-  font-family: var(--font-mono);
   font-size: var(--fs-sm);
   font-weight: 600;
 }
@@ -463,10 +459,8 @@ body.mb-body #root {
   height: 26px;
   margin-top: 4px;
   padding: 0 10px;
-  font-size: var(--fs-xs);
-  font-weight: 600;
-  letter-spacing: var(--tracking-caps);
-  text-transform: uppercase;
+  font-size: var(--fs-sm);
+  font-weight: 500;
   color: var(--text-2);
 }
 .mb-section .mb-dot {

@@ -1,6 +1,6 @@
 // Server-render smoke test: exercises the component's hooks and row rendering
 // for loading, error, populated and filtered states without a DOM.
-import { describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { renderToString } from 'react-dom/server'
 import type { RepoTab } from '@renderer/store/appStore'
 import type { RefsResult } from '@shared/types'
@@ -71,18 +71,29 @@ function makeTab(patch: Partial<RepoTab> = {}): RepoTab {
 const text = (html: string) => html.replace(/<!-- -->/g, '').replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ')
 
 describe('LeftPanel (SSR smoke)', () => {
-  it('renders the filter box with its shortcut hint', () => {
+  afterEach(() => vi.unstubAllGlobals())
+
+  it('opens on the local branches, with the rest folded', () => {
+    const t = text(renderToString(<LeftPanel tab={makeTab()} />))
+    for (const s of ['Local', 'main', 'origin', 'Tags', 'Stashes', 'Submodules']) expect(t).toContain(s)
+    expect(t).not.toMatch(/v1\.0\.0|abc wip|vendor/)
+  })
+
+  it('has no filter while everything fits', () => {
     const html = renderToString(<LeftPanel tab={makeTab()} />)
-    expect(html).toContain('Filter (⌥⌘F)')
+    expect(html).not.toContain('sb-filter')
     expect(html).toContain('role="tree"')
   })
 
   it('renders sections and rows', () => {
+    vi.stubGlobal('localStorage', { getItem: (k: string) => (k === 'adar.sb.sections./repo' ? JSON.stringify(['local', 'remote', 'tags', 'stashes', 'submodules']) : null), setItem: () => undefined, removeItem: () => undefined })
     const html = renderToString(<LeftPanel tab={makeTab()} />)
     const t = text(html)
-    for (const s of ['Local', 'Remote', 'Tags', 'Stashes', 'Submodules', 'main', 'feature', 'origin', 'v1.0.0', 'WIP on main: abc wip', 'vendor/lib']) {
+    for (const s of ['Local', 'Tags', 'Stashes', 'Submodules', 'main', 'feature', 'origin', 'v1.0.0', 'WIP: abc wip', 'vendor/lib']) {
       expect(t).toContain(s)
     }
+    expect(t).not.toContain('Remote')
+    expect(html).not.toContain('sb-count')
     expect(t).toContain('↑2')
     expect(t).toContain('↓1')
     expect(html).toContain('sb-head') // current branch styling

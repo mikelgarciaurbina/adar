@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { ArrowUp, Eye, FolderGit2, GitBranch, GitCommitHorizontal } from 'lucide-react'
+import { ArrowUp, FolderGit2, GitBranch, GitCommitHorizontal } from 'lucide-react'
 import { showActivity } from '@renderer/actions/agents'
 import { reviewTurn } from '@renderer/actions/workReview'
 import { Button } from '@renderer/components/common/Button'
@@ -27,7 +27,7 @@ function Words({ item }: { item: Item }) {
     case 'away':
       return <>In another worktree <b>{item.name}</b></>
     case 'file':
-      return <><i>{fileDirName(item.path) && `${fileDirName(item.path)}/`}</i>{fileBaseName(item.path)}</>
+      return <span className="ag-activity-file"><i>{fileDirName(item.path) && `${fileDirName(item.path)}/`}</i>{fileBaseName(item.path)}</span>
     case 'files':
       return <>{pluralize(item.count, 'file')}{item.folder && <i> in {item.folder}/</i>}</>
     case 'branch':
@@ -79,7 +79,7 @@ function Head({ id, turn }: { id: string; turn: Turn }) {
   const asks = useTerminals((s) => s.infos[id]?.state === 'needs-you')
   return (
     <div className="ag-card-head">
-      {turn.state !== 'stopped' && <StateDot state={turn.state === 'finished' ? 'finished' : asks ? 'needs-you' : 'working'} />}
+      {turn.state === 'working' && <StateDot state={asks ? 'needs-you' : 'working'} />}
       <span>{turn.state === 'finished' ? 'Finished' : 'Since you asked'}</span>
       <span className="ag-activity-when">{howLong(turn.start, now)}</span>
     </div>
@@ -98,8 +98,8 @@ function Card({ id, turn }: { id: string; turn: Turn }) {
       <ActivityRows turn={turn} items={shown} />
       {more > 0 && <div className="ag-card-more">and {more} more</div>}
       {turn.state !== 'working' && reviewOf(turn) && (
-        <Button icon={<Eye size={14} />} onClick={() => void reviewTurn(turn)}>
-          Review the changes
+        <Button size="sm" onClick={() => void reviewTurn(turn)}>
+          Review
         </Button>
       )}
     </div>

@@ -57,24 +57,3 @@ function SmallMark({ color }: { color: string }) {
     </>
   )
 }
-
-/** The mark as thin lanes with open commits and a trunk running off the bottom, for large decorative use. */
-export function AdarAntlerLines({ className }: { className?: string }) {
-  return (
-    <svg className={className} viewBox="0 0 64 64" aria-hidden="true" focusable="false">
-      <g fill="none" stroke="currentColor" strokeWidth="0.4" strokeLinecap="round">
-        <path d="M32 72V50.5" />
-        <path d="M32 50.5C32 44.5 27 43 22.5 40.7C14.5 36.7 11.4 31 11 23C10.7 17 10 13.5 8.4 10" />
-        <path d="M32 50.5C32 44.5 37 43 41.5 40.7C49.5 36.7 52.6 31 53 23C53.3 17 54 13.5 55.6 10" />
-        <path d="M23.2 41C20 37.5 20.4 31 21.8 23" />
-        <path d="M40.8 41C44 37.5 43.6 31 42.2 23" />
-      </g>
-      <g fill="var(--bg-0)" stroke="currentColor" strokeWidth="0.4">
-        <circle cx="8.2" cy="9.3" r="1.6" />
-        <circle cx="55.8" cy="9.3" r="1.6" />
-        <circle cx="22" cy="22.2" r="1.6" />
-        <circle cx="42" cy="22.2" r="1.6" />
-      </g>
-    </svg>
-  )
-}

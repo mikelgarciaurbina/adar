@@ -114,11 +114,7 @@ export function RemotesModal({ repo }: { repo: string }) {
 
   return (
     <Modal
-      title={
-        <span className="md-title">
-          <Network size={16} /> Remotes{tab ? <span className="md-title-dim"> · {tab.name}</span> : null}
-        </span>
-      }
+      title="Remotes"
       className="md-modal md-remotes"
       width={760}
       onClose={() => closeIfTopmost('md-remotes')}
@@ -128,8 +124,7 @@ export function RemotesModal({ repo }: { repo: string }) {
             Fetch all
           </Button>
           <span className="md-footer-spacer" />
-          <Button onClick={() => closeIfTopmost('md-remotes')}>Close</Button>
-          <Button variant="primary" onClick={() => void add()} disabled={!tab} icon={<Plus size={14} />}>
+          <Button onClick={() => void add()} disabled={!tab} icon={<Plus size={14} />}>
             Add remote
           </Button>
         </>
@@ -164,7 +159,7 @@ export function RemotesModal({ repo }: { repo: string }) {
                   <td>
                     <div className="md-remote-name">
                       <span className="md-remote-label">{r.name}</span>
-                      {provider && <span className="ui-tag ui-tag-accent">{provider}</span>}
+                      {provider && <span className="ui-tag">{provider}</span>}
                     </div>
                   </td>
                   <td>

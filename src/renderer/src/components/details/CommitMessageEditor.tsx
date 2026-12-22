@@ -106,7 +106,7 @@ export function CommitMessageEditor({ repo, edit, onDone }: CommitMessageEditorP
           disabled={locked}
           onChange={(e) => patch(repo, { summary: e.target.value })}
         />
-        <span className={`det-msg-editor-count${remaining < 0 ? ' det-msg-editor-count-over' : ''}`}>{remaining}</span>
+        {remaining <= 12 && <span className={`det-msg-editor-count${remaining < 0 ? ' det-msg-editor-count-over' : ''}`}>{remaining}</span>}
       </div>
       <textarea
         ref={descRef}

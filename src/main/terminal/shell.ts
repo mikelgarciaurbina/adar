@@ -60,15 +60,13 @@ typeset -ga preexec_functions precmd_functions
 preexec_functions=(_adar_report_command \${preexec_functions:#_adar_report_command})
 precmd_functions=(_adar_report_prompt \${precmd_functions:#_adar_report_prompt})
 
-if [[ -n $ADAR_COMPLETE_ANY_CASE ]]; then
-  # File and folder names complete whatever their case; commands and options stay exact. It takes zsh's completion
-  # system, started here (its cache beside these files) when your own files did not start it.
-  if (( ! $+functions[compdef] )); then
-    autoload -Uz compinit && compinit -i -d "$ADAR_ZDOTDIR/.zcompdump"
-  fi
-  zstyle ':completion:*:*:*:*:(all-|globbed-|)files' matcher 'm:{a-z}={A-Z}'
-  zstyle ':completion:*:*:*:*:(local-|path-|)directories' matcher 'm:{a-z}={A-Z}'
+# File and folder names complete whatever their case; commands and options stay exact. It takes zsh's completion
+# system, started here (its cache beside these files) when your own files did not start it.
+if (( ! $+functions[compdef] )); then
+  autoload -Uz compinit && compinit -i -d "$ADAR_ZDOTDIR/.zcompdump"
 fi
+zstyle ':completion:*:*:*:*:(all-|globbed-|)files' matcher 'm:{a-z}={A-Z}'
+zstyle ':completion:*:*:*:*:(local-|path-|)directories' matcher 'm:{a-z}={A-Z}'
 
 if [[ -n $ADAR_CLAUDE_SETTINGS ]]; then
   # Agents typed by hand say what they are doing like the ones a launcher starts (the dot on the tab): Claude Code
@@ -101,7 +99,7 @@ export function integrates(shell: string, platform: NodeJS.Platform = process.pl
  * Write the files (once per run is enough: they only change with Adar) and say what the shell's environment needs
  * to read them; null when they could not be written (the shell then starts as without Adar).
  */
-export async function shellIntegration(userDataDir: string, opts: { anyCase: boolean; userZdotdir: string | undefined }): Promise<Record<string, string> | null> {
+export async function shellIntegration(userDataDir: string, opts: { userZdotdir: string | undefined }): Promise<Record<string, string> | null> {
   const dir = path.join(userDataDir, 'terminal', 'zsh')
   try {
     await fs.mkdir(dir, { recursive: true })
@@ -116,7 +114,6 @@ export async function shellIntegration(userDataDir: string, opts: { anyCase: boo
   return {
     ZDOTDIR: dir,
     ADAR_ZDOTDIR: dir,
-    ADAR_USER_ZDOTDIR: opts.userZdotdir ?? '',
-    ...(opts.anyCase ? { ADAR_COMPLETE_ANY_CASE: '1' } : {})
+    ADAR_USER_ZDOTDIR: opts.userZdotdir ?? ''
   }
 }

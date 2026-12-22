@@ -3,15 +3,11 @@ import { Kbd } from '@renderer/components/common/Button'
 import { Modal } from '@renderer/components/common/Modal'
 import { shortcutLabel } from '@renderer/lib/keys'
 import { useApp } from '@renderer/store/appStore'
-import { matchesWords, wordsOf } from './settingsSearch'
-import { shortcutGroups } from './shortcuts'
+import { findShortcuts, shortcutGroups } from './shortcuts'
 
 export function ShortcutsModal() {
   const [query, setQuery] = useState('')
-  const words = wordsOf(query)
-  const groups = shortcutGroups()
-    .map((g) => ({ ...g, rows: g.rows.filter((r) => matchesWords(words, g.title, r.label)) }))
-    .filter((g) => g.rows.length)
+  const groups = findShortcuts(shortcutGroups(), query)
   return (
     <Modal title="Keyboard shortcuts" onClose={() => useApp.getState().closeModal()} width={760} className="md-keys">
       <input className="ui-input" autoFocus placeholder="Search shortcuts" aria-label="Search shortcuts" spellCheck={false} value={query} onChange={(e) => setQuery(e.target.value)} />

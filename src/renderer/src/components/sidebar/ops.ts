@@ -46,7 +46,7 @@ export async function fetchRemote(repo: string, remote: string): Promise<boolean
   setFetching(key, true)
   try {
     const ok = await git.fetchRemote(repo, remote)
-    // A single-remote fetch also counts for the status bar's "fetched … ago".
+    // A single-remote fetch also counts as the repository's last fetch.
     if (ok) store().markFetched(repo)
     return ok
   } finally {

@@ -378,42 +378,14 @@ export function sideChecked(choice: ChunkChoice | null | undefined, side: Side):
   return true
 }
 
-/**
- * Toggle a side's checkbox. Checking the second side appends it after the
- * first one (click order decides the order of "both"). Unchecking the last
- * checked side yields 'none' (explicitly take neither).
- */
-export function toggleChoice(choice: ChunkChoice | null | undefined, side: Side): ChunkChoice {
-  const other: Side = side === 'ours' ? 'theirs' : 'ours'
-  const checked = sideChecked(choice, side)
-  const otherChecked = sideChecked(choice, other)
-  if (checked) return otherChecked ? other : 'none'
-  if (otherChecked) return other === 'ours' ? 'both-ours-first' : 'both-theirs-first'
-  return side
+export function toggleSide(choice: ChunkChoice | null | undefined, side: Side): ChunkChoice | undefined {
+  if (!sideChecked(choice, side)) return side
+  if (choice === side) return undefined
+  return side === 'ours' ? 'theirs' : 'ours'
 }
-
-export function choiceLabel(choice: ChunkChoice | null | undefined, oursName = 'A', theirsName = 'B'): string {
-  switch (choice) {
-    case 'ours':
-      return oursName
-    case 'theirs':
-      return theirsName
-    case 'both-ours-first':
-      return `${oursName} + ${theirsName}`
-    case 'both-theirs-first':
-      return `${theirsName} + ${oursName}`
-    case 'none':
-      return 'Neither'
-    default:
-      return 'Unresolved'
-  }
-}
-
-// ── Aligned pane rows ──────────────────────────────────────────────────────
 
 export type PaneRow =
   | { kind: 'common'; text: string; lineNo: number }
-  /** A line of a conflict chunk; `first` marks the row that carries the checkbox. */
   | { kind: 'chunk'; chunk: number; text: string; lineNo: number; first: boolean; last: boolean }
   /** Padding so both panes keep chunks aligned; `first` when the side has no lines at all. */
   | { kind: 'filler'; chunk: number; first: boolean; last: boolean; empty: boolean }
@@ -520,16 +492,6 @@ export function describeSide(kind: ConflictKind, side: Side): string {
     case 'added-by-them':
       return side === 'theirs' ? 'added this file' : 'does not have this file'
   }
-}
-
-export const CONFLICT_KIND_LABEL: Record<ConflictKind, string> = {
-  'both-modified': 'Both modified',
-  'both-added': 'Both added',
-  'both-deleted': 'Both deleted',
-  'added-by-us': 'Added by A',
-  'added-by-them': 'Added by B',
-  'deleted-by-us': 'Deleted by A',
-  'deleted-by-them': 'Deleted by B'
 }
 
 // ── Conflicted file navigation ─────────────────────────────────────────────

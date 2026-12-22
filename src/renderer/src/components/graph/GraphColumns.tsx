@@ -1,10 +1,4 @@
-// Sticky column header of the graph with resizable columns and a context menu
-// (column visibility, what the graph shows, reset widths).
-
-import { memo, useCallback, type Ref } from 'react'
-import { Search } from 'lucide-react'
-import { isMac } from '@renderer/api/client'
-import { Spinner } from '@renderer/components/common/Button'
+import { memo, useCallback, useRef, type Ref } from 'react'
 import { COLUMN_LIMITS, type ColumnId } from './columns'
 
 interface ColResizerProps {
@@ -15,7 +9,21 @@ interface ColResizerProps {
   onResize(id: ColumnId, width: number | null): void
 }
 
+/** The handles lie over the rows: a click that is no drag is for the row under it. */
+function passToRow(e: React.MouseEvent<HTMLElement>): void {
+  e.preventDefault()
+  e.stopPropagation()
+  const row = document.elementsFromPoint(e.clientX, e.clientY).find((el) => el.closest('[role="row"]'))
+  const { clientX, clientY, metaKey, ctrlKey, shiftKey, altKey, button } = e
+  row?.dispatchEvent(new MouseEvent(e.type, { bubbles: true, cancelable: true, clientX, clientY, metaKey, ctrlKey, shiftKey, altKey, button }))
+}
+
+function passToList(e: React.WheelEvent<HTMLElement>): void {
+  e.currentTarget.closest('.gr-body')?.querySelector('.gr-scroll')?.scrollBy(e.deltaX, e.deltaY)
+}
+
 function ColResizer({ id, side, width, onResize }: ColResizerProps) {
+  const dragged = useRef(false)
   const onPointerDown = useCallback(
     (e: React.PointerEvent<HTMLDivElement>) => {
       if (e.button !== 0) return
@@ -24,12 +32,14 @@ function ColResizer({ id, side, width, onResize }: ColResizerProps) {
       const el = e.currentTarget
       const startX = e.clientX
       const startW = width
+      dragged.current = false
       const { min, max } = COLUMN_LIMITS[id]
       el.setPointerCapture(e.pointerId)
       document.body.classList.add('ui-resizing')
       el.classList.add('gr-active')
       const move = (ev: PointerEvent) => {
         const dx = ev.clientX - startX
+        if (Math.abs(dx) > 2) dragged.current = true
         const next = side === 'end' ? startW + dx : startW - dx
         onResize(id, Math.max(min, Math.min(max, next)))
       }
@@ -53,7 +63,9 @@ function ColResizer({ id, side, width, onResize }: ColResizerProps) {
       aria-orientation="vertical"
       title="Drag to resize · double-click to reset"
       onPointerDown={onPointerDown}
-      onClick={(e) => e.stopPropagation()}
+      onClick={(e) => (dragged.current ? e.stopPropagation() : passToRow(e))}
+      onContextMenu={passToRow}
+      onWheel={passToList}
       onDoubleClick={(e) => {
         e.stopPropagation()
         onResize(id, null)
@@ -62,71 +74,48 @@ function ColResizer({ id, side, width, onResize }: ColResizerProps) {
   )
 }
 
-export interface GraphHeaderProps {
+export interface GraphColumnsProps {
   widths: { refs: number; graph: number; author: number; date: number; sha: number }
   /** Right padding matching the body's vertical scrollbar. */
   scrollbar: number
-  loading: boolean
   /** Lanes of the rows in view that the GRAPH column is too narrow to show ("+N" badge). */
   hiddenLanes: number
   /** Widen the GRAPH column so the lanes in view fit (badge click). */
   onFitLanes(): void
-  /** The GRAPH header cell (measured: its rendered width is the column's real width). */
+  /** The graph's column (measured: its rendered width is the real one). */
   graphCellRef?: Ref<HTMLDivElement>
   onResize(id: ColumnId, width: number | null): void
-  onContextMenu(e: React.MouseEvent): void
-  onFind?: () => void
 }
 
 function hiddenLanesTitle(n: number): string {
   return `${n} ${n === 1 ? 'lane' : 'lanes'} hidden — drag to widen, or click to fit`
 }
 
-export const GraphHeader = memo(function GraphHeader(props: GraphHeaderProps) {
-  const { widths, scrollbar, loading, hiddenLanes, onFitLanes, graphCellRef, onResize, onContextMenu, onFind } = props
-  const findKey = isMac ? '⌘F' : 'Ctrl+F'
+export const GraphColumns = memo(function GraphColumns(props: GraphColumnsProps) {
+  const { widths, scrollbar, hiddenLanes, onFitLanes, graphCellRef, onResize } = props
   return (
-    <div className="gr-header" role="row" style={{ paddingRight: scrollbar }} onContextMenu={onContextMenu}>
-      <div className="gr-hcell gr-c-refs" role="columnheader">
-        <span className="gr-hlabel">Commits</span>
+    <div className="gr-columns" style={{ paddingRight: scrollbar }}>
+      <div className="gr-column gr-c-refs">
         <ColResizer id="refs" side="end" width={widths.refs} onResize={onResize} />
       </div>
-      <div ref={graphCellRef} className="gr-hcell gr-c-graph" role="columnheader" aria-label="Graph">
-        {loading && <Spinner size="sm" />}
+      <div ref={graphCellRef} className="gr-column gr-c-graph">
         {hiddenLanes > 0 && (
-          <button
-            type="button"
-            className="gr-lanes-more"
-            title={hiddenLanesTitle(hiddenLanes)}
-            aria-label={hiddenLanesTitle(hiddenLanes)}
-            onClick={(e) => {
-              e.stopPropagation()
-              onFitLanes()
-            }}
-          >
+          <button type="button" className="gr-lanes-more" title={hiddenLanesTitle(hiddenLanes)} aria-label={hiddenLanesTitle(hiddenLanes)} onClick={onFitLanes}>
             +{hiddenLanes}
           </button>
         )}
         <ColResizer id="graph" side="end" width={widths.graph} onResize={onResize} />
       </div>
-      <div className="gr-hcell gr-c-msg" role="columnheader" aria-label="Commit message">
-      </div>
-      <div className="gr-hcell gr-c-author" role="columnheader" aria-label="Author">
+      <div className="gr-column gr-c-msg" />
+      <div className="gr-column gr-c-author">
         <ColResizer id="author" side="start" width={widths.author} onResize={onResize} />
       </div>
-      <div className="gr-hcell gr-c-date" role="columnheader" aria-label="Date">
+      <div className="gr-column gr-c-date">
         <ColResizer id="date" side="start" width={widths.date} onResize={onResize} />
       </div>
-      <div className="gr-hcell gr-c-sha" role="columnheader" aria-label="SHA">
+      <div className="gr-column gr-c-sha">
         <ColResizer id="sha" side="start" width={widths.sha} onResize={onResize} />
       </div>
-      {onFind && (
-        <button type="button" className="gr-find" title={`Find commit (${findKey})`} onClick={onFind}>
-          <Search size={13} />
-          Search
-          <kbd>{findKey}</kbd>
-        </button>
-      )}
     </div>
   )
 })

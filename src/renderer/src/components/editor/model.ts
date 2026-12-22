@@ -301,6 +301,7 @@ export interface Indent {
   tabs: boolean
   /** Spaces of one level; with tabs, how wide a tab is shown. */
   size: number
+  mixed?: true
 }
 
 /**
@@ -335,7 +336,8 @@ export function detectIndent(text: string): Indent {
     }
     at = end + 1
   }
-  if (tabs > spaces) return { tabs: true, size: 4 }
+  const mixed = tabs && spaces ? { mixed: true as const } : {}
+  if (tabs > spaces) return { tabs: true, size: 4, ...mixed }
   let size = 2
   let best = 0
   for (const [step, count] of steps) {
@@ -344,7 +346,11 @@ export function detectIndent(text: string): Indent {
       best = count
     }
   }
-  return { tabs: false, size: best ? size : 2 }
+  return { tabs: false, size: best ? size : 2, ...mixed }
+}
+
+export function oddities(file: { eol: '\n' | '\r\n'; bom: boolean; indent: Indent }): string[] {
+  return [file.eol === '\r\n' && 'Windows line endings (CRLF)', file.bom && 'Byte order mark (BOM)', file.indent.mixed && 'Tabs and spaces mixed'].filter((s): s is string => !!s)
 }
 
 /** What the find bar asks the editor. */
@@ -362,13 +368,6 @@ export function countLabel(count: { total: number; current: number; more: boolea
   if (!count.total) return 'No results'
   const total = `${count.total}${count.more ? '+' : ''}`
   return count.current ? `${count.current} of ${total}` : total
-}
-
-/** Lines and columns as people count them, from where the cursor is in a line. */
-export function positionLabel(line: number, column: number, selected: number, lines: number): string {
-  const at = `Ln ${line}, Col ${column}`
-  if (selected > 0) return `${at} (${selected} selected${lines > 1 ? `, ${lines} lines` : ''})`
-  return at
 }
 
 /**

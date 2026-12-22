@@ -4,7 +4,7 @@
 // the command palette.
 
 import { useEffect, useState, type FormEvent } from 'react'
-import { Info, Pin, Shield, X } from 'lucide-react'
+import { Info, Shield, X } from 'lucide-react'
 import { keptIn, loadProtectedBranches, setKept, useKeepRules, useProtectedBranches, type ProtectedBranches } from '@renderer/actions/cleanup'
 import { openConnect } from '@renderer/actions/pulls'
 import { Button } from '@renderer/components/common/Button'
@@ -70,22 +70,10 @@ export function KeptBranchesDialog({ repo, onClose }: { repo: string; onClose():
 
   return (
     <Modal
-      title={
-        <span className="md-title">
-          <Pin size={16} /> Branches never cleaned up
-        </span>
-      }
+      title="Branches never cleaned up"
       className="md-modal md-kept"
       width={560}
       onClose={onClose}
-      footer={
-        <>
-          <span className="md-footer-start md-cleanup-undo">Saved in {keptIn(repo)}, so its worktrees share it.</span>
-          <Button variant="primary" onClick={onClose}>
-            Done
-          </Button>
-        </>
-      }
     >
       <div className="md-cleanup-body">
         <p className="md-cleanup-lead">

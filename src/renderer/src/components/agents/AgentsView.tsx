@@ -1,54 +1,32 @@
 import { useEffect, useState } from 'react'
-import { Bot, ChevronDown, ChevronRight, Eye, MessageCircleQuestion, Plus, SquareTerminal } from 'lucide-react'
+import { Bot, ChevronDown, ChevronRight, Eye, Plus, SquareTerminal } from 'lucide-react'
 import { showWorktree, startAgent } from '@renderer/actions/agents'
 import { openDiff } from '@renderer/actions/git'
 import { showTerminal } from '@renderer/actions/terminal'
 import { openWorkReview, reviewTurn } from '@renderer/actions/workReview'
-import { Button, EmptyState } from '@renderer/components/common/Button'
+import { Button, EmptyState, IconButton } from '@renderer/components/common/Button'
 import { showMenuBelow, type MenuItem } from '@renderer/components/common/ContextMenu'
 import { FileList } from '@renderer/components/details/FileList'
 import { useNow } from '@renderer/components/layout/hooks'
-import { repoColour } from '@renderer/components/pulls/InboxView'
 import { AgentIcon, LauncherIcon } from '@renderer/components/terminal/LauncherIcon'
 import { offeredLaunchers } from '@renderer/components/terminal/model'
 import { StateDot } from '@renderer/components/terminal/parts'
 import { lookUpLaunchers, useTerminals } from '@renderer/components/terminal/terminalStore'
 import { pluralize } from '@renderer/lib/format'
-import { groupLine } from '@renderer/lib/groupColors'
 import { isEditableTarget } from '@renderer/lib/keys'
-import { projectColor } from '@renderer/lib/tabGroups'
 import { useApp } from '@renderer/store/appStore'
 import { AGENT_NAMES, agentOfCommand } from '@shared/terminal'
 import { ActivityRows } from './Activity'
 import { useActivity } from './activityStore'
 import { itemsOf, reviewOf, turnWords } from './turn'
 import { useBoard } from './AgentsButton'
-import { changedFiles, howLong, type AgentRow, type Lane } from './board'
-
-const WORD: Record<Lane, string> = { 'needs-you': 'Asks you', working: 'Working', finished: 'Finished', idle: 'Idle' }
+import { changedFiles, howLong, type AgentRow } from './board'
 
 const MOST_ROWS = 100
 
 function Changes({ row }: { row: AgentRow }) {
   const turn = useActivity((s) => s.turns[row.id])
-  const folder = row.files ? `${row.files} in the folder` : row.ahead ? `${pluralize(row.ahead, 'commit')} to push` : ''
-  return (
-    <span className="ag-changes">
-      {turn && <span className="ag-changes-turn">{turnWords(turn)}</span>}
-      {folder && <span>{folder}</span>}
-    </span>
-  )
-}
-
-function Place({ row }: { row: AgentRow }) {
-  const color = useApp((s) => (row.repo ? projectColor(s.settings, row.repo) : null))
-  return (
-    <span className="ag-place">
-      <i style={{ background: color ? groupLine(color) : repoColour(row.repo ?? row.owner, row.place) }} />
-      {row.place}
-      {row.branch && <span className="ag-branch">{row.branch}</span>}
-    </span>
-  )
+  return turn ? <span className="ag-changes">{turnWords(turn)}</span> : null
 }
 
 function startItems(): MenuItem[] {
@@ -88,31 +66,27 @@ export function AgentsView() {
     return () => window.removeEventListener('keydown', onKey)
   }, [])
 
-  const start = (
-    <Button icon={<Plus size={14} />} disabled={!tabs.length} onClick={(e) => showMenuBelow(e.currentTarget, startItems())}>
-      Start an agent
-    </Button>
-  )
   if (!row)
     return (
       <div className="ag-view ag-none">
         <EmptyState icon={<Bot size={28} />} title="No agents running">
-          <p>The ones you start in a project’s terminal show here, with what each is doing.</p>
-          {start}
+          <Button disabled={!tabs.length} onClick={(e) => showMenuBelow(e.currentTarget, startItems())}>
+            Start an agent
+          </Button>
         </EmptyState>
       </div>
     )
   return (
     <div className="ag-view">
       <div className="ag-main">
-        <div className="ag-head">
-          <h1>Agents</h1>
-          {start}
-        </div>
+        <IconButton className="ag-start" label="Start an agent" disabled={!tabs.length} onClick={(e) => showMenuBelow(e.currentTarget, startItems())}>
+          <Plus size={15} />
+        </IconButton>
         {board.lanes.map((l) => (
           <section key={l.lane} aria-label={l.title}>
             <h2>
-              {l.title} <span>{l.rows.length}</span>
+              {l.lane !== 'idle' && <StateDot state={l.lane} title={l.title} />}
+              {l.title}
             </h2>
             {l.rows.map((r) => (
               <button
@@ -122,18 +96,12 @@ export function AgentsView() {
                 onClick={() => setChosen(r.id)}
                 onDoubleClick={() => showTerminal(r.owner, r.id)}
               >
-                <span className="ag-mark">
-                  <AgentIcon agent={r.agent} size={15} />
-                </span>
+                <AgentIcon agent={r.agent} size={15} />
                 <span className="ag-what">
                   <span className="ag-task">{r.task || AGENT_NAMES[r.agent]}</span>
-                  <Place row={r} />
+                  <span className="ag-place">{[r.place, r.branch].filter(Boolean).join(' / ')}</span>
                 </span>
                 <Changes row={r} />
-                <span className={`ag-state tm-state-${r.lane}`}>
-                  {r.lane !== 'idle' && <StateDot state={r.lane} title={WORD[r.lane]} />}
-                  {WORD[r.lane]}
-                </span>
                 <span className="ag-since">{howLong(r.since, now)}</span>
               </button>
             ))}
@@ -157,49 +125,35 @@ function AgentDetail({ row, width }: { row: AgentRow; width: number }) {
   const { repo } = row
   const asks = row.lane === 'needs-you'
   const name = AGENT_NAMES[row.agent]
-  const show = () => showTerminal(row.owner, row.id)
   return (
     <aside className="ag-detail" style={{ width }} aria-label={row.task || name}>
-      <div className="ag-detail-head">
-        <span className="ag-detail-task">
-          <AgentIcon agent={row.agent} size={16} />
-          {row.task || name}
-        </span>
-        <Place row={row} />
-      </div>
-      <div className="ag-detail-body">
-        {asks ? (
-          <div className="ag-asks">
-            <span className="ag-asks-title">
-              <MessageCircleQuestion size={14} /> Needs you
-            </span>
-            <p>{row.message || `${name} asked something and waits for your answer in its terminal.`}</p>
-            <Button variant="primary" icon={<SquareTerminal size={14} />} onClick={show}>
-              Answer in the terminal
-            </Button>
-          </div>
-        ) : (
-          <Button icon={<SquareTerminal size={14} />} onClick={show}>
-            Show its terminal
-          </Button>
-        )}
-      </div>
-      {turn && items.length > 0 && (
+      {asks && <p className="ag-asks">{row.message || `${name} waits for your answer.`}</p>}
+      {turn && (
         <>
           <div className="ag-files-title">Since you asked</div>
           <div className="ag-turn">
-            <ActivityRows turn={turn} items={items.slice(0, MOST_ROWS)} />
+            {items.length ? <ActivityRows turn={turn} items={items.slice(0, MOST_ROWS)} /> : <p className="ag-nothing">No changes yet</p>}
             {items.length > MOST_ROWS && <div className="ag-card-more">and {items.length - MOST_ROWS} more</div>}
           </div>
         </>
       )}
+      <div className="ag-actions">
+        <Button variant={asks ? 'primary' : 'default'} icon={<SquareTerminal size={14} />} onClick={() => showTerminal(row.owner, row.id)}>
+          {asks ? 'Answer' : 'Terminal'}
+        </Button>
+        {repo && (files.length > 0 || review) && (
+          <Button icon={<Eye size={14} />} onClick={() => void (turn && review ? reviewTurn(turn) : openWorkReview(repo))}>
+            Review
+          </Button>
+        )}
+      </div>
       {repo && rest.length > 0 && turn && (
         <button className="ag-files-title ag-fold" aria-expanded={unfolded} onClick={() => setUnfolded(!unfolded)}>
           {unfolded ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
-          {rest.every((f) => turn.before?.has(f.path)) ? 'Changed before' : 'Other changes'} <span>{pluralize(rest.length, 'file')}</span>
+          {pluralize(rest.length, 'file')} {rest.every((f) => turn.before?.has(f.path)) ? 'changed before' : 'more changed'}
         </button>
       )}
-      {repo && rest.length > 0 && !turn && <div className="ag-files-title">{pluralize(rest.length, 'file')} changed in {row.place}</div>}
+      {repo && rest.length > 0 && !turn && <div className="ag-files-title">{pluralize(rest.length, 'file')} changed</div>}
       {repo && rest.length > 0 && (!turn || unfolded) ? (
         <>
           <FileList
@@ -215,13 +169,6 @@ function AgentDetail({ row, width }: { row: AgentRow; width: number }) {
         </>
       ) : (
         <div className="ag-spacer" />
-      )}
-      {repo && (files.length > 0 || review) && (
-        <div className="ag-foot">
-          <Button icon={<Eye size={14} />} onClick={() => void (turn && review ? reviewTurn(turn) : openWorkReview(repo))}>
-            Review the changes
-          </Button>
-        </div>
       )}
     </aside>
   )

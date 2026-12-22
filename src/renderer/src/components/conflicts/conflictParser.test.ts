@@ -15,11 +15,11 @@ import {
   parseConflicts,
   restoreLineEndings,
   sideChecked,
+  toggleSide,
   sideExists,
   sideText,
   splitLines,
   stripEol,
-  toggleChoice,
   type ConflictSegment,
   type Segment
 } from './conflictParser'
@@ -224,26 +224,19 @@ describe('hasConflictMarkers', () => {
   })
 })
 
-describe('checkbox choices', () => {
-  it('reports checked sides', () => {
+describe('choices', () => {
+  it('says which sides are in', () => {
     expect(sideChecked(undefined, 'ours')).toBe(false)
     expect(sideChecked('none', 'theirs')).toBe(false)
     expect(sideChecked('ours', 'ours')).toBe(true)
     expect(sideChecked('ours', 'theirs')).toBe(false)
+    expect(toggleSide(undefined, 'ours')).toBe('ours')
+    expect(toggleSide('ours', 'ours')).toBeUndefined()
+    expect(toggleSide('ours', 'theirs')).toBe('theirs')
+    expect(toggleSide('both-ours-first', 'ours')).toBe('theirs')
+    expect(toggleSide('both-theirs-first', 'theirs')).toBe('ours')
     expect(sideChecked('both-theirs-first', 'ours')).toBe(true)
     expect(sideChecked('both-ours-first', 'theirs')).toBe(true)
-  })
-
-  it('toggles in click order', () => {
-    expect(toggleChoice(undefined, 'ours')).toBe('ours')
-    expect(toggleChoice(undefined, 'theirs')).toBe('theirs')
-    expect(toggleChoice('none', 'theirs')).toBe('theirs')
-    expect(toggleChoice('ours', 'theirs')).toBe('both-ours-first')
-    expect(toggleChoice('theirs', 'ours')).toBe('both-theirs-first')
-    expect(toggleChoice('ours', 'ours')).toBe('none')
-    expect(toggleChoice('both-ours-first', 'ours')).toBe('theirs')
-    expect(toggleChoice('both-ours-first', 'theirs')).toBe('ours')
-    expect(toggleChoice('both-theirs-first', 'theirs')).toBe('ours')
   })
 })
 

@@ -1,7 +1,7 @@
 // Stash details: message, branch, date, base commit, files and Apply / Pop / Delete.
 
 import { useEffect } from 'react'
-import { Archive, ArchiveRestore, GitBranch, PackageOpen, Trash } from 'lucide-react'
+import { Archive, ArchiveRestore, PackageOpen, Trash } from 'lucide-react'
 import { api } from '@renderer/api/client'
 import * as actions from '@renderer/actions/git'
 import { Button, EmptyState } from '@renderer/components/common/Button'
@@ -12,7 +12,7 @@ import { useCached } from './cache'
 import { ChangesFileList } from './ChangesFileList'
 import { goToCommit } from './CommitPanel'
 import { stashTitle } from './message'
-import { CopyButton, DateText, LoadingBlock } from './parts'
+import { DateText, LoadingBlock } from './parts'
 
 export function StashPanel({ tab, index, sha }: { tab: RepoTab; index: number; sha: string }) {
   const repo = tab.path
@@ -51,39 +51,21 @@ export function StashPanel({ tab, index, sha }: { tab: RepoTab; index: number; s
 
   return (
     <div className="det-panel">
-      <div className="ui-panel-header det-header">
-        <Archive size={14} className="det-header-icon det-stash-icon" />
-        <span className="det-header-label">Stash</span>
-        <span className="det-sha selectable" title={stash.sha}>
-          {stash.ref}
-        </span>
-        <CopyButton text={stash.sha} label="Copy stash SHA" what="Stash SHA copied" />
-        <span className="det-spacer" />
-        <span className="det-parents">
-          <span className="det-header-label">Base</span>
-          <button type="button" className="ui-link det-sha-link" title={`Go to base commit ${stash.baseSha}`} onClick={() => goToCommit(repo, stash.baseSha)}>
-            {shortSha(stash.baseSha)}
-          </button>
-        </span>
-      </div>
-
       <div className="det-info">
-        <div className="det-subject selectable" title={stash.message}>
+        <div className="det-subject selectable" title={`${stash.ref}\n${stash.message}`}>
           {title}
         </div>
-        <div className="det-meta-row">
-          {stash.branch && (
-            <span className="det-meta-item" title={`Created on ${stash.branch}`}>
-              <GitBranch size={12} />
-              <span className="selectable">{stash.branch}</span>
-            </span>
-          )}
-          <span className="det-meta-item">
-            <DateText prefix="stashed" ts={stash.date} />
-          </span>
+        <div className="det-byline">
+          {stash.branch && <span>From</span>}
+          {stash.branch && <span className="det-name selectable">{stash.branch}</span>}
+          <DateText ts={stash.date} />
+          <span className="det-spacer" />
+          <button type="button" className="det-sha" title={`The commit it was made on\n${stash.baseSha}`} onClick={() => goToCommit(repo, stash.baseSha)}>
+            {shortSha(stash.baseSha)}
+          </button>
         </div>
         <div className="det-actions-row">
-          <Button size="sm" variant="primary" icon={<ArchiveRestore size={13} />} disabled={busy} onClick={() => void actions.popStash(repo, curIndex)} title="Apply the stash and remove it">
+          <Button size="sm" icon={<ArchiveRestore size={13} />} disabled={busy} onClick={() => void actions.popStash(repo, curIndex)} title="Apply the stash and remove it">
             Pop
           </Button>
           <Button size="sm" icon={<PackageOpen size={13} />} disabled={busy} onClick={() => void actions.applyStash(repo, curIndex)} title="Apply the stash and keep it">

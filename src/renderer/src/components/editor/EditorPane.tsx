@@ -3,12 +3,12 @@
 // text, it cannot be changed here) and the editor. A draft is shown the same way: it has a name of its own (its
 // first line), Save… asks where it goes, and nothing says "not saved", since Adar keeps it as it is typed.
 
-import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { ClipboardCopy, Copy, Ellipsis, ExternalLink, Eye, FileDiff, FileWarning, FolderOpen, NotepadTextDashed, RotateCcw, RotateCcwClock, Save, ScanText, Search, Trash2, TriangleAlert, WrapText, X } from 'lucide-react'
+import { useEffect, useRef, useState } from 'react'
+import { ClipboardCopy, Copy, Ellipsis, ExternalLink, Eye, FileDiff, FileWarning, FolderOpen, RotateCcw, RotateCcwClock, Save, ScanText, Search, Trash2, TriangleAlert, WrapText, X } from 'lucide-react'
 import * as git from '@renderer/actions/git'
 import { copyDraft, discardDraft, relOf, saveDraftAs, showDiffOf } from '@renderer/actions/editor'
 import { api, isMac } from '@renderer/api/client'
-import { Button, EmptyState, IconButton, Spinner } from '@renderer/components/common/Button'
+import { Button, EmptyState, IconButton } from '@renderer/components/common/Button'
 import { showMenuBelow, type MenuItem } from '@renderer/components/common/ContextMenu'
 import { confirm } from '@renderer/components/common/dialogs'
 import { tildify } from '@renderer/components/layout/chrome'
@@ -29,12 +29,10 @@ export interface EditorPaneProps {
   docKey: string
   /** Leave the file (Esc, ×): the view decides whether anything is asked. */
   onClose(): void
-  /** What the view puts at the start of the bar (its own controls). */
-  lead?: ReactNode
   autoFocus?: boolean
 }
 
-export function EditorPane({ docKey, onClose, lead, autoFocus }: EditorPaneProps) {
+export function EditorPane({ docKey, onClose, autoFocus }: EditorPaneProps) {
   const doc = useEditor((s) => s.docs[docKey])
   const wrap = useEditor((s) => s.wrap)
   const home = useApp((s) => s.appInfo?.homeDir)
@@ -146,10 +144,8 @@ export function EditorPane({ docKey, onClose, lead, autoFocus }: EditorPaneProps
   return (
     <div className="ed-pane">
       <div className="ed-bar">
-        {lead}
         {draft ? (
           <div className="ed-bar-file" title="A draft: a file with no place yet. Adar keeps it, outside the repository, until you save or discard it.">
-            <NotepadTextDashed size={14} className="ed-bar-draft" />
             <span className={`ed-bar-name${doc.title ? '' : ' ed-bar-untitled'}`}>{called}</span>
           </div>
         ) : (
@@ -165,35 +161,26 @@ export function EditorPane({ docKey, onClose, lead, autoFocus }: EditorPaneProps
           </div>
         )}
         {draft && <span className="ui-tag">Draft</span>}
-        {updated && <span className="ui-tag ui-tag-accent ed-badge-news">Updated</span>}
-        {doc.readOnly && <span className="ui-tag">Read only</span>}
+        {updated && <span className="ui-tag ed-badge-news">Updated</span>}
         <span className="ed-bar-fill" />
         {repo && changed && (
-          <Button size="sm" variant="ghost" icon={<FileDiff size={14} />} title={doc.dirty ? 'What changed in this file, as it was last saved' : 'What changed in this file'} onClick={() => showDiffOf(repo, { kind: changed.kind, path: inRepo! })}>
-            Show diff
-          </Button>
+          <IconButton size="sm" label={doc.dirty ? 'What changed, as it was last saved' : 'What changed'} className="ed-show-diff" onClick={() => showDiffOf(repo, { kind: changed.kind, path: rel! })}>
+            <FileDiff size={15} />
+          </IconButton>
         )}
         {ready && !draft && isMarkdownPath(docKey) && (
-          <Button size="sm" variant="ghost" icon={<Eye size={14} />} title={doc.dirty ? 'Preview the document as it was last saved' : 'Preview: the document as it reads'} onClick={() => openMarkdown(docKey)}>
-            Preview
-          </Button>
+          <IconButton size="sm" label={doc.dirty ? 'Preview, as it was last saved' : 'Preview'} className="ed-preview" onClick={() => openMarkdown(docKey)}>
+            <Eye size={15} />
+          </IconButton>
         )}
         {ready && draft && (
-          <Button size="sm" variant="ghost" className="ed-save" icon={<Save size={14} />} title={`Save it as a file, in the project or anywhere (${shortcutLabel('Mod+S')})`} onClick={saveAs}>
+          <Button size="sm" className="ed-save" title={`Save it as a file (${shortcutLabel('Mod+S')})`} onClick={saveAs}>
             Save…
           </Button>
         )}
-        {ready && !draft && !doc.readOnly && (
-          <Button
-            size="sm"
-            variant={canSave ? 'primary' : 'ghost'}
-            className="ed-save"
-            icon={doc.saving ? <Spinner size="sm" /> : <Save size={14} />}
-            disabled={!canSave || doc.saving}
-            title={`Save (${shortcutLabel('Mod+S')})`}
-            onClick={() => void saveDoc(docKey)}
-          >
-            {toPutBack ? 'Save again' : 'Save'}
+        {(canSave || doc.saving) && !draft && (
+          <Button size="sm" className="ed-save" loading={doc.saving} title={`Save (${shortcutLabel('Mod+S')})`} onClick={() => void saveDoc(docKey)}>
+            Save
           </Button>
         )}
         <IconButton size="sm" label="More" onClick={(e) => more(e.currentTarget)}>
@@ -213,7 +200,7 @@ export function EditorPane({ docKey, onClose, lead, autoFocus }: EditorPaneProps
           <Button size="sm" onClick={() => void reloadDoc(docKey)} title="Give up your changes and take the file as it is now">
             Reload from disk
           </Button>
-          <Button size="sm" variant="primary" onClick={() => void keepMine(docKey)} title="Keep your text: the next save writes over the file">
+          <Button size="sm" onClick={() => void keepMine(docKey)} title="Keep your text: the next save writes over the file">
             Keep my text
           </Button>
         </div>
@@ -227,7 +214,7 @@ export function EditorPane({ docKey, onClose, lead, autoFocus }: EditorPaneProps
           <Button size="sm" onClick={onClose}>
             Close it
           </Button>
-          <Button size="sm" variant="primary" onClick={() => void keepMine(docKey)} title="Keep the text: saving puts the file back">
+          <Button size="sm" onClick={() => void keepMine(docKey)} title="Keep the text: saving puts the file back">
             Keep the text
           </Button>
         </div>

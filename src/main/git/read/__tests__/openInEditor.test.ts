@@ -93,7 +93,7 @@ describe('planDefaultOpen', () => {
   it.skipIf(noExecBits)('Linux: executables and launchers are refused', async () => {
     expect(await planDefaultOpen(docs, 'linux')).toMatchObject({ kind: 'refuse' })
     expect(await planDefaultOpen(build, 'linux')).toMatchObject({ kind: 'refuse' })
-    expect(await planDefaultOpen(desktop, 'linux')).toMatchObject({ kind: 'refuse', message: expect.stringMatching(/Editor command/) })
+    expect(await planDefaultOpen(desktop, 'linux')).toMatchObject({ kind: 'refuse', message: expect.stringMatching(/Settings → General → Editor/) })
     expect(await planDefaultOpen(notes, 'linux')).toEqual({ kind: 'spawn', command: 'xdg-open', args: [notes] })
     expect(await planDefaultOpen(plainDir, 'linux')).toEqual({ kind: 'spawn', command: 'xdg-open', args: [plainDir] })
   })

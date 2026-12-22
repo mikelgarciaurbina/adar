@@ -12,7 +12,7 @@ const view = { kind: 'changes', files, targets: files.map((f) => ({ kind: 'commi
 describe('ChangesView', () => {
   it('shows every file, the generated ones folded', () => {
     const html = renderToStaticMarkup(<ChangesView tab={{ path: '/r' } as RepoTab} view={view} />)
-    expect(html).toContain('2 files, one after another')
+    expect(html).toContain('2 files')
     expect(html.match(/aria-expanded="(true|false)"/g)).toEqual(['aria-expanded="false"', 'aria-expanded="true"'])
     expect(html).toContain('Generated file, folded')
     expect(html).not.toContain('−0')

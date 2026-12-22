@@ -5,12 +5,9 @@ import { createElement, type ComponentType } from 'react'
 import {
   Archive,
   ArchiveRestore,
-  Bell,
-  BellOff,
   Box,
   BrushCleaning,
   Check,
-  CheckCheck,
   Copy,
   Crosshair,
   Download,
@@ -99,14 +96,19 @@ export function canFastForward(b: Ref): boolean {
   return !!b.upstream && !b.upstreamGone && (b.behind ?? 0) > 0 && (b.ahead ?? 0) === 0
 }
 
+function copiesOf(ctx: SidebarMenuCtx, ref: Ref): Ref[] {
+  return ref.type === 'branch' ? ctx.refs.remotes.filter((r) => !r.isSymbolic && r.sha === ref.sha && remoteBranchName(r) === ref.name) : []
+}
+
 function visibilityItems(ctx: SidebarMenuCtx, ref: Ref): MenuItem[] {
   const hidden = ctx.hidden.has(ref.fullName)
   const solo = ctx.soloRef === ref.fullName
+  const names = [ref, ...copiesOf(ctx, ref)].map((r) => r.fullName)
   return [
     {
       label: hidden ? 'Show in graph' : 'Hide in graph',
       icon: icon(hidden ? Eye : EyeOff),
-      onClick: () => useApp.getState().setRefHidden(ctx.repo, ref.fullName, !hidden)
+      onClick: () => setRefsHidden(ctx.repo, names, !hidden)
     },
     {
       label: solo ? 'Un-solo' : 'Solo',
@@ -132,6 +134,10 @@ function mergeRebaseItems(ctx: SidebarMenuCtx, name: string): MenuItem[] {
 
 // ── Branches & tags ────────────────────────────────────────────────────────
 
+export function branchOrTagMenu(ctx: SidebarMenuCtx, ref: Ref): MenuItem[] {
+  return ref.type === 'branch' ? localBranchMenu(ctx, ref) : ref.type === 'remote' ? remoteBranchMenu(ctx, ref) : tagMenu(ctx, ref)
+}
+
 export function localBranchMenu(ctx: SidebarMenuCtx, b: Ref): MenuItem[] {
   const { repo } = ctx
   const isCur = !!b.isHead
@@ -145,7 +151,7 @@ export function localBranchMenu(ctx: SidebarMenuCtx, b: Ref): MenuItem[] {
   if (isCur) items.push({ label: 'Pull', icon: icon(Download), onClick: () => git.pull(repo) })
   else if (canFastForward(b))
     items.push({ label: `Fast-forward to ${b.upstream}`, icon: icon(FastForward), onClick: () => git.fastForward(repo, b.name, b.upstream!) })
-  items.push({ label: `Push ${b.name}`, icon: icon(Upload), onClick: () => git.push(repo, { branch: b.name }) })
+  if (ctx.remotes.length) items.push({ label: `Push ${b.name}`, icon: icon(Upload), onClick: () => git.push(repo, { branch: b.name }) })
   items.push(SEP, ...mergeRebaseItems(ctx, b.name))
   items.push(
     SEP,
@@ -154,6 +160,9 @@ export function localBranchMenu(ctx: SidebarMenuCtx, b: Ref): MenuItem[] {
     { label: 'Rename…', icon: icon(Pencil), onClick: () => git.renameBranch(repo, b) },
     keepMenuItem(repo, b.name),
     { label: 'Delete…', icon: icon(Trash2), danger: true, onClick: () => git.deleteBranch(repo, b) },
+    ...ctx.refs.remotes
+      .filter((r) => !r.isSymbolic && remoteBranchName(r) === b.name)
+      .map((r) => ({ label: `Delete ${r.name} from remote…`, icon: icon(Trash2), danger: true, onClick: () => git.deleteRemoteBranch(repo, r) })),
     // A branch already in the main branch: offer to clean up all of them at once.
     ...(useSafeToDelete.getState().safe[repo]?.includes(b.name)
       ? [{ label: 'Clean up merged branches…', icon: icon(BrushCleaning), onClick: () => openBranchCleanup(repo) }]

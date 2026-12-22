@@ -15,6 +15,7 @@ import { pluralize, summarizeList } from '@renderer/lib/format'
 import { pullNoun, pullRef } from '@renderer/lib/pulls'
 import { cleanMessage } from '@renderer/components/details/message'
 import { openFolderOfRepos, suggestGroup } from './groups'
+import { reachGraph } from './view'
 import { refDropActions } from '@renderer/lib/refDrop'
 import { currentBranch, defaultRemote, localForRemote, mainBranch, remoteBranchName } from '@renderer/lib/refs'
 import { pullNounFor, pullRequestForDrop, shouldOfferPullRequest, usePulls } from '@renderer/components/pulls/pullStore'
@@ -220,7 +221,8 @@ export async function openRepoAt(dir: string): Promise<boolean> {
       const ok = await confirm({
         title: 'Not a Git repository',
         message: `${dir} is not a Git repository. Initialize one here?`,
-        confirmLabel: 'Initialize'
+        confirmLabel: 'Initialize',
+        startOnCancel: true
       })
       if (ok) return initRepoAt(dir)
     } else if (err instanceof AdarError && err.code === 'NOT_FOUND') {
@@ -271,9 +273,9 @@ export async function trustAndOpen(dir: string, err: AdarError): Promise<string 
   }
 }
 
-export async function initRepoAt(dir: string, initialBranch = 'main'): Promise<boolean> {
+export async function initRepoAt(dir: string): Promise<boolean> {
   try {
-    const info = await api.initRepo(dir, { initialBranch })
+    const info = await api.initRepo(dir)
     await store().openRepo(info.path)
     toast.success(`Initialized repository in ${info.name}`)
     return true
@@ -327,7 +329,8 @@ export function openBlame(repo: string, path: string, rev?: string): void {
 }
 
 export function focusCommit(repo: string): void {
-  if (store().rightCollapsed) store().toggleRight()
+  reachGraph(repo)
+  store().showRight()
   store().select(repo, { kind: 'wip' })
   setTimeout(() => document.querySelector<HTMLElement>('[data-commit-summary]')?.focus(), 50)
 }
@@ -757,7 +760,7 @@ export async function reset(repo: string, target: string, mode?: ResetMode): Pro
       })) ?? undefined
     if (!chosen) return
   }
-  if (chosen === 'hard' && store().settings.confirmDangerous && isDirty(repo)) {
+  if (chosen === 'hard' && isDirty(repo)) {
     const ok = await confirm({
       title: 'Hard reset with uncommitted changes',
       message: 'All uncommitted changes will be permanently discarded.',

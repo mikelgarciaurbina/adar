@@ -5,7 +5,7 @@
 
 import { memo, useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react'
 import { createPortal } from 'react-dom'
-import { Check, CircleDot, Cloud, FolderGit2, Monitor, Tag } from 'lucide-react'
+import { CircleDot, Cloud, FolderGit2, Tag } from 'lucide-react'
 import { PullChip } from '@renderer/components/pulls/PullChip'
 import { usePullForRefs } from '@renderer/components/pulls/pullStore'
 import { getRefDragData, hasRefDragData, setRefDragData } from '@renderer/lib/dnd'
@@ -17,7 +17,7 @@ const ICON = 12
 function PillIcons({ pill }: { pill: Pill }) {
   switch (pill.kind) {
     case 'remote':
-      return <Cloud size={ICON} className="gr-pill-icon" />
+      return null
     case 'tag':
       return <Tag size={ICON} className="gr-pill-icon" />
     case 'detached':
@@ -27,13 +27,7 @@ function PillIcons({ pill }: { pill: Pill }) {
     default:
       return (
         <>
-          {pill.isHead ? (
-            <Check size={ICON} strokeWidth={3} className="gr-pill-check" />
-          ) : pill.ref.worktree ? (
-            <FolderGit2 size={ICON} className="gr-pill-icon" />
-          ) : (
-            <Monitor size={ICON} className="gr-pill-icon" />
-          )}
+          {!pill.isHead && pill.ref.worktree && <FolderGit2 size={ICON} className="gr-pill-icon" />}
           {pill.remotes.length > 0 && <Cloud size={ICON} className="gr-pill-icon" />}
         </>
       )

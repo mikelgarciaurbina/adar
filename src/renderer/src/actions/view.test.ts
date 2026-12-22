@@ -1,18 +1,19 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest'
 import type { TerminalViewMode } from '@shared/terminal'
 import { DEFAULT_SETTINGS } from '@shared/types'
 import type { CenterView, RepoTab } from '@renderer/store/appStore'
 
 vi.mock('@renderer/api/client', async (original) => ({ ...(await original<typeof import('@renderer/api/client')>()), isElectron: true }))
-vi.stubGlobal('document', { querySelector: () => null, documentElement: {} })
+const focus = vi.fn()
+vi.stubGlobal('document', { querySelector: () => ({ focus }), documentElement: {} })
 const { useApp } = await import('@renderer/store/appStore')
 const { sectionOf, showSection, toggleBelow, toggleFiles } = await import('./view')
 const { backOf, showDiffOf } = await import('./editor')
 
 const REPO = '/p/landing'
 const given = (view: TerminalViewMode, center: CenterView) =>
-  useApp.setState({ settings: { ...DEFAULT_SETTINGS, terminalViews: view === 'graph' ? {} : { [REPO]: view } }, tabs: [{ path: REPO, center } as RepoTab], activePath: REPO })
-const view = () => useApp.getState().settings.terminalViews[REPO] ?? 'graph'
+  useApp.setState({ settings: { ...DEFAULT_SETTINGS, terminalViews: { [REPO]: view } }, tabs: [{ path: REPO, center } as RepoTab], activePath: REPO })
+const view = () => useApp.getState().settings.terminalViews[REPO]
 const center = () => useApp.getState().tabs[0].center.kind
 const now = () => [sectionOf(view(), center()), view()]
 
@@ -53,6 +54,25 @@ describe('Terminal, Graph and Files', () => {
     given('graph', { kind: 'files', back: { kind: 'inbox' } })
     showSection(REPO, 'graph')
     expect(center()).toBe('graph')
+  })
+
+  it('what shows in the graph’s panels goes there from a new project’s terminal, and from the inbox', async () => {
+    const { focusCommit } = await import('./git')
+    const { selectPull } = await import('./pulls')
+    vi.useFakeTimers()
+    onTestFinished(() => void vi.useRealTimers())
+    for (const act of [() => focusCommit(REPO), () => selectPull(REPO, 7)]) {
+      useApp.setState({ settings: { ...DEFAULT_SETTINGS, terminalViews: {} }, tabs: [{ path: REPO, center: { kind: 'graph' } } as RepoTab], activePath: REPO, rightCollapsed: true })
+      act()
+      expect(now()).toEqual(['graph', 'graph'])
+      expect(useApp.getState().rightCollapsed).toBe(false)
+      given('graph', { kind: 'inbox' })
+      act()
+      expect(center()).toBe('graph')
+      expect(useApp.getState().rightCollapsed).toBe(false)
+    }
+    vi.runAllTimers()
+    expect(focus).toHaveBeenCalledTimes(2)
   })
 
   it('the files’ shortcut shows them, from the terminal too, and goes back', () => {

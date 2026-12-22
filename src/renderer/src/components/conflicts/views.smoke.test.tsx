@@ -5,10 +5,11 @@
 import { renderToString } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
 import type { RepoTab } from '@renderer/store/appStore'
-import type { Commit, ConflictVersions, RepoOperationState, WorkingStatus } from '@shared/types'
+import type { ConflictVersions, RepoOperationState, WorkingStatus } from '@shared/types'
 import { ConflictChooser } from './ConflictChooser'
 import { ConflictView, MergeEditor, saveResolution } from './ConflictView'
 import { hasConflictMarkers, parseConflicts } from './conflictParser'
+import { PaneRowView } from './MergePane'
 import { OperationBanner } from './OperationBanner'
 
 function makeTab(state: RepoOperationState, conflicted: WorkingStatus['conflicted']): RepoTab {
@@ -43,77 +44,50 @@ function makeTab(state: RepoOperationState, conflicted: WorkingStatus['conflicte
   }
 }
 
-const COMMIT: Commit = {
-  sha: 'b'.repeat(40),
-  shortSha: 'bbbbbbb',
-  parents: [],
-  authorName: 'Ana',
-  authorEmail: 'ana@example.com',
-  authorDate: 1_700_000_000,
-  committerName: 'Ana',
-  committerEmail: 'ana@example.com',
-  committerDate: 1_700_000_000,
-  subject: 'subject',
-  body: ''
-}
-
 const TWO = [
   { path: 'src/a.ts', kind: 'both-modified' as const },
   { path: 'b.txt', kind: 'deleted-by-them' as const }
 ]
+
+const text = (html: string) => html.replaceAll('<!-- -->', '')
 
 describe('OperationBanner', () => {
   it('renders nothing without an operation', () => {
     expect(renderToString(<OperationBanner tab={makeTab('none', [])} />)).toBe('')
   })
 
-  it('shows the merge state, conflict count and a disabled "Commit merge"', () => {
-    const html = renderToString(<OperationBanner tab={makeTab('merge', TWO)} />)
-    expect(html).toContain('Merge in progress')
-    expect(html).toContain('2 conflicted files')
-    expect(html).toContain('Resolve')
-    expect(html).toContain('Commit merge')
+  it('says what is merged into what, and offers the first conflict', () => {
+    const tab = makeTab('merge', TWO)
+    tab.info!.operation = { what: 'feature/login', onto: 'main' }
+    const html = text(renderToString(<OperationBanner tab={tab} />))
+    expect(html).toContain('Merging <b>feature/login</b> into <b>main</b>')
+    expect(html).toContain('>Resolve<')
     expect(html).not.toContain('Skip')
-    expect(html).toMatch(/<button[^>]*disabled=""[^>]*title="Resolve all conflicts/)
+    expect(html).not.toMatch(/\d+ conflict/)
+    expect(html).toMatch(/<button[^>]*disabled=""[^>]*title="Resolve every conflict to finish the merge"[^>]*>(<[^>]*>)*Commit merge/)
   })
 
-  it('offers Skip for rebases and shows where a clean rebase stopped (edit step)', () => {
+  it('offers Skip for rebases and shows where one stopped to amend', () => {
     const tab = makeTab('rebase-interactive', [])
-    tab.commits = [{ ...COMMIT, sha: 'a'.repeat(40), subject: 'Amend me' }]
-    const html = renderToString(<OperationBanner tab={tab} />)
-    expect(html).toContain('Interactive rebase in progress')
-    expect(html).toContain('Stopped at')
-    expect(html).toContain('aaaaaaa')
-    expect(html).toContain('Amend me')
+    const html = text(renderToString(<OperationBanner tab={tab} />))
+    expect(html).toContain('Rebasing')
+    expect(html).toContain('Stopped at <b>aaaaaaa</b>')
     expect(html).toContain('Skip')
     expect(html).toContain('Continue')
-    expect(html).not.toContain('All conflicts resolved')
-  })
-
-  it('reports a rebase whose conflicts were resolved as ready to continue', () => {
-    const tab = makeTab('rebase', [])
     tab.status!.staged = [{ path: 'a.txt', status: 'modified' }]
-    const html = renderToString(<OperationBanner tab={tab} />)
-    expect(html).toContain('>Rebase in progress<')
-    expect(html).not.toContain('Interactive rebase')
-    expect(html).toContain('Ready to continue')
-    expect(html).not.toContain('Stopped at')
-    expect(html).not.toMatch(/<button[^>]*disabled=""[^>]*title="Continue the rebase"/)
+    expect(renderToString(<OperationBanner tab={tab} />)).not.toContain('Stopped at')
   })
 
-  it('reports resolved merge conflicts and hides Resolve while the tool shows a conflicted file', () => {
-    expect(renderToString(<OperationBanner tab={makeTab('merge', [])} />)).toContain('All conflicts resolved')
+  it('has no Resolve while the tool shows a conflicted file, nor once there are none', () => {
     const tab = makeTab('cherry-pick', TWO)
     tab.center = { kind: 'conflict', path: 'src/a.ts' }
-    const html = renderToString(<OperationBanner tab={tab} />)
-    expect(html).toContain('Cherry-pick in progress')
-    expect(html).toContain('2 conflicted files')
-    expect(html).not.toContain('>Resolve<')
+    expect(renderToString(<OperationBanner tab={tab} />)).not.toContain('>Resolve<')
+    expect(renderToString(<OperationBanner tab={makeTab('merge', [])} />)).not.toContain('>Resolve<')
   })
 
   it('has no Continue/Skip for bisect', () => {
     const html = renderToString(<OperationBanner tab={makeTab('bisect', [])} />)
-    expect(html).toContain('Bisect in progress')
+    expect(html).toContain('Bisecting')
     expect(html).not.toContain('Continue')
     expect(html).toContain('Abort')
   })
@@ -123,8 +97,7 @@ describe('ConflictView', () => {
   it('renders the header and a loading state before versions arrive', () => {
     const html = renderToString(<ConflictView tab={makeTab('merge', TWO)} path="src/a.ts" />)
     expect(html).toContain('a.ts')
-    expect(html).toContain('Conflicted file 1 of 2')
-    expect(html).toContain('Both modified')
+    expect(html).not.toContain('Both modified')
     expect(html).toContain('ui-spinner')
   })
 })
@@ -143,7 +116,7 @@ describe('MergeEditor', () => {
     binary: false
   }
 
-  it('renders panes, chunk navigation and the generated output', () => {
+  it('gives each conflict its two sides and the result they make', () => {
     const html = renderToString(
       <MergeEditor
         repo="/repo"
@@ -153,17 +126,32 @@ describe('MergeEditor', () => {
         oursLabel="main"
         theirsLabel="feature"
         resolving={false}
+        bar={(what, tools) => (
+          <header>
+            {what}
+            {tools}
+          </header>
+        )}
       />
     )
-    expect(html).toContain('Take all from A')
-    expect(html).toContain('Take all from B')
-    expect(html).toContain('Conflict <!-- -->1<!-- --> of <!-- -->2')
-    expect(html).toContain('0<!-- --> of <!-- -->2<!-- --> resolved')
-    expect(html).toMatch(/Use A<span class="cf-wide-only"> entirely<\/span>/)
-    expect(html).toContain('Save and mark resolved')
+    expect(html).toContain('2 conflicts left')
+    expect(html).toContain('aria-label="Next conflict (N)"')
+    expect(html).toContain('aria-label="main"')
+    expect(html).toContain('aria-label="feature"')
+    expect(html).not.toContain('type="checkbox"')
+    expect(html).toContain('Mark resolved')
     // Unresolved chunks are shown with their markers in the output.
     expect(html).toContain('&lt;&lt;&lt;&lt;&lt;&lt;&lt; HEAD')
-    expect(html).toContain('2 unresolved conflicts')
+  })
+
+  it('puts Use this on the first line of a conflict, named by its branch', () => {
+    const row = (first: boolean, choice: 'ours' | null) =>
+      renderToString(
+        <PaneRowView row={{ kind: 'chunk', chunk: 0, text: 'mine', lineNo: 2, first, last: true }} side="ours" top={0} choice={choice} current={false} label="main" onUse={() => undefined} onSelectChunk={() => undefined} onChunkMenu={() => undefined} />
+      )
+    expect(row(true, null)).toMatch(/aria-pressed="false" aria-label="Use conflict 1 from main">Use this</)
+    expect(row(true, 'ours')).toContain('>Used<')
+    expect(row(false, null)).not.toContain('Use this')
   })
 
   it('explains when the working copy has no markers', () => {
@@ -178,12 +166,12 @@ describe('MergeEditor', () => {
         resolving={false}
       />
     )
-    expect(html).toContain('No conflict markers found')
-    expect(html).not.toContain('Take all from A')
+    expect(html).toContain('no conflict markers')
+    expect(html).not.toContain('Use this')
   })
 })
 
-describe('saveResolution (what "Save and mark resolved" sends)', () => {
+describe('saveResolution (what "Mark resolved" sends)', () => {
   const crlfMerged = ['top', '<<<<<<< HEAD', 'mine', '=======', 'theirs', '>>>>>>> feature', 'end', ''].join('\r\n')
   const crlf = { merged: crlfMerged, ours: 'top\r\nmine\r\nend\r\n' }
 
@@ -231,10 +219,10 @@ describe('ConflictChooser', () => {
   it('explains why a non-UTF-8 text file only offers whole-side choices', () => {
     const html = chooser({ nonUtf8: true })
     expect(html).toContain('not UTF-8 text')
-    expect(html).toContain('Mark resolved as-is')
+    expect(html).toContain('Mark resolved as it is')
     expect(html).not.toContain('binary file')
-    expect(html).toContain('Keep A&#x27;s version')
-    expect(html).not.toContain('Restore common ancestor')
+    expect(html).toContain('Keep the one on main')
+    expect(html).not.toContain('Restore it')
   })
 
   it('explains symbolic-link conflicts', () => {
@@ -247,7 +235,7 @@ describe('ConflictChooser', () => {
     expect(chooser({})).toContain('This binary file cannot be merged line by line.')
   })
 
-  it('explains a delete/modify conflict and disables the missing side', () => {
+  it('explains a delete/modify conflict and offers only the side that has the file', () => {
     const html = renderToString(
       <ConflictChooser
         versions={{
@@ -269,9 +257,9 @@ describe('ConflictChooser', () => {
     )
     expect(html).toContain('modified this file')
     expect(html).toContain('deleted this file')
-    expect(html).toContain('Keep A&#x27;s version')
-    expect(html).toContain('Delete file')
-    expect(html).toMatch(/<button[^>]*disabled=""[^>]*title="feature does not have this file"/)
+    expect(html).toContain('Keep the one on main')
+    expect(html).toContain('Delete the file')
+    expect(html).not.toContain('Keep the one on feature')
   })
 
   it('offers restoring the base when both sides deleted the file', () => {
@@ -294,7 +282,7 @@ describe('ConflictChooser', () => {
         onResolve={() => undefined}
       />
     )
-    expect(html).toContain('Restore common ancestor')
+    expect(html).toContain('Restore it')
     expect(html).toContain('Recommended')
   })
 })

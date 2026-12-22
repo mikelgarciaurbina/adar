@@ -186,7 +186,7 @@ export async function planDefaultOpen(abs: string, os: NodeJS.Platform, opts: { 
   if (st.isFile() && (executable || LINUX_LAUNCHERS.has(ext))) {
     return {
       kind: 'refuse',
-      message: `Adar does not hand executable files to the system default app. Set Settings → Editor command to open "${path.basename(real)}".`
+      message: `Adar does not hand executable files to the system default app. Set Settings → General → Editor to open "${path.basename(real)}".`
     }
   }
   return { kind: 'spawn', command: 'xdg-open', args: [real] }
@@ -342,7 +342,7 @@ export function createAppOps(ctx: GitContext, services: SystemServices): AppOps 
         try {
           await spawnDetached(argv[0], [...argv.slice(1), abs], { env: process.env })
         } catch (err) {
-          throw launchError(`Could not run editor "${argv[0]}" (check Settings → Editor command)`, err)
+          throw launchError(`Could not run editor "${argv[0]}" (check Settings → General → Editor)`, err)
         }
         return
       }

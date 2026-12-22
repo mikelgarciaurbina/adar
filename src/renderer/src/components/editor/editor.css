@@ -1,5 +1,5 @@
 /* Editing files in Adar: the Files view (ed-view: the tree and the file), one file open to edit (ed-pane: its bar,
-   what there is to say about it, the editor, the status line), the find bar and the sheet over the window. The
+   what there is to say about it, the editor, what is unusual in it), the find bar and the sheet over the window. The
    editor's own looks are in cm.ts, written with the same tokens. */
 
 /* ── The Files view ──────────────────────────────────────────────────────────────────────────────────────────── */
@@ -16,7 +16,7 @@
   flex: none;
   min-width: 0;
   display: flex;
-  background: var(--bg-1);
+  background: var(--bg-0);
 }
 
 .ed-view-main {
@@ -39,15 +39,15 @@
   height: 44px;
   display: flex;
   align-items: center;
-  gap: 6px;
-  padding: 0 6px 0 12px;
+  gap: 8px;
+  padding: 0 8px 0 var(--bar-gutter);
   border-bottom: 1px solid var(--border);
   background: var(--bg-2);
 }
 
 .ed-tree-search {
   flex: none;
-  color: var(--text-3);
+  color: var(--text-2);
 }
 
 .ed-tree-field {
@@ -59,10 +59,10 @@
   background: none;
   color: var(--text-0);
   font: inherit;
-  font-size: var(--fs-sm);
+  font-size: var(--fs-md);
 }
 .ed-tree-field::placeholder {
-  color: var(--text-3);
+  color: var(--text-2);
 }
 
 .ed-tree-tool {
@@ -83,10 +83,7 @@
 }
 /* New draft, file or folder: a + that opens its menu. */
 .ed-tree-new {
-  width: auto;
-  display: inline-flex;
-  align-items: center;
-  padding: 0 3px 0 4px;
+  width: 24px;
   color: var(--text-1);
 }
 
@@ -115,19 +112,13 @@
   height: 24px;
   display: flex;
   align-items: center;
-  padding: 0 12px;
+  padding: 0 var(--bar-gutter);
   border-top: 1px solid var(--border);
-  color: var(--text-3);
+  color: var(--text-2);
   font-size: var(--fs-xs);
   white-space: nowrap;
   overflow: hidden;
 }
-.ed-tree-doing {
-  overflow: hidden;
-  color: var(--text-2);
-  text-overflow: ellipsis;
-}
-
 .ed-row {
   position: absolute;
   top: 0;
@@ -154,7 +145,6 @@
 }
 .ed-row-current,
 .ed-row-current:hover {
-  --text-3: var(--text-2);
   background: var(--bg-4);
   color: var(--text-0);
 }
@@ -165,15 +155,15 @@
   height: 13px;
   display: grid;
   place-items: center;
-  color: var(--text-3);
+  color: var(--text-2);
 }
 
 .ed-row-icon {
   flex: none;
-  color: var(--text-3);
+  color: var(--text-2);
 }
 .ed-row-current .ed-row-icon {
-  color: var(--accent);
+  color: var(--text-0);
 }
 
 .ed-row-name {
@@ -195,7 +185,7 @@
   text-overflow: ellipsis;
   direction: rtl;
   text-align: left;
-  color: var(--text-3);
+  color: var(--text-2);
   font-size: var(--fs-sm);
 }
 
@@ -203,19 +193,10 @@
 .ed-row-ignored .ed-row-name,
 .ed-row-ignored .ed-row-icon,
 .ed-row-special .ed-row-name {
-  color: var(--text-3);
+  color: var(--text-2);
 }
 .ed-row-ignored.ed-row-current .ed-row-name {
   color: var(--text-1);
-}
-
-.ed-row-mark {
-  flex: none;
-  margin-left: auto;
-  padding-left: 6px;
-  font-family: var(--font-mono);
-  font-size: var(--fs-xs);
-  font-weight: 600;
 }
 
 .ed-row-holds {
@@ -244,7 +225,7 @@
   flex: none;
   margin-left: auto;
   padding-left: 6px;
-  color: var(--text-3);
+  color: var(--text-2);
   font-size: var(--fs-xs);
 }
 
@@ -263,15 +244,12 @@
   gap: 8px;
   padding: 0 10px 0 12px;
   color: var(--text-2);
-  font-size: var(--fs-xs);
-  letter-spacing: var(--tracking-caps);
-  text-transform: uppercase;
+  font-size: var(--fs-sm);
   white-space: nowrap;
   cursor: default;
-  font-weight: 600;
+  font-weight: 500;
 }
 .ed-tree-count {
-  font-family: var(--font-mono);
   font-size: var(--fs-xs);
   letter-spacing: 0;
 }
@@ -327,7 +305,7 @@
   background: var(--bg-3);
 }
 .ed-row-naming .ed-row-icon {
-  color: var(--accent);
+  color: var(--text-0);
 }
 .ed-row-field {
   flex: 1;
@@ -375,8 +353,8 @@
   height: 44px;
   display: flex;
   align-items: center;
-  gap: 6px;
-  padding: 0 6px 0 8px;
+  gap: 8px;
+  padding: 0 8px 0 var(--bar-gutter);
   border-bottom: 1px solid var(--border);
   background: var(--bg-2);
   font-size: var(--fs-md);
@@ -388,8 +366,8 @@
   display: flex;
   align-items: center;
   gap: 0;
-  padding-left: 4px;
   white-space: nowrap;
+  font-family: var(--font-name);
 }
 .ed-bar-dot {
   margin-right: 8px;
@@ -413,18 +391,12 @@
   overflow: hidden;
   text-overflow: ellipsis;
   color: var(--text-0);
-  font-weight: 600;
+  font-weight: 500;
 }
 
 .ed-bar-fill {
   flex: 1;
 }
-.ed-bar-draft {
-  flex: none;
-  margin-right: 8px;
-  color: var(--accent);
-}
-
 .ed-badge-news {
   animation: ui-fade 0.15s var(--ease);
 }
@@ -440,7 +412,7 @@
   gap: 10px;
   padding: 8px 10px 8px 14px;
   border-bottom: 1px solid var(--border);
-  background: var(--bg-1);
+  background: var(--bg-0);
   color: var(--text-1);
   font-size: var(--fs-sm);
 }
@@ -485,20 +457,6 @@
   gap: 8px;
   margin-top: 14px;
 }
-.ed-hint {
-  color: var(--text-3);
-}
-.ed-link {
-  padding: 0;
-  border: 0;
-  background: none;
-  color: var(--accent);
-  font: inherit;
-  text-decoration: underline;
-  text-underline-offset: 2px;
-  cursor: pointer;
-}
-
 /* ── The editor ──────────────────────────────────────────────────────────────────────────────────────────────── */
 
 .ed-code {
@@ -525,7 +483,7 @@
 
 .ed-code-wait {
   position: absolute;
-  inset: 0 0 24px;
+  inset: 0;
   display: grid;
   place-items: center;
   background: var(--bg-0);
@@ -568,30 +526,14 @@
   display: flex;
   align-items: center;
   gap: 16px;
-  padding: 0 14px;
+  padding: 0 var(--bar-gutter);
   border-top: 1px solid var(--border);
-  background: var(--bg-1);
-  color: var(--text-3);
+  background: var(--bg-0);
+  color: var(--text-2);
   font-size: var(--fs-xs);
   white-space: nowrap;
   overflow: hidden;
 }
-.ed-status-at {
-  color: var(--text-2);
-  font-variant-numeric: tabular-nums;
-}
-.ed-status-fill {
-  flex: 1;
-}
-/* What a draft is, in the place of the gap. */
-.ed-status-kept {
-  flex: 1;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  color: var(--text-2);
-}
-
 /* ── Find and replace ────────────────────────────────────────────────────────────────────────────────────────── */
 
 .ed-find {

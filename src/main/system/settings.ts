@@ -34,7 +34,6 @@ export const MAX_TRUSTED = 1000
 const ENUMS: Partial<Record<keyof AppSettings, readonly string[]>> = {
   theme: ['dark', 'light', 'system'],
   defaultPullMode: ['ff-only', 'merge', 'rebase'],
-  dateFormat: ['relative', 'absolute'],
   diffViewMode: ['unified', 'split'],
   imageDiffMode: ['side', 'swipe', 'onion', 'difference'],
   githubAuth: ['', 'gh', 'token', 'browser'],
@@ -145,13 +144,11 @@ export function sanitizePullsSeen(raw: unknown): Record<string, PullSeen> | null
   return Object.fromEntries(marks.slice(0, MAX_PULLS_SEEN))
 }
 
-/** Projects whose view (terminal, both) is remembered. */
 const MAX_TERMINAL_VIEWS = 300
 const MAX_TAB_COLORS = 300
 /** Number settings kept inside a range. */
 const NUMBER_RANGES: Record<string, readonly [number, number]> = {
   terminalFontSize: [8, 32],
-  terminalScrollback: [500, 200_000],
   terminalDockHeight: [120, 2000]
 }
 
@@ -222,8 +219,7 @@ export function sanitizeSettings(base: AppSettings, rawPatch: unknown): AppSetti
       if (isPlainObject(value)) {
         const views: Record<string, TerminalViewMode> = {}
         for (const [repo, view] of Object.entries(value).slice(-MAX_TERMINAL_VIEWS)) {
-          // The graph is the default: only the others are worth keeping.
-          if (path.isAbsolute(repo) && view !== 'graph' && (TERMINAL_VIEWS as readonly unknown[]).includes(view)) views[repo] = view as TerminalViewMode
+          if (path.isAbsolute(repo) && (TERMINAL_VIEWS as readonly unknown[]).includes(view)) views[repo] = view as TerminalViewMode
         }
         target[key] = views
       }
@@ -320,6 +316,18 @@ export function offerNewAgents(settings: AppSettings, saved: unknown): void {
   settings.terminalAgentsOffered = [...DEFAULT_SETTINGS.terminalAgentsOffered]
 }
 
+/** Until 0.38 a project showed its graph unless told otherwise, and only the others were saved: those known then keep it. */
+export function keepGraphs(settings: AppSettings, saved: unknown, known: readonly string[]): void {
+  if (!isPlainObject(saved) || !('graphPageSize' in saved)) return
+  const views = new Map<string, TerminalViewMode>()
+  // Only the last MAX_TERMINAL_VIEWS are kept: `known` goes from the least to the most likely to be opened.
+  for (const [p, view] of [...known.map((k) => [k, 'graph'] as const), ...Object.entries(settings.terminalViews)]) {
+    views.delete(p)
+    views.set(p, view)
+  }
+  settings.terminalViews = Object.fromEntries([...views].slice(-MAX_TERMINAL_VIEWS))
+}
+
 export class SettingsStore {
   private readonly settingsFile: string
   private readonly recentsFile: string
@@ -356,6 +364,14 @@ export class SettingsStore {
           // A corrupt file trusts nothing (fail closed); it is rewritten on the next trustRepo().
           this.trusted = sanitizeTrusted(t)
         }
+        const { tabGroups, tabColors, openTabs } = this.settings
+        keepGraphs(this.settings, s, [
+          ...[...this.trusted].reverse(),
+          ...Object.keys(tabColors),
+          ...tabGroups.flatMap((g) => g.repos),
+          ...this.recents.map((x) => x.path).reverse(),
+          ...openTabs
+        ])
       })()
     }
     return this.loading

@@ -32,7 +32,7 @@ const dialogs = vi.hoisted(() => ({
 }))
 const toasts = vi.hoisted(() => ({ success: vi.fn((_m: string) => 7), error: vi.fn(), info: vi.fn(), warning: vi.fn(), loading: vi.fn(() => 1), update: vi.fn(), dismiss: vi.fn() }))
 
-vi.mock('@renderer/api/client', () => ({ api: apiMock, isMac: true, newOpId: () => 'op', onAdarEvent: () => () => undefined }))
+vi.mock('@renderer/api/client', () => ({ api: apiMock, isMac: true, isElectron: true, newOpId: () => 'op', onAdarEvent: () => () => undefined }))
 vi.mock('@renderer/components/common/dialogs', () => dialogs)
 vi.mock('@renderer/components/common/toast', () => ({ toast: toasts }))
 

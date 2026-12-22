@@ -21,7 +21,6 @@ import {
   FolderPlus,
   NotepadTextDashed,
   Plus,
-  RefreshCw,
   RotateCcwClock,
   Save,
   ScanText,
@@ -36,16 +35,16 @@ import { isElectron, isMac } from '@renderer/api/client'
 import { Spinner } from '@renderer/components/common/Button'
 import { showContextMenu, showMenuBelow, type MenuItem } from '@renderer/components/common/ContextMenu'
 import { highlightSegments } from '@renderer/components/palette/fuzzy'
-import { STATUS_LETTER, statusColor } from '@renderer/lib/format'
+import { statusColor } from '@renderer/lib/format'
 import { shortcutLabel } from '@renderer/lib/keys'
 import { checkNewPath } from '@shared/files'
 import type { WorkingStatus } from '@shared/types'
 import { useRepoDrafts } from './drafts'
 import { useEditor } from './editorStore'
-import { loadFiles, loadFolder, setOpenFolders, shapeOf, useFileLists, useFiles } from './fileList'
+import { loadFolder, setOpenFolders, shapeOf, useFileLists, useFiles } from './fileList'
 import { buildTree, changeMarks, draftRowId, folderFor, foldersAbove, isChosen, rowId, shownRows, type Naming, type ShownRow, type TreeNode } from './model'
 
-const ROW = 26
+const ROW = 28
 /** The line between the drafts and the files. */
 const RULE = 9
 const FOLDER = isMac ? 'Show in Finder' : 'Show in folder'
@@ -282,7 +281,6 @@ export function FileTree({ repo, status, current, currentDraft, unsaved, onOpen 
     }
   }
 
-  const count = listed.listing ? listed.listing.files.length + listed.listing.ignored.length : 0
 
   return (
     <div className="ed-tree" onKeyDown={onKeyDown}>
@@ -304,16 +302,11 @@ export function FileTree({ repo, status, current, currentDraft, unsaved, onOpen 
         {isElectron && (
           <button type="button" className="ed-tree-tool ed-tree-new" title="New draft, file or folder" aria-label="New draft, file or folder" aria-haspopup="menu" onClick={(e) => newMenu(e.currentTarget)}>
             <Plus size={14} />
-            <ChevronDown size={10} />
           </button>
         )}
-        {query ? (
+        {query && (
           <button type="button" className="ed-tree-tool" title="Clear" aria-label="Clear" onClick={() => (setQuery(''), field.current?.focus())}>
             <X size={13} />
-          </button>
-        ) : (
-          <button type="button" className="ed-tree-tool" title="List the files again" aria-label="List the files again" onClick={() => void loadFiles(repo)}>
-            {listed.loading ? <Spinner size="sm" /> : <RefreshCw size={13} />}
           </button>
         )}
       </div>
@@ -402,17 +395,12 @@ export function FileTree({ repo, status, current, currentDraft, unsaved, onOpen 
               const cut = r.file.path.lastIndexOf('/') + 1
               const mark = marks.files.get(path)
               return (
-                <div key={path} className={`${className}${r.file.ignored ? ' ed-row-ignored' : ''}`} style={style} role="treeitem" aria-selected={isCurrent} title={path} onClick={() => choose(r)} onContextMenu={(e) => menu(e, r)}>
+                <div key={path} className={`${className}${r.file.ignored ? ' ed-row-ignored' : ''}`} style={style} role="treeitem" aria-selected={isCurrent} title={mark ? `${path} · ${mark}` : path} onClick={() => choose(r)} onContextMenu={(e) => menu(e, r)}>
                   <File size={14} className="ed-row-icon" />
-                  <span className="ed-row-name">
+                  <span className="ed-row-name" style={mark ? { color: statusColor(mark) } : undefined}>
                     {highlightSegments(r.file.path.slice(cut), r.file.indexes.filter((i) => i >= cut).map((i) => i - cut)).map((seg, i) => (seg.match ? <mark key={i}>{seg.text}</mark> : <span key={i}>{seg.text}</span>))}
                   </span>
                   <span className="ed-row-folder">{cut ? r.file.path.slice(0, cut - 1) : ''}</span>
-                  {mark && (
-                    <span className="ed-row-mark" style={{ color: statusColor(mark) }}>
-                      {STATUS_LETTER[mark]}
-                    </span>
-                  )}
                 </div>
               )
             }
@@ -431,7 +419,7 @@ export function FileTree({ repo, status, current, currentDraft, unsaved, onOpen 
                 role="treeitem"
                 aria-expanded={isFolder ? r.row.open : undefined}
                 aria-selected={isCurrent}
-                title={node.special ? `${path} is a link: Adar does not follow one` : path}
+                title={node.special ? `${path} is a link: Adar does not follow one` : mark ? `${path} · ${mark}` : path}
                 onClick={() => choose(r)}
                 onContextMenu={(e) => menu(e, r)}
               >
@@ -452,11 +440,6 @@ export function FileTree({ repo, status, current, currentDraft, unsaved, onOpen 
                 {reading && <Spinner size="sm" />}
                 {isCurrent && unsaved && <span className="ed-row-unsaved" role="img" aria-label="Not saved" title="Not saved" />}
                 {hollow && <span className="ed-row-hollow">empty</span>}
-                {mark && (
-                  <span className="ed-row-mark" style={{ color: statusColor(mark) }}>
-                    {STATUS_LETTER[mark]}
-                  </span>
-                )}
                 {holdsChange && <span className="ed-row-holds" title="Holds changes" />}
               </div>
             )
@@ -464,21 +447,7 @@ export function FileTree({ repo, status, current, currentDraft, unsaved, onOpen 
         </div>
         {listed.listing && !rows.some((r) => r.kind === 'node' || r.kind === 'found' || r.kind === 'naming') && <div className="ed-tree-note">{query ? (rows.length ? 'No file by that name' : 'Nothing by that name') : 'No files here yet'}</div>}
       </div>
-      {listed.listing && (
-        <div className="ed-tree-foot">
-          {naming ? (
-            <span className="ed-tree-doing">
-              New {naming.what} in {naming.dir || 'the repository’s folder'} · {naming.problem ? 'Esc cancels' : 'Enter creates it'}
-            </span>
-          ) : (
-            <>
-              {count.toLocaleString()} {count === 1 ? 'file' : 'files'}
-              {drafts.length > 0 && ` · ${drafts.length.toLocaleString()} ${drafts.length === 1 ? 'draft' : 'drafts'}`}
-              {listed.listing.truncated && <span title="A very large repository: the tree shows the first files only. Find one by name in the palette."> · not all listed</span>}
-            </>
-          )}
-        </div>
-      )}
+      {listed.listing?.truncated && <div className="ed-tree-foot">Too many files to list them all: find one by its name</div>}
     </div>
   )
 }

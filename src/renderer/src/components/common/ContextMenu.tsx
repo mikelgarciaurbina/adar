@@ -39,11 +39,13 @@ const useMenu = create<MenuState>((set) => ({
 }))
 
 export function showContextMenu(
-  e: { clientX: number; clientY: number; preventDefault?: () => void; stopPropagation?: () => void },
+  e: { clientX: number; clientY: number; detail?: number; type?: string; currentTarget?: unknown; preventDefault?: () => void; stopPropagation?: () => void },
   items: MenuItem[]
 ): void {
   e.preventDefault?.()
   e.stopPropagation?.()
+  // A button pressed from the keyboard clicks at (0, 0).
+  if (e.type === 'click' && e.detail === 0 && e.currentTarget instanceof HTMLElement) return showMenuBelow(e.currentTarget, items)
   const cleaned = cleanSeparators(items)
   if (cleaned.length) useMenu.getState().show(e.clientX, e.clientY, cleaned)
 }
@@ -142,7 +144,7 @@ function MenuPanel({ x, y, items, onDone, isSub }: { x: number; y: number; items
   }, [items, active, onDone, isSub])
 
   return (
-    <div ref={ref} className="ui-menu" style={{ left: pos.x, top: pos.y }} onContextMenu={(e) => e.preventDefault()}>
+    <div ref={ref} className="ui-menu" style={{ left: pos.x, top: pos.y }} onMouseDown={(e) => e.preventDefault()} onContextMenu={(e) => e.preventDefault()}>
       {items.map((it, i) => {
         if (it.type === 'separator') return <div key={i} className="ui-menu-sep" />
         if (it.type === 'header') return <div key={i} className="ui-menu-header">{it.label}</div>

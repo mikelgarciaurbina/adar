@@ -64,8 +64,7 @@ export function commitDay(ts: UnixSeconds, now = Date.now()): CommitDay {
   return years <= 0 ? { group: 3, word: '', text: date } : { group: 3 + years, word: '', text: `${date} ${d.getFullYear()}` }
 }
 
-export function formatDate(ts: UnixSeconds, mode: 'relative' | 'absolute'): string {
-  if (mode === 'absolute') return absoluteTime(ts)
+export function formatDate(ts: UnixSeconds): string {
   const { word, text } = commitDay(ts)
   return word ? `${word} ${text}` : text
 }
@@ -119,7 +118,7 @@ export function statusColor(status: FileStatusCode): string {
     case 'typechange':
       return 'var(--c-renamed)'
     case 'conflicted':
-      return 'var(--c-conflict)'
+      return 'var(--danger)'
     default:
       return 'var(--c-modified)'
   }

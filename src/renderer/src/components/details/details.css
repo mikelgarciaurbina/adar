@@ -5,7 +5,7 @@
   min-height: 0;
   display: flex;
   flex-direction: column;
-  background: var(--bg-1);
+  background: var(--bg-0);
   color: var(--text-0);
 }
 
@@ -40,23 +40,10 @@
   color: var(--text-2);
   flex: none;
 }
-.det-stash-icon {
-  color: var(--ref-stash);
-}
 .det-header-label {
   color: var(--text-2);
-  font-size: var(--fs-xs);
-  font-weight: 600;
-  letter-spacing: var(--tracking-caps);
-  text-transform: uppercase;
-}
-.det-commit-ring {
-  flex: none;
-  width: 11px;
-  height: 11px;
-  margin-right: 2px;
-  border: 2px solid var(--det-lane, var(--text-3));
-  border-radius: 50%;
+  font-size: var(--fs-sm);
+  font-weight: 500;
 }
 .det-header-title {
   min-width: 0;
@@ -66,34 +53,12 @@
   font-weight: 600;
 }
 .det-sha {
-  font-family: var(--font-mono);
+  font-family: var(--font-name);
   font-size: var(--fs-sm);
-  color: var(--text-0);
-  font-weight: 500;
-}
-.det-sha-link {
-  font-family: var(--font-mono);
-  font-size: var(--fs-sm);
-  border-radius: var(--radius-sm);
-  padding: 1px 3px;
-}
-.det-sha-link:focus-visible {
-  outline: 2px solid var(--focus);
-}
-.det-parents {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  min-width: 0;
-  overflow: hidden;
-  font-weight: 500;
-}
-.det-branch {
-  color: var(--ref-head);
-  font-weight: 600;
-}
-.det-branch-detached {
-  color: var(--warning);
+  color: var(--text-2);
+  padding: 0;
+  border: none;
+  background: transparent;
 }
 
 /* ── Info block (subject, body, people) ────────────────────────────────── */
@@ -102,11 +67,10 @@
   flex: none;
   max-height: 45%;
   overflow: auto;
-  padding: 10px 12px 12px;
+  padding: 14px 14px 12px;
   display: flex;
   flex-direction: column;
   gap: 8px;
-  border-bottom: 1px solid var(--border);
 }
 .det-subject {
   font-size: var(--fs-lg);
@@ -152,77 +116,28 @@
   text-decoration: underline;
 }
 
-.det-person {
+.det-sha:is(button):hover {
+  color: var(--text-0);
+  text-decoration: underline;
+}
+.det-name {
+  font-family: var(--font-name);
+}
+.det-byline {
   display: flex;
   align-items: center;
-  gap: 10px;
-  margin-top: 2px;
+  gap: 8px;
   min-width: 0;
-}
-.det-person-text {
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-.det-person-line {
-  display: flex;
-  align-items: baseline;
-  gap: 6px;
-  min-width: 0;
+  color: var(--text-2);
+  font-size: var(--fs-sm);
+  white-space: nowrap;
 }
 .det-person-name {
-  font-weight: 600;
-  color: var(--text-0);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.det-person-email {
-  color: var(--text-2);
-  font-size: var(--fs-sm);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  min-width: 0;
-}
-.det-person-meta,
-.det-date {
-  color: var(--text-2);
-  font-size: var(--fs-sm);
-}
-.det-committer {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  min-width: 0;
-  font-size: var(--fs-sm);
-  color: var(--text-2);
-  white-space: nowrap;
-  overflow: hidden;
-}
-.det-committer .det-person-name {
-  font-weight: 500;
+  font-weight: 400;
   color: var(--text-1);
-}
-.det-committer-plain {
-  padding-left: 42px;
-  margin-top: -6px;
-}
-
-.det-meta-row {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 4px 14px;
-  font-size: var(--fs-sm);
-  color: var(--text-2);
-}
-.det-meta-item {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 .det-actions-row {
   display: flex;
@@ -248,49 +163,6 @@
   width: 100%;
 }
 
-/* ── Ref chips ─────────────────────────────────────────────────────────── */
-
-.det-refs {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px;
-}
-.det-ref {
-  --det-ref-c: var(--det-lane, var(--ref-local));
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  max-width: 100%;
-  height: 20px;
-  padding: 0 7px 0 6px;
-  border-radius: var(--radius-sm);
-  border: 1px solid color-mix(in srgb, var(--det-ref-c) var(--edge), transparent);
-  background: color-mix(in srgb, var(--det-ref-c) var(--wash), transparent);
-  color: var(--det-lane-ink, var(--text-0));
-  font-size: var(--fs-sm);
-  font-weight: 500;
-}
-.det-ref svg {
-  flex: none;
-  opacity: 0.85;
-}
-.det-ref-name {
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.det-ref-head {
-  --det-ref-c: var(--det-lane, var(--ref-head));
-  font-weight: 600;
-}
-.det-ref-remote {
-  background: color-mix(in srgb, var(--det-ref-c) var(--tint), transparent);
-}
-.det-ref-tag {
-  --det-ref-c: var(--ref-tag);
-  color: var(--ref-tag);
-}
-
 /* ── Files block (read-only lists) ─────────────────────────────────────── */
 
 .det-files {
@@ -304,56 +176,11 @@
   display: flex;
   align-items: center;
   gap: 8px;
-  height: 32px;
-  padding: 0 8px 0 12px;
-  border-bottom: 1px solid var(--border);
-  background: var(--bg-1);
-}
-.det-files-title {
+  height: 30px;
+  padding: 0 14px;
   font-size: var(--fs-sm);
   color: var(--text-2);
-  font-weight: 600;
 }
-.det-stats {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  min-width: 0;
-  font-size: var(--fs-sm);
-  white-space: nowrap;
-}
-.det-stats-files {
-  color: var(--text-1);
-  font-weight: 500;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.det-add {
-  color: var(--c-added);
-  font-variant-numeric: tabular-nums;
-}
-.det-del {
-  color: var(--c-deleted);
-  font-variant-numeric: tabular-nums;
-}
-.det-bar {
-  display: inline-flex;
-  gap: 1px;
-  margin-left: 2px;
-}
-.det-bar-cell {
-  width: 7px;
-  height: 7px;
-  border-radius: 1px;
-  background: var(--bg-4);
-}
-.det-bar-add {
-  background: var(--c-added);
-}
-.det-bar-del {
-  background: var(--c-deleted);
-}
-
 .det-loading,
 .det-list-empty {
   display: flex;
@@ -416,12 +243,11 @@
   align-items: center;
   gap: 8px;
   height: 28px;
-  padding-right: 8px;
+  padding-right: 14px;
   font-size: var(--fs-md);
   color: var(--text-0);
   white-space: nowrap;
   cursor: default;
-  border-left: 2px solid transparent;
 }
 /* --det-row-bg is the row's opaque background; the hover-actions overlay fades into it. */
 .det-row:hover,
@@ -431,13 +257,11 @@
 }
 .det-row-selected,
 .det-row-selected:hover {
-  --text-3: var(--text-2);
   --det-row-bg: var(--bg-4);
   background: var(--det-row-bg);
 }
 .det-row-active,
 .det-row-active:hover {
-  --text-3: var(--text-2);
   --det-row-bg: var(--bg-4);
   background: var(--det-row-bg);
 }
@@ -467,7 +291,7 @@
   height: 16px;
   border-radius: var(--radius-sm);
   background: color-mix(in srgb, currentColor var(--wash), transparent);
-  font-family: var(--font-mono);
+  font-family: var(--font-ui);
   font-size: var(--fs-xs);
   font-weight: 600;
   line-height: 1;
@@ -500,6 +324,7 @@
   direction: rtl;
   text-align: left;
   color: var(--text-2);
+  font-size: var(--fs-md);
 }
 .det-row-dir bdi {
   direction: ltr;
@@ -511,6 +336,7 @@
   overflow: hidden;
   text-overflow: ellipsis;
   color: var(--text-0);
+  font-size: var(--fs-md);
 }
 .det-row-dirname {
   color: var(--text-1);
@@ -524,6 +350,7 @@
   color: var(--text-2);
   text-decoration: line-through;
   text-decoration-color: color-mix(in srgb, var(--text-2) 60%, transparent);
+  font-size: var(--fs-md);
 }
 .det-row-arrow {
   flex: none;
@@ -533,7 +360,7 @@
 .det-row-count {
   flex: none;
   font-size: var(--fs-xs);
-  color: var(--text-3);
+  color: var(--text-2);
   font-variant-numeric: tabular-nums;
 }
 .det-row-meta {
@@ -550,8 +377,8 @@
 }
 .det-row-bin {
   font-size: var(--fs-xs);
-  font-weight: 700;
-  color: var(--text-3);
+  font-weight: 600;
+  color: var(--text-2);
   letter-spacing: 0.04em;
 }
 
@@ -578,26 +405,16 @@
   height: var(--control-h-row);
   padding: 0 8px;
   border-radius: var(--radius-sm);
-  border: 1px solid transparent;
+  border: 1px solid var(--border-strong);
   font-size: var(--fs-xs);
-  font-weight: 600;
+  font-weight: 500;
   line-height: 1;
   white-space: nowrap;
-}
-.det-row-btn-stage {
-  background: var(--c-added);
-  color: var(--bg-0);
-}
-.det-row-btn-unstage {
-  background: var(--c-deleted);
-  color: var(--bg-0);
-}
-.det-row-btn-conflict {
-  background: var(--c-conflict);
-  color: var(--bg-0);
+  background: var(--bg-0);
+  color: var(--text-0);
 }
 .det-row-btn:hover {
-  filter: brightness(1.1);
+  background: var(--border-strong);
 }
 .det-row-btn:focus-visible {
   outline: 2px solid var(--focus);
@@ -621,72 +438,29 @@
   color: var(--danger);
   background: var(--danger-soft);
 }
-.det-row-resolved {
-  color: var(--success);
-}
-.det-row-resolved:hover {
-  color: var(--success);
-  background: color-mix(in srgb, var(--success) var(--wash), transparent);
-}
-
 .det-conflict-kind {
-  color: var(--c-conflict);
-  font-weight: 600;
+  color: var(--text-2);
+  font-weight: 400;
 }
 
 /* ── Staging area ──────────────────────────────────────────────────────── */
-
-.det-toolbar {
-  flex: none;
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  height: 34px;
-  padding: 0 6px 0 10px;
-  border-bottom: 1px solid var(--border);
-}
-.det-btn-stage {
-  background: color-mix(in srgb, var(--c-added) var(--wash), transparent);
-  border-color: color-mix(in srgb, var(--c-added) var(--edge), transparent);
-  color: var(--c-added);
-  font-weight: 600;
-}
-.det-btn-stage:hover:not(:disabled) {
-  background: color-mix(in srgb, var(--c-added) var(--wash-strong), transparent);
-}
-.det-btn-unstage {
-  background: color-mix(in srgb, var(--c-deleted) var(--wash), transparent);
-  border-color: color-mix(in srgb, var(--c-deleted) var(--edge), transparent);
-  color: var(--c-deleted);
-  font-weight: 600;
-}
-.det-btn-unstage:hover:not(:disabled) {
-  background: color-mix(in srgb, var(--c-deleted) var(--wash-strong), transparent);
-}
-.det-icon-danger:hover:not(:disabled) {
-  color: var(--danger);
-  background: var(--danger-soft);
-}
 
 .det-sections {
   flex: 1;
   min-height: 0;
   display: flex;
   flex-direction: column;
+  padding-top: 4px;
   overflow: hidden;
 }
 .det-section {
-  flex: none;
+  flex: 0 1 auto;
   display: flex;
   flex-direction: column;
-  min-height: 0;
-  border-bottom: 1px solid var(--border);
+  min-height: 64px;
 }
-.det-section-open {
-  /* Open sections share the free space (GitKraken keeps Staged Files mid-panel). */
-  flex: 1 1 auto;
-  /* header + ~3 rows stay visible when space is shared */
-  min-height: calc(30px + 3 * 24px + 8px);
+.det-section > .det-list {
+  flex: 0 1 auto;
 }
 .det-section-head {
   flex: none;
@@ -694,84 +468,34 @@
   align-items: center;
   gap: 6px;
   height: 34px;
-  padding: 0 8px 0 6px;
-  background: var(--bg-1);
-  border-top: 1px solid var(--border);
-}
-.det-section-toggle {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  min-width: 0;
-  height: 22px;
-  padding: 0 6px 0 2px;
-  border: none;
-  border-radius: var(--radius-sm);
-  background: transparent;
-  color: var(--text-2);
-  font-size: var(--fs-xs);
-  font-weight: 600;
-  letter-spacing: var(--tracking-caps);
-  text-transform: uppercase;
-}
-.det-section-toggle:hover {
-  color: var(--text-0);
-}
-.det-section-toggle svg {
-  flex: none;
-  color: var(--text-2);
+  padding: 0 8px 0 14px;
 }
 .det-section-title {
+  margin: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+  color: var(--text-0);
+  font-size: var(--fs-md);
+  font-weight: 500;
 }
 .det-section-count {
-  color: var(--text-3);
-  font-family: var(--font-mono);
-  font-weight: 500;
-  letter-spacing: 0;
-}
-.det-section-conflict .det-section-head {
-  background: color-mix(in srgb, var(--c-conflict) 12%, var(--bg-2));
-}
-.det-section-conflict .det-section-title,
-.det-conflict-icon {
-  color: var(--c-conflict) !important;
-}
-.det-section-body {
-  flex: 1 1 auto;
-  min-height: 0;
-  display: flex;
-  flex-direction: column;
+  color: var(--text-2);
+  font-size: var(--fs-sm);
 }
 .det-section-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
   height: var(--control-h);
-  padding: 0 8px;
+  padding: 0 6px;
+  border: none;
   border-radius: var(--radius-sm);
-  border: 1px solid var(--det-btn-line);
-  background: var(--det-btn-wash);
-  color: var(--det-btn-ink);
-  font-size: var(--fs-xs);
-  font-weight: 600;
+  background: transparent;
+  color: var(--text-1);
+  font-size: var(--fs-sm);
   white-space: nowrap;
-  transition: background 0.1s var(--ease);
-}
-.det-section-btn-stage {
-  --det-btn-ink: var(--c-added);
-  --det-btn-wash: color-mix(in srgb, var(--c-added) var(--wash), transparent);
-  --det-btn-line: color-mix(in srgb, var(--c-added) var(--edge), transparent);
-}
-.det-section-btn-unstage {
-  --det-btn-ink: var(--text-1);
-  --det-btn-wash: transparent;
-  --det-btn-line: var(--border-strong);
 }
 .det-section-btn:hover {
-  background: color-mix(in srgb, var(--det-btn-ink) var(--wash-strong), transparent);
+  background: var(--bg-3);
+  color: var(--text-0);
 }
 
 .det-clear {
@@ -791,8 +515,8 @@
   height: 40px;
   margin-bottom: 14px;
   border-radius: 50%;
-  background: color-mix(in srgb, var(--accent) var(--wash), transparent);
-  color: var(--accent);
+  background: var(--bg-3);
+  color: var(--text-1);
 }
 .det-clear-title {
   margin: 0;
@@ -852,7 +576,7 @@
 }
 .det-step-go {
   flex: none;
-  color: var(--text-3);
+  color: var(--text-2);
 }
 .det-clean {
   flex: 1;
@@ -904,169 +628,82 @@
   flex: none;
   display: flex;
   flex-direction: column;
-  gap: 7px;
-  padding: 8px 10px 8px;
-  border-top: 1px solid var(--border-strong);
-  background: var(--bg-2);
+  gap: 10px;
+  padding: 12px 14px;
+  border-top: 1px solid var(--border);
 }
-.det-composer-head {
+.det-message-box {
   display: flex;
-  align-items: center;
-  gap: 8px;
-  min-height: 20px;
-}
-.det-composer-title {
-  font-size: var(--fs-xs);
-  font-weight: 600;
-  color: var(--text-2);
-  text-transform: uppercase;
-  letter-spacing: var(--tracking-caps);
-}
-.det-amend {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  font-size: var(--fs-sm);
-  color: var(--text-1);
-  cursor: pointer;
-}
-.det-amend input {
-  margin: 0;
-  accent-color: var(--accent);
-}
-.det-amend.det-disabled {
-  opacity: 0.5;
-  cursor: default;
-}
-.det-composer-note {
-  display: flex;
-  align-items: flex-start;
-  gap: 6px;
-  padding: 6px 8px;
+  flex-direction: column;
+  border: 1px solid var(--border-strong);
   border-radius: var(--radius);
-  background: var(--warning-soft);
-  color: var(--text-1);
-  font-size: var(--fs-sm);
-  line-height: 1.4;
+  background: var(--bg-input);
 }
-.det-composer-note svg {
-  flex: none;
-  margin-top: 2px;
-  color: var(--warning);
+.det-message-box:focus-within {
+  border-color: var(--focus);
+  box-shadow: 0 0 0 1px var(--focus);
 }
 .det-summary {
-  position: relative;
+  display: flex;
+  align-items: center;
+  padding: 0 11px;
 }
-/* Two classes: beat .ui-input's padding (common.css loads after this file). */
-.det-summary .det-summary-input {
-  padding-right: 38px;
+.det-summary-input,
+.det-desc {
+  min-width: 0;
+  border: none;
+  outline: none;
+  background: transparent;
+  color: var(--text-0);
+  font: inherit;
+  user-select: text;
+}
+.det-summary-input:focus-visible,
+.det-desc:focus-visible {
+  outline: none; /* the box shows the ring */
+}
+.det-summary-input::placeholder,
+.det-desc::placeholder {
+  color: var(--text-2);
+}
+.det-summary-input {
+  flex: 1;
+  height: 34px;
+  padding: 2px 0 0;
   font-weight: 500;
 }
 .det-summary-count {
-  position: absolute;
-  right: 9px;
-  top: 50%;
-  transform: translateY(-50%);
+  flex: none;
+  padding-left: 8px;
+  color: var(--text-2);
   font-size: var(--fs-xs);
-  color: var(--text-3);
   font-variant-numeric: tabular-nums;
-  pointer-events: none;
 }
 .det-desc {
-  min-height: 60px;
+  min-height: 44px;
   max-height: 220px;
-  resize: none !important;
+  padding: 0 11px 9px;
   overflow-y: auto;
-  font-size: var(--fs-md);
+  resize: none;
+  line-height: 1.45;
 }
 .det-commit-row {
   display: flex;
-  gap: 6px;
-  container-type: inline-size;
+  align-items: center;
+  gap: 8px;
 }
-/* Narrow panel: with two buttons the shortcut and some of the space around give way to their words (the shortcut is in
-   the tooltip too). */
-@container (max-width: 345px) {
-  .det-commit-btn:not(:only-child) {
-    padding: 0 8px;
-  }
-  .det-commit-btn:not(:only-child) .det-commit-kbd {
-    display: none;
-  }
-}
-.det-commit-btn {
-  flex: 1 1 auto;
-  min-width: 0;
-  height: 36px;
-  border-radius: var(--radius);
-}
-.det-commit-kbd {
-  margin-left: 9px;
-  padding: 1px 5px;
-  border-radius: var(--radius-sm);
-  background: color-mix(in srgb, currentColor var(--wash), transparent);
-  font-family: var(--font-mono);
-  font-size: var(--fs-xs);
-  font-weight: 500;
-  opacity: 0.8;
-}
-.det-commit-btn > span:last-child {
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.det-stage-commit-btn {
-  flex: none;
-  width: 100%;
-  height: 26px;
-  font-size: var(--fs-sm);
-}
-.det-composer-hint {
-  margin-top: -2px;
-  text-align: center;
-  font-size: var(--fs-xs);
-  color: var(--text-2);
-}
-.det-identity {
-  display: flex;
-  justify-content: center;
-  min-width: 0;
-}
-.det-identity-line,
-.det-identity-warn {
+.det-commit-note {
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  max-width: 100%;
   min-width: 0;
-  padding: 1px 4px;
+  padding: 0;
   border: none;
-  border-radius: var(--radius-sm);
   background: transparent;
-  font-size: var(--fs-xs);
-  color: var(--text-2);
-  white-space: nowrap;
-  overflow: hidden;
+  font-size: var(--fs-sm);
+  text-align: left;
 }
-.det-identity-line:hover {
-  color: var(--text-1);
-  background: var(--bg-3);
-}
-.det-identity-line strong {
-  color: var(--text-1);
-  font-weight: 600;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.det-identity-email {
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-.det-identity-warn {
-  color: var(--warning);
-  font-weight: 600;
-}
-.det-identity-warn:hover {
-  background: var(--warning-soft);
+button.det-commit-note:hover {
   text-decoration: underline;
 }
 
@@ -1086,10 +723,8 @@
   flex: none;
   width: 34px;
   color: var(--text-2);
-  font-size: var(--fs-xs);
-  font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: var(--tracking-caps);
+  font-size: var(--fs-sm);
+  font-weight: 500;
 }
 .det-compare-subject {
   min-width: 0;
@@ -1126,7 +761,7 @@
   flex: none;
   width: 20px;
   text-align: right;
-  color: var(--text-3);
+  color: var(--text-2);
   font-size: var(--fs-xs);
   font-variant-numeric: tabular-nums;
 }
@@ -1139,8 +774,8 @@
 }
 .det-multi-sha {
   flex: none;
-  font-family: var(--font-mono);
-  font-size: var(--fs-xs);
+  font-family: var(--font-name);
+  font-size: var(--fs-sm);
   color: var(--text-2);
 }
 
@@ -1148,29 +783,6 @@
   overflow: hidden;
   container-type: inline-size;
 }
-/* Narrow panel: drop the "parent(s):" / "base:" labels so both merge parents stay visible. */
-@container (max-width: 330px) {
-  .det-parents .det-header-label {
-    display: none;
-  }
-}
-
-/* Narrow panel: icon-only Path/Tree toggle so stats and toolbars keep fitting. */
-.det-files-head,
-.det-toolbar {
-  container-type: inline-size;
-}
-@container (max-width: 300px) {
-  .det-files-head .ui-seg span,
-  .det-toolbar .ui-seg span {
-    display: none;
-  }
-  .det-files-head .ui-seg > button,
-  .det-toolbar .ui-seg > button {
-    padding: 0 6px;
-  }
-}
-
 /* ── Edit commit message (inline) ──────────────────────────────────────── */
 
 .det-message {
@@ -1214,7 +826,7 @@
   top: 50%;
   transform: translateY(-50%);
   font-size: var(--fs-xs);
-  color: var(--text-3);
+  color: var(--text-2);
   pointer-events: none;
 }
 .det-msg-editor-count-over {

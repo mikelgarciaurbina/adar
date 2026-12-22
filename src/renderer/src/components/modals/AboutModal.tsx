@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
-import { ExternalLink, Info, RefreshCw, Star } from 'lucide-react'
+import { Star } from 'lucide-react'
 import { api } from '@renderer/api/client'
 import { starAdar } from '@renderer/actions/star'
-import { Button } from '@renderer/components/common/Button'
+import { Button, IconButton } from '@renderer/components/common/Button'
 import { Modal } from '@renderer/components/common/Modal'
 import { toast } from '@renderer/components/common/toast'
 import { formatGitVersion } from '@renderer/components/layout/chrome'
@@ -12,8 +12,6 @@ import { checkForUpdatesNow } from '@renderer/components/update/UpdateNotice'
 import { useApp } from '@renderer/store/appStore'
 import { closeIfTopmost } from './controls'
 import { REPO_URL } from './updates'
-
-const PLATFORM_LABEL: Record<string, string> = { darwin: 'macOS', win32: 'Windows', linux: 'Linux' }
 
 function openRepositoryPage(): void {
   api.openExternal(REPO_URL).catch((err) => toast.error(err))
@@ -65,74 +63,34 @@ export function AboutModal() {
 
   return (
     <Modal
-      title={
-        <span className="md-title">
-          <Info size={16} /> About
-        </span>
-      }
+      title={null}
+      label="About Adar"
       className="md-modal md-about"
       width={420}
       onClose={() => closeIfTopmost('md-about')}
-      footer={
-        <>
-          <Button className="md-footer-start" icon={<RefreshCw size={14} />} loading={checking} onClick={() => void check()}>
-            Check for Updates…
-          </Button>
-          <Button variant="primary" onClick={() => closeIfTopmost('md-about')} autoFocus>
-            Close
-          </Button>
-        </>
-      }
     >
       <div className="md-about-body">
-        <AdarLogo size={72} />
-        <div className="md-about-name">Adar</div>
-        <div className="md-about-meaning">
-          <em>adar</em> · “branch” and “antler” in Basque
-        </div>
-        <div className="md-about-tagline">A visual Git client for every repository.</div>
-        <dl className="md-about-grid">
-          <dt>Version</dt>
-          <dd>{appInfo?.version ?? '—'}</dd>
-          <dt>Git</dt>
-          <dd>{gitVersion || appInfo?.gitVersion || '—'}</dd>
-          <dt>Platform</dt>
-          <dd>{appInfo ? `${PLATFORM_LABEL[appInfo.platform] ?? appInfo.platform}${appInfo.isElectron ? '' : ' (browser dev mode)'}` : '—'}</dd>
-          <dt>License</dt>
-          <dd>MIT License</dd>
-        </dl>
-        <a
-          className="md-about-link"
-          href={REPO_URL}
-          title="Open the source repository in your browser"
-          onClick={(e) => {
-            e.preventDefault()
-            openRepositoryPage()
-          }}
-        >
-          <ExternalLink size={13} />
-          {REPO_URL.replace(/^https:\/\//, '')}
-        </a>
-        {starred ? (
-          <span className="md-about-starred">
-            <Star size={14} fill="currentColor" />
-            Starred · thank you
-          </span>
-        ) : (
-          <Button
-            size="sm"
-            className="md-about-star"
-            icon={<Star size={14} />}
-            loading={starring}
-            title={signedIn ? 'Star Adar with your GitHub sign-in' : 'Opens Adar’s page on GitHub, where you can star it'}
+        <AdarLogo bare size={56} />
+        <div className="md-about-name">adar</div>
+        <p className="md-about-tagline">Your terminal, with the graph and the files beside it.</p>
+        <p className="md-about-version selectable">{[appInfo?.version, gitVersion && `git ${gitVersion}`].filter(Boolean).join(' · ')}</p>
+        <p className="md-about-meaning">“Branch” and “antler” in Basque.</p>
+        <div className="md-about-actions">
+          <Button title={REPO_URL.replace(/^https:\/\//, '')} onClick={openRepositoryPage}>
+            GitHub
+          </Button>
+          <Button loading={checking} onClick={() => void check()}>
+            Check for updates
+          </Button>
+          <IconButton
+            label={starred ? 'You starred Adar. Thank you' : signedIn ? 'Star Adar with your GitHub sign-in' : 'Star Adar on GitHub'}
+            className={starred ? 'md-about-starred' : ''}
+            disabled={!!starred || starring}
             onClick={() => void star()}
           >
-            Star on GitHub
-          </Button>
-        )}
-        <p className="md-about-note">
-          Free and open source under the MIT License. Independent project inspired by GitKraken&apos;s UX; not affiliated with GitKraken/Axosoft.
-        </p>
+            <Star size={15} fill={starred ? 'currentColor' : 'none'} />
+          </IconButton>
+        </div>
       </div>
     </Modal>
   )

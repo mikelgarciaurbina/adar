@@ -1,12 +1,11 @@
 // Small form controls shared by the modals (md- prefix).
 
-import { useContext, useId, useLayoutEffect, useRef, type ReactNode, type SelectHTMLAttributes } from 'react'
+import { useId, useRef, type ReactNode, type SelectHTMLAttributes } from 'react'
 import { ChevronDown, FolderOpen } from 'lucide-react'
 import { api } from '@renderer/api/client'
 import { Button } from '@renderer/components/common/Button'
 import { toast } from '@renderer/components/common/toast'
 import { useApp } from '@renderer/store/appStore'
-import { markWords, matchesWords, plainText, SettingGroupContext, SettingsSearchContext } from './settingsSearch'
 
 /**
  * Close the current app modal only when it is the topmost backdrop. Prevents Escape
@@ -69,20 +68,12 @@ export function Switch({ checked, onChange, label, disabled }: { checked: boolea
   )
 }
 
-/** A titled card of setting rows (Settings): rows are separated by hairlines. */
 export function SettingGroup({ title, description, children }: { title?: ReactNode; description?: ReactNode; children: ReactNode }) {
-  const search = useContext(SettingsSearchContext)
   return (
     <section className="md-group">
-      {!search && (title || description) && (
-        <div className="md-group-head">
-          {title && <h3 className="md-group-title">{title}</h3>}
-          {description && <p className="md-group-desc">{description}</p>}
-        </div>
-      )}
-      <div className="md-group-card">
-        <SettingGroupContext.Provider value={plainText(title)}>{children}</SettingGroupContext.Provider>
-      </div>
+      {title && <h3 className="md-group-title">{title}</h3>}
+      {description && <p className="md-group-desc">{description}</p>}
+      {children}
     </section>
   )
 }
@@ -97,54 +88,28 @@ export function Select({ className, ...rest }: SelectHTMLAttributes<HTMLSelectEl
   )
 }
 
-/** Settings row: label + description on the left, control on the right (or below it when `stacked`). */
 export function SettingRow({
   label,
   description,
   children,
-  htmlFor,
-  stacked
+  htmlFor
 }: {
   label: ReactNode
   description?: ReactNode
   children: ReactNode
   htmlFor?: string
-  stacked?: boolean
 }) {
-  const search = useContext(SettingsSearchContext)
-  const group = useContext(SettingGroupContext)
-  const shown = !search || matchesWords(search.words, plainText(label), plainText(description), group)
-  const found = search?.found
-  useLayoutEffect(() => {
-    if (!found || !shown) return
-    found(1)
-    return () => found(-1)
-  }, [found, shown])
-  if (!shown) return null
-  const marked = (node: ReactNode) =>
-    search && typeof node === 'string'
-      ? markWords(node, search.words).map((part, i) =>
-          part.match ? (
-            <mark key={i} className="md-found">
-              {part.text}
-            </mark>
-          ) : (
-            part.text
-          )
-        )
-      : node
   return (
-    <div className={`md-row${stacked ? ' md-row-stacked' : ''}`}>
+    <div className="md-row">
       <div className="md-row-text">
         {htmlFor ? (
           <label className="md-row-label" htmlFor={htmlFor}>
-            {marked(label)}
+            {label}
           </label>
         ) : (
-          <div className="md-row-label">{marked(label)}</div>
+          <div className="md-row-label">{label}</div>
         )}
-        {search && <span className="md-row-section">{search.section}</span>}
-        {description && <div className="md-row-desc">{marked(description)}</div>}
+        {description && <div className="md-row-desc">{description}</div>}
       </div>
       <div className="md-row-control">{children}</div>
     </div>
@@ -159,6 +124,7 @@ export function PathField({
   label,
   value,
   onChange,
+  onPick = onChange,
   error,
   hint,
   disabled,
@@ -169,6 +135,7 @@ export function PathField({
   label: string
   value: string
   onChange: (v: string) => void
+  onPick?: (dir: string) => void
   error?: string | null
   hint?: ReactNode
   disabled?: boolean
@@ -182,7 +149,7 @@ export function PathField({
     try {
       const dir = await api.pickDirectory({ title: pickerTitle ?? label, defaultPath: value.trim() || undefined })
       if (!dir) return
-      onChange(dir)
+      onPick(dir)
       const input = inputRef.current
       if (input) {
         input.focus()

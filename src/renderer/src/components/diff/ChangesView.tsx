@@ -1,9 +1,11 @@
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import { ChevronDown, ChevronRight, Maximize2, X } from 'lucide-react'
+import { ChevronDown, ChevronRight, Ellipsis, Maximize2, X } from 'lucide-react'
 import { create } from 'zustand'
 import { api } from '@renderer/api/client'
 import * as git from '@renderer/actions/git'
-import { Button, IconButton, Spinner } from '@renderer/components/common/Button'
+import { IconButton, Spinner } from '@renderer/components/common/Button'
+import { showMenuBelow } from '@renderer/components/common/ContextMenu'
+import { LineCounts } from '@renderer/components/common/LineCounts'
 import { isEditableTarget } from '@renderer/lib/keys'
 import { pluralize } from '@renderer/lib/format'
 import type { CenterView, RepoTab } from '@renderer/store/appStore'
@@ -11,7 +13,7 @@ import { describeError } from '@shared/errors'
 import type { DiffTarget, DiffViewMode, FileChange, FileDiff } from '@shared/types'
 import { DiffBody } from './DiffBody'
 import { fileAt, foldedWhy, heightGuess, needsOwnScroll, nothingToShow } from './changesModel'
-import { PathLabel, StatusBadge, ViewModeSwitch } from './parts'
+import { diffViewItems, PathLabel, StatusBadge } from './parts'
 import { useDiffPrefs } from './prefs'
 import './diff.css'
 
@@ -23,7 +25,8 @@ export const useReading = create<{ files: Record<string, string | null> }>(() =>
 export function ChangesView({ tab, view }: { tab: RepoTab; view: View }) {
   const repo = tab.path
   const { files, targets, path, n } = view
-  const { mode, ignoreWhitespace, contextLines } = useDiffPrefs()
+  const prefs = useDiffPrefs()
+  const { mode, ignoreWhitespace, contextLines } = prefs
   const [toggled, setToggled] = useState<ReadonlySet<string>>(() => new Set())
   const scroller = useRef<HTMLDivElement>(null)
   const goingTo = useRef<string | null>(null)
@@ -94,12 +97,15 @@ export function ChangesView({ tab, view }: { tab: RepoTab; view: View }) {
   return (
     <div className="diff-view">
       <div className="diff-header">
-        <div className="diff-toolbar diff-bar">
-          <Button size="sm" variant="ghost" icon={<X size={14} />} title="Back to the graph (Esc)" onClick={close}>
-            Back to the graph
-          </Button>
-          <span className="chg-count">{pluralize(files.length, 'file')}, one after another</span>
-          <ViewModeSwitch value={mode} />
+        <div className="diff-bar">
+          <span className="diff-bar-title">{pluralize(files.length, 'file')}</span>
+          <span className="diff-spacer" />
+          <IconButton size="sm" label="More" aria-haspopup="menu" onClick={(e) => showMenuBelow(e.currentTarget, diffViewItems(prefs))}>
+            <Ellipsis size={15} />
+          </IconButton>
+          <IconButton size="sm" label="Back to the graph (Esc)" onClick={close}>
+            <X size={15} />
+          </IconButton>
         </div>
       </div>
       <div className="chg-scroll" ref={scroller} tabIndex={-1}>
@@ -141,10 +147,7 @@ const FileCard = memo(function FileCard({ repo, file, target, open, mode, option
           {open ? <ChevronDown size={13} /> : <ChevronRight size={13} />}
           <StatusBadge status={file.status} />
           <PathLabel path={file.path} />
-          <span className="diff-stats">
-            {!!file.additions && <span className="diff-stats-add">+{file.additions}</span>}
-            {!!file.deletions && <span className="diff-stats-del">−{file.deletions}</span>}
-          </span>
+          <LineCounts additions={file.additions} deletions={file.deletions} />
           {why && !open && <span className="chg-file-why">{why}</span>}
         </button>
         <IconButton size="sm" label="Open this file on its own" onClick={() => onAlone(target)}>

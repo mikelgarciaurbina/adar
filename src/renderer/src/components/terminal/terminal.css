@@ -19,7 +19,7 @@
   display: flex;
   align-items: stretch;
   padding: 0 8px 0 calc(var(--bar-gutter) - 12px);
-  background: var(--bg-1);
+  background: var(--bg-0);
   border-bottom: 1px solid var(--border);
 }
 .tm-tabs {
@@ -48,10 +48,8 @@
   background: var(--bg-3);
   color: var(--text-0);
 }
-/* A fill, not an accent line: the only one here is the pane that has the keyboard. */
 .tm-tab-active,
 .tm-tab-active:hover {
-  --text-3: var(--text-2);
   background: var(--bg-4);
   color: var(--text-0);
 }
@@ -126,7 +124,7 @@
   overflow: hidden;
   text-overflow: ellipsis;
   font-weight: 400;
-  color: var(--text-3);
+  color: var(--text-2);
 }
 .tm-tab-task::before {
   content: '·';
@@ -144,7 +142,7 @@
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  color: var(--text-3);
+  color: var(--text-2);
 }
 .tm-reminder > svg {
   flex: none;
@@ -178,7 +176,7 @@
   border: 0;
   border-radius: var(--radius-sm);
   background: none;
-  color: var(--text-3);
+  color: var(--text-2);
   opacity: 0;
   cursor: pointer;
 }
@@ -208,9 +206,6 @@
 }
 .tm-add:hover {
   color: var(--text-0);
-}
-.tm-add-more {
-  padding: 0 6px 0 2px;
 }
 .tm-mark {
   flex: none;
@@ -294,7 +289,6 @@
 .tm-tool[aria-pressed='true'] {
   color: var(--accent);
 }
-
 /* ── Panes ─────────────────────────────────────────────────────────────── */
 
 .tm-body {
@@ -397,7 +391,7 @@
   margin-bottom: 6px;
   border-radius: var(--radius-sm);
   object-fit: contain;
-  background: var(--bg-1);
+  background: var(--bg-0);
 }
 .tm-link-name {
   overflow: hidden;
@@ -407,14 +401,13 @@
   color: var(--text-0);
 }
 .tm-link-meta {
-  color: var(--text-3);
+  color: var(--text-2);
 }
 .tm-link-what {
   margin-top: 2px;
   font-size: var(--fs-xs);
-  color: var(--text-3);
+  color: var(--text-2);
 }
-
 /* A picture large, over the window. */
 .ui-backdrop.tm-viewer {
   align-items: center;
@@ -429,7 +422,7 @@
   flex-direction: column;
   border: 1px solid var(--border-strong);
   border-radius: var(--radius-lg);
-  background: var(--bg-1);
+  background: var(--bg-0);
   box-shadow: var(--shadow-2);
   overflow: hidden;
 }
@@ -462,7 +455,7 @@
 .tm-viewer-meta {
   flex: 1;
   white-space: nowrap;
-  color: var(--text-3);
+  color: var(--text-2);
   font-size: var(--fs-xs);
 }
 .tm-viewer-button,
@@ -496,7 +489,6 @@
   outline: 2px solid var(--focus);
   outline-offset: -2px;
 }
-
 /* The accents of a held letter, over it, numbered as on the Mac. */
 .tm-accents {
   position: absolute;
@@ -536,14 +528,12 @@
   line-height: 1.2;
 }
 .tm-accent-key {
-  font-family: var(--font-mono);
   font-size: var(--fs-xs);
-  color: var(--text-3);
+  color: var(--text-2);
 }
 .tm-accent-on .tm-accent-key {
   color: inherit;
 }
-
 /* Files dragged in from outside: the whole pane takes them, and says what dropping does. */
 .tm-pane-drop-files {
   inset: 2px;
@@ -567,31 +557,15 @@
   align-items: center;
   gap: 9px;
   padding: 0 8px 0 var(--bar-gutter);
-  background: var(--bg-1);
+  background: var(--bg-0);
   border-bottom: 1px solid var(--border);
-  font-size: var(--fs-xs);
-  color: var(--text-3);
+  font-size: var(--fs-sm);
+  color: var(--text-2);
   white-space: nowrap;
   overflow: hidden;
 }
-.tm-pane-focused > .tm-pane-head {
-  box-shadow: inset 0 2px 0 var(--border-strong);
-}
-.tm-pane-keyboard > .tm-pane-head {
-  box-shadow: inset 0 2px 0 var(--accent);
-}
-.tm-pane-alone.tm-pane-keyboard::before {
-  content: '';
-  position: absolute;
-  inset: 0 0 auto;
-  z-index: 1;
-  height: 2px;
-  background: var(--accent);
-  pointer-events: none;
-}
 .tm-pane-name {
   flex: none;
-  font-family: var(--font-mono);
   font-weight: 500;
   color: var(--text-2);
 }
@@ -603,19 +577,6 @@
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
-  font-family: var(--font-mono);
-}
-.tm-pane-state {
-  flex: none;
-}
-.tm-state-working {
-  color: var(--state-working-ink);
-}
-.tm-state-needs-you {
-  color: var(--state-needs-you-ink);
-}
-.tm-state-finished {
-  color: var(--state-finished-ink);
 }
 .tm-pane-close {
   flex: none;
@@ -627,7 +588,7 @@
   border: 0;
   border-radius: var(--radius-sm);
   background: none;
-  color: var(--text-3);
+  color: var(--text-2);
   opacity: 0;
   cursor: pointer;
 }
@@ -661,37 +622,41 @@
   background-color: transparent !important;
 }
 
-/* ── State dot ─────────────────────────────────────────────────────────── */
-
 .tm-dot {
   flex: none;
+  position: relative;
   display: inline-block;
   width: 8px;
   height: 8px;
+  color: var(--dot, var(--accent));
+}
+.tm-dot::before {
+  content: '';
+  position: absolute;
+  inset: 0;
   border-radius: 50%;
 }
-.tm-dot-working {
-  background: var(--state-working);
-  animation: tm-pulse 1.6s ease-out infinite;
+.tm-dot-working::before {
+  inset: -1px;
+  background: conic-gradient(transparent 10%, currentColor);
+  mask: radial-gradient(circle closest-side, transparent 58%, #000 64%);
+  animation: tm-turn 1.1s linear infinite;
 }
-.tm-dot-needs-you {
-  background: var(--state-needs-you);
-  box-shadow: 0 0 0 3px var(--state-needs-you-soft);
+.tm-dot-finished::before,
+.tm-dot-needs-you::before {
+  inset: 1px;
+  background: currentColor;
 }
-.tm-dot-finished {
-  background: var(--state-finished);
+.tm-dot-needs-you::before {
+  box-shadow: 0 0 0 3px color-mix(in srgb, currentColor 32%, transparent);
 }
-@keyframes tm-pulse {
-  0% {
-    box-shadow: 0 0 0 0 var(--state-working-pulse);
-  }
-  70%,
-  100% {
-    box-shadow: 0 0 0 6px transparent;
+@keyframes tm-turn {
+  to {
+    transform: rotate(1turn);
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .tm-dot-working {
+  .tm-dot-working::before {
     animation: none;
   }
 }
@@ -743,7 +708,6 @@
   box-shadow: inset 0 2px 0 var(--tb-group);
 }
 .tm-group-folder {
-  font-family: var(--font-mono);
   font-size: var(--fs-sm);
   font-weight: 500;
 }
@@ -755,17 +719,14 @@
   gap: 8px;
   padding: 0 12px;
   border-bottom: 1px solid var(--border);
-  font-size: var(--fs-xs);
-  font-weight: 600;
-  letter-spacing: var(--tracking-caps);
-  text-transform: uppercase;
+  font-size: var(--fs-sm);
+  font-weight: 500;
   color: var(--text-2);
 }
 .tm-repos-count {
   margin-left: auto;
-  font-family: var(--font-mono);
   font-weight: 400;
-  color: var(--text-3);
+  color: var(--text-2);
 }
 .tm-repos {
   flex: 1;
@@ -825,27 +786,14 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-family: var(--font-mono);
-  font-size: var(--fs-xs);
-  color: var(--text-3);
+  font-size: var(--fs-sm);
+  color: var(--text-2);
 }
 .tm-repo-detail {
   font-size: var(--fs-sm);
-  color: var(--text-3);
+  color: var(--text-2);
 }
 .tm-repo-changed {
   color: var(--state-needs-you-ink);
 }
 
-/* The status bar's word about a terminal that needs the user or finished. */
-.tm-status {
-  gap: 6px;
-  max-width: 420px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.tm-status .tm-dot {
-  width: 7px;
-  height: 7px;
-}

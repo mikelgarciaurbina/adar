@@ -3,7 +3,7 @@
 import { describe, expect, it } from 'vitest'
 import type { DraftInfo, FileListing } from '@shared/files'
 import type { DiffHunk, DiffLine, WorkingStatus } from '@shared/types'
-import { buildTree, changedLines, changeMarks, countLabel, detectIndent, draftRowId, findFiles, folderFor, foldersAbove, isChosen, lineOfChange, nodeAt, positionLabel, rowId, shownRows, targetOf, visibleRows, type ShownRow, type TreeNode } from './model'
+import { buildTree, changedLines, changeMarks, countLabel, detectIndent, draftRowId, findFiles, folderFor, foldersAbove, isChosen, lineOfChange, nodeAt, oddities, rowId, shownRows, targetOf, visibleRows, type ShownRow, type TreeNode } from './model'
 
 const listing = (over: Partial<FileListing> = {}): FileListing => ({ files: [], ignored: [], folders: [], repositories: [], empty: [], truncated: false, ...over })
 
@@ -171,6 +171,12 @@ describe('how a file is indented', () => {
     expect(detectIndent('a:\n  b:\n    c: 1\n  d:\n    e: 2\n   odd: 3\n')).toEqual({ tabs: false, size: 2 })
   })
 
+  it('says only what is out of the ordinary', () => {
+    const plain = { eol: '\n' as const, bom: false, indent: detectIndent('a\n  b\n  c\n') }
+    expect(oddities(plain)).toEqual([])
+    expect(oddities({ eol: '\r\n', bom: true, indent: detectIndent('a\n  b\n\tc\n') })).toEqual(['Windows line endings (CRLF)', 'Byte order mark (BOM)', 'Tabs and spaces mixed'])
+  })
+
   it('reads Windows line endings the same', () => {
     expect(detectIndent('a {\r\n    b\r\n}\r\n')).toEqual({ tabs: false, size: 4 })
   })
@@ -246,12 +252,6 @@ describe('what the editor says', () => {
     expect(countLabel({ total: 0, current: 0, more: false }, 'x')).toBe('No results')
     expect(countLabel({ total: 0, current: 0, more: false }, '')).toBe('')
     expect(countLabel(null, 'x')).toBe('')
-  })
-
-  it('tells where the cursor is', () => {
-    expect(positionLabel(12, 4, 0, 0)).toBe('Ln 12, Col 4')
-    expect(positionLabel(12, 4, 9, 1)).toBe('Ln 12, Col 4 (9 selected)')
-    expect(positionLabel(12, 4, 90, 3)).toBe('Ln 12, Col 4 (90 selected, 3 lines)')
   })
 })
 

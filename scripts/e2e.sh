@@ -20,7 +20,7 @@ if [ "$MODE" != "--no-build" ]; then
   ./node_modules/.bin/electron-vite build --outDir "$WORK/out" >"$WORK/build.log" 2>&1 || { tail -30 "$WORK/build.log"; exit 1; }
 fi
 ADAR_USER_DATA="$WORK/ud" ADAR_CAPTURE_STEPS="$STEPS" ADAR_CAPTURE_DIR="$WORK/shots" \
-  ./node_modules/.bin/electron "$WORK/out/main/index.js" ${E2E_OPEN:+"$E2E_OPEN"} 2>&1 | grep -E "^\[capture\]|Error|error" &
+  ./node_modules/.bin/electron "$WORK/out/main/index.js" --use-mock-keychain ${E2E_OPEN:+"$E2E_OPEN"} 2>&1 | grep -E "^\[capture\]|Error|error" &
 PID=$!
 # Watchdog: kill the app if the steps hang. The sleep itself is killed afterwards so it never holds stdout.
 sleep "${E2E_TIMEOUT:-180}" &

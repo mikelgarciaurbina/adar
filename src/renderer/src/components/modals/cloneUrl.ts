@@ -165,6 +165,14 @@ export function joinPath(parent: string, name: string): string {
   return `${base}${sep}${n}`
 }
 
+export function splitTarget(path: string): { parent: string; name: string } {
+  const p = path.trim().replace(/(?<=[^\\/:])[\\/]+$/, '')
+  const at = Math.max(p.lastIndexOf('/'), /^[A-Za-z]:|^\\\\/.test(p) ? p.lastIndexOf('\\') : -1)
+  if (at < 0) return { parent: '', name: p }
+  const parent = p.slice(0, at) || '/'
+  return { parent: /^[A-Za-z]:$/.test(parent) ? parent + p[at] : parent, name: p.slice(at + 1) }
+}
+
 /** Expand a leading "~" using the home directory. */
 export function expandHome(path: string, homeDir: string | undefined): string {
   const p = path.trim()

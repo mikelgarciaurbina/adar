@@ -1,30 +1,12 @@
-// GitKraken-style merge tool. Top: A (ours) and B (theirs) side by side with a
-// checkbox per conflict chunk; bottom: the editable merged Output, generated
-// from the chunk choices until the user edits it by hand. Conflicts that can't
-// be merged line by line (binary, delete/add) get a simple chooser instead.
-
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import {
-  AlertTriangle,
-  ArrowDown,
-  ArrowUp,
-  Check,
-  ChevronLeft,
-  ChevronRight,
-  ExternalLink,
-  FolderOpen,
-  Info,
-  MoreHorizontal,
-  RefreshCw,
-  RotateCcw,
-  X
-} from 'lucide-react'
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { AlertTriangle, ArrowDown, ArrowUp, Check, Ellipsis, ExternalLink, FolderOpen, Info, RefreshCw, RotateCcw, X } from 'lucide-react'
 import { api, isMac } from '@renderer/api/client'
 import { absPath, openConflict, openInEditor, showGraph, showInFolder } from '@renderer/actions/git'
 import { Button, EmptyState, IconButton, Spinner } from '@renderer/components/common/Button'
-import { showContextMenu, showMenuBelow } from '@renderer/components/common/ContextMenu'
+import { showContextMenu, showMenuBelow, type MenuItem } from '@renderer/components/common/ContextMenu'
 import { confirm } from '@renderer/components/common/dialogs'
-import { basename, dirname, pluralize } from '@renderer/lib/format'
+import { FileBar } from '@renderer/components/diff/parts'
+import { basename, pluralize } from '@renderer/lib/format'
 import { isEditableTarget, isMod } from '@renderer/lib/keys'
 import { useApp, type RepoTab } from '@renderer/store/appStore'
 import { describeError } from '@shared/errors'
@@ -35,7 +17,6 @@ import {
   buildPaneRows,
   chunkRowStarts,
   conflictSegments,
-  CONFLICT_KIND_LABEL,
   countUnresolved,
   detectEol,
   hasConflictMarkers,
@@ -43,13 +24,12 @@ import {
   needsChooser,
   parseConflicts,
   restoreLineEndings,
-  sideChecked,
   splitLines,
   stripEol,
-  toggleChoice,
   type ChunkChoice,
   type Segment,
-  type Side
+  type Side,
+  toggleSide
 } from './conflictParser'
 import { CACHE_LIMIT, cacheKeyOf, editorCache, type Choices } from './editorCache'
 import { MergePane, type MergePaneHandle } from './MergePane'
@@ -98,7 +78,6 @@ export function ConflictView({ tab, path }: { tab: RepoTab; path: string }) {
   const files = tab.status?.conflicted ?? []
   const index = files.findIndex((f) => f.path === path)
   const versions = load.status === 'ready' ? load.versions : null
-  const kind = versions?.kind ?? files[index]?.kind
   // Status may lag right after the operation stopped; only claim "resolved" once it is fresh.
   const stillConflicted = !tab.status || tab.loading.status || index >= 0
 
@@ -110,11 +89,7 @@ export function ConflictView({ tab, path }: { tab: RepoTab; path: string }) {
   const close = useCallback(() => showGraph(repo), [repo])
   const reload = useCallback(() => setReloadKey((k) => k + 1), [])
 
-  const goFile = (delta: 1 | -1) => {
-    if (!files.length) return
-    const i = index < 0 ? (delta > 0 ? 0 : files.length - 1) : (index + delta + files.length) % files.length
-    if (files[i].path !== path) openConflict(repo, files[i].path)
-  }
+  const next = files.length > 1 || (files.length === 1 && index < 0) ? files[(index + 1) % files.length] : null
 
   const markAsIs = async () => {
     if (versions?.merged != null && hasConflictMarkers(versions.merged)) {
@@ -129,14 +104,25 @@ export function ConflictView({ tab, path }: { tab: RepoTab; path: string }) {
     if (await markResolvedAndAdvance(repo, path)) editorCache.delete(cacheKeyOf(repo, path))
   }
 
-  const openMore = (el: HTMLElement) =>
-    showMenuBelow(el, [
-      { label: 'Reload from disk', icon: <RefreshCw size={14} />, onClick: () => setReloadKey((k) => k + 1) },
-      { label: 'Open in editor', icon: <ExternalLink size={14} />, onClick: () => void openInEditor(absPath(repo, path)) },
-      { label: 'Show in folder', icon: <FolderOpen size={14} />, onClick: () => void showInFolder(absPath(repo, path)) },
-      { type: 'separator' },
-      { label: 'Mark resolved as-is', icon: <Check size={14} />, disabled: resolving || !stillConflicted, onClick: () => void markAsIs() }
-    ])
+  const fileItems: MenuItem[] = [
+    ...(next ? [{ label: 'Next file with conflicts', icon: <ArrowDown size={14} />, onClick: () => openConflict(repo, next.path) }, { type: 'separator' as const }] : []),
+    { label: 'Read it again from disk', icon: <RefreshCw size={14} />, onClick: reload },
+    { label: 'Open in your editor', icon: <ExternalLink size={14} />, onClick: () => void openInEditor(absPath(repo, path)) },
+    { label: 'Show in folder', icon: <FolderOpen size={14} />, onClick: () => void showInFolder(absPath(repo, path)) },
+    { type: 'separator' },
+    { label: 'Mark resolved as it is', icon: <Check size={14} />, disabled: resolving || !stillConflicted, onClick: () => void markAsIs() }
+  ]
+  const bar = (what?: string, tools?: ReactNode, items: MenuItem[] = []) => (
+    <FileBar status="conflicted" path={path} what={what}>
+      {tools}
+      <IconButton label="More" size="sm" aria-haspopup="menu" onClick={(e) => showMenuBelow(e.currentTarget, items.length ? [...items, { type: 'separator' }, ...fileItems] : fileItems)}>
+        <Ellipsis size={15} />
+      </IconButton>
+      <IconButton label="Close (Esc)" size="sm" onClick={close}>
+        <X size={15} />
+      </IconButton>
+    </FileBar>
+  )
 
   // Esc closes the tool. Registered on mount (capture) so it runs BEFORE the listeners that
   // context menus / dialogs add when they open — while they are open, Esc is theirs.
@@ -155,43 +141,12 @@ export function ConflictView({ tab, path }: { tab: RepoTab; path: string }) {
     return () => window.removeEventListener('keydown', onKey, true)
   }, [close])
 
-  const dir = dirname(path)
+  const lineByLine = !!versions && !needsChooser(versions.kind, versions.binary)
   return (
     <div className="cf-root" ref={rootRef}>
-      <header className="cf-header">
-        <AlertTriangle size={15} className="cf-header-icon" />
-        <div className="cf-header-path selectable" title={path}>
-          {dir && <span className="cf-header-dir">{dir}/</span>}
-          <span className="cf-header-file">{basename(path)}</span>
-        </div>
-        {kind && <span className="ui-tag cf-kind">{CONFLICT_KIND_LABEL[kind]}</span>}
-        {versions?.binary && (
-          <span className="ui-tag">{versions.symlink ? 'Symbolic link' : versions.nonUtf8 ? 'Not UTF-8' : 'Binary'}</span>
-        )}
-        <span className="cf-header-spacer" />
-        {files.length > 0 && (
-          <div className="cf-file-nav">
-            <span className="cf-file-nav-label">
-              {index >= 0 ? `Conflicted file ${index + 1} of ${files.length}` : pluralize(files.length, 'conflicted file')}
-            </span>
-            <IconButton label="Previous conflicted file" size="sm" disabled={files.length < 2 && index >= 0} onClick={() => goFile(-1)}>
-              <ChevronLeft size={15} />
-            </IconButton>
-            <IconButton label="Next conflicted file" size="sm" disabled={files.length < 2 && index >= 0} onClick={() => goFile(1)}>
-              <ChevronRight size={15} />
-            </IconButton>
-          </div>
-        )}
-        <IconButton label="More actions" size="sm" onClick={(e) => openMore(e.currentTarget)}>
-          <MoreHorizontal size={15} />
-        </IconButton>
-        <IconButton label="Close (Esc)" size="sm" onClick={close}>
-          <X size={15} />
-        </IconButton>
-      </header>
-
+      {!lineByLine && bar()}
       {!stillConflicted && load.status !== 'loading' && (
-        <div className="cf-notice cf-notice-info">
+        <div className="cf-notice">
           <Info size={14} />
           <span>This file is no longer marked as conflicted.</span>
           <button className="ui-link" onClick={close}>
@@ -221,7 +176,7 @@ export function ConflictView({ tab, path }: { tab: RepoTab; path: string }) {
       )}
 
       {versions &&
-        (needsChooser(versions.kind, versions.binary) ? (
+        (!lineByLine ? (
           <ConflictChooser
             versions={versions}
             oursLabel={oursLabel}
@@ -242,6 +197,7 @@ export function ConflictView({ tab, path }: { tab: RepoTab; path: string }) {
             theirsLabel={theirsLabel}
             resolving={resolving}
             onReload={reload}
+            bar={bar}
           />
         ))}
     </div>
@@ -260,6 +216,7 @@ export interface MergeEditorProps {
   resolving: boolean
   /** Load the file again from disk (offered when it changed outside Adar since it was loaded). */
   onReload?: () => void
+  bar?: (what?: string, tools?: ReactNode, items?: MenuItem[]) => ReactNode
 }
 
 /**
@@ -280,7 +237,7 @@ export function saveResolution(
 }
 
 /** Text merge tool for one file (exported for tests; mounted by ConflictView). */
-export function MergeEditor({ repo, path, versions, segments, oursLabel, theirsLabel, resolving, onReload }: MergeEditorProps) {
+export function MergeEditor({ repo, path, versions, segments, oursLabel, theirsLabel, resolving, onReload, bar }: MergeEditorProps) {
   const merged = versions.merged
   const cacheKey = cacheKeyOf(repo, path)
   const chunks = useMemo(() => conflictSegments(segments), [segments])
@@ -345,7 +302,6 @@ export function MergeEditor({ repo, path, versions, segments, oursLabel, theirsL
   latest.current = { choices, regions: built.regions, manual }
   const outputText = manualText ?? built.text
   const unresolved = countUnresolved(segments, choices)
-  const resolvedCount = chunkCount - unresolved
   const busy = saving || resolving
 
   // Remember the editor state for this file (restored when coming back).
@@ -407,7 +363,6 @@ export function MergeEditor({ repo, path, versions, segments, oursLabel, theirsL
     [revealOutput]
   )
 
-  /** In manual mode, flash the "edited manually" notice so the user knows why the output did not change. */
   const nudgeManual = useCallback(() => {
     if (latest.current.manual) setPulse((p) => p + 1)
   }, [])
@@ -421,43 +376,21 @@ export function MergeEditor({ repo, path, versions, segments, oursLabel, theirsL
   }
 
   const applyChoice = (chunk: number, choice: ChunkChoice | undefined, advance = false) => {
+    if (manual) return nudgeManual()
     const next = choices.slice()
     next[chunk] = choice
     setChoices(next)
-    nudgeManual()
     if (advance && choice) {
+      // The row whose button was pressed may scroll away, and the keyboard with it.
+      rootRef.current?.focus({ preventScroll: true })
       const target = nextUnresolvedAfter(chunk, next)
       if (target >= 0 && target !== chunk) goChunk(target)
     }
   }
 
-  const toggle = useCallback(
-    (chunk: number, side: Side) => {
-      setChoices((prev) => {
-        const next = prev.slice()
-        next[chunk] = toggleChoice(prev[chunk], side)
-        return next
-      })
-      nudgeManual()
-    },
-    [nudgeManual]
-  )
-  const toggleOurs = useCallback((chunk: number) => toggle(chunk, 'ours'), [toggle])
-  const toggleTheirs = useCallback((chunk: number) => toggle(chunk, 'theirs'), [toggle])
-
-  const sideCount = (side: Side) => choices.reduce((n, c) => n + (sideChecked(c, side) ? 1 : 0), 0)
-  const allState = (side: Side): 'all' | 'some' | 'none' => {
-    const n = sideCount(side)
-    return chunkCount && n === chunkCount ? 'all' : n > 0 ? 'some' : 'none'
-  }
-  const toggleAll = (side: Side) => {
-    const all = allState(side) === 'all'
-    setChoices((prev) => prev.map((c) => (sideChecked(c, side) === all ? toggleChoice(c, side) : c)))
-    nudgeManual()
-  }
   const takeAll = (choice: ChunkChoice) => {
+    if (manual) return nudgeManual()
     setChoices(new Array<ChunkChoice | undefined>(chunkCount).fill(choice))
-    nudgeManual()
   }
 
   // ── Scroll sync ──
@@ -545,13 +478,12 @@ export function MergeEditor({ repo, path, versions, segments, oursLabel, theirsL
 
   const resolveWhole = async (side: Side) => {
     if (busy) return
-    const letter = side === 'ours' ? 'A' : 'B'
-    const label = side === 'ours' ? oursLabel : theirsLabel
     if (manual || choices.some(Boolean)) {
       const ok = await confirm({
-        title: `Use ${letter} entirely?`,
-        message: `Your selections and output edits are discarded and ${basename(path)} is resolved with the whole file from ${label}.`,
-        confirmLabel: `Use ${letter}`
+        title: `Use the whole file from ${side === 'ours' ? oursLabel : theirsLabel}?`,
+        message: `What you chose or wrote for ${basename(path)} is discarded.`,
+        confirmLabel: 'Use it',
+        danger: true
       })
       if (!ok) return
     }
@@ -563,19 +495,24 @@ export function MergeEditor({ repo, path, versions, segments, oursLabel, theirsL
 
   const applyRef = useRef(applyChoice)
   applyRef.current = applyChoice
+  const use = useCallback((chunk: number, side: Side) => {
+    const choice = toggleSide(latest.current.choices[chunk], side)
+    applyRef.current(chunk, choice, choice === side)
+  }, [])
+  const useOurs = useCallback((chunk: number) => use(chunk, 'ours'), [use])
+  const useTheirs = useCallback((chunk: number) => use(chunk, 'theirs'), [use])
   const chunkMenu = useCallback(
     (e: React.MouseEvent, chunk: number) => {
       const c = latest.current.choices[chunk]
-      const applyChoice = (i: number, choice: ChunkChoice | undefined) => applyRef.current(i, choice)
+      const item = (label: string, choice: ChunkChoice): MenuItem => ({ label, checked: c === choice, onClick: () => applyRef.current(chunk, choice, true) })
       showContextMenu(e, [
-        { type: 'header', label: `Conflict ${chunk + 1}` },
-        { label: `Take A (${oursLabel})`, checked: c === 'ours', onClick: () => applyChoice(chunk, 'ours') },
-        { label: `Take B (${theirsLabel})`, checked: c === 'theirs', onClick: () => applyChoice(chunk, 'theirs') },
-        { label: 'Take both — A first', checked: c === 'both-ours-first', onClick: () => applyChoice(chunk, 'both-ours-first') },
-        { label: 'Take both — B first', checked: c === 'both-theirs-first', onClick: () => applyChoice(chunk, 'both-theirs-first') },
-        { label: 'Take neither', checked: c === 'none', onClick: () => applyChoice(chunk, 'none') },
+        item(`Use ${oursLabel}`, 'ours'),
+        item(`Use ${theirsLabel}`, 'theirs'),
+        item(`Use both, ${oursLabel} first`, 'both-ours-first'),
+        item(`Use both, ${theirsLabel} first`, 'both-theirs-first'),
+        item('Use neither', 'none'),
         { type: 'separator' },
-        { label: 'Mark unresolved', disabled: !c, onClick: () => applyChoice(chunk, undefined) }
+        { label: 'Undo the choice', disabled: !c, onClick: () => applyRef.current(chunk, undefined) }
       ])
     },
     [oursLabel, theirsLabel]
@@ -590,8 +527,7 @@ export function MergeEditor({ repo, path, versions, segments, oursLabel, theirsL
       return
     }
     const t = e.target as HTMLElement
-    const inCheckbox = t instanceof HTMLInputElement && t.type === 'checkbox'
-    if (isEditableTarget(t) && !inCheckbox) {
+    if (isEditableTarget(t)) {
       // Esc leaves the output editor (a second Esc then closes the tool).
       if (e.key === 'Escape' && !e.defaultPrevented) {
         e.preventDefault()
@@ -609,12 +545,12 @@ export function MergeEditor({ repo, path, versions, segments, oursLabel, theirsL
       case 'a':
       case 'A':
         e.preventDefault()
-        toggle(currentRef.current, 'ours')
+        use(currentRef.current, 'ours')
         break
       case 'b':
       case 'B':
         e.preventDefault()
-        toggle(currentRef.current, 'theirs')
+        use(currentRef.current, 'theirs')
         break
       case 'n':
       case 'j':
@@ -629,95 +565,59 @@ export function MergeEditor({ repo, path, versions, segments, oursLabel, theirsL
     }
   }
 
-  const cur = chunkCount ? choices[current] : undefined
-  const segBtn = (choice: ChunkChoice, label: string, title: string) => (
-    <button
-      type="button"
-      aria-pressed={cur === choice}
-      title={title}
-      disabled={!chunkCount}
-      onClick={() => applyChoice(current, choice, true)}
-    >
-      {label}
-    </button>
-  )
+  const wholeFile = (side: Side, label: string): MenuItem => ({ label: `Use the whole file from ${label}`, disabled: busy, onClick: () => void resolveWhole(side) })
+  const items: MenuItem[] = [
+    ...(chunkCount > 1
+      ? [
+          { label: `Use ${oursLabel} in every conflict`, onClick: () => takeAll('ours') },
+          { label: `Use ${theirsLabel} in every conflict`, onClick: () => takeAll('theirs') },
+          { type: 'separator' as const }
+        ]
+      : []),
+    wholeFile('ours', oursLabel),
+    wholeFile('theirs', theirsLabel)
+  ]
+  const left = !chunkCount || manual ? undefined : unresolved ? `${pluralize(unresolved, 'conflict')} left` : 'No conflicts left'
 
   return (
     <div className="cf-editor" ref={rootRef} tabIndex={-1} onKeyDown={onKeyDown}>
-      <div className="cf-toolbar">
-        {chunkCount > 0 ? (
+      {bar?.(
+        left,
+        chunkCount > 1 && (
           <>
-            <Button size="sm" onClick={() => takeAll('ours')} title={`Take every conflict from A (${oursLabel})`}>
-              Take all from A
-            </Button>
-            <Button size="sm" onClick={() => takeAll('theirs')} title={`Take every conflict from B (${theirsLabel})`}>
-              Take all from B
-            </Button>
-            <span className="cf-toolbar-sep" />
-            <div className="cf-chunk-nav">
-              <IconButton label="Previous conflict (Alt+↑)" size="sm" disabled={current <= 0} onClick={() => goChunk(current - 1)}>
-                <ArrowUp size={14} />
-              </IconButton>
-              <span className="cf-chunk-nav-label">
-                Conflict {current + 1} of {chunkCount}
-              </span>
-              <IconButton label="Next conflict (Alt+↓)" size="sm" disabled={current >= chunkCount - 1} onClick={() => goChunk(current + 1)}>
-                <ArrowDown size={14} />
-              </IconButton>
-            </div>
-            <div className="ui-seg cf-seg" role="group" aria-label="Resolve current conflict">
-              {segBtn('ours', 'A', `Take A (${oursLabel}) for this conflict`)}
-              {segBtn('theirs', 'B', `Take B (${theirsLabel}) for this conflict`)}
-              {segBtn('both-ours-first', 'A+B', 'Take both, A first')}
-              {segBtn('both-theirs-first', 'B+A', 'Take both, B first')}
-              {segBtn('none', 'None', 'Take neither side')}
-            </div>
-            <span className="cf-toolbar-spacer" />
-            {manual ? (
-              <span className="cf-progress cf-progress-manual" title="The output was edited by hand; it is saved as shown">
-                Output edited
-              </span>
-            ) : (
-              <span className={`cf-progress${unresolved === 0 ? ' cf-progress-done' : ''}`} title={`${unresolved} unresolved`}>
-                {unresolved === 0 ? <Check size={13} /> : null}
-                {resolvedCount} of {chunkCount} resolved
-              </span>
-            )}
+            <IconButton label="Previous conflict (P)" size="sm" disabled={current <= 0} onClick={() => goChunk(current - 1)}>
+              <ArrowUp size={14} />
+            </IconButton>
+            <IconButton label="Next conflict (N)" size="sm" disabled={current >= chunkCount - 1} onClick={() => goChunk(current + 1)}>
+              <ArrowDown size={14} />
+            </IconButton>
           </>
-        ) : (
-          <>
-            <Info size={14} className="cf-toolbar-info" />
-            <span className="cf-toolbar-text">
-              {merged == null
-                ? 'The working copy of this file is missing — the output starts from A’s version.'
-                : 'No conflict markers found — the file may already have been fixed in an editor. Review the output, then mark it resolved.'}
-            </span>
-            <span className="cf-toolbar-spacer" />
-          </>
-        )}
-      </div>
+        ),
+        items
+      )}
+      {chunkCount === 0 && (
+        <div className="cf-notice">
+          <Info size={14} />
+          <span>
+            {merged == null
+              ? `This file is missing from the folder: the result starts from ${oursLabel}.`
+              : 'This file has no conflict markers: it may be fixed already. Look at the result, then mark it resolved.'}
+          </span>
+        </div>
+      )}
 
       <div className="cf-split" ref={splitRef}>
         <div className="cf-panes" style={{ flexBasis: `${ratio * 100}%` }}>
           <MergePane
             ref={paneA}
             side="ours"
-            letter="A"
             label={oursLabel}
             rows={rowsA}
             choices={choices}
             currentChunk={current}
             columns={columns}
             baseTitles={baseTitles}
-            allState={allState('ours')}
-            chunkCount={chunkCount}
-            headerExtra={
-              <Button size="sm" variant="ghost" disabled={busy} title={`Use A (ours) entirely — resolve with the whole file from ${oursLabel}`} onClick={() => void resolveWhole('ours')}>
-                Use A<span className="cf-wide-only"> entirely</span>
-              </Button>
-            }
-            onToggle={toggleOurs}
-            onToggleAll={() => toggleAll('ours')}
+            onUse={useOurs}
             onSelectChunk={selectChunk}
             onChunkMenu={chunkMenu}
             onScroll={onPaneScroll}
@@ -725,57 +625,40 @@ export function MergeEditor({ repo, path, versions, segments, oursLabel, theirsL
           <MergePane
             ref={paneB}
             side="theirs"
-            letter="B"
             label={theirsLabel}
             rows={rowsB}
             choices={choices}
             currentChunk={current}
             columns={columns}
             baseTitles={baseTitles}
-            allState={allState('theirs')}
-            chunkCount={chunkCount}
-            headerExtra={
-              <Button size="sm" variant="ghost" disabled={busy} title={`Use B (theirs) entirely — resolve with the whole file from ${theirsLabel}`} onClick={() => void resolveWhole('theirs')}>
-                Use B<span className="cf-wide-only"> entirely</span>
-              </Button>
-            }
-            onToggle={toggleTheirs}
-            onToggleAll={() => toggleAll('theirs')}
+            onUse={useTheirs}
             onSelectChunk={selectChunk}
             onChunkMenu={chunkMenu}
             onScroll={onPaneScroll}
           />
         </div>
-        <div className="cf-hresizer" role="separator" aria-orientation="horizontal" aria-label="Resize output" onPointerDown={startResize} />
-        <section className="cf-output" aria-label="Output">
+        <div className="cf-hresizer" role="separator" aria-orientation="horizontal" aria-label="Resize the result" onPointerDown={startResize} />
+        <section className="cf-output" aria-label="Result">
           <header className="cf-output-header">
-            <span className="cf-output-title">Output</span>
-            {manual && merged != null ? (
+            <span className="cf-output-title">Result</span>
+            {manual && merged != null && (
               <span key={pulse} className={`cf-manual${pulse ? ' cf-pulse' : ''}`}>
-                Edited manually{chunkCount > 0 ? ' — A/B selections no longer update the output.' : '.'}
-                <button className="ui-link cf-reset-link" onClick={() => setManualText(null)}>
-                  <RotateCcw size={12} /> Reset output
+                Edited by hand: choosing a side no longer changes it
+                <button className="ui-link cf-reset-link" title="Back to what the sides you chose give" onClick={() => setManualText(null)}>
+                  <RotateCcw size={12} /> Start over
                 </button>
               </span>
-            ) : chunkCount > 0 ? (
-              <span className={`cf-output-hint${unresolved ? ' cf-output-hint-warn' : ''}`}>
-                {unresolved ? `${pluralize(unresolved, 'unresolved conflict')} — shown with markers` : 'All conflicts resolved'}
-              </span>
-            ) : null}
-            <span className="cf-toolbar-spacer" />
-            <span className="cf-output-meta" title="Line endings">
-              {eol === '\r\n' ? 'CRLF' : 'LF'}
-            </span>
+            )}
+            <span className="cf-spacer" />
             <Button
               size="sm"
-              variant="primary"
-              icon={<Check size={13} />}
+              variant={manual || !unresolved ? 'primary' : undefined}
               loading={saving}
               disabled={resolving && !saving}
-              title={`Save the output to ${basename(path)} and stage it (${isMac ? '⌘S' : 'Ctrl+S'})`}
+              title={`Save ${basename(path)} and stage it (${isMac ? '⌘S' : 'Ctrl+S'})`}
               onClick={() => void save()}
             >
-              Save and mark resolved
+              Mark resolved
             </Button>
           </header>
           <OutputEditor

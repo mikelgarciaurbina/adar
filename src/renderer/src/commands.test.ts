@@ -68,7 +68,7 @@ const tab = (path: string) => ({ path, name: path.split('/').pop(), undoStack: [
 const info = (id: string, owner: string, busy = false): TerminalInfo => ({ id, owner, cwd: owner, launcher: 'shell', name: '', process: busy ? 'vim' : 'zsh', title: '', command: '', busy, state: null, message: '', reminders: [], startedAt: 0 })
 const one = (id: string) => ({ tabs: [{ id: `tab-${id}`, tree: pane(id), focused: id, zoomed: false, name: '' }], active: `tab-${id}` })
 
-const view = () => useApp.getState().settings.terminalViews[REPO] ?? 'graph'
+const view = () => useApp.getState().settings.terminalViews[REPO]
 const open = () => useApp.getState().tabs.map((t) => t.path)
 const panes = (owner = REPO) => workspaceOf(owner).tabs.map((t) => t.focused)
 /** Everything a command started has settled. */
@@ -78,7 +78,7 @@ const settled = async () => {
 
 /** The project's tab in front, showing `shows`, with these terminals and the keyboard in `focus`. */
 function given(shows: 'graph' | 'both' | 'terminal', workspace: ReturnType<typeof one> | null, focus: string | null = null): void {
-  useApp.setState({ settings: { ...DEFAULT_SETTINGS, terminalViews: shows === 'graph' ? {} : { [REPO]: shows } } })
+  useApp.setState({ settings: { ...DEFAULT_SETTINGS, terminalViews: { [REPO]: shows, [OTHER]: 'graph' } } })
   useTerminals.setState({ infos: {}, workspaces: workspace ? { [REPO]: workspace } : {}, focus })
 }
 

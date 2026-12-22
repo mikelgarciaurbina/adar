@@ -1,19 +1,19 @@
 // Tab group colours in CSS: a Basoa colour is its theme token (--group-<name>, tuned per theme in
-// theme.css); a custom one is drawn with light-dark(), Eguna's version first, so it follows the theme
+// theme.css); a custom one is drawn with light-dark(), the light theme's version first, so it follows the theme
 // like the tokens do (the variants come from shared/groupColor.ts). Also the picker's Recent row.
 
 import { groupColorVariants, isCustomGroupColor } from '@shared/groupColor'
 import type { CustomGroupColor, GroupColor, TabGroup, TabGroupColor } from '@shared/types'
 
 export const GROUP_COLOR_LABELS: Record<TabGroupColor, string> = {
-  fern: 'Fern',
-  moss: 'Moss',
-  sea: 'Sea',
-  heather: 'Heather',
-  ember: 'Ember',
-  sun: 'Sun',
-  bone: 'Bone',
-  mist: 'Mist'
+  fern: 'Lime',
+  moss: 'Mint',
+  sea: 'Blue',
+  heather: 'Violet',
+  ember: 'Orange',
+  sun: 'Yellow',
+  bone: 'Sand',
+  mist: 'Grey'
 }
 
 /** Recent custom colours kept in settings (the picker shows them with the ones other groups use). */

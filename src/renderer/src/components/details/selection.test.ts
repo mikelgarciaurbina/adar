@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { applyClick, EMPTY_SELECTION, pruneSelection, selectAll, targetsOf } from './selection'
+import { applyClick, EMPTY_SELECTION, markedPaths, pruneSelection, selectAll, targetsOf } from './selection'
 
 const order = ['a', 'b', 'c', 'd', 'e']
 
@@ -62,5 +62,12 @@ describe('selectAll', () => {
   it('selects every path', () => {
     expect(selectAll(order)).toEqual({ paths: order, anchor: 'a' })
     expect(selectAll([])).toEqual({ paths: [], anchor: null })
+  })
+
+  it('marks only the open file, unless several are picked', () => {
+    const one = applyClick(['a', 'b'], EMPTY_SELECTION, 'a')
+    expect(markedPaths(one, true)).toEqual([])
+    expect(markedPaths(one, false)).toEqual(['a'])
+    expect(markedPaths(applyClick(['a', 'b'], one, 'b', { toggle: true }), true)).toEqual(['a', 'b'])
   })
 })

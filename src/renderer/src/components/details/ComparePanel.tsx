@@ -1,7 +1,7 @@
 // Two selected commits: the files changed between the older and the newer one.
 
 import { useMemo, useState } from 'react'
-import { ArrowDownUp, GitCompareArrows } from 'lucide-react'
+import { ArrowDownUp } from 'lucide-react'
 import { api } from '@renderer/api/client'
 import { IconButton } from '@renderer/components/common/Button'
 import { shortSha } from '@renderer/lib/format'
@@ -28,15 +28,7 @@ export function ComparePanel({ tab, a, b }: { tab: RepoTab; a: string; b: string
   return (
     <div className="det-panel">
       <div className="ui-panel-header det-header">
-        <GitCompareArrows size={14} className="det-header-icon" />
-        <span className="det-header-label">Comparing</span>
-        <span className="det-sha" title={from}>
-          {shortSha(from)}
-        </span>
-        <span className="det-muted">…</span>
-        <span className="det-sha" title={to}>
-          {shortSha(to)}
-        </span>
+        <span className="det-header-title">Two commits compared</span>
         <span className="det-spacer" />
         <IconButton size="sm" label="Swap comparison direction" active={reversed} onClick={() => setReversed((r) => !r)}>
           <ArrowDownUp size={13} />

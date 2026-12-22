@@ -117,7 +117,7 @@ export function autoGraphWidth(lanes: number, opts: AutoWidthOptions = {}): numb
 
 /** CSS colour for a colour index; negative indexes are neutral (stash connectors). */
 export function colorOf(index: number): string {
-  return index < 0 ? 'var(--text-3)' : branchColor(index)
+  return index < 0 ? 'var(--text-2)' : branchColor(index)
 }
 
 /** CSS colour for text on the wash of a colour index (ref pills). */

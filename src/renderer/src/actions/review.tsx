@@ -100,7 +100,7 @@ export function openReview(repo: string, number: number, opts: { tab?: ReviewTab
   const since = pr ? sinceOf(repo, pr) : null
   const updated = pr ? pullNews(pr, marksOf(store().settings, keyOf(repo, number) ?? '')).updated : false
   store().setCenter(repo, { kind: 'review', number, mode: opts.mode ?? (since && updated ? 'since' : 'all'), tab: opts.tab ?? 'files' })
-  if (store().rightCollapsed) store().toggleRight()
+  store().showRight()
   void loadReview(repo, number, { force: true, since })
   if (pr) markSeen(repo, pr)
 }

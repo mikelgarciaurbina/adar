@@ -3,6 +3,7 @@
 // the virtualised list renders, applying the filter and expand/collapse state.
 // No React / DOM here so it can be unit-tested and memoised cheaply.
 
+import { stashTitle } from '@renderer/components/details/message'
 import { pullRef } from '@renderer/lib/pulls'
 import type { PullRequest } from '@shared/hosting'
 import type { Ref, RefsResult, RemoteInfo, Stash, Submodule, Worktree } from '@shared/types'
@@ -149,6 +150,7 @@ export interface Section {
   children: TreeNode[]
   /** Count shown in the header (branches, remote branches, tags...). */
   total: number
+  remote?: RemoteNode
   /** Text shown when the section is empty (default: EMPTY_HINTS; without either, an empty section is not shown). */
   hint?: string
 }
@@ -166,16 +168,6 @@ export function naturalCompare(a: string, b: string): number {
   return collator.compare(a, b) || (a < b ? -1 : a > b ? 1 : 0)
 }
 
-function sortNodes(nodes: TreeNode[]): void {
-  nodes.sort((a, b) => {
-    const fa = a.kind === 'folder' ? 0 : 1
-    const fb = b.kind === 'folder' ? 0 : 1
-    if (fa !== fb) return fa - fb
-    return naturalCompare(a.label, b.label)
-  })
-  for (const n of nodes) if (n.kind === 'folder') sortNodes(n.children)
-}
-
 // ── Building ───────────────────────────────────────────────────────────────
 
 function lastSegment(path: string): string {
@@ -184,7 +176,7 @@ function lastSegment(path: string): string {
 }
 
 /**
- * Group refs into folders by '/' in `pathOf(ref)`.
+ * Group refs into folders by '/' in `pathOf(ref)`, in the order given (getRefs'): a folder goes where its first branch would.
  * `folderPrefix` namespaces folder keys (e.g. "origin/" for remote branches).
  */
 export function groupRefs(refs: Ref[], pathOf: (r: Ref) => string, section: SectionId, folderPrefix = ''): TreeNode[] {
@@ -229,7 +221,6 @@ export function groupRefs(refs: Ref[], pathOf: (r: Ref) => string, section: Sect
       p = p.includes('/') ? p.slice(0, p.lastIndexOf('/')) : null
     }
   }
-  sortNodes(root)
   return root
 }
 
@@ -330,7 +321,15 @@ export function buildTree(refs: RefsResult, remotes: readonly RemoteInfo[] = [],
       leafCount: list.length
     }
   })
-  sections.push({ id: 'remote', key: sectionKey('remote'), title: SECTION_TITLES.remote, children: remoteNodes, total: remoteTotal })
+  const only = remoteNodes.length === 1 ? remoteNodes[0] : undefined
+  sections.push({
+    id: 'remote',
+    key: sectionKey('remote'),
+    title: only?.name ?? SECTION_TITLES.remote,
+    children: only?.children ?? remoteNodes,
+    total: remoteTotal,
+    ...(only ? { remote: only, hint: 'No branches' } : {})
+  })
 
   // PULL REQUESTS — open ones, as GitHub lists them (GitHub remotes only).
   if (pulls) sections.push(pullsSection(pulls))
@@ -349,10 +348,7 @@ export function buildTree(refs: RefsResult, remotes: readonly RemoteInfo[] = [],
     sections.push({ id: 'worktrees', key: sectionKey('worktrees'), title: SECTION_TITLES.worktrees, children, total: children.length })
   }
 
-  // TAGS — flat, natural order.
-  const tags: RefLeaf[] = refs.tags
-    .map((t) => ({ kind: 'ref' as const, key: t.fullName, label: t.name, ref: t, search: t.name.toLowerCase() }))
-    .sort((a, b) => naturalCompare(a.label, b.label))
+  const tags: RefLeaf[] = refs.tags.map((t) => ({ kind: 'ref' as const, key: t.fullName, label: t.name, ref: t, search: t.name.toLowerCase() }))
   sections.push({ id: 'tags', key: sectionKey('tags'), title: SECTION_TITLES.tags, children: tags, total: tags.length })
 
   // STASHES — newest first (index order).
@@ -361,7 +357,7 @@ export function buildTree(refs: RefsResult, remotes: readonly RemoteInfo[] = [],
     .map((s) => ({
       kind: 'stash' as const,
       key: `stash:${s.sha}`,
-      label: s.message || s.ref,
+      label: stashTitle(s.message),
       stash: s,
       search: `${s.message} ${s.ref} ${s.branch ?? ''}`.toLowerCase()
     }))
@@ -381,7 +377,7 @@ export function buildTree(refs: RefsResult, remotes: readonly RemoteInfo[] = [],
 // ── Flattening ─────────────────────────────────────────────────────────────
 
 export type Row =
-  | { kind: 'section'; key: string; id: SectionId; title: string; count: number; expanded: boolean; depth: 0 }
+  | { kind: 'section'; key: string; id: SectionId; title: string; count: number; expanded: boolean; depth: 0; remote?: RemoteNode }
   | { kind: 'folder'; key: string; node: FolderNode; count: number; expanded: boolean; depth: number }
   | { kind: 'remote'; key: string; node: RemoteNode; count: number; expanded: boolean; depth: number }
   | { kind: 'ref'; key: string; node: RefLeaf; section: SectionId; depth: number }
@@ -517,15 +513,15 @@ export function flattenTree(sections: readonly Section[], opts: FlattenOptions =
     if (q) {
       const inner: Row[] = []
       const n = emit(s.children, 1, ctx, inner)
-      if (inner.length === 0) continue
+      if (inner.length === 0 && !s.remote?.name.toLowerCase().includes(q)) continue
       const expanded = !filterCollapsed.has(s.key)
-      rows.push({ kind: 'section', key: s.key, id: s.id, title: s.title, count: n, expanded, depth: 0 })
+      rows.push({ kind: 'section', key: s.key, id: s.id, title: s.title, count: n, expanded, depth: 0, remote: s.remote })
       if (expanded) for (const r of inner) rows.push(r)
     } else {
       const hint = s.hint ?? EMPTY_HINTS[s.id]
       if (!s.children.length && !hint) continue
       const expanded = !collapsedSections.has(s.id)
-      rows.push({ kind: 'section', key: s.key, id: s.id, title: s.title, count: s.total, expanded, depth: 0 })
+      rows.push({ kind: 'section', key: s.key, id: s.id, title: s.title, count: s.total, expanded, depth: 0, remote: s.remote })
       if (!expanded) continue
       if (s.children.length) emit(s.children, 1, ctx, rows)
       else rows.push({ kind: 'hint', key: `hint:${s.key}`, text: hint!, depth: 1 })

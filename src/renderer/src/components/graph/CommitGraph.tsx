@@ -7,11 +7,11 @@
 import './graph.css'
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { useVirtualizer } from '@tanstack/react-virtual'
-import { AlertTriangle, ArrowUpRight, Cloud, EyeOff, FileDiff, Focus, GitCommitHorizontal } from 'lucide-react'
+import { AlertTriangle, Columns3, EyeOff, Focus, GitCommitHorizontal } from 'lucide-react'
 import * as git from '@renderer/actions/git'
 import { openWorktree } from '@renderer/actions/worktrees'
 import { Button, EmptyState, Spinner } from '@renderer/components/common/Button'
-import { showContextMenu } from '@renderer/components/common/ContextMenu'
+import { showContextMenu, type MenuItem } from '@renderer/components/common/ContextMenu'
 import { toast } from '@renderer/components/common/toast'
 import { runCommand } from '@renderer/commands'
 import { REF_DRAG_MIME } from '@renderer/lib/dnd'
@@ -32,13 +32,13 @@ import {
   MIN_MSG_CSS_W,
   MIN_MSG_HIDE_W
 } from './geometry'
-import { GraphHeader } from './GraphHeader'
+import { GraphColumns } from './GraphColumns'
 import { useReviewMarks } from '@renderer/components/pulls/PullNews'
 import { GraphRow } from './GraphRow'
 import { GraphSearch } from './GraphSearch'
 import { computeGraph, type LayoutRow } from './layout'
 import { createCommitRevealer } from './reveal'
-import { commitMenu, headerMenu, multiCommitMenu, refMenu, stashMenu, wipMenu } from './menus'
+import { commitMenu, multiCommitMenu, refMenu, stashMenu, viewMenu, wipMenu } from './menus'
 import {
   branchTipColors,
   buildDisplayRows,
@@ -238,12 +238,6 @@ export function CommitGraph({ tab }: { tab: RepoTab }) {
 
   // ── Selection & search state ────────────────────────────────────────────
   const selIndex = findSelectionIndex(model, tab.selection)
-  const selRow = selIndex >= 0 ? model.rows[selIndex] : null
-  const selLane = selRow?.kind === 'commit' ? `${selRow.commit.sha}:${selRow.color}` : ''
-  useEffect(() => {
-    const [sha, color] = selLane.split(':')
-    useLanes.getState().setSelected(path, sha ? { sha, color: Number(color) } : null)
-  }, [path, selLane])
   const multiSet = useMemo(() => (tab.multiSelect.length > 1 ? new Set(tab.multiSelect) : null), [tab.multiSelect])
   const { results, index: resultIndex, query, mode, open: searchOpen } = tab.search
   const marked = useSince((s) => s.repos[path]?.marked ?? null)
@@ -261,22 +255,21 @@ export function CommitGraph({ tab }: { tab: RepoTab }) {
     saveWidths(widths)
   }, [widths])
   const onResize = useCallback((id: ColumnId, w: number | null) => setWidths((prev) => setWidth(prev, id, w)), [])
-  const onFind = useCallback(() => useApp.getState().setSearch(path, { open: true }), [path])
-  const onHeaderMenu = useCallback(
-    (e: React.MouseEvent) => showContextMenu(e, headerMenu(path, () => setWidths({ ...DEFAULT_WIDTHS }))),
+  const onViewMenu = useCallback(
+    (e: React.MouseEvent) => showContextMenu(e, viewMenu(path, () => setWidths({ ...DEFAULT_WIDTHS }))),
     [path]
   )
 
   // Relative dates refresh once a minute.
   useEffect(() => {
-    if (settings.dateFormat !== 'relative' || !settings.graphColumns.date) return
+    if (!settings.graphColumns.date) return
     const id = setInterval(() => setNow(Date.now()), 60_000)
     return () => clearInterval(id)
-  }, [settings.dateFormat, settings.graphColumns.date])
+  }, [settings.graphColumns.date])
 
   const today = new Date(now).toDateString()
   // eslint-disable-next-line react-hooks/exhaustive-deps -- `now` ticks every minute; the periods only change with the day
-  const days = useMemo(() => (settings.dateFormat === 'relative' && settings.graphColumns.date ? dayStarts(model.rows, now) : null), [model.rows, today, settings.dateFormat, settings.graphColumns.date])
+  const days = useMemo(() => (settings.graphColumns.date ? dayStarts(model.rows, now) : null), [model.rows, today, settings.graphColumns.date])
 
   // ── Virtualisation ──────────────────────────────────────────────────────
   const rowsRef = useRef(model.rows)
@@ -501,6 +494,7 @@ export function CommitGraph({ tab }: { tab: RepoTab }) {
       },
       onRowContextMenu(e, row) {
         const t = latest.current.tab
+        const view: MenuItem[] = [{ type: 'separator' }, { label: 'What the graph shows', icon: <Columns3 size={14} />, submenu: viewMenu(t.path, () => setWidths({ ...DEFAULT_WIDTHS })) }]
         if (row.kind === 'commit') {
           const sha = row.commit.sha
           const inMulti = t.multiSelect.length > 1 && t.multiSelect.includes(sha)
@@ -509,17 +503,17 @@ export function CommitGraph({ tab }: { tab: RepoTab }) {
             return
           }
           if (!(t.selection.kind === 'commit' && t.selection.sha === sha)) st().select(t.path, rowSelection(row))
-          showContextMenu(e, commitMenu(t.path, row.commit, latest.current.pillMap.get(sha)))
+          showContextMenu(e, [...commitMenu(t.path, row.commit, latest.current.pillMap.get(sha)), ...view])
         } else if (row.kind === 'stash') {
           st().select(t.path, rowSelection(row))
-          showContextMenu(e, stashMenu(t.path, row.stash))
+          showContextMenu(e, [...stashMenu(t.path, row.stash), ...view])
         } else {
           st().select(t.path, { kind: 'wip' })
-          showContextMenu(e, wipMenu(t.path))
+          showContextMenu(e, [...wipMenu(t.path), ...view])
         }
       },
       onPullClick(number) {
-        if (st().rightCollapsed) st().toggleRight()
+        st().showRight()
         st().select(repo(), { kind: 'pull', number })
       },
       onPillDoubleClick(pill: Pill) {
@@ -643,18 +637,8 @@ export function CommitGraph({ tab }: { tab: RepoTab }) {
       )}
       <SinceBar tab={tab} />
       {searchOpen && <GraphSearch tab={tab} onClose={focusGraph} />}
-      <GraphHeader
-        widths={headerWidths}
-        scrollbar={scrollbar}
-        loading={loadingLog && !noCommits}
-        hiddenLanes={lanesHidden}
-        onFitLanes={onFitLanes}
-        graphCellRef={graphHeadRef}
-        onResize={onResize}
-        onContextMenu={onHeaderMenu}
-        onFind={searchOpen ? undefined : onFind}
-      />
-      <div className="gr-body">
+      <div className="gr-body" onContextMenu={onViewMenu}>
+        <GraphColumns widths={headerWidths} scrollbar={scrollbar} hiddenLanes={lanesHidden} onFitLanes={onFitLanes} graphCellRef={graphHeadRef} onResize={onResize} />
         <div
           ref={scrollRef}
           className="gr-scroll"
@@ -676,7 +660,6 @@ export function CommitGraph({ tab }: { tab: RepoTab }) {
                 style={{ '--gr-from': `${m.from * rowH}px`, '--gr-to': `${m.to * rowH}px`, '--gr-lane': colorOf(model.rows[m.to]?.color ?? 0), '--gr-lane-ink': inkOf(model.rows[m.to]?.color ?? 0) } as CSSProperties}
                 onAnimationEnd={() => setMoves(NO_MOVES)}
               >
-                <Cloud size={12} className="gr-pill-icon" />
                 <span className="gr-pill-label">{m.name}</span>
               </span>
             ))}
@@ -710,7 +693,6 @@ export function CommitGraph({ tab }: { tab: RepoTab }) {
                   match={isMatch ? (sha === currentMatch ? 2 : 1) : 0}
                   dim={!!matchSet && !isMatch}
                   hl={isMatch ? hl : ''}
-                  dateMode={settings.dateFormat}
                   now={now}
                   dayStart={days?.get(row.key)}
                   wip={row.kind === 'wip' ? wipInfo : undefined}

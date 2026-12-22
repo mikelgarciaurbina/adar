@@ -7,6 +7,7 @@ import { confirm } from '@renderer/components/common/dialogs'
 import { toast } from '@renderer/components/common/toast'
 import { hostingOn, pullIndexOf, repoHosting, usePulls, type RepoHosting } from '@renderer/components/pulls/pullStore'
 import { localBranchFor, providerName, pullNoun, pullRef, pushPlan } from '@renderer/lib/pulls'
+import { reachGraph } from './view'
 import { currentBranch } from '@renderer/lib/refs'
 import { pluralize } from '@renderer/lib/format'
 import { useApp, type RepoTab, type HistoryEntry } from '@renderer/store/appStore'
@@ -58,7 +59,8 @@ function rememberMergeMethod(method: MergeMethod, provider: HostingProvider): vo
 }
 
 export function selectPull(repo: string, number: number): void {
-  if (store().rightCollapsed) store().toggleRight()
+  reachGraph(repo)
+  store().showRight()
   store().select(repo, { kind: 'pull', number })
 }
 

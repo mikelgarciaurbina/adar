@@ -1,11 +1,5 @@
-// A pull request's review, instead of the graph: its files (all of them, or what changed since the user's last
-// review) with Viewed marks (the service's, or Adar's own), one file's diff with its comment threads, the
-// conversation in order and the commits. The review itself (verdict, summary, kept comments) is in the right panel
-// (ReviewPanel). The same view reviews the tab's own work, an agent's before its pull request: its commits and its
-// changes not committed against the base branch, with notes for the agent (WorkReviewPanel on the right).
-
 import { useEffect, useMemo, useState } from 'react'
-import { ArrowLeft, Bot, Check, ChevronDown, ChevronRight, Circle, ExternalLink, FileCode2, GitCommitHorizontal, GitPullRequest, MessageSquare, PencilLine, RefreshCw, Search, Sparkles, SquarePen } from 'lucide-react'
+import { ArrowLeft, Check, ChevronDown, ChevronRight, ChevronUp, Circle, Ellipsis, ExternalLink, FileCode2, GitCommitHorizontal, GitPullRequest, MessageSquare, PencilLine, RefreshCw, Search, Sparkles, SquarePen } from 'lucide-react'
 import * as git from '@renderer/actions/git'
 import { openWebPage } from '@renderer/actions/pulls'
 import { commentOnConversation, keyOf, loadReview, REVIEW_PAGE, setViewed } from '@renderer/actions/review'
@@ -16,7 +10,9 @@ import { api, onAdarEvent } from '@renderer/api/client'
 import { Button, EmptyState, IconButton, Spinner } from '@renderer/components/common/Button'
 import { Avatar } from '@renderer/components/common/Avatar'
 import { goToCommit } from '@renderer/components/details/CommitPanel'
-import { StatusBadge } from '@renderer/components/diff/parts'
+import { showMenuBelow, type MenuItem } from '@renderer/components/common/ContextMenu'
+import { LineCounts } from '@renderer/components/common/LineCounts'
+import { DiffMoreButton, FileBar, StatusBadge } from '@renderer/components/diff/parts'
 import { PullStateIcon } from '@renderer/components/pulls/PullChip'
 import { usePulls } from '@renderer/components/pulls/pullStore'
 import { absoluteTime, pluralize, relativeTime, shortSha } from '@renderer/lib/format'
@@ -36,11 +32,13 @@ import './review.css'
 
 type View = { kind: 'review'; number: number; mode: ReviewMode; tab: ReviewTab; path?: string } | { kind: 'work-review'; mode: ReviewMode; tab: ReviewTab; path?: string }
 
-/** Load (or reload) what a review shows: a pull request's, or the tab's own work. */
 const load = (repo: string, id: ReviewId, force?: boolean) => (id === 'work' ? loadWorkReview(repo, { force }) : loadReview(repo, id, { force }))
 
-/** "origin/main" → "main". */
 const shortBase = (ref: string) => ref.replace(/^origin\//, '')
+
+const MANY_FILES = 10
+
+const SINCE_LABEL = { review: 'Since your review', comment: 'Since your comment', seen: 'Since you looked' } as const
 
 export function ReviewView({ tab, view }: { tab: RepoTab; view: View }) {
   const repo = tab.path
@@ -55,24 +53,25 @@ export function ReviewView({ tab, view }: { tab: RepoTab; view: View }) {
     void load(repo, id)
   }, [repo, id])
 
+  const tabName = view.tab === 'conversation' && work ? 'files' : view.tab
+  const inCommits = work && tabName === 'commits'
+  const back = () => (inCommits ? set({ tab: 'files' }) : git.showGraph(repo))
+
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.defaultPrevented || isEditableTarget(e.target) || document.querySelector('.ui-backdrop, .ui-menu')) return
       if (e.key === 'Escape') {
         e.preventDefault()
-        git.showGraph(repo)
+        back()
       }
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [repo])
+  })
 
-  const agents = useMemo(() => coAuthorAgents((entry.commits ?? []).map((c) => c.body)), [entry.commits])
   const canSince = !!entry.since && !!entry.range?.since && entry.range.sinceState !== 'missing'
   const mode: ReviewMode = view.mode === 'since' && canSince ? 'since' : 'all'
   const groups = useMemo(() => (entry.files ? fileGroups(entry.files, mode === 'since' ? (entry.sinceFiles ?? []) : null) : null), [entry.files, entry.sinceFiles, mode])
-  const tabName = view.tab === 'conversation' && work ? 'files' : view.tab
-  // An agent's work goes on while it is reviewed: say when the worktree changed after this view looked at it.
   const [lastChange, setLastChange] = useState<number | null>(null)
   useEffect(() => {
     if (!work) return
@@ -82,32 +81,33 @@ export function ReviewView({ tab, view }: { tab: RepoTab; view: View }) {
   }, [work, repo])
   const stale = work && !entry.loading && !!entry.at && !!lastChange && lastChange > entry.at
 
+  const commitCount = entry.commits?.length ?? 0
+  const menu: MenuItem[] = [
+    ...(work && (commitCount || inCommits)
+      ? [
+          { label: 'Files', checked: !inCommits, onClick: () => set({ tab: 'files' }) },
+          { label: 'Commits', checked: inCommits, onClick: () => set({ tab: 'commits' }) },
+          { type: 'separator' as const }
+        ]
+      : []),
+    { label: 'Refresh', icon: <RefreshCw size={14} />, disabled: entry.loading, onClick: () => void load(repo, id, true) },
+    ...(pr ? [{ label: `Open on ${providerName(pr)}`, icon: <ExternalLink size={14} />, onClick: () => openWebPage(`${pr.url}${REVIEW_PAGE[pr.provider]}`) }] : [])
+  ]
+
   return (
     <div className="rv-view">
       <div className="rv-bar">
-        <IconButton label="Back to the graph (Esc)" onClick={() => git.showGraph(repo)}>
+        <IconButton label={inCommits ? 'Back to the files (Esc)' : 'Back to the graph (Esc)'} onClick={back}>
           <ArrowLeft size={16} />
         </IconButton>
         {work ? (
-          <WorkTitle tab={tab} entry={entry} agents={agents} />
+          <WorkTitle branch={entry.work ? entry.work.branch : (tab.info?.head.branch ?? tab.name)} base={entry.work ? entry.work.baseRef : null} loaded={!!entry.work} commits={inCommits} />
         ) : (
-        <div className="rv-title">
-          <b>
+          <div className="rv-title" title={pr ? `${pr.headFork ? `${pr.headFork.split('/')[0]}:` : ''}${pr.headRef} → ${pr.baseRef} · ${pr.authorName ?? pr.author}` : undefined}>
             {pr ? <PullStateIcon state={pr.state} size={14} /> : <GitPullRequest size={14} />}
-            <span className="rv-title-text">{pr?.title ?? entry.data?.title ?? `Pull request #${number}`}</span>
             <span className="rv-num">{pr ? pullRef(pr) : `#${number}`}</span>
-          </b>
-          {pr && (
-            <small>
-              <code>{pr.headFork ? `${pr.headFork.split('/')[0]}:` : ''}{pr.headRef}</code> → <code>{pr.baseRef}</code> · {pr.authorName ?? pr.author}
-              {agents.map((a) => (
-                <span key={a} className="rv-ai" title={`${a} co-wrote commits of it (Co-Authored-By)`}>
-                  <Sparkles size={10} /> {a}
-                </span>
-              ))}
-            </small>
-          )}
-        </div>
+            <b>{pr?.title ?? entry.data?.title ?? `Pull request #${number}`}</b>
+          </div>
         )}
         <span className="rv-spacer" />
         {stale && (
@@ -115,43 +115,32 @@ export function ReviewView({ tab, view }: { tab: RepoTab; view: View }) {
             New changes
           </Button>
         )}
-        {tabName === 'files' && (
+        {tabName === 'files' && canSince && entry.since && (
           <div className="ui-seg ui-seg-lg" role="group" aria-label="Which changes">
             <button type="button" aria-pressed={mode === 'all'} onClick={() => set({ mode: 'all' })}>
-              All changes <span className="ui-seg-count">{entry.files?.length ?? ''}</span>
+              All changes
             </button>
-            <button
-              type="button"
-              aria-pressed={mode === 'since'}
-              disabled={!canSince}
-              title={canSince ? undefined : 'You have not reviewed it yet'}
-              onClick={() => set({ mode: 'since' })}
-            >
-              {entry.since?.how === 'comment' ? 'Since your comment' : entry.since?.how === 'seen' ? 'Since you looked' : 'Since your review'} <span className="ui-seg-count">{canSince ? (entry.sinceFiles?.length ?? '') : ''}</span>
+            <button type="button" aria-pressed={mode === 'since'} onClick={() => set({ mode: 'since' })}>
+              {SINCE_LABEL[entry.since.how]}
             </button>
           </div>
         )}
-        <div className="ui-seg ui-seg-lg" role="group" aria-label="What to show">
-          <button type="button" aria-pressed={tabName === 'files'} onClick={() => set({ tab: 'files' })}>
-            Files
-          </button>
-          {!work && (
-            <button type="button" aria-pressed={tabName === 'conversation'} onClick={() => set({ tab: 'conversation' })}>
-              Conversation <span className="ui-seg-count">{entry.data ? entry.data.comments.length + entry.data.reviews.length : ''}</span>
+        {!work && (
+          <div className="ui-seg ui-seg-lg" role="group" aria-label="What to show">
+            <button type="button" aria-pressed={tabName === 'files'} onClick={() => set({ tab: 'files' })}>
+              Files
             </button>
-          )}
-          <button type="button" aria-pressed={tabName === 'commits'} onClick={() => set({ tab: 'commits' })}>
-            Commits <span className="ui-seg-count">{entry.commits?.length ?? ''}</span>
-          </button>
-        </div>
-        <IconButton label="Refresh" onClick={() => void load(repo, id, true)} disabled={entry.loading}>
-          <RefreshCw size={15} className={entry.loading ? 'rv-spin' : undefined} />
-        </IconButton>
-        {pr && (
-          <IconButton label={`Open on ${providerName(pr)}`} onClick={() => openWebPage(`${pr.url}${REVIEW_PAGE[pr.provider]}`)}>
-            <ExternalLink size={15} />
-          </IconButton>
+            <button type="button" aria-pressed={tabName === 'conversation'} onClick={() => set({ tab: 'conversation' })}>
+              Conversation
+            </button>
+            <button type="button" aria-pressed={tabName === 'commits'} onClick={() => set({ tab: 'commits' })}>
+              Commits
+            </button>
+          </div>
         )}
+        <IconButton label="More" aria-haspopup="menu" onClick={(e) => showMenuBelow(e.currentTarget, menu)}>
+          {entry.loading ? <Spinner size="sm" /> : <Ellipsis size={15} />}
+        </IconButton>
       </div>
 
       {entry.error && !entry.data ? (
@@ -178,43 +167,16 @@ export function ReviewView({ tab, view }: { tab: RepoTab; view: View }) {
   )
 }
 
-/** The title of an agent's work: its branch, what it is compared with, its commits and changes not committed, who made them. */
-function WorkTitle({ tab, entry, agents }: { tab: RepoTab; entry: ReviewEntry; agents: string[] }) {
-  const w = entry.work
-  const branch = w ? (w.branch ?? 'Detached HEAD') : (tab.info?.head.branch ?? tab.name)
-  const commits = entry.commits?.length ?? 0
+function WorkTitle({ branch, base, loaded, commits }: { branch: string | null; base: string | null; loaded: boolean; commits: boolean }) {
+  const name = <b>{branch ?? 'Detached HEAD'}</b>
+  if (commits) return <div className="rv-title">Commits of {name}</div>
+  if (loaded && !base) return <div className="rv-title">Review what is not committed on {name}</div>
   return (
     <div className="rv-title">
-      <b>
-        <Bot size={14} />
-        <span className="rv-title-text">{branch}</span>
-        <span className="rv-num">{tab.name}</span>
-      </b>
-      <small>
-        {w ? (
-          <>
-            {w.baseRef ? (
-              <>
-                against <code>{shortBase(w.baseRef)}</code> ·{' '}
-              </>
-            ) : null}
-            {pluralize(commits, 'commit')}
-            {w.uncommitted ? ` · ${pluralize(w.uncommitted, 'file')} not committed` : ''}
-          </>
-        ) : (
-          'Its commits and its changes not committed'
-        )}
-        {agents.map((a) => (
-          <span key={a} className="rv-ai" title={`${a} co-wrote commits of it (Co-Authored-By)`}>
-            <Sparkles size={10} /> {a}
-          </span>
-        ))}
-      </small>
+      Review {name} {base && <>against {shortBase(base)}</>}
     </div>
   )
 }
-
-// ── Files ─────────────────────────────────────────────────────────────────────
 
 function Files({
   tab,
@@ -245,6 +207,7 @@ function Files({
   const order = useMemo(() => fileOrder(groups, showGenerated), [groups, showGenerated])
   const path = view.path && (order.some((f) => f.path === view.path) || groups.generated.some((f) => f.path === view.path)) ? view.path : order[0]?.path
   const file = [...order, ...groups.generated].find((f) => f.path === path) ?? null
+  const at = order.findIndex((f) => f.path === path)
   const viewed = (p: string) => data.viewed[p] === 'viewed'
   const viewedCount = (entry.files ?? []).filter((f) => viewed(f.path)).length
   const total = entry.files?.length ?? 0
@@ -285,22 +248,24 @@ function Files({
   return (
     <div className="rv-body">
       <div className="rv-tree">
-        <div className="rv-th">
-          <div className="rv-progress" title={data.features.viewed === 'adar' ? 'Files marked Viewed (V), kept by Adar on this computer' : 'Files marked Viewed (V)'}>
-            <i style={{ ['--p' as string]: `${total ? Math.round((viewedCount / total) * 100) : 0}%` }} />
-            {viewedCount} of {total} viewed
+        {(total > MANY_FILES || !!filter) && (
+          <div className="rv-th">
+            <div className="rv-progress">
+              <i style={{ ['--p' as string]: `${Math.round((viewedCount / total) * 100)}%` }} />
+              {viewedCount} of {total} viewed
+            </div>
+            <label className="rv-filter">
+              <Search size={13} />
+              <input value={filter} placeholder="Filter files" onChange={(e) => setFilter(e.target.value)} aria-label="Filter files" />
+            </label>
           </div>
-          <label className="rv-filter">
-            <Search size={13} />
-            <input value={filter} placeholder="Filter files" onChange={(e) => setFilter(e.target.value)} aria-label="Filter files" />
-          </label>
-        </div>
+        )}
         <div className="rv-files">
-          {mode === 'since' && <div className="rv-gl">Changed since · {groups.changed.length}</div>}
+          {mode === 'since' && <div className="rv-gl">Changed since</div>}
           <FileList files={groups.changed.filter(match)} current={path} counts={counts} viewed={data.viewed} onSelect={select} fresh={mode === 'since'} />
           {mode === 'since' && groups.reviewed.length > 0 && (
             <>
-              <div className="rv-gl">Already reviewed · {groups.reviewed.length}</div>
+              <div className="rv-gl">Already reviewed</div>
               <FileList files={groups.reviewed.filter(match)} current={path} counts={counts} viewed={data.viewed} onSelect={select} dim />
             </>
           )}
@@ -308,13 +273,12 @@ function Files({
             <>
               <button type="button" className="rv-gen" onClick={() => setShowGenerated((v) => !v)} aria-expanded={showGenerated}>
                 {showGenerated ? <ChevronDown size={13} /> : <ChevronRight size={13} />}
-                {pluralize(groups.generated.length, 'generated file')} <span className="rv-muted">lockfiles, builds</span>
+                {pluralize(groups.generated.length, 'generated file')}
               </button>
               {showGenerated && <FileList files={groups.generated.filter(match)} current={path} counts={counts} viewed={data.viewed} onSelect={select} dim />}
             </>
           )}
-          {!order.length && !groups.generated.length && <div className="rv-note-block">{mode === 'since' ? 'No files changed since.' : 'No files changed.'}</div>}
-        </div>
+                  </div>
       </div>
 
       <div className="rv-center">
@@ -342,12 +306,13 @@ function Files({
             canComment={!!work || pr?.state === 'open' || pr?.state === 'draft'}
             viewed={viewed(file.path)}
             changedSinceViewed={data.viewed[file.path] === 'changed'}
-            next={order[order.findIndex((f) => f.path === file.path) + 1]?.path ?? null}
-            onNext={select}
+            prev={order[at - 1]?.path ?? null}
+            next={at < 0 ? null : (order[at + 1]?.path ?? null)}
+            onGo={select}
           />
         ) : (
           <div className="rv-empty">
-            <EmptyState icon={<FileCode2 size={26} />} title="No file to show" />
+            <EmptyState icon={<FileCode2 size={26} />} title={mode === 'since' ? 'Nothing changed since' : 'Nothing to review'} />
           </div>
         )}
       </div>
@@ -364,48 +329,38 @@ function FileList(props: {
   dim?: boolean
   fresh?: boolean
 }) {
-  let lastDir: string | null = null
   return (
     <>
       {props.files.map((f) => {
         const dir = dirOf(f.path)
-        const header = dir !== lastDir && dir ? dir : null
-        lastDir = dir
         const v = props.viewed[f.path]
         return (
-          <div key={f.path}>
-            {header && <div className="rv-dir">{header}</div>}
-            <button
-              type="button"
-              className={`rv-f${f.path === props.current ? ' rv-f-sel' : ''}${props.dim ? ' rv-f-dim' : ''}${dir ? ' rv-f-ind' : ''}`}
-              title={f.oldPath ? `${f.oldPath} → ${f.path}` : f.path}
-              onClick={() => props.onSelect(f.path)}
-            >
-              <StatusBadge status={f.status} />
+          <button
+            key={f.path}
+            type="button"
+            className={`rv-f${f.path === props.current ? ' rv-f-sel' : ''}${props.dim ? ' rv-f-dim' : ''}`}
+            title={f.oldPath ? `${f.oldPath} → ${f.path}` : f.path}
+            onClick={() => props.onSelect(f.path)}
+          >
+            <StatusBadge status={f.status} />
+            <span className="rv-f-path">
+              {dir && <span className="rv-f-dir">{dir}</span>}
               <span className="rv-f-name">{baseName(f.path)}</span>
-              {props.counts.get(f.path) ? (
-                <span className="rv-f-bub" title="Open comment threads">
-                  <MessageSquare size={11} /> {props.counts.get(f.path)}
-                </span>
-              ) : null}
-              <span className="rv-f-ch">
-                {f.binary ? 'bin' : (
-                  <>
-                    <span className="rv-add-n">+{f.additions ?? 0}</span> <span className="rv-del-n">−{f.deletions ?? 0}</span>
-                  </>
-                )}
+            </span>
+            {props.counts.get(f.path) ? (
+              <span className="rv-f-bub" title="Open comment threads">
+                <MessageSquare size={11} /> {props.counts.get(f.path)}
               </span>
-              {v === 'viewed' ? (
-                <Check size={13} className="rv-f-vw rv-f-vw-on" aria-label="Viewed" />
-              ) : v === 'changed' ? (
-                <Circle size={7} className="rv-f-new" aria-label="Changed since you viewed it" />
-              ) : props.fresh ? (
-                <Circle size={7} className="rv-f-new" aria-label="Changed since your review" />
-              ) : (
-                <span className="rv-f-vw" />
-              )}
-            </button>
-          </div>
+            ) : null}
+            {f.binary ? <span className="rv-muted">bin</span> : <LineCounts additions={f.additions} deletions={f.deletions} />}
+            {v === 'viewed' ? (
+              <Check size={13} className="rv-f-vw" aria-label="Viewed" />
+            ) : v === 'changed' ? (
+              <Circle size={7} className="rv-f-new" aria-label="Changed since you viewed it" />
+            ) : props.fresh ? (
+              <Circle size={7} className="rv-f-new" aria-label="Changed since your review" />
+            ) : null}
+          </button>
         )
       })}
     </>
@@ -425,8 +380,9 @@ function FileBody(props: {
   canComment: boolean
   viewed: boolean
   changedSinceViewed: boolean
+  prev: string | null
   next: string | null
-  onNext(path: string): void
+  onGo(path: string): void
 }) {
   const { repo, id, file } = props
   const [diff, setDiff] = useState<FileDiff | null>(null)
@@ -447,44 +403,28 @@ function FileBody(props: {
   const threads = useMemo(() => threadsOf(props.data.threads, file.path, props.againstBase), [props.data.threads, file.path, props.againstBase])
   const drafts = useMemo(() => props.drafts.map((draft, index) => ({ draft, index })).filter((d) => d.draft.path === file.path), [props.drafts, file.path])
   const [showElsewhere, setShowElsewhere] = useState(false)
+  const editable = id === 'work' && file.status !== 'deleted'
+  const edit = () => void editFromDiff(repo, file.path, diff ? lineOfChange(diff.hunks, -1) : undefined)
 
   return (
     <>
-      <div className="rv-fh">
-        <StatusBadge status={file.status} />
-        <span className="rv-fh-path selectable" title={file.path}>
-          {file.oldPath ? `${file.oldPath} → ` : ''}
-          {file.path}
-        </span>
-        {!file.binary && (
-          <span className="rv-fh-ch">
-            <span className="rv-add-n">+{file.additions ?? 0}</span> <span className="rv-del-n">−{file.deletions ?? 0}</span>
-          </span>
-        )}
-        <span className="rv-spacer" />
+      <FileBar status={file.status} path={file.path} oldPath={file.oldPath} stats={file.binary ? null : file} loading={!diff && !error}>
         {props.changedSinceViewed && <span className="rv-muted">Changed since you viewed it</span>}
-        <label className="rv-check" title="Viewed (V)">
-          <input type="checkbox" checked={props.viewed} onChange={(e) => void setViewed(repo, id, file.path, e.target.checked)} />
+        {(props.prev || props.next) && (
+          <div className="diff-nav" role="group" aria-label="Files">
+            <IconButton size="sm" label="Previous file (P)" disabled={!props.prev} onClick={() => props.onGo(props.prev!)}>
+              <ChevronUp size={15} />
+            </IconButton>
+            <IconButton size="sm" label="Next file (N)" disabled={!props.next} onClick={() => props.onGo(props.next!)}>
+              <ChevronDown size={15} />
+            </IconButton>
+          </div>
+        )}
+        <Button size="sm" className="rv-viewed" aria-pressed={props.viewed} icon={props.viewed ? <Check size={13} /> : undefined} title={props.viewed ? 'Not viewed (V)' : 'Mark as viewed (V)'} onClick={() => void setViewed(repo, id, file.path, !props.viewed)}>
           Viewed
-        </label>
-        {/* The work of this very worktree: the file on disk is the one reviewed, so a small fix can be made by hand. */}
-        {id === 'work' && file.status !== 'deleted' && (
-          <Button
-            size="sm"
-            variant="ghost"
-            icon={<SquarePen size={14} />}
-            title="Edit this file in Adar, at its first change"
-            onClick={() => void editFromDiff(repo, file.path, diff ? lineOfChange(diff.hunks, -1) : undefined)}
-          >
-            Edit
-          </Button>
-        )}
-        {props.next && (
-          <Button size="sm" variant="ghost" title="Next file (N)" onClick={() => props.onNext(props.next!)}>
-            Next file
-          </Button>
-        )}
-      </div>
+        </Button>
+        <DiffMoreButton repo={repo} path={file.path} exists={editable} first={editable ? [{ label: 'Edit', icon: <SquarePen size={14} />, onClick: edit }] : []} />
+      </FileBar>
       <div className="rv-scroll diff-scroll">
         {threads.elsewhere.length > 0 && (
           <div className="rv-elsewhere">
@@ -527,8 +467,6 @@ function FileBody(props: {
     </>
   )
 }
-
-// ── Conversation ──────────────────────────────────────────────────────────────
 
 const VERDICT_TEXT = { approved: 'approved', 'changes-requested': 'requested changes', commented: 'reviewed', dismissed: 'reviewed (dismissed)' } as const
 
@@ -661,8 +599,6 @@ function Conversation({ repo, number, data, pr }: { repo: string; number: number
   )
 }
 
-// ── Commits ───────────────────────────────────────────────────────────────────
-
 function Commits({ repo, entry }: { repo: string; entry: ReviewEntry }) {
   const since = entry.range?.since ?? null
   const commits = entry.commits ?? []
@@ -672,7 +608,7 @@ function Commits({ repo, entry }: { repo: string; entry: ReviewEntry }) {
     <div className="rv-conv-scroll">
       <div className="rv-commits">
         {uncommitted > 0 && (
-          <div className="rv-commit rv-commit-new rv-commit-wip">
+          <div className={`rv-commit rv-commit-wip${since ? ' rv-commit-new' : ''}`}>
             <PencilLine size={16} />
             <span className="rv-commit-subject">Not committed yet</span>
             <span className="rv-muted">{pluralize(uncommitted, 'file')}</span>

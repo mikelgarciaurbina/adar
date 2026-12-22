@@ -28,6 +28,8 @@ import {
 } from '@shared/types'
 import { arrangeTabs, moveGroupTabs, newGroupId, nextGroupColor, syncGroupOrder, withMembership } from '@renderer/lib/tabGroups'
 import type { HostingProvider } from '@shared/hosting'
+import { panelPlace, rightShown } from './panels'
+import { terminalViewOf } from '@shared/terminal'
 
 // ── Types ──────────────────────────────────────────────────────────────────
 
@@ -186,6 +188,7 @@ export interface AppState {
   groupView: string | null
   leftCollapsed: boolean
   rightCollapsed: boolean
+  asidePanel: boolean
   /** Focus mode: which panels were hidden before it, to put them back as they were. */
   focus: { left: boolean; right: boolean } | null
   modal: ModalState | null
@@ -234,7 +237,6 @@ export interface AppState {
   setRefHidden(path: string, fullName: string, hidden: boolean): void
   /** Hide/show several refs with a single log refresh. */
   setRefsHidden(path: string, fullNames: string[], hidden: boolean): void
-  /** Record that a fetch completed now (status bar "fetched … ago"). */
   markFetched(path: string): void
   setSoloRef(path: string, fullName: string | null): void
   updateDraft(path: string, patch: Partial<CommitDraft>): void
@@ -253,6 +255,7 @@ export interface AppState {
   setPaletteOpen(open: boolean): void
   toggleLeft(): void
   toggleRight(): void
+  showRight(): void
   toggleFocus(): void
   setBusy(key: string, label: string | null): void
   setProgress(opId: string, progress: ProgressState | null): void
@@ -263,6 +266,8 @@ export interface AppState {
 export type RefreshScope = 'info' | 'refs' | 'log' | 'status'
 
 // ── Helpers ────────────────────────────────────────────────────────────────
+
+const PAGE_SIZE = 2000
 
 const EMPTY_SEARCH: SearchState = { open: false, query: '', mode: 'all', results: [], index: 0, loading: false }
 
@@ -389,7 +394,7 @@ export const useApp = create<AppState>()((set, get) => {
     try {
       const settings = get().settings
       const page = await api.getLog(path, {
-        maxCount: settings.graphPageSize || 2000,
+        maxCount: PAGE_SIZE,
         skip: tab.commits.length,
         revisions: graphRevisions(tab, settings)
       })
@@ -416,6 +421,7 @@ export const useApp = create<AppState>()((set, get) => {
     groupView: null,
     leftCollapsed: false,
     rightCollapsed: false,
+    asidePanel: false,
     focus: null,
     modal: null,
     paletteOpen: false,
@@ -613,8 +619,7 @@ export const useApp = create<AppState>()((set, get) => {
               const t0 = getTab(path)
               if (!t0) return
               const settings = get().settings
-              const pageSize = settings.graphPageSize || 2000
-              const maxCount = Math.max(pageSize, t0.commits.length)
+              const maxCount = Math.max(PAGE_SIZE, t0.commits.length)
               try {
                 const page = await api.getLog(path, { maxCount, revisions: graphRevisions(t0, settings) })
                 if (!isCurrentGen(path, 'log', logGen)) return
@@ -715,10 +720,7 @@ export const useApp = create<AppState>()((set, get) => {
       updateTab(path, () => ({ center: view }))
       // A view of the git side was asked for while only the terminal shows: it needs the room.
       const views = get().settings.terminalViews
-      if (view.kind !== 'graph' && views[path] === 'terminal') {
-        const { [path]: _terminal, ...rest } = views
-        void get().updateSettings({ terminalViews: rest })
-      }
+      if (view.kind !== 'graph' && terminalViewOf(views, path) === 'terminal') void get().updateSettings({ terminalViews: { ...views, [path]: 'graph' } })
     },
 
     setSearch(path, patch) {
@@ -855,7 +857,20 @@ export const useApp = create<AppState>()((set, get) => {
       set((s) => ({ leftCollapsed: !s.leftCollapsed, focus: null }))
     },
     toggleRight() {
-      set((s) => ({ rightCollapsed: !s.rightCollapsed, focus: null }))
+      const s = get()
+      const kind = s.tabs.find((t) => t.path === s.activePath)?.center.kind
+      const place = panelPlace(kind)
+      if (place === 'main') return set({ rightCollapsed: !s.rightCollapsed, focus: null })
+      const shown = rightShown(s, kind)
+      if (s.focus) set({ leftCollapsed: s.focus.left, rightCollapsed: s.focus.right, focus: null })
+      if (place === 'aside') set({ asidePanel: !shown })
+      else void s.updateSettings({ filesPanel: !shown })
+    },
+    showRight() {
+      const s = get()
+      const kind = s.tabs.find((t) => t.path === s.activePath)?.center.kind
+      if (panelPlace(kind) === 'main') set({ rightCollapsed: false, focus: null })
+      else if (!rightShown(s, kind)) s.toggleRight()
     },
     toggleFocus() {
       set((s) =>

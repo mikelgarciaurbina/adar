@@ -211,8 +211,7 @@ export function Composer({
   return (
     <div className="rv-compose">
       <div className="rv-compose-label">
-        {note ? 'Note for the agent on' : 'Comment on'} <code>{linesLabel(c.side, c.line, c.startLine)}</code>
-        {features.multiLine && <span className="rv-muted">· Shift-click another line’s + for several</span>}
+        {note ? 'Note on' : 'Comment on'} {linesLabel(c.side, c.line, c.startLine)}
       </div>
       <textarea
         ref={ref}
@@ -255,8 +254,14 @@ export function DraftCard({ pull, draft, index }: { pull: string; draft: DraftCo
         <Avatar name="You" size={22} />
         <div className="rv-ct">
           <div className="rv-who">
-            <b>You</b>
-            <span className="ui-tag ui-tag-accent">{isWorkKey(pull) ? 'Note' : 'Pending'}</span>
+            {isWorkKey(pull) ? (
+              <b>For the agent</b>
+            ) : (
+              <>
+                <b>You</b>
+                <span className="ui-tag">Pending</span>
+              </>
+            )}
             <span className="rv-spacer" />
             {!editing && (
               <>

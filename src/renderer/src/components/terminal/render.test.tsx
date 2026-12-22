@@ -73,9 +73,21 @@ describe('the terminals of a project', () => {
     const two = { ...one['/p/landing'].tabs[0], tree: { kind: 'split' as const, dir: 'row' as const, ratio: 0.5, a: pane('t1'), b: pane('t2') } }
     terminals({ workspaces: { '/p/landing': { tabs: [two], active: 'tab1' } } })
     expect(html().split('class="tm-pane-head"')).toHaveLength(3)
+    expect(html()).not.toContain('/p/landing</span>')
+    terminals({ infos: { t1: info('t1', { reminders: [{ id: 'a1', schedule: '', recurring: false, since: 0 }], state: 'working' }), t2: info('t2', { cwd: '/p/landing/docs', state: 'needs-you' }) } })
+    const heads = html().split('class="tm-pane-head"').slice(1)
+    expect(heads[0]).not.toContain('tm-dot')
+    expect(heads[1]).toContain('/p/landing/docs</span>')
+    expect(heads[1]).toContain('tm-dot-needs-you')
     expect(html()).toContain('<span class="tm-reminder-when">reminder</span>')
     terminals({ workspaces: { '/p/landing': { tabs: [{ ...two, zoomed: true }], active: 'tab1' } } })
     expect(html()).not.toContain('tm-pane-head')
+  })
+
+  it('keeps one button to split and one for a new terminal', () => {
+    terminals({ infos: { t1: info('t1') }, workspaces: one })
+    expect(html().match(/class="tm-tool"/g)).toHaveLength(2)
+    expect(html().match(/class="tm-add"/g)).toHaveLength(1)
   })
 
   it('shows the mark of the agent that runs in a tab', () => {

@@ -4,7 +4,7 @@
 // it is never logged or persisted.
 
 import { useEffect, useRef, useState } from 'react'
-import { Eye, EyeOff, KeyRound, ServerCog, ShieldCheck } from 'lucide-react'
+import { Eye, EyeOff } from 'lucide-react'
 import { api } from '@renderer/api/client'
 import { Button } from '@renderer/components/common/Button'
 import { Modal } from '@renderer/components/common/Modal'
@@ -62,11 +62,7 @@ function CredentialPrompt({ req, queued }: { req: CredentialRequest; queued: num
 
   return (
     <Modal
-      title={
-        <span className="md-title">
-          {kind === 'yesno' ? <ShieldCheck size={16} /> : server ? <ServerCog size={16} /> : <KeyRound size={16} />} {credentialTitle(req.kind, req.prompt)}
-        </span>
-      }
+      title={credentialTitle(req.kind, req.prompt)}
       className="md-modal md-credential"
       width={480}
       dismissable={false}
@@ -104,7 +100,7 @@ function CredentialPrompt({ req, queued }: { req: CredentialRequest; queued: num
         {server ? (
           <>
             <div className="md-cred-target">
-              <span className="ui-tag ui-tag-accent">SSH</span>
+              <span className="ui-tag">SSH</span>
               <span className="md-cred-host">{server.host}</span>
               <span className="md-cred-user">as {server.user}</span>
             </div>
@@ -120,7 +116,7 @@ function CredentialPrompt({ req, queued }: { req: CredentialRequest; queued: num
         )}
         {target && (
           <div className="md-cred-target">
-            <span className="ui-tag ui-tag-accent">{target.protocol.toUpperCase()}</span>
+            <span className="ui-tag">{target.protocol.toUpperCase()}</span>
             <span className="md-cred-host">{target.host}</span>
             {target.user && <span className="md-cred-user">as {target.user}</span>}
           </div>
