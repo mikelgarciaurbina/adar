@@ -140,6 +140,7 @@ export type ModalState =
   | { kind: 'identity'; repo: string | null }
   | { kind: 'remotes'; repo: string }
   | { kind: 'about' }
+  | { kind: 'shortcuts' }
   /** from: the version Adar was just updated from ('' when unknown); absent when opened from a command. */
   | { kind: 'whats-new'; from?: string }
   /**

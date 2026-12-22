@@ -7,7 +7,7 @@ import { openPath } from '@renderer/actions/editor'
 import { silentFetch } from '@renderer/actions/git'
 import { openFromNotice } from '@renderer/actions/review'
 import { runCommand } from '@renderer/commands'
-import { isEditableTarget, isMod } from '@renderer/lib/keys'
+import { isEditableTarget, isMod, viewKey } from '@renderer/lib/keys'
 import { getActiveTab, useApp, type RefreshScope } from '@renderer/store/appStore'
 
 /** Coalesce repo-changed events per repo into one refresh. */
@@ -83,7 +83,7 @@ interface Binding {
   browserOnly?: boolean
 }
 
-const BINDINGS: Binding[] = [
+export const BINDINGS: Binding[] = [
   { key: 'z', mod: true, command: 'undo' },
   { key: 'z', mod: true, shift: true, command: 'redo' },
   { key: 'p', mod: true, command: 'command-palette', inInputs: true, browserOnly: true },
@@ -108,6 +108,10 @@ export function useGlobalShortcuts(): void {
     const onKey = (e: KeyboardEvent) => {
       if (e.defaultPrevented) return
       const editable = isEditableTarget(e.target)
+      if (e.key === '?' && !editable && !isMod(e) && !e.altKey && !document.querySelector('.ui-backdrop, .pal-overlay, .ui-menu')) {
+        e.preventDefault()
+        return runCommand('shortcuts')
+      }
       for (const b of BINDINGS) {
         if (b.browserOnly && isElectron) continue
         const key = e.key.length === 1 ? e.key.toLowerCase() : e.key
@@ -124,8 +128,20 @@ export function useGlobalShortcuts(): void {
         return
       }
     }
+    // Before the terminal, which would take them; the native menu's are off while one has the keyboard.
+    const onViewKey = (e: KeyboardEvent) => {
+      const command = viewKey(e)
+      if (!command) return
+      e.preventDefault()
+      e.stopPropagation()
+      runCommand(command)
+    }
     window.addEventListener('keydown', onKey)
-    return () => window.removeEventListener('keydown', onKey)
+    window.addEventListener('keydown', onViewKey, true)
+    return () => {
+      window.removeEventListener('keydown', onKey)
+      window.removeEventListener('keydown', onViewKey, true)
+    }
   }, [])
 }
 

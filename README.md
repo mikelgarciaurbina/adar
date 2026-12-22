@@ -161,7 +161,9 @@ already running the repository opens in a new tab. You can also drop a folder on
 | Focus Mode: only the graph, the diff or the file | ⌘. |
 | Next / previous change in a diff | N / P or ⌥↓ / ⌥↑ |
 | Next / previous file in a diff | ] / [ |
+| Terminal / graph / files | ⌥⌘1 / ⌥⌘2 / ⌥⌘3 |
 | Graph ↔ terminal | ⌘E |
+| Every shortcut | ? |
 
 ## Development
 

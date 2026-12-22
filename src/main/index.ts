@@ -632,8 +632,9 @@ function buildMenu(): void {
       label: 'Terminal',
       submenu: [
         item('Switch Between Graph and Terminal', 'toggle-terminal', 'CmdOrCtrl+E'),
-        item('Show the Terminal', 'view-terminal'),
-        item('Show the Graph', 'view-graph'),
+        item('Show the Terminal', 'view-terminal', isMac ? 'Cmd+Alt+1' : 'Alt+1'),
+        item('Show the Graph', 'view-graph', isMac ? 'Cmd+Alt+2' : 'Alt+2'),
+        item('Show the Files', 'view-files', isMac ? 'Cmd+Alt+3' : 'Alt+3'),
         item('Terminal Below, On or Off', 'view-both'),
         { type: 'separator' },
         item('New Terminal', 'terminal-new', isMac ? 'Cmd+T' : 'Ctrl+Shift+T'),
@@ -658,7 +659,8 @@ function buildMenu(): void {
     {
       role: 'window',
       submenu: [{ role: 'minimize' }, { role: 'zoom' }, ...(isMac ? [{ type: 'separator' } as const, { role: 'front' } as const] : [])]
-    }
+    },
+    { role: 'help', submenu: [item('Keyboard Shortcuts', 'shortcuts')] }
   ]
   Menu.setApplicationMenu(Menu.buildFromTemplate(template))
 }

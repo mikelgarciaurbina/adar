@@ -136,7 +136,7 @@ function ViewSwitch({ repo }: { repo: string }) {
   const state = ownerState(infos, repo)
   const section = sectionOf(view, center)
   const seg = (to: Section, label: string, icon: ReactNode, title: string, extra?: ReactNode) => (
-    <button aria-pressed={section === to} title={title} aria-label={label} onClick={() => showSection(repo, to)}>
+    <button aria-pressed={section === to} title={withShortcut(title, `view-${to}`)} aria-label={label} onClick={() => showSection(repo, to)}>
       {icon}
       <span className="tb-view-label">{label}</span>
       {extra}
@@ -151,7 +151,7 @@ function ViewSwitch({ repo }: { repo: string }) {
             'terminal',
             'Terminal',
             <SquareTerminal size={14} />,
-            withShortcut(running, 'toggle-terminal'),
+            running,
             // While the terminal is out of sight, what runs there shows here.
             view === 'graph' && count > 0 ? (
               <span className="tb-view-count">
@@ -165,7 +165,7 @@ function ViewSwitch({ repo }: { repo: string }) {
           'files',
           'Files',
           <FileCode2 size={14} />,
-          withShortcut(unsaved ? 'Edit this repository’s files (a file has changes that were not saved)' : 'Edit this repository’s files', 'show-files'),
+          unsaved ? 'Edit this repository’s files (a file has changes that were not saved)' : 'Edit this repository’s files',
           unsaved ? <span className="tb-view-unsaved" /> : null
         )}
       </div>

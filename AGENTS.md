@@ -390,6 +390,8 @@ private hosts). Clean-room implementation: never copy GitKraken code, assets or 
     Files view before the tab.
   - `commands.ts` — command registry shared by the native menu, shortcuts and the command palette. Focus Mode (⌘.,
     `toggleFocus` in the store) hides both side panels, and the Files view's tree, and puts back the ones that were there.
+    A command's `shortcut` is what the shortcuts sheet lists (`?`, `modals/shortcuts.ts`) and what its button's
+    tooltip says, never drawn on the button itself; the native menu repeats it in `index.ts`.
   - `menubar/` — the menu bar panel (its own entry, `menubar.html`): `MenuBarPanel.tsx` (project switcher, branch with
     Pull/Push, mini graph reusing `components/graph`), pure helpers in `model.ts`.
   - `components/` — `common` (Modal, Button, dialogs, ContextMenu, toast, Avatar, Resizer, ErrorBoundary), `layout`

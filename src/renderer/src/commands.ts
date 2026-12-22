@@ -6,7 +6,7 @@ import * as git from '@renderer/actions/git'
 import { installCliCommand, uninstallCliCommand } from '@renderer/actions/cli'
 import { openMarkdownDialog, openMarkdownWithAdar } from '@renderer/actions/markdown'
 import { closeFiles, closeSheet, newDraft, openFileDialog } from '@renderer/actions/editor'
-import { showSection, toggleBelow, toggleFiles } from '@renderer/actions/view'
+import { showSection, toggleBelow, toggleFiles, type Section } from '@renderer/actions/view'
 import { offeredLaunchers } from '@renderer/components/terminal/model'
 import { useTerminals } from '@renderer/components/terminal/terminalStore'
 import { editorKey, useEditor } from '@renderer/components/editor/editorStore'
@@ -30,8 +30,7 @@ import {
   terminalOwner,
   terminalsAvailable,
   toggleTerminal,
-  zoomTerminal
-} from '@renderer/actions/terminal'
+  zoomTerminal, focusTerminalSoon } from '@renderer/actions/terminal'
 import { openConnect, selectPull, startPullRequest, turnOffPullRequests } from '@renderer/actions/pulls'
 import { openInbox, openReview } from '@renderer/actions/review'
 import { anyPullsOn, hostingOn, pullIndexOf, repoHosting, usePulls } from '@renderer/components/pulls/pullStore'
@@ -105,7 +104,7 @@ function cycleTab(dir: 1 | -1) {
 
 export const COMMANDS: Command[] = [
   { id: 'open-repo', label: 'Open Repository…', group: 'App', shortcut: 'Mod+O', run: () => git.openRepoDialog() },
-  { id: 'open-repo-path', label: 'Open Repository by Path…', group: 'App', run: () => useApp.getState().openModal({ kind: 'open' }) },
+  { id: 'open-repo-path', label: 'Open Repository by Path…', group: 'App', shortcut: 'Mod+Shift+O', run: () => useApp.getState().openModal({ kind: 'open' }) },
   { id: 'open-repo-wsl', label: 'Open Repository in WSL…', group: 'App', when: () => isElectron && platform === 'win32', run: () => git.openWslRepoDialog() },
   { id: 'clone-repo', label: 'Clone Repository…', group: 'App', shortcut: 'Mod+Shift+N', run: () => useApp.getState().openModal({ kind: 'clone' }) },
   { id: 'init-repo', label: 'Init Repository…', group: 'App', shortcut: 'Mod+Alt+N', run: () => useApp.getState().openModal({ kind: 'init' }) },
@@ -117,6 +116,7 @@ export const COMMANDS: Command[] = [
   { id: 'next-tab', label: 'Next Tab', group: 'App', shortcut: 'Ctrl+Tab', run: () => cycleTab(1) },
   { id: 'prev-tab', label: 'Previous Tab', group: 'App', shortcut: 'Ctrl+Shift+Tab', run: () => cycleTab(-1) },
   { id: 'settings', label: 'Settings…', group: 'App', shortcut: 'Mod+,', run: () => useApp.getState().openModal({ kind: 'settings' }) },
+  { id: 'shortcuts', label: 'Keyboard Shortcuts', group: 'App', shortcut: '?', run: () => useApp.getState().openModal({ kind: 'shortcuts' }) },
   { id: 'about', label: 'About Adar', group: 'App', run: () => useApp.getState().openModal({ kind: 'about' }) },
   { id: 'check-for-updates', label: 'Check for Updates…', group: 'App', run: () => checkForUpdatesNow() },
   { id: 'whats-new', label: "What's New in Adar", group: 'App', run: () => useApp.getState().openModal({ kind: 'whats-new' }) },
@@ -235,10 +235,20 @@ const isMacApp = platform === 'darwin'
 const hasTerminals = () => terminalsAvailable && hasRepo()
 const terminalShowing = () => !!terminalOwner()
 const offered = (id: string) => offeredLaunchers(useApp.getState().settings.terminalLaunchers, useTerminals.getState().missing, terminalOwner() ?? useApp.getState().activePath ?? '').some((l) => l.id === id)
+// Elsewhere Ctrl+Alt is AltGr, which types characters on many keyboards.
+const sectionKey = (n: number) => (isMacApp ? `Mod+Alt+${n}` : `Alt+${n}`)
+const section = (to: Section) => {
+  const repo = repoPath()
+  if (!repo) return
+  useApp.getState().setGroupView(null)
+  showSection(repo, to)
+  if (to === 'terminal') focusTerminalSoon(repo)
+}
 COMMANDS.push(
   { id: 'toggle-terminal', label: 'Switch Between Graph and Terminal', group: 'View', shortcut: 'Mod+E', when: hasTerminals, run: () => toggleTerminal() },
-  { id: 'view-terminal', label: 'Show the Terminal', group: 'View', when: hasTerminals, run: withRepo((r) => showSection(r, 'terminal')) },
-  { id: 'view-graph', label: 'Show the Graph', group: 'View', when: hasRepo, run: withRepo((r) => showSection(r, 'graph')) },
+  { id: 'view-terminal', label: 'Show the Terminal', group: 'View', shortcut: sectionKey(1), when: hasTerminals, run: () => section('terminal') },
+  { id: 'view-graph', label: 'Show the Graph', group: 'View', shortcut: sectionKey(2), when: hasRepo, run: () => section('graph') },
+  { id: 'view-files', label: 'Show the Files', group: 'View', shortcut: sectionKey(3), when: hasRepo, run: () => section('files') },
   { id: 'view-both', label: 'Terminal Below, On or Off', group: 'View', when: hasTerminals, run: withRepo((r) => toggleBelow(r)) },
   { id: 'terminal-new', label: 'New Terminal', group: 'Terminal', shortcut: isMacApp ? 'Mod+T' : 'Ctrl+Shift+T', when: hasTerminals, run: () => newTerminal() },
   ...AGENT_KINDS.map((k): Command => ({ id: `terminal-${k}`, label: `New Terminal: ${AGENT_NAMES[k]}`, group: 'Terminal', when: () => hasTerminals() && offered(k), run: () => newTerminal(k) })),

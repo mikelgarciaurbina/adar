@@ -1010,6 +1010,8 @@ export const MENU_COMMANDS = [
   'stage-all',
   'commit',
   'about',
+  'shortcuts',
+  'view-files',
   'whats-new',
   'show-files',
   'open-file',

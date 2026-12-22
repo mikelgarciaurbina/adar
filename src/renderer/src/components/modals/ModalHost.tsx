@@ -13,6 +13,7 @@ import { IdentityModal } from './IdentityModal'
 import { RemotesModal } from './RemotesModal'
 import { CloneModal, InitModal, OpenModal } from './RepoModals'
 import { SettingsModal } from './SettingsModal'
+import { ShortcutsModal } from './ShortcutsModal'
 import './modals.css'
 
 export function ModalHost() {
@@ -33,6 +34,8 @@ export function ModalHost() {
       return <RemotesModal key={modal.repo} repo={modal.repo} />
     case 'about':
       return <AboutModal />
+    case 'shortcuts':
+      return <ShortcutsModal />
     case 'whats-new':
       return <WhatsNewModal from={modal.from} />
     case 'pulls-connect':

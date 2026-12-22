@@ -1,0 +1,50 @@
+import { isElectron, isMac } from '@renderer/api/client'
+import { COMMANDS, type Command } from '@renderer/commands'
+import { BINDINGS } from '@renderer/hooks/useAppEffects'
+
+export interface ShortcutRow {
+  label: string
+  keys: string[]
+}
+
+export interface ShortcutGroup {
+  title: string
+  rows: ShortcutRow[]
+}
+
+const FIRST = ['view-terminal', 'view-graph', 'view-files']
+const place = (c: Command) => (FIRST.indexOf(c.id) + 1 || FIRST.length + 1)
+
+const GROUPS: Array<{ title: string; of: Array<Command['group']>; more?: ShortcutRow[] }> = [
+  { title: 'What the tab shows', of: ['View'] },
+  { title: 'Git', of: ['Changes', 'Branch', 'Remote', 'Stash', 'Repository'], more: [{ label: 'Commit', keys: ['Mod+Enter'] }, { label: 'Commit and push', keys: ['Mod+Alt+Enter'] }] },
+  { title: 'Projects and app', of: ['App'], more: [{ label: 'Go to a tab by its place', keys: ['Mod+1…9'] }] },
+  {
+    title: 'Terminal',
+    of: ['Terminal'],
+    more: isMac
+      ? [{ label: 'Clear', keys: ['Mod+K'] }, { label: 'Pane on that side', keys: ['Mod+Alt+arrow'] }]
+      : [{ label: 'Copy, paste', keys: ['Ctrl+Shift+C', 'Ctrl+Shift+V'] }, { label: 'Find', keys: ['Ctrl+Shift+F'] }, { label: 'Clear', keys: ['Ctrl+Shift+K'] }, { label: 'Close pane', keys: ['Ctrl+Shift+W'] }]
+  },
+  {
+    title: 'In a diff',
+    of: [],
+    more: [
+      { label: 'Next, previous change', keys: ['N', 'P'] },
+      { label: 'The same, from outside the diff', keys: ['Alt+Down', 'Alt+Up'] },
+      { label: 'Previous, next file', keys: ['[', ']'] },
+      { label: 'Whole file, or only its changes', keys: ['F'] },
+      { label: 'Mark as viewed, in a review', keys: ['V'] },
+      { label: 'Go back', keys: ['Esc'] }
+    ]
+  }
+]
+
+/** From the commands themselves, so that a new one is listed without being written here. */
+export function shortcutGroups(desktop = isElectron): ShortcutGroup[] {
+  const works = (c: Command) => desktop || ['shortcuts', 'view-graph', 'view-files'].includes(c.id) || BINDINGS.some((b) => b.command === c.id)
+  return GROUPS.filter((g) => desktop || g.title !== 'Terminal').map(({ title, of, more = [] }) => ({
+    title,
+    rows: [...of.flatMap((g) => COMMANDS.filter((c) => c.group === g && c.shortcut && works(c)).sort((a, b) => place(a) - place(b)).map((c) => ({ label: c.label, keys: [c.shortcut!] }))), ...more]
+  })).filter((g) => g.rows.length)
+}
