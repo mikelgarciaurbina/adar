@@ -43,7 +43,7 @@ import { projectColor } from '@renderer/lib/tabGroups'
 import { useLanes } from '@renderer/store/laneStore'
 import { useStarPrompt } from '@renderer/actions/star'
 import { showTerminal, terminalsAvailable } from '@renderer/actions/terminal'
-import { useAutoFetch, useBackendEvents, useGlobalShortcuts, useOpenRequests, useRefreshOnFocus, useTheme } from '@renderer/hooks/useAppEffects'
+import { useAutoFetch, useBackendEvents, useFolderWatch, useGlobalShortcuts, useOpenRequests, useRefreshOnFocus, useTheme } from '@renderer/hooks/useAppEffects'
 import { AGENTS_VIEW, useActiveTab, useApp, type RepoTab } from '@renderer/store/appStore'
 import { rightShown } from '@renderer/store/panels'
 import type { TabGroup } from '@shared/types'
@@ -81,7 +81,8 @@ function CenterPanel({ tab }: { tab: RepoTab }) {
 
 function RepoWorkspace({ tab }: { tab: RepoTab }) {
   const leftCollapsed = useApp((s) => s.leftCollapsed)
-  const right = useApp((s) => rightShown(s, tab.center.kind))
+  const plain = !!tab.info?.plain
+  const right = useApp((s) => !plain && rightShown(s, tab.center.kind))
   const leftWidth = useApp((s) => s.settings.leftPanelWidth)
   const rightWidth = useApp((s) => s.settings.rightPanelWidth)
   const updateSettings = useApp((s) => s.updateSettings)
@@ -91,6 +92,7 @@ function RepoWorkspace({ tab }: { tab: RepoTab }) {
   // What the tab shows: the graph, the terminal, or the graph with the terminal docked under it.
   const view = useApp((s) => (terminalsAvailable ? terminalViewOf(s.settings.terminalViews, tab.path) : 'graph'))
   const dock = useApp((s) => s.settings.terminalDockHeight)
+  useFolderWatch(plain ? tab.path : null, view !== 'terminal')
 
   if (view === 'terminal') {
     return (

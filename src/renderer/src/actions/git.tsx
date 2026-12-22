@@ -5,7 +5,7 @@
 
 import type { ReactNode } from 'react'
 import { Pin } from 'lucide-react'
-import { api, isMac, newOpId } from '@renderer/api/client'
+import { api, isMac, newOpId, isElectron } from '@renderer/api/client'
 import { choose, confirm, form, prompt, validateRefName } from '@renderer/components/common/dialogs'
 import { showContextMenu, type MenuItem } from '@renderer/components/common/ContextMenu'
 import { toast } from '@renderer/components/common/toast'
@@ -188,7 +188,7 @@ function isOverwriteError(err: unknown): boolean {
 // ── Repository lifecycle ──────────────────────────────────────────────────
 
 export async function openRepoDialog(): Promise<void> {
-  const dir = await api.pickDirectory({ title: 'Open a Git repository' })
+  const dir = await api.pickDirectory({ title: 'Open a folder' })
   if (!dir) return
   await openRepoAt(dir)
 }
@@ -218,6 +218,7 @@ export async function openRepoAt(dir: string): Promise<boolean> {
       // A project folder holding repositories (api, app, landing…): open them as a group.
       const inside = await api.findRepositories(dir).catch(() => [])
       if (inside.length) return openFolderOfRepos(dir, inside)
+      if (isElectron) return openPlainFolder(dir)
       const ok = await confirm({
         title: 'Not a Git repository',
         message: `${dir} is not a Git repository. Initialize one here?`,
@@ -238,6 +239,16 @@ export async function openRepoAt(dir: string): Promise<boolean> {
           : undefined
       })
     } else toast.error(err)
+    return false
+  }
+}
+
+export async function openPlainFolder(dir: string): Promise<boolean> {
+  try {
+    await store().openRepo(dir, { folder: true })
+    return true
+  } catch (err) {
+    toast.error(err)
     return false
   }
 }

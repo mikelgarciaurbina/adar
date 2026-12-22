@@ -118,7 +118,7 @@ private hosts). Clean-room implementation: never copy GitKraken code, assets or 
     `scripts/render-tray-icons.cjs`, with the logo's small drawing: at rest, a dot for new commits, four fetch-animation frames), the panel window
     (`src/renderer/menubar.html`) and new-commit notifications after a fetch (every platform). The panel's window may
     only call `MENUBAR_METHODS` and `PANEL_API_METHODS` (`src/shared/menubar.ts`), and only on repositories Adar opened
-    (`openRepo` and its trust check, or the panel's `menuBarUseRepo`).
+    (`openRepo` and its trust check, or the panel's `menuBarUseRepo`). A tab with no repository is passed over (`projectCandidates`).
   - `notices.ts` — every notification Adar shows (new commits, pull requests, an agent's commits, terminals) goes
     through `Notices` (`showNotice` in `index.ts`; the menu bar asks for its own through `MenuBarDeps.notify`): never a
     bare `new Notification`, which is collected and then answers no click. They are kept while Adar runs, what a click
@@ -175,7 +175,10 @@ private hosts). Clean-room implementation: never copy GitKraken code, assets or 
     knows it: tracked files that are there, untracked ones, ignored files — a .env — and, by name only, ignored
     folders and repositories inside; and the folders with nothing in them, `empty`, which git lists none of: it
     names the folders it does not track, and which of those hold nothing is looked up, without following a link or
-    going into another repository), `listFolder` (one of those folders, read when the tree opens it),
+    going into another repository; a folder with no repository is walked up to a limit — `listPlain`, the rest in
+    `unread`; git never runs there, whatever `.git` appears, until `openRepo` has checked its trust:
+    `ctx.plainFolders` —, and the home folder or one above it never past its first level, since macOS asks the user
+    about Documents and the like), `listFolder` (one of those folders, read when the tree opens it),
     `readTextFile` / `saveTextFile` (a file by its full path, anywhere, or inside the repository given as `root`;
     the desktop app only), `pathKind` (what a path handed to Adar is: a folder, a Markdown document, another file)
     and `pickFile`. A version is `<hash>.<size>.<time>`: asked again with it, a file with the same size and time is
@@ -302,6 +305,11 @@ private hosts). Clean-room implementation: never copy GitKraken code, assets or 
     `showSection`), and the button beside it that keeps the terminal below (`toggleBelow`, the 'both' of
     `settings.terminalViews`, read with `terminalViewOf`: a project opens on its terminal until another view is chosen;
     those an Adar before 0.39 knew keep the graph — `keepGraphs` in `src/main/system/settings.ts`).
+    A folder with no repository opens as a tab too (`RepoInfo.plain`, `openRepo(path, { folder: true })` in the store,
+    `openFolder` in the main process, the desktop app's): Terminal and Files, its path where the branch goes, never the
+    graph (its centre view is always 'files') nor any git command (`hasRepo` in `commands.ts`; `hasTab` is any tab).
+    Nothing watches it: `useFolderWatch` looks every few seconds, and once it has a `.git` the tab becomes a
+    repository's, past the same trust check. Opening a folder that holds repositories still offers them as a group.
   - `actions/terminal.tsx` — terminals: what a project's tab shows (`settings.terminalViews`: graph, both, terminal),
     the terminal commands of the menu and the palette, and showing the terminal a notification was about.
     `components/terminal/` — `terminalStore.ts` (one xterm.js instance per terminal, kept while it lives and moved in

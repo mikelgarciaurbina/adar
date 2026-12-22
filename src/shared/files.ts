@@ -24,9 +24,14 @@ export interface FileListing {
   repositories: string[]
   /** Folders with nothing in them: git tracks no folder, so they are found apart (one just made in the tree). */
   empty: string[]
+  /** A folder with no repository: the folders not looked into, by name only. */
+  unread?: string[]
   /** There were more than the limits above: some are missing. */
   truncated: boolean
 }
+
+export const MAX_PLAIN_FILES = 5_000
+export const MAX_PLAIN_FOLDERS = 1_000
 
 /** The most empty folders listed of a repository, and the most folders looked into to find them. */
 export const MAX_LISTED_EMPTY = 500

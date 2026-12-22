@@ -55,6 +55,7 @@ export function EditorPane({ docKey, onClose, autoFocus }: EditorPaneProps) {
   }, [docKey, ready])
 
   const status = useApp((s) => s.tabs.find((t) => t.path === doc?.repo)?.status)
+  const plain = useApp((s) => !!s.tabs.find((t) => t.path === doc?.repo)?.info?.plain)
   const inRepo = doc?.repo && !doc.draft ? relOf(doc.repo, docKey) : null
   const changed = inRepo ? targetOf(status ?? null, inRepo) : null
   const marked = changed?.kind === 'unstaged' && !changed.untracked
@@ -121,7 +122,7 @@ export function EditorPane({ docKey, onClose, autoFocus }: EditorPaneProps) {
       ...text,
       { label: 'Discard my changes…', icon: <RotateCcw size={14} />, disabled: !doc.dirty, danger: true, onClick: () => void discard() },
       { type: 'separator' },
-      ...(repo && rel
+      ...(repo && rel && !plain
         ? ([
             { label: 'File history', icon: <RotateCcwClock size={14} />, onClick: () => git.openFileHistory(repo, rel) },
             { label: 'Blame', icon: <ScanText size={14} />, onClick: () => git.openBlame(repo, rel) },

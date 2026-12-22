@@ -15,7 +15,7 @@ import { AdarError } from '@shared/errors'
 import { isCustomGroupColor, normalizeHexColor } from '@shared/groupColor'
 import { groupOwner } from '@shared/terminal'
 import { TAB_GROUP_COLORS, type FoundRepo, type GroupColor } from '@shared/types'
-import { fetchAll, initRepoAt, trustAndOpen } from './git'
+import { fetchAll, openPlainFolder, trustAndOpen } from './git'
 
 const store = () => useApp.getState()
 
@@ -29,7 +29,7 @@ const MAX_PROJECT_REPOS = 8
  */
 async function openMember(path: string): Promise<string | 'missing' | null> {
   try {
-    return await store().openRepo(path)
+    return await store().openRepo(path, { folder: true })
   } catch (err) {
     if (err instanceof AdarError && err.code === 'UNTRUSTED_REPO') return trustAndOpen(path, err)
     if (err instanceof AdarError && (err.code === 'NOT_FOUND' || err.code === 'NOT_A_REPO')) return 'missing'
@@ -40,7 +40,7 @@ async function openMember(path: string): Promise<string | 'missing' | null> {
 
 function warnMissing(paths: string[], groupId: string | null): void {
   if (!paths.length) return
-  toast.warning(`${summarizeList(paths.map(folderName))} could not be opened: moved, deleted or no longer a repository.`, {
+  toast.warning(`${summarizeList(paths.map(folderName))} could not be opened: moved or deleted.`, {
     duration: 0,
     actions: groupId ? [{ label: 'Remove from group', onClick: () => paths.forEach((p) => store().setTabGroup(p, null)) }] : undefined
   })
@@ -188,17 +188,17 @@ export async function openFolderOfRepos(dir: string, repos: FoundRepo[]): Promis
   }
   const name = folderName(folder)
   const many = repos.length > 1
-  const choice = await choose<'group' | 'init'>({
+  const choice = await choose<'group' | 'folder'>({
     title: `${name} is not a Git repository`,
     message: `It contains ${many ? `${repos.length} repositories` : 'one repository'}: ${summarizeList(repos.map((r) => r.name), 6)}.`,
     options: [
       many
         ? { value: 'group', label: `Open them as the group “${name}”`, description: 'One tab per repository, kept together in the tab bar.' }
         : { value: 'group', label: `Open ${repos[0].name}`, description: repos[0].path },
-      { value: 'init', label: 'Initialize a repository here', description: `Run git init in ${name}.` }
+      { value: 'folder', label: `Open ${name} itself`, description: 'One tab with its terminal and its files.' }
     ]
   })
-  if (choice === 'init') return initRepoAt(dir)
+  if (choice === 'folder') return openPlainFolder(dir)
   if (choice !== 'group') return false
   const opened: string[] = []
   const missing: string[] = []

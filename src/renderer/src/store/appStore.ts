@@ -202,7 +202,8 @@ export interface AppState {
   // lifecycle
   init(): Promise<void>
   /** Open (or switch to) a repository; resolves to its tab's path (git's real path of the worktree root). */
-  openRepo(path: string): Promise<string>
+  /** `folder`: one with no repository opens as well. */
+  openRepo(path: string, opts?: { folder?: boolean }): Promise<string>
   closeTab(path: string): Promise<void>
   setActive(path: string | null): void
   /** Show a tab group's view (`group:<id>`), or go back to the active tab (null). */
@@ -271,11 +272,22 @@ const PAGE_SIZE = 2000
 
 const EMPTY_SEARCH: SearchState = { open: false, query: '', mode: 'all', results: [], index: 0, loading: false }
 
-function newTab(path: string, name: string): RepoTab {
+async function openAny(path: string): Promise<RepoInfo> {
+  try {
+    return await api.openRepo(path)
+  } catch (err) {
+    if (err instanceof AdarError && err.code === 'NOT_A_REPO') return api.openFolder(path)
+    throw err
+  }
+}
+
+const untrusted = new Set<string>()
+
+function newTab(path: string, name: string, info: RepoInfo | null = null): RepoTab {
   return {
     path,
     name,
-    info: null,
+    info,
     refs: null,
     commits: [],
     hasMore: false,
@@ -285,7 +297,7 @@ function newTab(path: string, name: string): RepoTab {
     selection: { kind: 'none' },
     multiSelect: [],
     selectionAnchor: null,
-    center: { kind: 'graph' },
+    center: { kind: info?.plain ? 'files' : 'graph' },
     search: { ...EMPTY_SEARCH },
     hiddenRefs: [],
     soloRef: null,
@@ -371,6 +383,27 @@ export const useApp = create<AppState>()((set, get) => {
   }
   const getTab = (path: string) => get().tabs.find((t) => t.path === path)
 
+  const becomeRepo = (info: RepoInfo): Promise<void> => {
+    updateTab(info.path, (t) => ({ ...newTab(info.path, info.name, info), center: t.center }))
+    return get().refresh(info.path)
+  }
+  const lookForRepo = async (path: string): Promise<void> => {
+    try {
+      const kind = await api.pathKind(`${path.replace(/[\\/]+$/, '')}/.git`)
+      if (kind === 'missing' || untrusted.has(path)) return
+      const info = await api.openRepo(path)
+      if (info.path !== path || !getTab(path)?.info?.plain) return
+      await becomeRepo(info)
+    } catch (err) {
+      if (!(err instanceof AdarError) || err.code !== 'UNTRUSTED_REPO') return
+      untrusted.add(path)
+      toast.warning(`${basename(path)} is a repository now, with configuration that runs commands.`, {
+        duration: 0,
+        actions: [{ label: 'Review…', onClick: () => void import('@renderer/actions/git').then((m) => m.openRepoAt(path)) }]
+      })
+    }
+  }
+
   const persistTabs = () => {
     const { tabs, activePath } = get()
     void get().updateSettings({ openTabs: tabs.map((t) => t.path), activeTab: activePath })
@@ -437,9 +470,9 @@ export const useApp = create<AppState>()((set, get) => {
         const toRestore = settings.openTabs ?? []
         for (const p of toRestore) {
           try {
-            const info = await api.openRepo(p)
+            const info = await openAny(p)
             // Two saved paths can be one repository, and StrictMode runs init twice in development.
-            set((s) => (s.tabs.some((t) => t.path === info.path) ? s : { tabs: [...s.tabs, { ...newTab(info.path, info.name), info }] }))
+            set((s) => (s.tabs.some((t) => t.path === info.path) ? s : { tabs: [...s.tabs, newTab(info.path, info.name, info)] }))
           } catch (err) {
             // A repo that gained command-running config since it was last opened needs a fresh decision.
             if (err instanceof AdarError && err.code === 'UNTRUSTED_REPO') {
@@ -463,21 +496,22 @@ export const useApp = create<AppState>()((set, get) => {
       }
     },
 
-    async openRepo(path) {
+    async openRepo(path, opts) {
       const existing = get().tabs.find((t) => t.path === path)
-      if (existing) {
+      if (existing && (opts?.folder || !existing.info?.plain)) {
         get().setActive(existing.path)
         return existing.path
       }
-      const info = await api.openRepo(path)
+      const info = await (opts?.folder ? openAny : api.openRepo)(path)
       const already = get().tabs.find((t) => t.path === info.path)
       if (already) {
+        if (already.info?.plain && !info.plain) void becomeRepo(info)
         get().setActive(already.path)
         return already.path
       }
       // A repository of a group joins its group's tabs.
       // In front, also when a tab group's own view was.
-      set((s) => ({ tabs: arrangeTabs([...s.tabs, { ...newTab(info.path, info.name), info }], s.settings.tabGroups), activePath: info.path, groupView: null }))
+      set((s) => ({ tabs: arrangeTabs([...s.tabs, newTab(info.path, info.name, info)], s.settings.tabGroups), activePath: info.path, groupView: null }))
       persistTabs()
       void get().refreshRecent()
       await get().refresh(info.path)
@@ -496,6 +530,7 @@ export const useApp = create<AppState>()((set, get) => {
       if (activePath === path) nextActive = remaining[Math.min(idx, remaining.length - 1)]?.path ?? null
       set({ tabs: remaining, activePath: nextActive })
       generations.delete(path)
+      untrusted.delete(path)
       persistTabs()
       try {
         await api.closeRepo(path)
@@ -562,6 +597,7 @@ export const useApp = create<AppState>()((set, get) => {
     async refresh(path, what = ['info', 'refs', 'log', 'status']) {
       const tab = getTab(path)
       if (!tab) return
+      if (tab.info?.plain) return lookForRepo(path)
       const tasks: Promise<void>[] = []
 
       if (what.includes('info')) {
@@ -717,6 +753,7 @@ export const useApp = create<AppState>()((set, get) => {
     },
 
     setCenter(path, view) {
+      if (getTab(path)?.info?.plain && view.kind !== 'files') return
       updateTab(path, () => ({ center: view }))
       // A view of the git side was asked for while only the terminal shows: it needs the room.
       const views = get().settings.terminalViews

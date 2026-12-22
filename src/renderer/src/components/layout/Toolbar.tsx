@@ -6,7 +6,9 @@ import {
   ArrowDownToLine,
   ArrowUpFromLine,
   ChevronDown,
+  Copy,
   FileCode2,
+  FolderOpen,
   GitGraph,
   GitPullRequest,
   History,
@@ -45,7 +47,8 @@ import { rightShown } from '@renderer/store/panels'
 import type { PullMode } from '@shared/types'
 import { BranchDot } from './BranchDot'
 import { BranchPicker } from './BranchPicker'
-import { badgeCount, formatGitVersion, isBusyFor, pickProgress } from './chrome'
+import { isMac } from '@renderer/api/client'
+import { badgeCount, formatGitVersion, isBusyFor, pickProgress, tildify } from './chrome'
 import { primaryAction, type PrimaryAction } from './primaryAction'
 import { useNow } from './hooks'
 import './layout.css'
@@ -137,6 +140,7 @@ function ReviewsButton({ repo }: { repo: string }) {
 function ViewSwitch({ repo }: { repo: string }) {
   const view = useApp((s) => (terminalsAvailable ? terminalViewOf(s.settings.terminalViews, repo) : 'graph'))
   const center = useApp((s) => s.tabs.find((t) => t.path === repo)?.center.kind ?? 'graph')
+  const plain = useApp((s) => !!s.tabs.find((t) => t.path === repo)?.info?.plain)
   const infos = useTerminals((s) => s.infos)
   const unsaved = useEditor((s) => Object.values(s.docs).some((d) => d.repo === repo && d.dirty))
   const count = ownerCount(infos, repo)
@@ -149,7 +153,8 @@ function ViewSwitch({ repo }: { repo: string }) {
       {extra}
     </button>
   )
-  const running = count ? `${count === 1 ? 'One terminal' : `${count} terminals`} running` : 'A terminal in this repository'
+  const place = plain ? 'folder' : 'repository'
+  const running = count ? `${count === 1 ? 'One terminal' : `${count} terminals`} running` : `A terminal in this ${place}`
   return (
     <>
       <div className="ui-seg ui-seg-lg tb-view" role="group" aria-label="What this tab shows">
@@ -167,12 +172,12 @@ function ViewSwitch({ repo }: { repo: string }) {
               </span>
             ) : null
           )}
-        {seg('graph', 'Graph', <GitGraph size={14} />, 'The commit graph')}
+        {!plain && seg('graph', 'Graph', <GitGraph size={14} />, 'The commit graph')}
         {seg(
           'files',
           'Files',
           <FileCode2 size={14} />,
-          unsaved ? 'Edit this repository’s files (a file has changes that were not saved)' : 'Edit this repository’s files',
+          unsaved ? `Edit this ${place}’s files (a file has changes that were not saved)` : `Edit this ${place}’s files`,
           unsaved ? <span className="tb-view-unsaved" /> : null
         )}
       </div>
@@ -191,7 +196,54 @@ function ViewSwitch({ repo }: { repo: string }) {
   )
 }
 
+function ToolbarEnd({ repo }: { repo: string }) {
+  const zoom = useApp((s) => Math.round((s.settings.zoom || 1) * 100))
+  return (
+    <>
+      <ViewSwitch repo={repo} />
+      {zoom !== 100 && (
+        <button className="tb-note" title={withShortcut('Back to 100%', 'zoom-reset')} onClick={() => runCommand('zoom-reset')}>
+          {zoom}%
+        </button>
+      )}
+      <ToolButton icon={<Settings size={16} />} title={withShortcut('Settings', 'settings')} onClick={() => useApp.getState().openModal({ kind: 'settings' })} />
+    </>
+  )
+}
+
+function FolderToolbar({ path }: { path: string }) {
+  const home = useApp((s) => s.appInfo?.homeDir)
+  const terminalOnly = useApp((s) => terminalsAvailable && terminalViewOf(s.settings.terminalViews, path) === 'terminal')
+  const menu = (el: HTMLElement) =>
+    showMenuBelow(el, [
+      { label: 'Create a Git Repository Here', icon: <GitGraph size={14} />, onClick: () => void git.initRepoAt(path) },
+      { type: 'separator' },
+      { label: isMac ? 'Reveal in Finder' : 'Show in Folder', icon: <FolderOpen size={14} />, onClick: () => void git.showInFolder(path) },
+      { label: 'Copy Path', icon: <Copy size={14} />, onClick: () => void git.copyText(path, 'Path copied') }
+    ])
+  return (
+    <div className="tb-toolbar">
+      <div className="tb-toolbar-left">
+        <button className="tb-dropdown" title={path} aria-haspopup="menu" onClick={(e) => menu(e.currentTarget)}>
+          <span className="tb-dropdown-value">
+            <span className="tb-dropdown-text">{tildify(path, home)}</span>
+            <ChevronDown size={13} />
+          </span>
+        </button>
+        {terminalOnly && <TerminalBar owner={path} cwd={path} />}
+      </div>
+      <div className="tb-toolbar-right">
+        <ToolbarEnd repo={path} />
+      </div>
+    </div>
+  )
+}
+
 export function Toolbar({ tab }: { tab: RepoTab }) {
+  return tab.info?.plain ? <FolderToolbar path={tab.path} /> : <RepoToolbar tab={tab} />
+}
+
+function RepoToolbar({ tab }: { tab: RepoTab }) {
   const repo = tab.path
   const busy = useApp((s) => s.busy)
   const defaultPullMode = useApp((s) => s.settings.defaultPullMode)
@@ -204,7 +256,6 @@ export function Toolbar({ tab }: { tab: RepoTab }) {
   const behind = cur?.behind ?? 0
   const lastUndo = tab.undoStack[tab.undoStack.length - 1]
   const lastRedo = tab.redoStack[tab.redoStack.length - 1]
-  const zoom = useApp((s) => Math.round((s.settings.zoom || 1) * 100))
   const terminalOnly = useApp((s) => terminalsAvailable && terminalViewOf(s.settings.terminalViews, repo) === 'terminal')
   const commitWaits = useApp((s) => rightShown(s, tab.center.kind)) && !terminalOnly && !!tab.status?.staged.length
   const progress = useApp((s) => pickProgress(s.progress, repo))?.state
@@ -330,13 +381,7 @@ export function Toolbar({ tab }: { tab: RepoTab }) {
             WSL {wsl.distro} · git {formatGitVersion(wsl.gitVersion)}
           </span>
         )}
-        <ViewSwitch repo={repo} />
-        {zoom !== 100 && (
-          <button className="tb-note" title={withShortcut('Back to 100%', 'zoom-reset')} onClick={() => runCommand('zoom-reset')}>
-            {zoom}%
-          </button>
-        )}
-        <ToolButton icon={<Settings size={16} />} title={withShortcut('Settings', 'settings')} onClick={() => useApp.getState().openModal({ kind: 'settings' })} />
+        <ToolbarEnd repo={repo} />
       </div>
     </div>
   )

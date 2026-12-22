@@ -161,6 +161,8 @@ export interface AdarApi {
    * credential helpers, filters, hooksPath…). Call trustRepo() after the user agrees, then openRepo() again.
    */
   openRepo(path: string): Promise<RepoInfo>
+  /** Desktop app: a folder with no repository. Rejects when git has one there. */
+  openFolder(path: string): Promise<RepoInfo>
   /** Mark a repository (any path inside it) as trusted so openRepo() stops refusing it. */
   trustRepo(path: string): Promise<void>
   /** Stop watching. */
@@ -535,6 +537,7 @@ export const API_METHODS = [
   'markdownDefaultApp',
   'setMarkdownDefaultApp',
   'openRepo',
+  'openFolder',
   'trustRepo',
   'closeRepo',
   'initRepo',

@@ -50,6 +50,8 @@ function RepoRow({ path, tab }: { path: string; tab: RepoTab | undefined }) {
         <span className="tm-repo-line tm-repo-detail">
           {!tab ? (
             'not open'
+          ) : tab.info?.plain ? (
+            'no repository'
           ) : (
             <>
               <span className={changed ? 'tm-repo-changed' : undefined}>{changed ? `${pluralize(changed, 'file')} changed` : 'no changes'}</span>

@@ -37,6 +37,7 @@ import { showContextMenu, showMenuBelow, type MenuItem } from '@renderer/compone
 import { highlightSegments } from '@renderer/components/palette/fuzzy'
 import { statusColor } from '@renderer/lib/format'
 import { shortcutLabel } from '@renderer/lib/keys'
+import { useApp } from '@renderer/store/appStore'
 import { checkNewPath } from '@shared/files'
 import type { WorkingStatus } from '@shared/types'
 import { useRepoDrafts } from './drafts'
@@ -199,9 +200,13 @@ export function FileTree({ repo, status, current, currentDraft, unsaved, onOpen 
           { label: 'Edit', icon: <SquarePen size={14} />, onClick: () => onOpen(path) },
           { type: 'separator' },
           ...fresh,
-          { label: 'File history', icon: <RotateCcwClock size={14} />, disabled: !tracked, onClick: () => git.openFileHistory(repo, path) },
-          { label: 'Blame', icon: <ScanText size={14} />, disabled: !tracked, onClick: () => git.openBlame(repo, path) },
-          { type: 'separator' },
+          ...((useApp.getState().tabs.find((t) => t.path === repo)?.info?.plain
+            ? []
+            : [
+                { label: 'File history', icon: <RotateCcwClock size={14} />, disabled: !tracked, onClick: () => git.openFileHistory(repo, path) },
+                { label: 'Blame', icon: <ScanText size={14} />, disabled: !tracked, onClick: () => git.openBlame(repo, path) },
+                { type: 'separator' }
+              ]) as MenuItem[]),
           { label: 'Open in your editor', icon: <ExternalLink size={14} />, onClick: () => void git.openInEditor(abs) },
           { label: FOLDER, icon: <FolderOpen size={14} />, onClick: () => git.showInFolder(abs) },
           { type: 'separator' },

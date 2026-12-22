@@ -4,6 +4,7 @@
 import { useEffect } from 'react'
 import { cli, isElectron, onAdarEvent } from '@renderer/api/client'
 import { openPath } from '@renderer/actions/editor'
+import { loadFiles } from '@renderer/components/editor/fileList'
 import { silentFetch } from '@renderer/actions/git'
 import { openFromNotice } from '@renderer/actions/review'
 import { runCommand } from '@renderer/commands'
@@ -159,6 +160,19 @@ export function useAutoFetch(): void {
       clearInterval(id)
     }
   }, [minutes])
+}
+
+/** Nothing watches a folder with no repository: whether it has one now, and its files while they show. */
+export function useFolderWatch(path: string | null, files: boolean): void {
+  useEffect(() => {
+    if (!path) return
+    const timer = setInterval(() => {
+      if (document.visibilityState !== 'visible') return
+      void useApp.getState().refresh(path)
+      if (files) void loadFiles(path)
+    }, 3000)
+    return () => clearInterval(timer)
+  }, [path, files])
 }
 
 export function useRefreshOnFocus(): void {

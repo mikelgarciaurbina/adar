@@ -39,7 +39,8 @@ export function loadFiles(repo: string): Promise<void> {
   const run = (async () => {
     try {
       const listing = await api.listFiles(repo)
-      patch(repo, { listing, loading: false, error: undefined })
+      const known = of(repo).listing
+      patch(repo, { listing: known && JSON.stringify(known) === JSON.stringify(listing) ? known : listing, loading: false, error: undefined })
       // The folders read before may hold something else now.
       for (const dir of Object.keys(of(repo).folders)) void loadFolder(repo, dir, true)
     } catch (err) {

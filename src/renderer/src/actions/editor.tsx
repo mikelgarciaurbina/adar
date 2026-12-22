@@ -311,7 +311,7 @@ export function closeFiles(repo: string): void {
   const tab = s.tabs.find((t) => t.path === repo)
   if (tab?.center.kind !== 'files') return
   const draft = tab.center.draft
-  s.setCenter(repo, tab.center.back ?? { kind: 'graph' })
+  s.setCenter(repo, tab.info?.plain ? { kind: 'files' } : (tab.center.back ?? { kind: 'graph' }))
   if (draft) void tidyDraft(repo, draft)
 }
 

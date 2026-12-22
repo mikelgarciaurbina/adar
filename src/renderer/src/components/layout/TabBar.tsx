@@ -117,7 +117,7 @@ function recentItems(): MenuItem[] {
 export function repoLifecycleItems(): MenuItem[] {
   const s = useApp.getState()
   return [
-    { label: 'Open Repository…', icon: <FolderOpen size={14} />, shortcut: shortcutOf('open-repo'), onClick: () => git.openRepoDialog() },
+    { label: 'Open Folder…', icon: <FolderOpen size={14} />, shortcut: shortcutOf('open-repo'), onClick: () => git.openRepoDialog() },
     ...(isElectron ? [] : [{ label: 'Open by Path…', icon: <FolderInput size={14} />, onClick: () => s.openModal({ kind: 'open' }) }]),
     ...(isElectron && platform === 'win32' ? [{ label: 'Open in WSL…', icon: <Terminal size={14} />, onClick: () => git.openWslRepoDialog() }] : []),
     { label: 'Clone Repository…', icon: <Download size={14} />, shortcut: shortcutOf('clone-repo'), onClick: () => s.openModal({ kind: 'clone' }) },
@@ -133,12 +133,13 @@ interface TabLite {
   /** A linked worktree: the main worktree's path ('' otherwise). */
   mainWorktree: string
   branch: string
+  plain: boolean
 }
 
 export function TabBar() {
   // Select a primitive key so the bar only re-renders when paths/names change,
   // not on every status/log refresh of a tab.
-  const tabsKey = useApp((s) => s.tabs.map((t) => `${t.path}\u0000${t.name}\u0000${t.info?.mainWorktree ?? ''}\u0000${t.info?.head.branch ?? ''}`).join('\u0001'))
+  const tabsKey = useApp((s) => s.tabs.map((t) => `${t.path}\u0000${t.name}\u0000${t.info?.mainWorktree ?? ''}\u0000${t.info?.head.branch ?? ''}\u0000${t.info?.plain ? 1 : ''}`).join('\u0001'))
   const activePath = useApp((s) => s.activePath)
   const groupView = useApp((s) => s.groupView)
   const busyKey = useApp((s) => Object.keys(s.busy).join('\u0001'))
@@ -146,8 +147,8 @@ export function TabBar() {
     () =>
       tabsKey
         ? tabsKey.split('\u0001').map((k) => {
-            const [path, name, mainWorktree = '', branch = ''] = k.split('\u0000')
-            return { path, name, mainWorktree, branch }
+            const [path, name, mainWorktree = '', branch = '', plain = ''] = k.split('\u0000')
+            return { path, name, mainWorktree, branch, plain: !!plain }
           })
         : [],
     [tabsKey]
@@ -282,9 +283,13 @@ export function TabBar() {
       { type: 'separator' },
       ...(groupOf(groups, tab.path) ? [] : [tabColourItem(tab, anchor)]),
       ...groupItems(tab),
-      { type: 'separator' },
-      { label: 'Manage Remotes…', icon: <Network size={14} />, onClick: () => useApp.getState().openModal({ kind: 'remotes', repo: tab.path }) },
-      { label: 'Author Identity…', icon: <UserRound size={14} />, onClick: () => useApp.getState().openModal({ kind: 'identity', repo: tab.path }) },
+      ...((tab.plain
+        ? []
+        : [
+            { type: 'separator' },
+            { label: 'Manage Remotes…', icon: <Network size={14} />, onClick: () => useApp.getState().openModal({ kind: 'remotes', repo: tab.path }) },
+            { label: 'Author Identity…', icon: <UserRound size={14} />, onClick: () => useApp.getState().openModal({ kind: 'identity', repo: tab.path }) }
+          ]) as MenuItem[]),
       { type: 'separator' },
       { label: isMac ? 'Reveal in Finder' : 'Show in Folder', icon: <FolderOpen size={14} />, onClick: () => git.showInFolder(tab.path) },
       { label: 'Open in Editor', icon: <Code size={14} />, onClick: () => git.openInEditor(tab.path) },

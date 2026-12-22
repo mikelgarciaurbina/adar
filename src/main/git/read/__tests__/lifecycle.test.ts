@@ -1,15 +1,15 @@
 // Integration tests for repository lifecycle, settings, watchers and identity.
-import { cleanupTempDirs, commitAll, git, initTestRepo, isolateGitConfig, tempDir, waitFor, write } from './helpers'
+import { cleanupTempDirs, commitAll, fakePlatform, git, initTestRepo, isolateGitConfig, tempDir, waitFor, write } from './helpers'
 import { makeBackend } from './backend'
 
 const globalConfig = isolateGitConfig()
 
-import { mkdirSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { API_METHODS } from '@shared/api'
 import type { AdarEvent } from '@shared/types'
-import type { Backend } from '../../../backend'
+import { createBackend, type Backend } from '../../../backend'
 import { WatcherManager } from '../../../system/watcher'
 import { deriveCloneDirName } from '../repo'
 
@@ -46,6 +46,23 @@ describe('deriveCloneDirName', () => {
     expect(deriveCloneDirName('file:///tmp/x/bare.git')).toBe('bare')
     expect(deriveCloneDirName('C:\\src\\winrepo')).toBe('winrepo')
     expect(() => deriveCloneDirName('https://')).toThrow()
+  })
+})
+
+describe('openFolder', () => {
+  const desktop = createBackend({ platform: { ...fakePlatform(tempDir('adar-userdata-')), isElectron: true }, emit: () => undefined, system: { fixShellPath: false } })
+  afterAll(() => desktop.dispose())
+
+  it('opens a folder with no repository, and never one that git has something to say of', async () => {
+    const dir = realpathSync(tempDir())
+    expect(await desktop.openFolder(dir)).toMatchObject({ path: dir, name: path.basename(dir), plain: true, remotes: [] })
+    expect((await desktop.getRecentRepos()).map((r) => r.path)).toContain(dir)
+    await expect(desktop.openFolder(path.join(dir, 'gone'))).rejects.toMatchObject({ code: 'NOT_FOUND' })
+    await expect(desktop.openFolder(initTestRepo())).rejects.toMatchObject({ code: 'INVALID_ARGUMENT' })
+  })
+
+  it('is the desktop app’s', async () => {
+    await expect(backend.openFolder(tempDir())).rejects.toMatchObject({ code: 'NOT_A_REPO' })
   })
 })
 

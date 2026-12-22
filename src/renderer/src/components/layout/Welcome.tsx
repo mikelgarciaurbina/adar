@@ -108,7 +108,7 @@ export function Welcome() {
           <div className="wl-actions">
             <button className="wl-action wl-action-primary" onClick={() => void git.openRepoDialog()}>
               <FolderOpen size={16} />
-              Open a repository
+              Open a folder
             </button>
             <button className="wl-action" onClick={() => openModal({ kind: 'clone' })}>
               <Download size={16} />
@@ -135,7 +135,7 @@ export function Welcome() {
               <input
                 id="wl-path"
                 className="ui-input ui-mono"
-                placeholder="/absolute/path/to/repository"
+                placeholder="/absolute/path/to/folder"
                 value={pathInput}
                 spellCheck={false}
                 autoComplete="off"

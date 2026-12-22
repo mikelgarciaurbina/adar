@@ -16,7 +16,7 @@ import { computeGraph } from '@renderer/components/graph/layout'
 import { buildDisplayRows, hasWorkingChanges, lanesInRange, type DisplayModel, type DisplayRow } from '@renderer/components/graph/model'
 import { colorOf, graphContentWidth } from '@renderer/components/graph/geometry'
 import { GraphCell } from '@renderer/components/graph/GraphCell'
-import { badgesOf, fetchedLabel, groupOf, incomingShas, pickProject, projectSections, shortAge, type ProjectBadges } from './model'
+import { badgesOf, fetchedLabel, groupOf, incomingShas, projectCandidates, projectSections, shortAge, type ProjectBadges } from './model'
 
 const PINNED_KEY = 'adar-menubar-project'
 /** Commits loaded per project and rows shown (the WIP row counts). */
@@ -65,6 +65,18 @@ interface Note {
   actions?: Array<{ label: string; run(): void }>
 }
 
+async function firstRepo(candidates: readonly string[]): Promise<string | null> {
+  for (const path of candidates) {
+    try {
+      await menuBar.menuBarUseRepo(path)
+      return path
+    } catch (err) {
+      if (toErrorPayload(err).code !== 'NOT_A_REPO') return path
+    }
+  }
+  return candidates[0] ?? null
+}
+
 export function MenuBarPanel() {
   const [settings, setSettings] = useState<AppSettings | null>(null)
   const [recent, setRecent] = useState<RecentRepo[]>([])
@@ -93,7 +105,8 @@ export function MenuBarPanel() {
       setRecent(r)
       setLastFetch(state.lastFetch)
       setNow(Date.now())
-      const target = pickProject(pin, full, r)
+      const target = await firstRepo(projectCandidates(pin, full, r))
+      if (id !== request.current) return
       setRepo(target)
       if (!target) {
         setProject(null)
@@ -111,7 +124,7 @@ export function MenuBarPanel() {
     } catch (err) {
       if (id !== request.current) return
       setProject(null)
-      setError(toErrorPayload(err).code === 'UNTRUSTED_REPO' ? 'Adar has not been allowed to open this repository yet.' : describeError(err))
+      setError(toErrorPayload(err).code === 'NOT_A_REPO' ? 'This folder has no repository.' : toErrorPayload(err).code === 'UNTRUSTED_REPO' ? 'Adar has not been allowed to open this repository yet.' : describeError(err))
     } finally {
       if (id === request.current) setLoaded(true)
     }

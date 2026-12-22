@@ -84,6 +84,7 @@ export function buildTree(listing: FileListing, loaded: Readonly<Record<string, 
   }
   for (const path of listing.folders) unlisted(path, true)
   for (const path of listing.repositories) unlisted(path, false)
+  for (const path of listing.unread ?? []) unlisted(path, false)
   // Folders with nothing in them (git lists none): there, and empty.
   for (const path of listing.empty) folder(path, false)
   const sort = (node: TreeNode): void => {

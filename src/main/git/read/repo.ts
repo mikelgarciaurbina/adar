@@ -180,7 +180,7 @@ function mainRootOf(loc: RepoLocation): string {
   return path.basename(loc.commonDir) === '.git' ? path.dirname(loc.commonDir) : loc.commonDir
 }
 
-type RepoOps = Pick<ReadOps, 'openRepo' | 'trustRepo' | 'closeRepo' | 'initRepo' | 'cloneRepo' | 'getRepoInfo'>
+type RepoOps = Pick<ReadOps, 'openRepo' | 'openFolder' | 'trustRepo' | 'closeRepo' | 'initRepo' | 'cloneRepo' | 'getRepoInfo'>
 
 export function createRepoOps(ctx: GitContext, services: SystemServices): RepoOps {
   const { operationNames } = createOperationNames(ctx)
@@ -268,6 +268,7 @@ export function createRepoOps(ctx: GitContext, services: SystemServices): RepoOp
     if (createdRoot && loc.root === createdRoot) await services.settings.trustRepo(loc.root)
     await assertTrusted(loc)
     const info = await getRepoInfo(loc.root)
+    ctx.plainFolders.delete(info.path)
     services.watcher.start({ repoPath: info.path, gitDir: loc.gitDir, commonDir: loc.commonDir, isBare: loc.isBare })
     await services.settings.addRecentRepo(info.path, info.name).catch(() => undefined)
     return info
@@ -283,6 +284,24 @@ export function createRepoOps(ctx: GitContext, services: SystemServices): RepoOp
   return {
     getRepoInfo,
     openRepo: (p) => openRepoAt(p),
+
+    async openFolder(p) {
+      const isRepo = await locate(p, 'Choose a folder to open').then(
+        () => true,
+        (err: unknown) => {
+          const plain = err instanceof AdarError && err.code === 'NOT_A_REPO' && !/dubious ownership/i.test(err.stderr ?? '')
+          if (!plain || !ctx.platform.isElectron) throw err
+          return false
+        }
+      )
+      if (isRepo) throw invalidArgument(`${p} is in a Git repository`)
+      const dir = await fs.realpath(path.resolve(expandHome(p.trim())))
+      if (!(await fs.stat(dir)).isDirectory()) throw invalidArgument(`${dir} is not a folder`)
+      const name = path.basename(dir) || dir
+      ctx.plainFolders.add(dir)
+      await services.settings.addRecentRepo(dir, name).catch(() => undefined)
+      return { path: dir, name, gitDir: '', isBare: false, head: { sha: null, branch: null, detached: false, unborn: false }, state: 'none', remotes: [], plain: true }
+    },
 
     async trustRepo(p) {
       const loc = await locate(p, 'Choose a repository to trust')

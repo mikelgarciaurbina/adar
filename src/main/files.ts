@@ -15,6 +15,7 @@
 
 import { createHash, randomBytes } from 'node:crypto'
 import { constants as fsConstants, promises as fs, type Stats } from 'node:fs'
+import os from 'node:os'
 import path from 'node:path'
 import type { AdarApi } from '@shared/api'
 import { AdarError } from '@shared/errors'
@@ -22,6 +23,8 @@ import {
   DRAFT_TITLE_BYTES,
   MAX_DRAFTS,
   MAX_EDIT_BYTES,
+  MAX_PLAIN_FILES,
+  MAX_PLAIN_FOLDERS,
   MAX_FOLDER_ENTRIES,
   MAX_LISTED_EMPTY,
   MAX_LISTED_FILES,
@@ -224,6 +227,57 @@ export async function saveTextFile(p: unknown, save: unknown, exclusive?: <T>(re
   return root !== undefined && exclusive ? exclusive(root, write) : write()
 }
 
+async function hasGit(ctx: GitContext, repo: unknown): Promise<boolean> {
+  if (typeof repo === 'string' && ctx.plainFolders.has(repo)) return false
+  try {
+    await assertRepo(ctx, repo)
+    return true
+  } catch (err) {
+    if (ctx.platform.isElectron && err instanceof AdarError && err.code === 'NOT_A_REPO' && absolute(repo) && (await fs.stat(repo)).isDirectory()) {
+      ctx.plainFolders.add(repo)
+      return false
+    }
+    throw err
+  }
+}
+
+const NOT_WALKED = new Set(['node_modules', 'Library'])
+
+/** The home folder, or one above it, is never read past its first level: Documents or Photos make macOS ask the user. */
+async function listPlain(root: string): Promise<FileListing> {
+  const out: Required<FileListing> = { files: [], ignored: [], folders: [], repositories: [], empty: [], unread: [], truncated: false }
+  const home = await fs.realpath(os.homedir()).catch(() => os.homedir())
+  const shallow = isInside(await fs.realpath(root), home)
+  const queue = ['']
+  for (let looked = 0; looked < queue.length; looked++) {
+    const rel = queue[looked]
+    if (rel && (shallow || looked >= MAX_PLAIN_FOLDERS || out.files.length >= MAX_PLAIN_FILES)) {
+      out.unread.push(rel)
+      continue
+    }
+    const entries = await fs.readdir(path.join(root, rel), { withFileTypes: true }).catch((err: unknown) => {
+      if (!rel) throw err
+      return null
+    })
+    if (!entries || (rel && entries.some((e) => isGitInternal(e.name)))) {
+      out.unread.push(rel)
+      continue
+    }
+    if (rel && !entries.length) out.empty.push(rel)
+    for (const entry of entries) {
+      if (isGitInternal(entry.name)) continue
+      const inside = rel ? `${rel}/${entry.name}` : entry.name
+      if (entry.isFile() || entry.isSymbolicLink()) out.files.push(inside)
+      else if (entry.isDirectory()) (entry.name.startsWith('.') || NOT_WALKED.has(entry.name) ? out.unread : queue).push(inside)
+    }
+  }
+  if (out.files.length > MAX_LISTED_FILES) {
+    out.files.length = MAX_LISTED_FILES
+    out.truncated = true
+  }
+  return out
+}
+
 /** NUL-separated paths as git prints them with -z. */
 const names = (out: string): string[] => out.split('\0').filter(Boolean)
 
@@ -232,7 +286,7 @@ const names = (out: string): string[] => out.split('\0').filter(Boolean)
  * (with the folders it ignores whole, and other repositories inside, by name only).
  */
 export async function listFiles(ctx: GitContext, repo: unknown): Promise<FileListing> {
-  await assertRepo(ctx, repo)
+  if (!(await hasGit(ctx, repo))) return listPlain(repo as string)
   const root = repo as string
   const run = (args: string[]) => ctx.git(root, ['ls-files', '-z', ...args], { env: { GIT_OPTIONAL_LOCKS: '0' } })
   const [tracked, deleted, others, ignored, dirs] = await Promise.all([
@@ -337,7 +391,7 @@ const cannotMake = (err: unknown, name: string): AdarError | null => {
  * (plain folders); the ones that are must be folders, and one that is a link must still lead inside the repository.
  */
 async function placeFor(ctx: GitContext, repo: unknown, p: unknown, what: 'file' | 'folder'): Promise<{ folder: string; name: string; shown: string }> {
-  await assertRepo(ctx, repo)
+  await hasGit(ctx, repo)
   const root = repo as string
   const why = typeof p === 'string' ? checkNewPath(p) : 'Type a name'
   if (why) throw invalid(why)
@@ -466,7 +520,7 @@ async function draftNames(folder: string): Promise<string[]> {
 
 /** A repository's drafts, oldest first. */
 export async function listDrafts(ctx: GitContext, repo: unknown): Promise<DraftInfo[]> {
-  await assertRepo(ctx, repo)
+  await hasGit(ctx, repo)
   const folder = draftsFolder(ctx.platform.userDataDir, repo as string)
   const out: DraftInfo[] = []
   for (const name of (await draftNames(folder)).slice(0, MAX_DRAFTS)) {
@@ -478,7 +532,7 @@ export async function listDrafts(ctx: GitContext, repo: unknown): Promise<DraftI
 
 /** Start a draft: an empty file of the user's own in Adar's folder. */
 export async function createDraft(ctx: GitContext, repo: unknown): Promise<DraftInfo> {
-  await assertRepo(ctx, repo)
+  await hasGit(ctx, repo)
   const folder = draftsFolder(ctx.platform.userDataDir, repo as string)
   await fs.mkdir(folder, { recursive: true, mode: 0o700 })
   if ((await draftNames(folder)).length >= MAX_DRAFTS) throw invalid(`There are ${MAX_DRAFTS} drafts here already: save or discard some first`)
@@ -492,7 +546,7 @@ export async function createDraft(ctx: GitContext, repo: unknown): Promise<Draft
 
 /** Delete a draft. Only a draft of that repository, named as Adar names them: nothing else is deleted this way. */
 export async function deleteDraft(ctx: GitContext, repo: unknown, p: unknown): Promise<void> {
-  await assertRepo(ctx, repo)
+  await hasGit(ctx, repo)
   if (!absolute(p)) throw invalid('A draft is named by its full path')
   const folder = draftsFolder(ctx.platform.userDataDir, repo as string)
   const file = path.resolve(p)
@@ -508,7 +562,7 @@ export async function deleteDraft(ctx: GitContext, repo: unknown, p: unknown): P
 
 /** What is in a folder of a repository whose content was not listed (an ignored one): names only, no link followed. */
 export async function listFolder(ctx: GitContext, repo: unknown, dir: unknown): Promise<FolderEntry[]> {
-  await assertRepo(ctx, repo)
+  await hasGit(ctx, repo)
   const root = repo as string
   const rel = validateRelPath(dir, 'folder')
   if (isGitInternal(rel)) throw invalid("Adar does not open Git's own files (what is inside a .git folder)")

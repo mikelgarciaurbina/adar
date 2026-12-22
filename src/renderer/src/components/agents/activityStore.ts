@@ -153,7 +153,8 @@ export function followAgents(): void {
     const turn = turnOf(info.id)
     unnamed.delete(info.id)
     if (info.state === 'working' && (was !== 'needs-you' || !turn)) {
-      const repo = tabOf(info, tabs)?.path
+      const tab = tabOf(info, tabs)
+      const repo = tab?.info?.plain ? undefined : tab?.path
       if (!agentIn(info)) unnamed.add(info.id)
       else if (repo) begin(info.id, repo, info.since ?? Date.now(), !started)
     } else if (info.state !== 'working' && info.state !== 'needs-you' && turn?.state === 'working') {

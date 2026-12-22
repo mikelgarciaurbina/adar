@@ -199,6 +199,17 @@ describe('⌘W among terminals', () => {
     expect(useApp.getState().groupView).toBeNull()
   })
 
+  it('goes from the file to the folder’s files, and closes the tab from there, where there is no graph', async () => {
+    given('graph', null)
+    useApp.setState((s) => ({ tabs: s.tabs.map((t) => (t.path === REPO ? { ...t, info: { plain: true } as never, center: { kind: 'files', path: 'a.md' } } : t)) }))
+    runCommand('close-tab')
+    expect(useApp.getState().tabs[0].center).toEqual({ kind: 'files' })
+    runCommand('push')
+    runCommand('close-tab')
+    await settled()
+    expect(open()).toEqual([OTHER])
+  })
+
   it('is the tab’s when Close Tab is picked by its name', async () => {
     given('terminal', one('t1'))
     runCommand('close-tab', true)

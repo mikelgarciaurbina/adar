@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Commit, RecentRepo, TabGroup, WorkingStatus } from '@shared/types'
-import { badgesOf, fetchedLabel, groupOf, incomingShas, pickProject, projectSections, shortAge } from './model'
+import { badgesOf, fetchedLabel, groupOf, incomingShas, pickProject, projectCandidates, projectSections, shortAge } from './model'
 
 function commit(sha: string, ...parents: string[]): Commit {
   return {
@@ -119,4 +119,11 @@ describe('shortAge / fetchedLabel', () => {
     expect(fetchedLabel(now - 10_000, now)).toBe('fetched just now')
     expect(fetchedLabel(now - 2 * 60_000, now)).toBe('fetched 2 min ago')
   })
+})
+
+it('tries every open project after the one in front, which may have no repository', () => {
+  const recent = [{ path: '/r', name: 'r', lastOpened: 1 }]
+  expect(projectCandidates(null, { activeTab: '/a', openTabs: ['/t', '/a'] }, recent)).toEqual(['/a', '/t', '/r'])
+  expect(projectCandidates('/p', { activeTab: '/a', openTabs: ['/t'] }, recent)).toEqual(['/p'])
+  expect(projectCandidates(null, { activeTab: null, openTabs: [] }, [])).toEqual([])
 })

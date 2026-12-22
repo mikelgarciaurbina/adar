@@ -48,6 +48,8 @@ export interface GitContext {
   setCredentialProbe(probe: CredentialProbe | null): void
   /** Drop cached data for a repo (call on close). */
   forgetRepo(repo: string): void
+  /** Folders opened without git: git never runs in one, whatever appears in it, until openRepo has checked its trust. */
+  plainFolders: Set<string>
   /** Private scratch directory for temp files (todo lists, messages...). Create it with ensureTmpDir(). */
   tmpDir: string
   /** Create tmpDir (owner-only permissions) and return it. */
@@ -222,6 +224,8 @@ export function createGitContext(platform: PlatformAdapter, emit: (e: AdarEvent)
     ensureTmpDir() {
       return ensurePrivateDir(tmpDir)
     },
+
+    plainFolders: new Set(),
 
     forgetRepo(repo) {
       gitDirs.delete(repo)

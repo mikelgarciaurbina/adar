@@ -60,7 +60,8 @@ export interface Command {
   run: () => void | Promise<void>
 }
 
-const hasRepo = () => !!getActiveTab()
+const hasTab = () => !!getActiveTab()
+const hasRepo = () => hasTab() && !getActiveTab()?.info?.plain
 const repoPath = () => getActiveTab()?.path ?? ''
 const withRepo = (fn: (repo: string) => unknown) => () => {
   const repo = repoPath()
@@ -109,12 +110,13 @@ function cycleTab(dir: 1 | -1) {
 }
 
 export const COMMANDS: Command[] = [
-  { id: 'open-repo', label: 'Open Repository…', group: 'App', shortcut: 'Mod+O', run: () => git.openRepoDialog() },
+  { id: 'open-repo', label: 'Open Folder…', group: 'App', shortcut: 'Mod+O', run: () => git.openRepoDialog() },
   { id: 'open-repo-wsl', label: 'Open Repository in WSL…', group: 'App', when: () => isElectron && platform === 'win32', run: () => git.openWslRepoDialog() },
   { id: 'clone-repo', label: 'Clone Repository…', group: 'App', shortcut: 'Mod+Shift+N', run: () => useApp.getState().openModal({ kind: 'clone' }) },
   { id: 'init-repo', label: 'Init Repository…', group: 'App', shortcut: 'Mod+Alt+N', run: () => useApp.getState().openModal({ kind: 'init' }) },
-  { id: 'close-tab', label: 'Close Tab', group: 'App', shortcut: 'Mod+W', when: hasRepo, run: withRepo((r) => useApp.getState().closeTab(r)) },
-  { id: 'new-draft', label: 'New Draft', group: 'App', shortcut: 'Mod+N', when: () => isElectron && hasRepo(), run: withRepo((r) => newDraft(r)) },
+  { id: 'init-here', label: 'Create a Git Repository Here', group: 'App', when: () => !!getActiveTab()?.info?.plain, run: withRepo((r) => git.initRepoAt(r)) },
+  { id: 'close-tab', label: 'Close Tab', group: 'App', shortcut: 'Mod+W', when: hasTab, run: withRepo((r) => useApp.getState().closeTab(r)) },
+  { id: 'new-draft', label: 'New Draft', group: 'App', shortcut: 'Mod+N', when: () => isElectron && hasTab(), run: withRepo((r) => newDraft(r)) },
   { id: 'open-file', label: 'Open File…', group: 'App', when: () => isElectron, run: () => openFileDialog() },
   { id: 'open-markdown', label: 'Open Markdown File…', group: 'App', unlisted: true, when: () => isElectron, run: () => openMarkdownDialog() },
   { id: 'markdown-default-app', label: 'Open Markdown Files with Adar by Default…', group: 'App', unlisted: true, when: () => isElectron && platform === 'darwin', run: () => openMarkdownWithAdar() },
@@ -204,7 +206,7 @@ export const COMMANDS: Command[] = [
     label: 'Refresh',
     group: 'View',
     shortcut: 'Mod+R',
-    when: hasRepo,
+    when: hasTab,
     run: withRepo((r) => {
       if (useFileLists.getState().repos[r]) void loadFiles(r)
       return useApp.getState().refresh(r)
@@ -222,17 +224,17 @@ export const COMMANDS: Command[] = [
       setTimeout(() => window.dispatchEvent(new Event(FOCUS_FILTER_EVENT)), 0)
     })
   },
-  { id: 'show-files', label: 'Edit Files', group: 'View', unlisted: true, shortcut: 'Mod+Shift+E', when: hasRepo, run: withRepo((r) => toggleFiles(r)) },
+  { id: 'show-files', label: 'Edit Files', group: 'View', unlisted: true, shortcut: 'Mod+Shift+E', when: hasTab, run: withRepo((r) => toggleFiles(r)) },
   { id: 'toggle-left-panel', label: 'Toggle Left Panel', group: 'View', shortcut: 'Mod+J', run: () => useApp.getState().toggleLeft() },
-  { id: 'toggle-right-panel', label: 'Toggle Right Panel', group: 'View', shortcut: 'Mod+K', run: () => useApp.getState().toggleRight() },
+  { id: 'toggle-right-panel', label: 'Toggle Right Panel', group: 'View', shortcut: 'Mod+K', when: () => !getActiveTab()?.info?.plain, run: () => useApp.getState().toggleRight() },
   { id: 'toggle-focus', label: 'Focus Mode', group: 'View', shortcut: 'Mod+.', run: () => useApp.getState().toggleFocus() },
   { id: 'show-agents', label: 'Agents in Every Project', group: 'View', when: () => terminalsAvailable, run: () => toggleAgents() },
   { id: 'zoom-in', label: 'Zoom In', group: 'View', shortcut: 'Mod+=', run: () => zoom(1) },
   { id: 'zoom-out', label: 'Zoom Out', group: 'View', shortcut: 'Mod+-', run: () => zoom(-1) },
   { id: 'zoom-reset', label: 'Actual Size', group: 'View', shortcut: 'Mod+0', run: () => zoom(0) },
-  { id: 'open-in-terminal', label: 'Open in External Terminal', group: 'Repository', shortcut: 'Mod+Alt+T', when: hasRepo, run: withRepo((r) => git.openInTerminal(r)) },
-  { id: 'open-in-finder', label: 'Reveal in Finder', group: 'Repository', shortcut: 'Mod+Alt+R', when: hasRepo, run: withRepo((r) => git.showInFolder(r)) },
-  { id: 'open-in-editor', label: 'Open in Editor', group: 'Repository', when: hasRepo, run: withRepo((r) => git.openInEditor(r)) },
+  { id: 'open-in-terminal', label: 'Open in External Terminal', group: 'Repository', shortcut: 'Mod+Alt+T', when: hasTab, run: withRepo((r) => git.openInTerminal(r)) },
+  { id: 'open-in-finder', label: 'Reveal in Finder', group: 'Repository', shortcut: 'Mod+Alt+R', when: hasTab, run: withRepo((r) => git.showInFolder(r)) },
+  { id: 'open-in-editor', label: 'Open in Editor', group: 'Repository', when: hasTab, run: withRepo((r) => git.openInEditor(r)) },
   { id: 'identity', label: 'Set Author Identity…', group: 'Repository', when: hasRepo, run: withRepo((r) => useApp.getState().openModal({ kind: 'identity', repo: r })) },
   { id: 'abort-operation', label: 'Abort Merge/Rebase/Cherry-pick', group: 'Repository', when: () => (getActiveTab()?.info?.state ?? 'none') !== 'none', run: withRepo((r) => git.abortOperation(r)) },
   { id: 'continue-operation', label: 'Continue Merge/Rebase/Cherry-pick', group: 'Repository', when: () => (getActiveTab()?.info?.state ?? 'none') !== 'none', run: withRepo((r) => git.continueOperation(r)) },
@@ -241,7 +243,7 @@ export const COMMANDS: Command[] = [
 
 // Terminals (desktop app): the shortcuts are Cmd ones on macOS, Ctrl+Shift elsewhere, where Ctrl belongs to the shell.
 const isMacApp = platform === 'darwin'
-const hasTerminals = () => terminalsAvailable && hasRepo()
+const hasTerminals = () => terminalsAvailable && hasTab()
 const terminalShowing = () => !!terminalOwner()
 const offered = (id: string) => offeredLaunchers(useApp.getState().settings.terminalLaunchers, useTerminals.getState().missing, terminalOwner() ?? useApp.getState().activePath ?? '').some((l) => l.id === id)
 // Elsewhere Ctrl+Alt is AltGr, which types characters on many keyboards.
@@ -257,7 +259,7 @@ COMMANDS.push(
   { id: 'toggle-terminal', label: 'Switch Between Graph and Terminal', group: 'View', unlisted: true, shortcut: 'Mod+E', when: hasTerminals, run: () => toggleTerminal() },
   { id: 'view-terminal', label: 'Show the Terminal', group: 'View', shortcut: sectionKey(1), when: hasTerminals, run: () => section('terminal') },
   { id: 'view-graph', label: 'Show the Graph', group: 'View', shortcut: sectionKey(2), when: hasRepo, run: () => section('graph') },
-  { id: 'view-files', label: 'Show the Files', group: 'View', shortcut: sectionKey(3), when: hasRepo, run: () => section('files') },
+  { id: 'view-files', label: 'Show the Files', group: 'View', shortcut: sectionKey(3), when: hasTab, run: () => section('files') },
   { id: 'view-both', label: 'Terminal Below, On or Off', group: 'View', unlisted: true, when: hasTerminals, run: withRepo((r) => toggleBelow(r)) },
   { id: 'terminal-new', label: 'New Terminal', group: 'Terminal', shortcut: isMacApp ? 'Mod+T' : 'Ctrl+Shift+T', when: hasTerminals, run: () => newTerminal() },
   ...AGENT_KINDS.map((k): Command => ({ id: `terminal-${k}`, label: `New Terminal: ${AGENT_NAMES[k]}`, group: 'Terminal', when: () => hasTerminals() && offered(k), run: () => newTerminal(k) })),
@@ -320,7 +322,7 @@ export function runCommand(id: MenuCommand | string, named = false): void {
     if (named ? terminalHasKeyboard() : closeIsTerminals()) return void closeFocusedTerminal()
     // Then the Files view of the tab in front (its text stays).
     const tab = getActiveTab()
-    if (tab?.center.kind === 'files' && !useApp.getState().groupView) return closeFiles(tab.path)
+    if (tab?.center.kind === 'files' && (!tab.info?.plain || tab.center.path || tab.center.draft) && !useApp.getState().groupView) return closeFiles(tab.path)
   }
   if (id === 'search-commits' && !named) {
     // ⌘F looks in what the tab shows, whatever has the keyboard; the commits are the graph's.

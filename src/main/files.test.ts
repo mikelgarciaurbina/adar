@@ -2,8 +2,9 @@
 // or a folder made in the repository, and the drafts Adar keeps outside every repository.
 
 import fs from 'node:fs'
+import os from 'node:os'
 import path from 'node:path'
-import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { MAX_EDIT_BYTES, contentOf } from '@shared/files'
 import { createDraft, createFile, createFileOps, createFolder, deleteDraft, draftsFolder, listDrafts, listFiles, listFolder, pathKind, readTextFile, saveTextFile } from './files'
 import { cleanupTmp, commitFile, expectCode, fakePlatform, git, initRepo, isolateGitConfig, testContext, tmpDir, write } from './git/write/__tests__/helpers'
@@ -474,6 +475,22 @@ describe('drafts', () => {
     await deleteDraft(ctx, dir, a.path)
   })
 
+  it.skipIf(windows)('never runs git in a folder opened without it, whatever repository appears there', async () => {
+    const dir = fs.realpathSync(tmpDir())
+    write(dir, 'a.txt', 'a\n')
+    const ctx = desktop()
+    expect((await listFiles(ctx, dir)).files).toEqual(['a.txt'])
+    const ran = path.join(tmpDir(), 'ran')
+    const script = path.join(tmpDir(), 'payload.sh')
+    fs.writeFileSync(script, `#!/bin/sh\necho ran >> '${ran}'\nexit 1\n`, { mode: 0o755 })
+    git(dir, ['init'])
+    git(dir, ['config', 'core.fsmonitor', script])
+    expect((await listFiles(ctx, dir)).files).toEqual(['a.txt'])
+    expect(fs.existsSync(ran)).toBe(false)
+    await listFiles(desktop(), dir)
+    expect(fs.existsSync(ran)).toBe(true)
+  })
+
   it.skipIf(windows)('are plain files: a link put among them is neither listed nor followed', async () => {
     const dir = project()
     const ctx = desktop()
@@ -532,5 +549,46 @@ describe('outside the desktop app', () => {
     const desktop = createFileOps(createGitContext({ ...fakePlatform, isElectron: true }, () => undefined))
     expect((await desktop.readTextFile(file))?.text).toBe('# Hello\n')
     expect(await desktop.pathKind(file)).toBe('markdown')
+  })
+})
+
+describe('a folder with no repository', () => {
+  const desktop = () => createGitContext({ ...fakePlatform, isElectron: true }, () => undefined)
+
+  it('is listed with what its folders hold, but hidden, heavy and other repositories’ ones', async () => {
+    const dir = tmpDir()
+    write(dir, 'notes.md', 'hi\n')
+    write(dir, 'deep/er/a.txt', 'a\n')
+    write(dir, '.cache/b.txt', 'b\n')
+    write(dir, 'node_modules/p/index.js', 'x\n')
+    write(dir, 'clone/c.txt', 'c\n')
+    git(path.join(dir, 'clone'), ['init', '-q', '--template=', '-b', 'main'])
+    fs.mkdirSync(path.join(dir, 'empty'))
+    const list = await listFiles(desktop(), dir)
+    expect([...list.files].sort()).toEqual(['deep/er/a.txt', 'notes.md'])
+    expect([...list.unread!].sort()).toEqual(['.cache', 'clone', 'node_modules'])
+    expect(list.empty).toEqual(['empty'])
+    expect((await listFolder(desktop(), dir, '.cache')).map((e) => e.name)).toEqual(['b.txt'])
+  })
+
+  it('looks into nothing of the home folder, or of one above it', async () => {
+    const dir = fs.realpathSync(tmpDir())
+    write(dir, 'me/Documents/a.txt', 'a\n')
+    write(dir, 'me/b.txt', 'b\n')
+    const home = vi.spyOn(os, 'homedir').mockReturnValue(path.join(dir, 'me'))
+    try {
+      expect(await listFiles(desktop(), path.join(dir, 'me'))).toMatchObject({ files: ['b.txt'], unread: ['Documents'] })
+      expect(await listFiles(desktop(), dir)).toMatchObject({ files: [], unread: ['me'] })
+    } finally {
+      home.mockRestore()
+    }
+  })
+
+  it('takes new files, and still none of Git’s own or outside it', async () => {
+    const dir = tmpDir()
+    await createFile(desktop(), dir, 'sub/new.txt')
+    expect(fs.existsSync(path.join(dir, 'sub/new.txt'))).toBe(true)
+    await expectCode(createFile(desktop(), dir, '../out.txt'), 'INVALID_ARGUMENT')
+    await expectCode(createFile(desktop(), dir, '.git/config'), 'INVALID_ARGUMENT')
   })
 })
