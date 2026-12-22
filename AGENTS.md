@@ -633,7 +633,8 @@ private hosts). Clean-room implementation: never copy GitKraken code, assets or 
   to type an administrator's password.
 
 ## Commands
-- `npm run dev` (desktop app), `npm run web` (browser), `npm run build`, `npm run dist` (local .dmg/.zip),
+- `npm run dev` (desktop app with hot reload, beside the installed one: its data is in `.adar-dev`, or `ADAR_USER_DATA`; a change
+  in the main process needs it started again, or `-- --watch`, which ends its terminals each time), `npm run web` (browser), `npm run build`, `npm run dist` (local .dmg/.zip),
   `npm run dist:win` / `npm run dist:linux` (x64 NSIS installer / AppImage + .deb; best built on their own system).
 - Release: bump the version (`npm version x.y.z`), push the tag; `.github/workflows/release.yml` builds macOS, Windows
   and Linux on their own runners, uploads everything to a draft release, verifies the assets and publishes it. Installed
