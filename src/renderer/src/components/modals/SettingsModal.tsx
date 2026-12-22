@@ -249,7 +249,7 @@ function GeneralSection() {
             value={s.dateFormat}
             onChange={(dateFormat) => update({ dateFormat })}
             options={[
-              { value: 'relative', label: '3 hours ago' },
+              { value: 'relative', label: 'Today 11:24' },
               { value: 'absolute', label: 'Oct 19, 11:24' }
             ]}
           />

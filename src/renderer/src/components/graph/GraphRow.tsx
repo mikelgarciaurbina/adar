@@ -6,7 +6,7 @@ import { memo, type CSSProperties, type ReactNode } from 'react'
 import { AlertTriangle, Eye, Minus, Pencil, Plus, Sparkle } from 'lucide-react'
 import { Avatar } from '@renderer/components/common/Avatar'
 import type { ReviewMark } from '@renderer/components/pulls/PullNews'
-import { absoluteTime, relativeTime } from '@renderer/lib/format'
+import { absoluteTime, commitDay, relativeTime } from '@renderer/lib/format'
 import { colorOf, inkOf } from './geometry'
 import { GraphCell } from './GraphCell'
 import { highlightRanges, type DisplayRow, type Pill } from './model'
@@ -34,6 +34,8 @@ export interface GraphRowProps {
   dateMode: 'relative' | 'absolute'
   /** Minute tick so relative dates refresh. */
   now: number
+  /** The first commit of its period: its day is named and, but for the graph's first, a hairline goes above it. */
+  dayStart?: 'first' | 'next'
   wip?: WipInfo
   /** Just arrived on top of the graph: its node grows into the lane. */
   fresh?: boolean
@@ -94,12 +96,19 @@ function WipCounters({ wip }: { wip: WipInfo }) {
   )
 }
 
-function dateText(ts: number, mode: 'relative' | 'absolute', now: number): string {
-  return mode === 'relative' ? relativeTime(ts, now) : absoluteTime(ts)
+function DateCell({ ts, mode, now, named }: { ts: number; mode: 'relative' | 'absolute'; now: number; named: boolean }) {
+  if (mode === 'absolute') return <span title={relativeTime(ts, now)}>{absoluteTime(ts)}</span>
+  const { word, text } = commitDay(ts, now)
+  return (
+    <span title={`${absoluteTime(ts)} (${relativeTime(ts, now)})`}>
+      {word && named && <b className="gr-day">{word} </b>}
+      {text}
+    </span>
+  )
 }
 
 export const GraphRow = memo(function GraphRow(props: GraphRowProps) {
-  const { row, index, start, h, graphWidth, pinWidth, pills, selected, multi, match, dim, hl, dateMode, now, wip, fresh, mark, loose, ctx } = props
+  const { row, index, start, h, graphWidth, pinWidth, pills, selected, multi, match, dim, hl, dateMode, now, dayStart, wip, fresh, mark, loose, ctx } = props
   const color = colorOf(row.color)
   const head = row.kind === 'commit' && !!pills?.some((p) => p.isHead || p.kind === 'detached')
   const cls =
@@ -113,6 +122,7 @@ export const GraphRow = memo(function GraphRow(props: GraphRowProps) {
     (head ? ' gr-row-head' : '') +
     (fresh ? ' gr-row-fresh' : '') +
     (loose ? ' gr-row-loose' : '') +
+    (dayStart === 'next' ? ' gr-row-day' : '') +
     (mark?.kind === 'new' ? ' gr-row-new' : mark?.kind === 'seen' ? ' gr-row-seen' : '')
 
   let message: ReactNode = null
@@ -136,7 +146,7 @@ export const GraphRow = memo(function GraphRow(props: GraphRowProps) {
         </span>
       </>
     )
-    date = <span title={absoluteTime(c.authorDate)}>{dateText(c.authorDate, dateMode, now)}</span>
+    date = <DateCell ts={c.authorDate} mode={dateMode} now={now} named={!!dayStart} />
     sha = c.shortSha || c.sha.slice(0, 7)
     title = c.body.trim() ? `${c.subject}\n\n${c.body.trim()}` : undefined
   } else if (row.kind === 'stash') {
@@ -147,7 +157,7 @@ export const GraphRow = memo(function GraphRow(props: GraphRowProps) {
         <span className="gr-stash-msg">{s.message}</span>
       </>
     )
-    date = <span title={absoluteTime(s.date)}>{dateText(s.date, dateMode, now)}</span>
+    date = <DateCell ts={s.date} mode={dateMode} now={now} named />
     sha = s.sha.slice(0, 7)
   } else {
     message = (

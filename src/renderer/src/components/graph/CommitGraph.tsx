@@ -41,6 +41,7 @@ import {
   branchTipColors,
   buildDisplayRows,
   buildPillMap,
+  dayStarts,
   findSelectionIndex,
   hasWorkingChanges,
   lanesInRange,
@@ -253,6 +254,10 @@ export function CommitGraph({ tab }: { tab: RepoTab }) {
     const id = setInterval(() => setNow(Date.now()), 60_000)
     return () => clearInterval(id)
   }, [settings.dateFormat, settings.graphColumns.date])
+
+  const today = new Date(now).toDateString()
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- `now` ticks every minute; the periods only change with the day
+  const days = useMemo(() => (settings.dateFormat === 'relative' && settings.graphColumns.date ? dayStarts(model.rows, now) : null), [model.rows, today, settings.dateFormat, settings.graphColumns.date])
 
   // ── Virtualisation ──────────────────────────────────────────────────────
   const rowsRef = useRef(model.rows)
@@ -675,6 +680,7 @@ export function CommitGraph({ tab }: { tab: RepoTab }) {
                   hl={isMatch ? hl : ''}
                   dateMode={settings.dateFormat}
                   now={now}
+                  dayStart={days?.get(row.key)}
                   wip={row.kind === 'wip' ? wipInfo : undefined}
                   fresh={!!sha && fresh.has(sha)}
                   mark={sha ? reviewMarks.get(sha) : undefined}

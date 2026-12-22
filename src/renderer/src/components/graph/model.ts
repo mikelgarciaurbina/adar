@@ -2,6 +2,7 @@
 // rows layered on top of the lane layout), ref pills, WIP counters, selection keys,
 // keyboard navigation and ancestry checks. No React, no store — unit tested.
 
+import { commitDay } from '@renderer/lib/format'
 import { remoteBranchName } from '@renderer/lib/refs'
 import type { Selection } from '@renderer/store/appStore'
 import type { Commit, Ref, RefsResult, Stash, WorkingStatus, WorktreeHead } from '@shared/types'
@@ -370,6 +371,21 @@ export function wipCounts(status: WorkingStatus | null | undefined): WipCounts {
   for (const f of status.unstaged) visit(f.path, f.status)
   for (const k of kinds.values()) out[k] += 1
   out.conflicts = conflicted.size
+  return out
+}
+
+/** Where a new period starts (today, yesterday, this week, a year), going down the graph: a late rebase does not open one twice. */
+export function dayStarts(rows: readonly DisplayRow[], now: number): Map<string, 'first' | 'next'> {
+  const out = new Map<string, 'first' | 'next'>()
+  let last = -1
+  for (const row of rows) {
+    if (row.kind !== 'commit') continue
+    const { group } = commitDay(row.commit.authorDate, now)
+    if (group > last) {
+      out.set(row.key, out.size ? 'next' : 'first')
+      last = group
+    }
+  }
   return out
 }
 

@@ -1,5 +1,7 @@
 // Graph column widths, persisted per user in localStorage.
 
+import { hour12 } from '@renderer/lib/format'
+
 export interface ColumnWidths {
   refs: number
   /** null = auto (fits the lanes). */
@@ -11,7 +13,7 @@ export interface ColumnWidths {
 
 export type ColumnId = keyof ColumnWidths
 
-export const DEFAULT_WIDTHS: ColumnWidths = { refs: 170, graph: null, author: 130, date: 104, sha: 80 }
+export const DEFAULT_WIDTHS: ColumnWidths = { refs: 170, graph: null, author: 130, date: hour12 ? 132 : 112, sha: 80 }
 
 export const COLUMN_LIMITS: Record<ColumnId, { min: number; max: number }> = {
   refs: { min: 60, max: 520 },

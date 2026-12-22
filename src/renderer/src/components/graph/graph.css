@@ -349,6 +349,19 @@
 }
 .gr-row .gr-c-date {
   color: var(--text-3);
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.gr-day {
+  color: var(--text-0);
+  font-weight: 500;
+}
+.gr-row-day::before {
+  content: '';
+  position: absolute;
+  inset: 0 0 auto;
+  border-top: 1px solid var(--border);
+  pointer-events: none;
 }
 .gr-row .gr-c-sha {
   font-family: var(--font-mono);

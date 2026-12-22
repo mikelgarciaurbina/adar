@@ -5,6 +5,7 @@ import {
   branchTipColors,
   buildDisplayRows,
   buildPillMap,
+  dayStarts,
   findSelectionIndex,
   hasWorkingChanges,
   highlightRanges,
@@ -247,6 +248,15 @@ describe('lanesInRange', () => {
     const stashIdx = withStash.rows.findIndex((r) => r.kind === 'stash')
     expect(lanesInRange(withStash.rows, stashIdx, stashIdx)).toBe(withStash.rows[stashIdx].lane + 1)
     expect(lanesInRange(withStash.rows, 0, withStash.rows.length - 1)).toBe(withStash.maxLanes)
+  })
+})
+
+describe('dayStarts', () => {
+  it('opens each period once, whatever order the author dates come in', () => {
+    const now = new Date(2026, 11, 16, 12).getTime()
+    const at = (sha: string, day: number, parent?: string) => ({ ...commit(sha, ...(parent ? [parent] : [])), authorDate: new Date(2026, 11, day, 10).getTime() / 1000 })
+    const m = model([at('D', 16, 'C'), at('C', 15, 'B'), at('B', 16, 'A'), at('A', 1)])
+    expect([...dayStarts(m.rows, now)]).toEqual([['D', 'first'], ['C', 'next'], ['A', 'next']])
   })
 })
 
