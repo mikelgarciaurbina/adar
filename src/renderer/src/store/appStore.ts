@@ -408,7 +408,8 @@ export const useApp = create<AppState>()((set, get) => {
         for (const p of toRestore) {
           try {
             const info = await api.openRepo(p)
-            set((s) => ({ tabs: [...s.tabs, { ...newTab(info.path, info.name), info }] }))
+            // Two saved paths can be one repository, and StrictMode runs init twice in development.
+            set((s) => (s.tabs.some((t) => t.path === info.path) ? s : { tabs: [...s.tabs, { ...newTab(info.path, info.name), info }] }))
           } catch (err) {
             // A repo that gained command-running config since it was last opened needs a fresh decision.
             if (err instanceof AdarError && err.code === 'UNTRUSTED_REPO') {
