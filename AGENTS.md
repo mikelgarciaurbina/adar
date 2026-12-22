@@ -370,7 +370,8 @@ private hosts). Clean-room implementation: never copy GitKraken code, assets or 
     ⌘⇧E, a file's name in the palette (`findFiles`), Edit on a diff (at the change in view: `lineOfChange`), on a
     file of the review of the worktree's own work (not of a pull request, whose branch may not be the one checked
     out) and on the file menus, ⌘-click on a path in a terminal (`links.ts`: kind 'code', with its `:line:column`), a file
-    opened with Adar, File → Open File…, Edit in the Markdown reader.
+    opened with Adar, File → Open File…, Edit in the Markdown reader. Show diff on a file (`showDiffOf`) opens what changed
+    in it with the file as its `back`, so closing the diff goes back to the file.
     Drafts are here too: a file with no place yet (a note, a list of things to do), started with File → New Draft
     (⌘N), the tree's + or the palette (`newDraft`), shown in the Files view like a file (`openDraft`; the centre
     view is then `{ kind: 'files', draft }`, the draft's full path), kept by Adar as it is typed and listed above

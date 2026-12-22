@@ -7,6 +7,7 @@ vi.mock('@renderer/api/client', async (original) => ({ ...(await original<typeof
 vi.stubGlobal('document', { querySelector: () => null, documentElement: {} })
 const { useApp } = await import('@renderer/store/appStore')
 const { sectionOf, showSection, toggleBelow, toggleFiles } = await import('./view')
+const { backOf, showDiffOf } = await import('./editor')
 
 const REPO = '/p/landing'
 const given = (view: TerminalViewMode, center: CenterView) =>
@@ -60,5 +61,17 @@ describe('Terminal, Graph and Files', () => {
     expect(now()).toEqual(['files', 'graph'])
     toggleFiles(REPO)
     expect(center()).toBe('inbox')
+  })
+})
+
+describe('the diff of the file being edited', () => {
+  it('goes back to the file, and editing it again does not add a step', () => {
+    const file: CenterView = { kind: 'files', path: 'src/a.ts', back: { kind: 'inbox' } }
+    given('graph', file)
+    showDiffOf(REPO, { kind: 'unstaged', path: 'src/a.ts' })
+    const diff = useApp.getState().tabs[0].center
+    expect(diff).toEqual({ kind: 'diff', target: { kind: 'unstaged', path: 'src/a.ts' }, siblings: undefined, back: file })
+    expect(backOf(diff)).toEqual({ kind: 'inbox' })
+    expect(backOf({ kind: 'diff', target: { kind: 'unstaged', path: 'src/a.ts' } })).toMatchObject({ kind: 'diff' })
   })
 })

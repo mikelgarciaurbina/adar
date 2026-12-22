@@ -25,7 +25,8 @@ import { addCloseGuard, getActiveTab, useApp, type CenterView } from '@renderer/
 import { describeError } from '@shared/errors'
 import { baseName, draftFileName, type FilePosition, type PathKind } from '@shared/files'
 import { isMarkdownPath } from '@shared/markdown'
-import { absPath, copyText, openRepoAt } from './git'
+import type { DiffTarget } from '@shared/types'
+import { absPath, copyText, openDiff, openRepoAt } from './git'
 import { viewOf } from './terminal'
 
 const slashes = (p: string): string => p.replace(/\\/g, '/').replace(/\/+$/, '')
@@ -115,9 +116,17 @@ async function tidyDraft(repo: string, key: string): Promise<void> {
 }
 
 /** The view to go back to from the Files view: where it was opened from, unless that was the graph. */
-function backOf(center: CenterView): CenterView | undefined {
+export function backOf(center: CenterView): CenterView | undefined {
   if (center.kind === 'files') return center.back
+  // The diff of the file being edited, on its way back to it: going round is not one more step.
+  if (center.kind === 'diff' && center.back?.kind === 'files') return center.back.back
   return center.kind === 'graph' ? undefined : center
+}
+
+/** What changed in the file being edited: closing the diff goes back to it. */
+export function showDiffOf(repo: string, target: DiffTarget): void {
+  const center = useApp.getState().tabs.find((t) => t.path === repo)?.center
+  openDiff(repo, target, undefined, center?.kind === 'files' ? center : undefined)
 }
 
 function showFilesView(repo: string, what: { rel?: string; draft?: string }): void {

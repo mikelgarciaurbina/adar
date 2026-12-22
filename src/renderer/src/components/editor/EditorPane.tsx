@@ -6,7 +6,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { ClipboardCopy, Copy, Ellipsis, ExternalLink, Eye, FileDiff, FileWarning, FolderOpen, NotepadTextDashed, RotateCcw, RotateCcwClock, Save, ScanText, Search, Trash2, TriangleAlert, WrapText, X } from 'lucide-react'
 import * as git from '@renderer/actions/git'
-import { copyDraft, discardDraft, relOf, saveDraftAs } from '@renderer/actions/editor'
+import { copyDraft, discardDraft, relOf, saveDraftAs, showDiffOf } from '@renderer/actions/editor'
 import { api, isMac } from '@renderer/api/client'
 import { Button, EmptyState, IconButton, Spinner } from '@renderer/components/common/Button'
 import { showMenuBelow, type MenuItem } from '@renderer/components/common/ContextMenu'
@@ -169,7 +169,7 @@ export function EditorPane({ docKey, onClose, lead, autoFocus }: EditorPaneProps
         {doc.readOnly && <span className="ui-tag">Read only</span>}
         <span className="ed-bar-fill" />
         {repo && changed && (
-          <Button size="sm" variant="ghost" icon={<FileDiff size={14} />} title={doc.dirty ? 'What changed in this file, as it was last saved' : 'What changed in this file'} onClick={() => git.openDiff(repo, { kind: changed.kind, path: inRepo! })}>
+          <Button size="sm" variant="ghost" icon={<FileDiff size={14} />} title={doc.dirty ? 'What changed in this file, as it was last saved' : 'What changed in this file'} onClick={() => showDiffOf(repo, { kind: changed.kind, path: inRepo! })}>
             Show diff
           </Button>
         )}

@@ -71,7 +71,7 @@ function followDiff(repo: string, from: WipKind, paths: string[]): void {
   if (!toList.some((f) => f.path === path)) return
   const mode = useFileViewMode.getState().mode
   const siblings: DiffTarget[] = displayOrder(toList, mode).map((f) => ({ kind: to, path: f.path }))
-  actions.openDiff(repo, { kind: to, path }, siblings)
+  actions.openDiff(repo, { kind: to, path }, siblings, c.back)
 }
 
 /** Selection updates are functional so several clicks handled before a re-render compose correctly. */

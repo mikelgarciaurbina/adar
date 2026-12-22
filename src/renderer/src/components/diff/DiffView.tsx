@@ -128,14 +128,14 @@ export function DiffView({ tab, target, siblings }: { tab: RepoTab; target: Diff
 
   const close = useCallback(() => (back ? useApp.getState().setCenter(repo, back) : git.showGraph(repo)), [repo, back])
 
-  /** After the file ran out of changes for this target: next / previous changed sibling, else the graph. */
+  /** After the file ran out of changes for this target: next / previous changed sibling, else where closing goes. */
   const leaveEmpty = useCallback(() => {
     if (!ownsCenter()) return
     const { siblings: sibs, target: cur } = propsRef.current
     const next = nextChangedSibling(sibs, cur, tabOf(repo)?.status)
     if (next) git.openDiff(repo, next, sibs)
-    else git.showGraph(repo)
-  }, [repo, ownsCenter])
+    else close()
+  }, [repo, ownsCenter, close])
 
   // ── Loading ───────────────────────────────────────────────────────────────
   const load = useCallback(
@@ -255,13 +255,15 @@ export function DiffView({ tab, target, siblings }: { tab: RepoTab; target: Diff
           git.openDiff(
             repo,
             { kind: 'staged', path },
-            st.staged.map((f) => ({ kind: 'staged', path: f.path }))
+            st.staged.map((f) => ({ kind: 'staged', path: f.path })),
+            back
           )
         } else if (action === 'unstage' && st.unstaged.some((f) => f.path === path)) {
           git.openDiff(
             repo,
             { kind: 'unstaged', path },
-            st.unstaged.map((f) => ({ kind: 'unstaged', path: f.path }))
+            st.unstaged.map((f) => ({ kind: 'unstaged', path: f.path })),
+            back
           )
         } else if (!stillChanged(st, target)) {
           leaveEmpty()
@@ -270,7 +272,7 @@ export function DiffView({ tab, target, siblings }: { tab: RepoTab; target: Diff
         if (alive.current) setBusy(false)
       }
     },
-    [repo, target, busy, leaveEmpty, ownsCenter]
+    [repo, target, busy, leaveEmpty, ownsCenter, back]
   )
 
   // ── Keyboard ──────────────────────────────────────────────────────────────
@@ -475,7 +477,7 @@ export function DiffView({ tab, target, siblings }: { tab: RepoTab; target: Diff
                 Retry
               </Button>
               <Button size="sm" variant="ghost" onClick={close}>
-                Back to graph
+                {back?.kind === 'files' ? 'Back to the file' : 'Back to graph'}
               </Button>
             </div>
           </EmptyState>
