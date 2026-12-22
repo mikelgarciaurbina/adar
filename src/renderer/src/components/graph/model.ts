@@ -399,6 +399,25 @@ export function wipDetail({ modified, added, deleted }: WipCounts): string {
   return [modified && `${modified} modified`, added && `${added} new`, deleted && `${deleted} deleted`].filter(Boolean).join(', ')
 }
 
+export interface LabelMove {
+  name: string
+  from: number
+  to: number
+}
+
+/** Remote branches that went up to a commit already in the graph, as a push does; none when many move at once. */
+export function remoteMoves(prev: RefsResult | null, next: RefsResult | null, index: ReadonlyMap<string, number>): LabelMove[] {
+  if (!prev || !next || prev === next) return []
+  const was = new Map(prev.remotes.map((r) => [r.fullName, r.sha]))
+  const out: LabelMove[] = []
+  for (const r of next.remotes) {
+    const from = index.get(was.get(r.fullName) ?? '')
+    const to = index.get(r.sha)
+    if (!r.isSymbolic && from !== undefined && to !== undefined && to < from) out.push({ name: r.name, from, to })
+  }
+  return out.length <= 3 ? out : []
+}
+
 // ── Ref pills ──────────────────────────────────────────────────────────────
 
 export interface Pill {

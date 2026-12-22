@@ -465,6 +465,30 @@
     background: var(--accent-soft);
   }
 }
+/* A remote branch's label going up to the commit just pushed. */
+.gr-pill-moving {
+  position: absolute;
+  top: calc((var(--gr-row-h) - 20px) / 2);
+  left: 6px;
+  z-index: 2;
+  max-width: calc(var(--gr-w-refs) - 12px);
+  pointer-events: none;
+  animation: gr-move 0.55s both;
+}
+@keyframes gr-move {
+  from {
+    transform: translateY(var(--gr-from));
+    animation-timing-function: cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+  82% {
+    transform: translateY(var(--gr-to));
+    opacity: 1;
+  }
+  to {
+    transform: translateY(var(--gr-to));
+    opacity: 0;
+  }
+}
 @media (prefers-reduced-motion: reduce) {
   .gr-row-fresh,
   .gr-row-fresh .gr-commit-node,

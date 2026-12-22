@@ -7,7 +7,7 @@
 import './graph.css'
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { useVirtualizer } from '@tanstack/react-virtual'
-import { AlertTriangle, ArrowUpRight, EyeOff, FileDiff, Focus, GitCommitHorizontal } from 'lucide-react'
+import { AlertTriangle, ArrowUpRight, Cloud, EyeOff, FileDiff, Focus, GitCommitHorizontal } from 'lucide-react'
 import * as git from '@renderer/actions/git'
 import { openWorktree } from '@renderer/actions/worktrees'
 import { Button, EmptyState, Spinner } from '@renderer/components/common/Button'
@@ -23,10 +23,12 @@ import { AVATAR_W, authorWidth, DEFAULT_WIDTHS, fitColumns, loadWidths, saveWidt
 import {
   autoGraphCap,
   autoGraphWidth,
+  colorOf,
   DEFAULT_ROW_H,
   fitGraphWidth,
   graphContentWidth,
   hiddenLanes as countHiddenLanes,
+  inkOf,
   MIN_MSG_CSS_W,
   MIN_MSG_HIDE_W
 } from './geometry'
@@ -49,15 +51,18 @@ import {
   looseCommits,
   navigate,
   nearestCommitRow,
+  remoteMoves,
   rowSelection,
   wipCounts,
   type CommitRow,
   type DisplayModel,
+  type LabelMove,
   type Pill
 } from './model'
 import type { GraphCtx, WipInfo } from './types'
 
 const NO_STASHES: Stash[] = []
+const NO_MOVES: readonly LabelMove[] = []
 const NO_FRESH: ReadonlySet<string> = new Set()
 /** More new commits than this at once (a big pull, a branch switch) are not animated. */
 const MAX_FRESH = 20
@@ -207,6 +212,17 @@ export function CommitGraph({ tab }: { tab: RepoTab }) {
   // Branch dots in the left panel take the colour of their tip's lane.
   const tipColors = useMemo(() => branchTipColors(model.rows, tab.refs), [model.rows, tab.refs])
   useEffect(() => useLanes.getState().setTips(path, tipColors), [path, tipColors])
+  const prevRefs = useRef({ path, refs: tab.refs })
+  const [moves, setMoves] = useState<readonly LabelMove[]>(NO_MOVES)
+  useEffect(() => {
+    const prev = prevRefs.current
+    prevRefs.current = { path, refs: tab.refs }
+    if (prev.path !== path || !settings.graphShowRemotes || matchMedia('(prefers-reduced-motion: reduce)').matches) return
+    const found = remoteMoves(prev.refs, tab.refs, model.index)
+    if (found.length) setMoves(found)
+    // Only a change of refs moves a label; the rows are read as they are then.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [path, tab.refs])
   const hidden = useMemo(() => new Set(tab.hiddenRefs), [tab.hiddenRefs])
   const pillMap = useMemo(
     () => buildPillMap(tab.refs, { hidden, showRemotes: settings.graphShowRemotes, showTags: settings.graphShowTags }),
@@ -648,6 +664,18 @@ export function CommitGraph({ tab }: { tab: RepoTab }) {
           }}
         >
           <div ref={innerRef} className="gr-inner" style={{ height: virtualizer.getTotalSize() }}>
+            {moves.map((m) => (
+              <span
+                key={`${m.name}:${m.to}`}
+                className="gr-pill gr-pill-remote gr-pill-moving"
+                aria-hidden="true"
+                style={{ '--gr-from': `${m.from * rowH}px`, '--gr-to': `${m.to * rowH}px`, '--gr-lane': colorOf(model.rows[m.to]?.color ?? 0), '--gr-lane-ink': inkOf(model.rows[m.to]?.color ?? 0) } as CSSProperties}
+                onAnimationEnd={() => setMoves(NO_MOVES)}
+              >
+                <Cloud size={12} className="gr-pill-icon" />
+                <span className="gr-pill-label">{m.name}</span>
+              </span>
+            ))}
             {items.map((item) => {
               if (item.index >= model.rows.length) {
                 return (
