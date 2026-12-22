@@ -1,11 +1,10 @@
 import { describe, expect, it } from 'vitest'
 import {
   buildOutput,
-  buildOutputWithRegions,
   buildPaneRows,
   chunkRowStarts,
+  conflictBlocks,
   countConflicts,
-  countUnresolved,
   detectEol,
   describeSide,
   hasConflictMarkers,
@@ -14,8 +13,6 @@ import {
   needsChooser,
   parseConflicts,
   restoreLineEndings,
-  sideChecked,
-  toggleSide,
   sideExists,
   sideText,
   splitLines,
@@ -182,16 +179,10 @@ describe('buildOutput', () => {
     expect(buildOutput(segs, [null])).toBe(SIMPLE)
   })
 
-  it('reports the output regions of every chunk', () => {
-    const res = buildOutputWithRegions(segs, ['both-theirs-first'])
-    expect(res.regions).toEqual([
-      { chunk: 0, source: 'theirs', startLine: 1, lineCount: 1 },
-      { chunk: 0, source: 'ours', startLine: 2, lineCount: 2 }
-    ])
-    const un = buildOutputWithRegions(segs, [])
-    expect(un.regions).toEqual([{ chunk: 0, source: 'unresolved', startLine: 1, lineCount: 6 }])
-    const none = buildOutputWithRegions(segs, ['none'])
-    expect(none.regions).toEqual([{ chunk: 0, source: 'none', startLine: 1, lineCount: 0 }])
+  it('says where the markers of every conflict are, with or without the base', () => {
+    const diff3 = ['a', '<<<<<<< A', 'o', '||||||| base', 'b1', 'b2', '=======', '>>>>>>> B', ''].join('\n')
+    expect(conflictBlocks(segs)).toEqual([{ start: 1, oursEnd: 4, middle: 4, end: 6 }])
+    expect(conflictBlocks(parseConflicts(diff3))).toEqual([{ start: 1, oursEnd: 3, middle: 6, end: 7 }])
   })
 
   it('does not glue a non-terminated line to the next piece', () => {
@@ -203,12 +194,9 @@ describe('buildOutput', () => {
     expect(buildOutput(custom, ['ours'], '\r\n')).toBe('a\r\no\n')
   })
 
-  it('counts unresolved chunks', () => {
+  it('counts the conflicts', () => {
     const many = parseConflicts(SIMPLE + SIMPLE)
     expect(countConflicts(many)).toBe(2)
-    expect(countUnresolved(many, [])).toBe(2)
-    expect(countUnresolved(many, ['ours'])).toBe(1)
-    expect(countUnresolved(many, ['none', 'theirs'])).toBe(0)
   })
 })
 
@@ -221,22 +209,6 @@ describe('hasConflictMarkers', () => {
     expect(hasConflictMarkers('a <<<<<<< b\n')).toBe(false)
     expect(hasConflictMarkers('<<<<<<<<\n')).toBe(false)
     expect(hasConflictMarkers('')).toBe(false)
-  })
-})
-
-describe('choices', () => {
-  it('says which sides are in', () => {
-    expect(sideChecked(undefined, 'ours')).toBe(false)
-    expect(sideChecked('none', 'theirs')).toBe(false)
-    expect(sideChecked('ours', 'ours')).toBe(true)
-    expect(sideChecked('ours', 'theirs')).toBe(false)
-    expect(toggleSide(undefined, 'ours')).toBe('ours')
-    expect(toggleSide('ours', 'ours')).toBeUndefined()
-    expect(toggleSide('ours', 'theirs')).toBe('theirs')
-    expect(toggleSide('both-ours-first', 'ours')).toBe('theirs')
-    expect(toggleSide('both-theirs-first', 'theirs')).toBe('ours')
-    expect(sideChecked('both-theirs-first', 'ours')).toBe(true)
-    expect(sideChecked('both-ours-first', 'theirs')).toBe(true)
   })
 })
 

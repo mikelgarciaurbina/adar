@@ -9,7 +9,6 @@ import type { ConflictVersions, RepoOperationState, WorkingStatus } from '@share
 import { ConflictChooser } from './ConflictChooser'
 import { ConflictView, MergeEditor, saveResolution } from './ConflictView'
 import { hasConflictMarkers, parseConflicts } from './conflictParser'
-import { PaneRowView } from './MergePane'
 import { OperationBanner } from './OperationBanner'
 
 function makeTab(state: RepoOperationState, conflicted: WorkingStatus['conflicted']): RepoTab {
@@ -116,7 +115,7 @@ describe('MergeEditor', () => {
     binary: false
   }
 
-  it('gives each conflict its two sides and the result they make', () => {
+  it('says how many conflicts are left, and resolves from the bar', () => {
     const html = renderToString(
       <MergeEditor
         repo="/repo"
@@ -136,22 +135,7 @@ describe('MergeEditor', () => {
     )
     expect(html).toContain('2 conflicts left')
     expect(html).toContain('aria-label="Next conflict (N)"')
-    expect(html).toContain('aria-label="main"')
-    expect(html).toContain('aria-label="feature"')
-    expect(html).not.toContain('type="checkbox"')
     expect(html).toContain('Mark resolved')
-    // Unresolved chunks are shown with their markers in the output.
-    expect(html).toContain('&lt;&lt;&lt;&lt;&lt;&lt;&lt; HEAD')
-  })
-
-  it('puts Use this on the first line of a conflict, named by its branch', () => {
-    const row = (first: boolean, choice: 'ours' | null) =>
-      renderToString(
-        <PaneRowView row={{ kind: 'chunk', chunk: 0, text: 'mine', lineNo: 2, first, last: true }} side="ours" top={0} choice={choice} current={false} label="main" onUse={() => undefined} onSelectChunk={() => undefined} onChunkMenu={() => undefined} />
-      )
-    expect(row(true, null)).toMatch(/aria-pressed="false" aria-label="Use conflict 1 from main">Use this</)
-    expect(row(true, 'ours')).toContain('>Used<')
-    expect(row(false, null)).not.toContain('Use this')
   })
 
   it('explains when the working copy has no markers', () => {
@@ -167,29 +151,23 @@ describe('MergeEditor', () => {
       />
     )
     expect(html).toContain('no conflict markers')
-    expect(html).not.toContain('Use this')
   })
 })
 
 describe('saveResolution (what "Mark resolved" sends)', () => {
   const crlfMerged = ['top', '<<<<<<< HEAD', 'mine', '=======', 'theirs', '>>>>>>> feature', 'end', ''].join('\r\n')
-  const crlf = { merged: crlfMerged, ours: 'top\r\nmine\r\nend\r\n' }
+  const crlf = { merged: crlfMerged }
 
-  it('restores CRLF on hand-edited output of a CRLF file (a textarea value is LF-only)', () => {
+  it('restores CRLF on hand-edited output of a CRLF file (the editor holds LF only)', () => {
     const typed = 'top\nmine and theirs\nend\n'
-    const r = saveResolution(typed, true, crlf, '\r\n')
+    const r = saveResolution(typed, crlfMerged, crlf, '\r\n')
     expect(r.content).toBe('top\r\nmine and theirs\r\nend\r\n')
     expect(hasConflictMarkers(r.content)).toBe(false)
   })
 
-  it('sends generated output unchanged (it already uses the file endings)', () => {
-    const generated = 'top\r\nmine\r\nend\r\n'
-    expect(saveResolution(generated, false, crlf, '\r\n').content).toBe(generated)
-  })
-
   it('carries the working-tree text it was built from as `expected` (null when the file was missing)', () => {
-    expect(saveResolution('x\n', false, crlf, '\r\n').expected).toBe(crlfMerged)
-    expect(saveResolution('x\n', true, { merged: null, ours: 'x\n' }, '\n')).toEqual({ kind: 'content', content: 'x\n', expected: null })
+    expect(saveResolution('x\n', crlfMerged, crlf, '\r\n').expected).toBe(crlfMerged)
+    expect(saveResolution('x\n', 'x\n', { merged: null }, '\n')).toEqual({ kind: 'content', content: 'x\n', expected: null })
   })
 })
 

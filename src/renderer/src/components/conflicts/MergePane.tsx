@@ -1,8 +1,6 @@
 import { forwardRef, memo, useImperativeHandle, useRef } from 'react'
-import { Ellipsis } from 'lucide-react'
 import { useVirtualizer } from '@tanstack/react-virtual'
-import type { ChunkChoice, PaneRow, Side } from './conflictParser'
-import { sideChecked } from './conflictParser'
+import type { PaneRow, Side } from './conflictParser'
 
 export const PANE_ROW_H = 20
 
@@ -16,20 +14,15 @@ export interface MergePaneProps {
   side: Side
   label: string
   rows: PaneRow[]
-  choices: ReadonlyArray<ChunkChoice | null | undefined>
-  currentChunk: number
   /** Longest line in columns — sizes the horizontal scroll area (same for both panes). */
   columns: number
   /** Per-chunk tooltip with the common-ancestor lines (diff3), if any. */
   baseTitles?: ReadonlyArray<string | undefined>
-  onUse(chunk: number): void
-  onSelectChunk(chunk: number): void
-  onChunkMenu(e: React.MouseEvent, chunk: number): void
   onScroll(side: Side, el: HTMLDivElement): void
 }
 
 export const MergePane = forwardRef<MergePaneHandle, MergePaneProps>(function MergePane(props, ref) {
-  const { side, label, rows, choices, currentChunk, columns, baseTitles } = props
+  const { side, label, rows, columns, baseTitles } = props
   const scrollRef = useRef<HTMLDivElement | null>(null)
 
   const virtualizer = useVirtualizer({
@@ -72,20 +65,13 @@ export const MergePane = forwardRef<MergePaneHandle, MergePaneProps>(function Me
         <div className="cf-pane-sizer" style={{ height: virtualizer.getTotalSize(), width: sizerWidth }}>
           {virtualizer.getVirtualItems().map((vi) => {
             const row = rows[vi.index]
-            const chunk = row.kind === 'common' ? -1 : row.chunk
             return (
               <PaneRowView
                 key={vi.index}
                 row={row}
                 side={side}
                 top={vi.start}
-                choice={chunk >= 0 ? (choices[chunk] ?? null) : null}
-                current={chunk >= 0 && chunk === currentChunk}
-                baseTitle={chunk >= 0 && row.kind !== 'common' && row.first ? baseTitles?.[chunk] : undefined}
-                label={label}
-                onUse={props.onUse}
-                onSelectChunk={props.onSelectChunk}
-                onChunkMenu={props.onChunkMenu}
+                baseTitle={row.kind !== 'common' && row.first ? baseTitles?.[row.chunk] : undefined}
               />
             )
           })}
@@ -103,79 +89,12 @@ function lastLineNo(rows: PaneRow[]): number {
   return 1
 }
 
-interface RowProps {
-  row: PaneRow
-  side: Side
-  top: number
-  choice: ChunkChoice | null
-  current: boolean
-  baseTitle?: string
-  label: string
-  onUse(chunk: number): void
-  onSelectChunk(chunk: number): void
-  onChunkMenu(e: React.MouseEvent, chunk: number): void
-}
-
-export const PaneRowView = memo(function PaneRowView({ row, side, top, choice, current, baseTitle, label, onUse, onSelectChunk, onChunkMenu }: RowProps) {
-  const style = { transform: `translateY(${top}px)`, height: PANE_ROW_H }
-  if (row.kind === 'common') {
-    return (
-      <div className="cf-row" style={style}>
-        <span className="cf-gutter">{row.lineNo}</span>
-        <span className="cf-text">{row.text || ' '}</span>
-      </div>
-    )
-  }
-
-  const taken = sideChecked(choice, side)
-  const other: Side = side === 'ours' ? 'theirs' : 'ours'
-  const state = !choice ? 'cf-unresolved' : taken ? 'cf-taken' : sideChecked(choice, other) ? 'cf-rejected' : 'cf-neither'
-  const cls = [
-    'cf-row',
-    'cf-row-chunk',
-    state,
-    row.kind === 'filler' ? 'cf-row-filler' : '',
-    current ? 'cf-current' : ''
-  ]
-    .filter(Boolean)
-    .join(' ')
-
+const PaneRowView = memo(function PaneRowView({ row, side, top, baseTitle }: { row: PaneRow; side: Side; top: number; baseTitle?: string }) {
+  const cls = row.kind === 'common' ? '' : row.kind === 'filler' ? ' cf-row-filler' : ` cf-side-${side}`
   return (
-    <div
-      className={cls}
-      style={style}
-      onMouseDown={() => onSelectChunk(row.chunk)}
-      onContextMenu={(e) => {
-        onSelectChunk(row.chunk)
-        onChunkMenu(e, row.chunk)
-      }}
-      title={baseTitle}
-    >
-      <span className="cf-gutter">{row.kind === 'chunk' ? row.lineNo : ''}</span>
-      {row.kind === 'chunk' ? (
-        <span className="cf-text">{row.text || ' '}</span>
-      ) : (
-        <span className="cf-text cf-text-placeholder">{row.first && row.empty ? 'No lines here' : ''}</span>
-      )}
-      {row.first && (
-        <span className="cf-use" onMouseDown={(e) => e.stopPropagation()}>
-          <button
-            type="button"
-            className="cf-use-btn"
-            aria-pressed={taken}
-            aria-label={`Use conflict ${row.chunk + 1} from ${label}`}
-            onClick={() => {
-              onSelectChunk(row.chunk)
-              onUse(row.chunk)
-            }}
-          >
-            {taken ? 'Used' : 'Use this'}
-          </button>
-          <button type="button" className="cf-use-btn cf-use-more" aria-label="Both, neither" title="Both, neither" onClick={(e) => onChunkMenu(e, row.chunk)}>
-            <Ellipsis size={13} />
-          </button>
-        </span>
-      )}
+    <div className={`cf-row${cls}`} style={{ transform: `translateY(${top}px)`, height: PANE_ROW_H }} title={baseTitle}>
+      <span className="cf-gutter">{row.kind === 'filler' ? '' : row.lineNo}</span>
+      {row.kind === 'filler' ? <span className="cf-text cf-text-placeholder">{row.first && row.empty ? 'No lines here' : ''}</span> : <span className="cf-text">{row.text || ' '}</span>}
     </div>
   )
 })

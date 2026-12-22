@@ -127,6 +127,12 @@
   }
 }
 
+@container diffbar (max-width: 320px) {
+  .diff-bar > .diff-what {
+    display: none;
+  }
+}
+
 .ui-icon-btn.diff-more-btn {
   position: relative;
 }

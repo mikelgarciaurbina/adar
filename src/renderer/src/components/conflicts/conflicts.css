@@ -227,25 +227,6 @@ body.cf-resizing * {
   color: var(--text-2);
 }
 
-.cf-row-chunk {
-  cursor: pointer;
-}
-.cf-row-chunk.cf-unresolved {
-  background-color: color-mix(in srgb, var(--danger) var(--wash), transparent);
-  color: var(--text-0);
-}
-.cf-row-chunk.cf-taken {
-  background-color: color-mix(in srgb, var(--success) var(--wash), transparent);
-  color: var(--text-0);
-}
-.cf-row-chunk.cf-rejected,
-.cf-row-chunk.cf-neither {
-  color: var(--text-2);
-}
-.cf-row-chunk.cf-rejected .cf-text {
-  text-decoration: line-through;
-  text-decoration-color: color-mix(in srgb, var(--text-2) 70%, transparent);
-}
 .cf-row-filler {
   background-image: repeating-linear-gradient(
     135deg,
@@ -253,181 +234,64 @@ body.cf-resizing * {
     color-mix(in srgb, var(--border-strong) 45%, transparent) 5px 6px
   );
 }
-.cf-current .cf-gutter {
-  color: var(--text-0);
-  background: var(--bg-4);
+.cf-side-ours {
+  background-color: color-mix(in srgb, var(--lane-3) var(--wash), transparent);
 }
-.cf-use {
-  position: sticky;
-  right: 4px;
+.cf-side-theirs {
+  background-color: color-mix(in srgb, var(--lane-4) var(--wash), transparent);
+}
+
+/* ── The file, with its conflicts in place ─────────────────────────────── */
+
+.cf-result {
+  flex: 1;
+  min-height: 90px;
+  min-width: 0;
+  display: flex;
+}
+.cf-result > .cm-editor {
+  flex: 1;
+  min-width: 0;
+}
+.cf-side {
+  position: relative;
+}
+.cf-side[data-branch]::after {
+  content: attr(data-branch);
+  position: absolute;
+  right: 0;
+  padding: 0 18px 0 10px;
+  font-family: var(--font-name);
+  font-size: var(--fs-sm);
+}
+.cf-side-ours::after {
+  background: color-mix(in srgb, var(--lane-3) var(--wash), var(--bg-0));
+  color: var(--lane-3-ink);
+}
+.cf-side-theirs::after {
+  background: color-mix(in srgb, var(--lane-4) var(--wash), var(--bg-0));
+  color: var(--lane-4-ink);
+}
+.cf-choices {
   display: flex;
   align-items: center;
-  border-radius: var(--radius-sm);
+  gap: 6px;
+  padding: 6px 10px;
   background: var(--bg-2);
   font-family: var(--font-ui);
 }
-.cf-use-btn {
-  display: inline-flex;
-  align-items: center;
-  height: 20px;
-  padding: 0 6px;
-  border: 0;
-  border-radius: var(--radius-sm);
-  background: transparent;
-  font: 500 var(--fs-sm) / 1 var(--font-ui);
-  color: var(--text-0);
-}
-.cf-use-btn:hover {
+.cf-choices-current {
   background: var(--bg-4);
 }
-.cf-use-btn[aria-pressed='true'] {
-  color: var(--text-2);
+.cf-divider {
+  height: 1px;
 }
-.cf-use-more {
-  padding: 0 3px;
-  opacity: 0;
-}
-.cf-row:hover .cf-use-more,
-.cf-current .cf-use-more,
-.cf-use-more:focus-visible {
-  opacity: 1;
-}
-
-/* ── Output ────────────────────────────────────────────────────────────── */
-
-.cf-output {
-  flex: 1;
-  min-height: 90px;
-  display: flex;
-  flex-direction: column;
-}
-.cf-output-header {
-  flex: none;
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  height: 40px;
-  padding: 0 8px 0 12px;
-  border-bottom: 1px solid var(--border);
-  overflow: hidden;
-}
-.cf-output-title {
-  flex: none;
-  font-weight: 500;
-  color: var(--text-2);
-}
-.cf-manual {
-  display: inline-flex;
-  align-items: center;
-  gap: 10px;
-  min-width: 0;
-  padding: 2px 6px;
-  margin-left: -6px;
-  border-radius: var(--radius-sm);
-  color: var(--text-1);
-  white-space: nowrap;
-  overflow: hidden;
-}
-.cf-pulse {
-  animation: cf-pulse 0.7s var(--ease);
-}
-@keyframes cf-pulse {
-  0%,
-  40% {
-    background: var(--warning-soft);
-  }
-  100% {
-    background: transparent;
-  }
-}
-.cf-reset-link {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  flex: none;
-}
-.cf-output-header .ui-btn {
-  flex: none;
-}
-.cf-out-editor {
-  flex: 1;
-  min-height: 0;
-  display: flex;
-  background: var(--bg-0);
-  font-family: var(--font-mono);
+.cf-divider-empty {
+  height: auto;
+  padding: 2px 10px;
+  font-family: var(--font-ui);
   font-size: var(--fs-sm);
-  line-height: 20px;
-}
-.cf-out-gutter {
-  flex: none;
-  width: calc(var(--cf-out-gutter-ch, 3) * 1ch + 22px);
-  overflow: hidden;
-  background: var(--diff-gutter);
-  border-right: 1px solid var(--border);
   color: var(--text-2);
-  user-select: none;
-}
-.cf-out-gutter pre {
-  margin: 0;
-  padding: 0 8px 0 0;
-  text-align: right;
-  font: inherit;
-  line-height: 20px;
-  will-change: transform;
-}
-.cf-out-main {
-  flex: 1;
-  min-width: 0;
-  position: relative;
-  overflow: hidden;
-}
-.cf-out-bands {
-  position: absolute;
-  top: 0;
-  left: 0;
-  right: 0;
-  pointer-events: none;
-  will-change: transform;
-}
-.cf-band {
-  position: absolute;
-  left: 0;
-  right: 0;
-}
-.cf-band-ours,
-.cf-band-theirs {
-  background: color-mix(in srgb, var(--success) var(--wash), transparent);
-}
-.cf-band-unresolved {
-  background: color-mix(in srgb, var(--danger) var(--wash), transparent);
-}
-.cf-band-none {
-  background: var(--text-2);
-}
-.cf-band-current.cf-band-unresolved {
-  background: color-mix(in srgb, var(--danger) var(--wash-strong), transparent);
-}
-.cf-out-textarea {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  margin: 0;
-  padding: 0 12px 0 10px;
-  border: none;
-  outline: none;
-  resize: none;
-  background: transparent;
-  color: var(--text-0);
-  caret-color: var(--accent);
-  font: inherit;
-  line-height: 20px;
-  white-space: pre;
-  overflow: auto;
-  tab-size: 4;
-}
-.cf-out-textarea[readonly] {
-  color: var(--text-1);
 }
 
 /* ── Chooser (binary / delete / add conflicts) ─────────────────────────── */

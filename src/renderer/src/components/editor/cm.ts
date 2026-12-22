@@ -177,10 +177,11 @@ const keys = keymap.of([
 ])
 
 /** An editor's state for a file's text. It is kept while the file is open, in or out of the page. */
-export function createState(text: string, opts: { indent: Indent; readOnly: boolean; wrap: boolean }): EditorState {
+export function createState(text: string, opts: { indent: Indent; readOnly: boolean; wrap: boolean; extra?: Extension }): EditorState {
   return EditorState.create({
     doc: text,
     extensions: [
+      opts.extra ?? [],
       keys,
       changes,
       gutter({ class: 'ed-changes', markers: (view) => view.state.field(changes) }),

@@ -101,7 +101,7 @@ interface Pending {
  * Parse text containing git conflict markers.
  *  - Markers must start at the beginning of a line and be exactly 7 chars long.
  *  - `||||||| base` sections (diff3 / zdiff3) are captured as `base`.
- *  - Unterminated or malformed blocks are kept as plain (common) text.
+ *  - Unterminated, malformed or ambiguous blocks (a second "=======") are kept as plain (common) text.
  *  - Adjacent common lines are merged into a single segment.
  */
 export function parseConflicts(text: string): Segment[] {
@@ -185,6 +185,11 @@ export function parseConflicts(text: string): Segment[] {
     const endLabel = markerLabel(line, '>')
     if (endLabel !== null) {
       pending.raw.push(line)
+      if (pending.theirs.some(isSeparator)) {
+        pushCommon(pending.raw)
+        pending = null
+        continue
+      }
       const seg: ConflictSegment = {
         type: 'conflict',
         index: conflictIndex++,
@@ -221,57 +226,50 @@ export function countConflicts(segments: readonly Segment[]): number {
   return n
 }
 
-/** Number of conflict chunks without a choice. */
-export function countUnresolved(segments: readonly Segment[], choices: ChunkChoices): number {
-  let n = 0
-  for (const s of segments) if (s.type === 'conflict' && !choices[s.index]) n++
-  return n
-}
-
 /** True when the text still contains a well-formed conflict block or a stray start/end marker. */
 export function hasConflictMarkers(text: string): boolean {
   if (/^(<{7}|>{7})([ \t].*)?\r?$/m.test(text)) return true
   return countConflicts(parseConflicts(text)) > 0
 }
 
+export interface ConflictBlock {
+  /** Lines from 0: "<<<<<<<", the marker after the first side (of the base when there is one), "=======" and ">>>>>>>". */
+  start: number
+  oursEnd: number
+  middle: number
+  end: number
+}
+
+export function conflictBlocks(segments: readonly Segment[]): ConflictBlock[] {
+  const out: ConflictBlock[] = []
+  let line = 0
+  for (const seg of segments) {
+    if (seg.type === 'conflict') {
+      const oursEnd = line + 1 + seg.ours.length
+      out.push({ start: line, oursEnd, middle: seg.base ? oursEnd + 1 + seg.base.length : oursEnd, end: line + seg.raw.length - 1 })
+      line += seg.raw.length
+    } else line += seg.lines.length
+  }
+  return out
+}
+
 // ── Building the output ────────────────────────────────────────────────────
 
-export type RegionSource = 'ours' | 'theirs' | 'unresolved' | 'none'
-
-/** Where the lines of a chunk ended up in the generated output (0-based line numbers). */
-export interface OutputRegion {
-  chunk: number
-  source: RegionSource
-  startLine: number
-  lineCount: number
-}
-
-export interface BuiltOutput {
-  text: string
-  regions: OutputRegion[]
-}
-
 /** Lines contributed by a chunk for a given choice (unresolved → the original markers). */
-export function chunkLines(seg: ConflictSegment, choice: ChunkChoice | null | undefined): Array<{ source: RegionSource; lines: string[] }> {
+export function chunkLines(seg: ConflictSegment, choice: ChunkChoice | null | undefined): string[][] {
   switch (choice) {
     case 'ours':
-      return [{ source: 'ours', lines: seg.ours }]
+      return [seg.ours]
     case 'theirs':
-      return [{ source: 'theirs', lines: seg.theirs }]
+      return [seg.theirs]
     case 'both-ours-first':
-      return [
-        { source: 'ours', lines: seg.ours },
-        { source: 'theirs', lines: seg.theirs }
-      ]
+      return [seg.ours, seg.theirs]
     case 'both-theirs-first':
-      return [
-        { source: 'theirs', lines: seg.theirs },
-        { source: 'ours', lines: seg.ours }
-      ]
+      return [seg.theirs, seg.ours]
     case 'none':
-      return [{ source: 'none', lines: [] }]
+      return []
     default:
-      return [{ source: 'unresolved', lines: seg.raw }]
+      return [seg.raw]
   }
 }
 
@@ -306,8 +304,8 @@ export function detectEol(text: string): '\n' | '\r\n' {
 }
 
 /**
- * Put the file's line endings back on text edited in the Output <textarea>, whose value always
- * uses "\n" (the browser normalises CRLF). A line that also exists in `reference` (the file as it
+ * Put the file's line endings back on text edited in the merge editor, whose lines always
+ * end in "\n". A line that also exists in `reference` (the file as it
  * was loaded) gets the terminator it had there, so untouched lines of a mixed file keep theirs;
  * new or edited lines get `eol`, the file's dominant ending. Lines still ending in "\r\n" were
  * never normalised and are kept as they are.
@@ -326,7 +324,7 @@ export function restoreLineEndings(text: string, reference: string, eol: '\n' | 
   }
   const out: string[] = []
   for (const line of splitLines(text)) {
-    if (!line.endsWith('\n') || line.endsWith('\r\n')) {
+    if (!line.endsWith('\n') || (line.endsWith('\r\n') && !known.has(line.slice(0, -1)))) {
       out.push(line)
       continue
     }
@@ -337,29 +335,12 @@ export function restoreLineEndings(text: string, reference: string, eol: '\n' | 
   return out.join('')
 }
 
-/** Build the merged text from per-chunk choices, with the line regions of every chunk. */
-export function buildOutputWithRegions(segments: readonly Segment[], choices: ChunkChoices, eol: '\n' | '\r\n' = '\n'): BuiltOutput {
-  const pieces: string[][] = []
-  const regions: OutputRegion[] = []
-  let line = 0
-  for (const seg of segments) {
-    if (seg.type === 'common') {
-      pieces.push(seg.lines)
-      line += seg.lines.length
-      continue
-    }
-    for (const part of chunkLines(seg, choices[seg.index])) {
-      regions.push({ chunk: seg.index, source: part.source, startLine: line, lineCount: part.lines.length })
-      pieces.push(part.lines)
-      line += part.lines.length
-    }
-  }
-  return { text: joinPieces(pieces, eol), regions }
-}
-
 /** Build the merged text from per-chunk choices. Unresolved chunks keep their conflict markers. */
 export function buildOutput(segments: readonly Segment[], choices: ChunkChoices, eol: '\n' | '\r\n' = '\n'): string {
-  return buildOutputWithRegions(segments, choices, eol).text
+  return joinPieces(
+    segments.flatMap((seg) => (seg.type === 'common' ? [seg.lines] : chunkLines(seg, choices[seg.index]))),
+    eol
+  )
 }
 
 /** Reconstruct one side's version of the file (common lines + that side of every chunk). */
@@ -367,21 +348,6 @@ export function sideText(segments: readonly Segment[], side: Side, eol: '\n' | '
   const pieces: string[][] = []
   for (const seg of segments) pieces.push(seg.type === 'common' ? seg.lines : seg[side])
   return joinPieces(pieces, eol)
-}
-
-// ── Choices (checkbox semantics) ───────────────────────────────────────────
-
-/** Is this side's checkbox checked for the choice? */
-export function sideChecked(choice: ChunkChoice | null | undefined, side: Side): boolean {
-  if (!choice || choice === 'none') return false
-  if (choice === 'ours' || choice === 'theirs') return choice === side
-  return true
-}
-
-export function toggleSide(choice: ChunkChoice | null | undefined, side: Side): ChunkChoice | undefined {
-  if (!sideChecked(choice, side)) return side
-  if (choice === side) return undefined
-  return side === 'ours' ? 'theirs' : 'ours'
 }
 
 export type PaneRow =

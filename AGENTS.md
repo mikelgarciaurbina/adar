@@ -445,8 +445,11 @@ private hosts). Clean-room implementation: never copy GitKraken code, assets or 
     are open, per repository: only Local until another one is opened).
   - `components/conflicts/` — `OperationBanner.tsx` ("Merging feature into main", with Skip, Abort and the one button that
     finishes: Commit merge, Continue…; the names come from the main process, `git/operationNames.ts` → `RepoInfo.operation`)
-    and the conflict tool (`ConflictView.tsx`): both sides by the name of their branch, never ours and theirs, "Use this" on
-    each, and the Result, which Mark resolved saves. Resolving the last one goes back to the graph, where the banner finishes.
+    and the conflict tool (`ConflictView.tsx`): the file itself in an editor, each conflict with both sides
+    by the name of their branch, never ours and theirs, and Use main / Use feature / Use both over it. `merge.ts` is that
+    editor (CodeMirror, lazy): git's markers stay in its text, hidden and protected (a conflict
+    with a second `=======` shows them and is edited by hand), so undo brings a conflict back and
+    what is saved is the text. The whole files side by side are in its ⋯. Mark resolved saves. Resolving the last one goes back to the graph, where the banner finishes.
   - The logo is `components/layout/Logo.tsx`, repeated as files: `build/icon.svg` (the macOS icon, 824 px in 1024;
     `scripts/render-icon.cjs` makes every PNG and the .icns), the tray icons and `site/public/assets`. At 32 px and below
     it is a heavier drawing (`build/icon-small.svg`, the favicon, the tray). `src/main/logo.test.ts` checks that the SVGs and the drawings in the code agree; run the scripts after changing them.

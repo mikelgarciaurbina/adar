@@ -39,8 +39,8 @@ it('fills no row of the graph at rest but the commits new since the last visit',
   expect(filled.map((r) => r.where)).toEqual(['graph.css .gr-row-new'])
 })
 
-it('keeps the text of a conflict from showing through Use this', () => {
-  const use = rules.find((r) => r.where === 'conflicts.css .cf-use')
+it('keeps the text of a conflict from showing through its choices', () => {
+  const use = rules.find((r) => r.where === 'conflicts.css .cf-choices')
   expect(use?.values).toContainEqual({ name: 'background', value: 'var(--bg-2)' })
 })
 
