@@ -2,7 +2,7 @@
 // project's api, app and landing. Groups are saved in settings.tabGroups and outlive their tabs, so a
 // whole project can be reopened at once. Pure helpers (no store or DOM) so they can be unit-tested.
 
-import { TAB_GROUP_COLORS, type TabGroup, type TabGroupColor } from '@shared/types'
+import { type TabGroup, type TabGroupColor } from '@shared/types'
 
 export interface PathLike {
   path: string
@@ -115,10 +115,13 @@ export function withMembership(groups: readonly TabGroup[], path: string, groupI
     .filter((g) => g.repos.length > 0)
 }
 
+/** Fern comes last (it also marks what is selected), and colours that look alike are never next to each other. */
+const NEW_GROUP_COLORS: readonly TabGroupColor[] = ['sea', 'bone', 'moss', 'heather', 'ember', 'sun', 'fern']
+
 /** Colour for a new group: the first one not in use (then cycling). */
 export function nextGroupColor(groups: readonly TabGroup[]): TabGroupColor {
   const used = new Set(groups.map((g) => g.color))
-  return TAB_GROUP_COLORS.find((c) => c !== 'mist' && !used.has(c)) ?? TAB_GROUP_COLORS[groups.length % (TAB_GROUP_COLORS.length - 1)]
+  return NEW_GROUP_COLORS.find((c) => !used.has(c)) ?? NEW_GROUP_COLORS[groups.length % NEW_GROUP_COLORS.length]
 }
 
 export function newGroupId(): string {

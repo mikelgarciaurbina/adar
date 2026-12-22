@@ -1,6 +1,7 @@
 import { readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
+import { TAB_GROUP_COLORS } from '@shared/types'
 
 const root = join(__dirname, '../renderer/src')
 const sheets = Object.fromEntries(
@@ -75,5 +76,22 @@ describe('contrast', () => {
     const token = (t: string) => new RegExp(`--${t}: (#[0-9a-f]{6})`).exec(block(name))![1]
     for (const surface of ['chrome', 'bg-0', 'bg-1', 'bg-2', 'bg-3']) expect(ratio(token('text-3'), token(surface)), `text-3 on ${surface}`).toBeGreaterThanOrEqual(4.5)
     expect(ratio(token('text-2'), token('bg-4')), 'text-2 on bg-4').toBeGreaterThanOrEqual(4.5)
+  })
+
+  it.each(['dark', 'light'])("keeps every group's name readable on its label, at rest and hovered, in the %s theme", (name) => {
+    const token = (t: string): string => {
+      const value = (new RegExp(`--${t}: ([^;]+);`).exec(block(name)) ?? new RegExp(`--${t}: ([^;]+);`).exec(block('dark')))![1]
+      return value.startsWith('var(') ? token(value.slice(6, -1)) : value
+    }
+    const mix = (a: string, b: string, share: number) =>
+      `#${[1, 3, 5].map((i) => Math.round(parseInt(a.slice(i, i + 2), 16) * share + parseInt(b.slice(i, i + 2), 16) * (1 - share)).toString(16).padStart(2, '0')).join('')}`
+    const share = (where: string, prop: string) => Number(/(\d+)%/.exec(rules.find((r) => r.where === `layout.css ${where}`)!.values.find((v) => v.name === prop)!.value)![1]) / 100
+    const ink = share('.tb-group-chip', 'color')
+    for (const color of TAB_GROUP_COLORS)
+      for (const where of ['.tb-group-chip', '.tb-group-chip:hover'])
+        expect(
+          ratio(mix(token(`group-${color}-ink`), token('text-0'), ink), mix(token(`group-${color}`), token('chrome'), share(where, 'background'))),
+          `${color} on ${where}`
+        ).toBeGreaterThanOrEqual(4.5)
   })
 })

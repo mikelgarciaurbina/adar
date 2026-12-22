@@ -646,6 +646,8 @@ export interface AppSettings {
   activeTab: string | null
   /** Tab groups, also when none of their tabs is open. */
   tabGroups: TabGroup[]
+  /** Colours of single tabs (repository path → colour); inside a group the group's colour is drawn instead. */
+  tabColors: Record<string, GroupColor>
   /** Custom group colours picked lately, newest first (the colour picker's Recent row). */
   recentGroupColors: CustomGroupColor[]
   /** Folders whose "group these repositories?" suggestion the user turned off. */
@@ -750,6 +752,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   openTabs: [],
   activeTab: null,
   tabGroups: [],
+  tabColors: {},
   recentGroupColors: [],
   groupSuggestionsDismissed: [],
   leftPanelWidth: 260,

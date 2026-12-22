@@ -317,6 +317,8 @@ describe('settings', () => {
     // Custom colours are kept as lower-case #rrggbb; anything else falls back to mist.
     expect(kept.tabGroups.map((g) => g.color)).toEqual(['ember', 'heather', 'mist', '#e8559a', '#ee5599', 'mist'])
     expect(kept.recentGroupColors).toEqual(['#00b8c4', '#112233'])
+    expect(sanitizeSettings(DEFAULT_SETTINGS, { tabColors: { '/w/a': 'sea', '/w/b': '#E8559A', 'relative': 'sea', '/w/c': 'plum', '/w/d': 7 } }).tabColors).toEqual({ '/w/a': 'sea', '/w/b': '#e8559a' })
+    expect(sanitizeSettings(DEFAULT_SETTINGS, { tabColors: ['sea'] }).tabColors).toEqual({})
     expect(sanitizeSettings(DEFAULT_SETTINGS, { recentGroupColors: 'x' }).recentGroupColors).toEqual([])
     expect(s.groupSuggestionsDismissed).toEqual([]) // not all strings: ignored
     expect(sanitizeSettings(DEFAULT_SETTINGS, { tabGroups: 'x' }).tabGroups).toEqual([])

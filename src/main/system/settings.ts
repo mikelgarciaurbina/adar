@@ -142,6 +142,8 @@ export function sanitizePullsSeen(raw: unknown): Record<string, PullSeen> | null
 
 /** Projects whose view (terminal, both) is remembered. */
 const MAX_TERMINAL_VIEWS = 300
+/** Projects whose tab colour is remembered. */
+const MAX_TAB_COLORS = 300
 /** Number settings kept inside a range. */
 const NUMBER_RANGES: Record<string, readonly [number, number]> = {
   terminalFontSize: [8, 32],
@@ -172,6 +174,17 @@ export function sanitizeSettings(base: AppSettings, rawPatch: unknown): AppSetti
     if (key === 'tabGroups') {
       const groups = sanitizeTabGroups(value)
       if (groups) target[key] = groups
+      continue
+    }
+    if (key === 'tabColors') {
+      if (isPlainObject(value)) {
+        const colors: Record<string, GroupColor> = {}
+        for (const [repo, raw] of Object.entries(value).slice(-MAX_TAB_COLORS)) {
+          const color = (TAB_GROUP_COLORS as readonly unknown[]).includes(raw) ? (raw as TabGroupColor) : typeof raw === 'string' && raw.startsWith('#') ? normalizeHexColor(raw) : null
+          if (path.isAbsolute(repo) && color) colors[repo] = color
+        }
+        target[key] = colors
+      }
       continue
     }
     if (key === 'recentGroupColors') {

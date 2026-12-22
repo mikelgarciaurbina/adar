@@ -8,7 +8,7 @@ import { useUpdates } from '@renderer/components/update/updateStore'
 import { useApp, type RepoTab } from '@renderer/store/appStore'
 import { DEFAULT_SETTINGS, type RefsResult } from '@shared/types'
 import { StatusBar } from './StatusBar'
-import { repoLifecycleItems, TabBar } from './TabBar'
+import { colourItems, repoLifecycleItems, TabBar } from './TabBar'
 import { Toolbar } from './Toolbar'
 import { Welcome } from './Welcome'
 
@@ -165,6 +165,30 @@ describe('chrome render smoke tests', () => {
     seed({ tabs: [api, app], activePath: app.path, settings: { ...DEFAULT_SETTINGS, tabGroups: [{ ...group, color: '#e8559a' }] } })
     html = renderToStaticMarkup(<TabBar />)
     expect(html).toContain('--tb-group:light-dark(#e75499, #ff73b1);--tb-group-ink:light-dark(#ab1167, #ff73b1)')
+  })
+
+  it("draws a single tab in its own colour, and in its group's inside a group", () => {
+    const api = makeTab('/w/api', 'api')
+    const other = makeTab('/w/other', 'other')
+    const tabColors = { [api.path]: 'ember' as const }
+    seed({ tabs: [api, other], activePath: other.path, settings: { ...DEFAULT_SETTINGS, tabColors } })
+    let html = renderToStaticMarkup(<TabBar />)
+    expect(html.match(/tb-tab-coloured/g)).toHaveLength(1)
+    expect(html).toContain('style="--tb-group:var(--group-ember);--tb-group-ink:var(--group-ember-ink)"')
+    seed({ settings: { ...DEFAULT_SETTINGS, tabColors, tabGroups: [{ id: 'g', name: 'P', color: 'sea', repos: [api.path], collapsed: false }] } })
+    html = renderToStaticMarkup(<TabBar />)
+    expect(html).not.toContain('tb-tab-coloured')
+    expect(html).not.toContain('group-ember')
+  })
+
+  it('lists the colours to pick, with the group that already uses one and the custom ones in use', () => {
+    const group = { id: 'g', name: 'Proj', color: '#e8559a' as const, repos: ['/w/a'], collapsed: false }
+    const items = colourItems('sea', [group, { ...group, id: 'h', name: 'Web', color: 'moss' }], () => undefined, () => undefined)
+    const find = (label: string) => items.find((i) => 'label' in i && i.label === label)
+    expect(find('Sea')).toMatchObject({ checked: true })
+    expect(find('Moss')).toMatchObject({ checked: false, shortcut: 'Web' })
+    expect(find('#E8559A')).toMatchObject({ checked: false, shortcut: 'Proj' })
+    expect(find('Custom Colour…')).toBeTruthy()
   })
 
   it('renders the toolbar with badges, busy state and labels', () => {
