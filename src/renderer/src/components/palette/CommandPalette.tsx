@@ -5,14 +5,15 @@
 import { useDeferredValue, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import {
   AppWindow,
-  ArrowLeftRight,
   Archive,
   Cloud,
   Eye,
   FileCode2,
   FileDiff,
   FileWarning,
+  Folder,
   FolderClock,
+  FolderGit2,
   GitBranch,
   GitCommitHorizontal,
   Globe,
@@ -35,6 +36,13 @@ import { AGENTS_VIEW, getActiveTab, useApp } from '@renderer/store/appStore'
 import type { StepKind } from '@renderer/lib/nextSteps'
 import type { DiffTarget } from '@shared/types'
 import { fuzzyFilter, highlightSegments, type FuzzyResult } from './fuzzy'
+import { groupInk } from '@renderer/lib/groupColors'
+import { projectColor } from '@renderer/lib/tabGroups'
+import { buildBoard, type AgentRow } from '@renderer/components/agents/board'
+import { StateDot } from '@renderer/components/terminal/parts'
+import { useTerminals } from '@renderer/components/terminal/terminalStore'
+import { showTerminal } from '@renderer/actions/terminal'
+import { AGENT_NAMES } from '@shared/terminal'
 import { recentEntries, remembered } from './idle'
 import { loadStringList, writeJson } from './storage'
 import './palette.css'
@@ -57,6 +65,8 @@ interface Entry {
   run: () => void | Promise<void>
   /** What it is called when nothing is typed: "web" for "Switch to tab web". */
   name?: string
+  /** The detail says nothing more than the name while nothing is typed. */
+  detailTyped?: boolean
 }
 
 interface Snapshot {
@@ -83,7 +93,13 @@ function remember(id: string) {
 }
 
 /** Snapshot of everything the palette can run, built once when it opens. */
-export function buildSnapshot(): Snapshot {
+export function waitingAgents(): AgentRow[] {
+  const { infos, told } = useTerminals.getState()
+  const { tabs, settings } = useApp.getState()
+  return (buildBoard(infos, tabs, settings.tabGroups).lanes.find((l) => l.lane === 'needs-you')?.rows ?? []).filter((r) => !told.includes(r.id))
+}
+
+export function buildSnapshot(waiting: readonly AgentRow[] = waitingAgents()): Snapshot {
   const s = useApp.getState()
   // Behind the agents or a group's terminals: nothing here says which repository it would act on.
   const tab = s.groupView ? undefined : getActiveTab()
@@ -101,6 +117,11 @@ export function buildSnapshot(): Snapshot {
     run: () => runCommand(c.id, true)
   })
 
+  const names = s.tabs.map((t) => t.name)
+  const inkOf = (path: string): string | undefined => {
+    const color = projectColor(s.settings, path)
+    return color ? groupInk(color) : undefined
+  }
   for (const t of s.tabs) {
     if (t.path === tab?.path) continue
     out.push({
@@ -110,7 +131,8 @@ export function buildSnapshot(): Snapshot {
       group: 'Tab',
       detail: tildify(t.path, home),
       detailIsPath: true,
-      icon: <ArrowLeftRight size={14} />,
+      detailTyped: names.indexOf(t.name) === names.lastIndexOf(t.name),
+      icon: t.info?.plain ? <Folder size={14} color={inkOf(t.path)} /> : <FolderGit2 size={14} color={inkOf(t.path)} />,
       run: () => s.setActive(t.path)
     })
   }
@@ -219,7 +241,7 @@ export function buildSnapshot(): Snapshot {
     }
   }
 
-  const now = tab
+  const steps = tab
     ? stepsFor(tab).map((step): Entry => {
         const shortcut = STEP_COMMAND[step.kind] && getCommand(STEP_COMMAND[step.kind]!)?.shortcut
         return {
@@ -233,8 +255,21 @@ export function buildSnapshot(): Snapshot {
         }
       })
     : []
+  const now = [
+    ...waiting.map(
+      (r): Entry => ({
+        id: `agent:${r.id}`,
+        label: `Answer ${AGENT_NAMES[r.agent]}`,
+        group: 'Now',
+        detail: [r.place, r.task].filter(Boolean).join(' · '),
+        icon: <StateDot state="needs-you" color={inkOf(r.repo ?? r.owner)} />,
+        run: () => showTerminal(r.owner, r.id)
+      })
+    ),
+    ...steps
+  ]
   const starters = tab ? others : [...others, ...out.filter((e) => e.id.startsWith('recent:')), ...out.filter((e) => e.id === 'cmd:open-repo' || e.id === 'cmd:clone-repo')]
-  return { entries: out, now, recent: recentEntries(out, loadStringList(RECENT_KEY), starters) }
+  return { entries: [...now.slice(0, waiting.length), ...out], now, recent: recentEntries(out, loadStringList(RECENT_KEY), starters) }
 }
 
 /** The command a step stands for, for its shortcut. */
@@ -257,8 +292,10 @@ function PalettePanel() {
   const statusVersion = useApp((s) => s.tabs.find((t) => t.path === s.activePath)?.status)
   const tabsCount = useApp((s) => s.tabs.length)
   const recent = useApp((s) => s.recent)
+  // Read once: an entry coming or going at the top would put another one under the selection.
+  const [waiting] = useState(waitingAgents)
   // The selected values above are only change signals for rebuilding the snapshot.
-  const snapshot = useMemo(() => buildSnapshot(), [refsVersion, statusVersion, tabsCount, recent])
+  const snapshot = useMemo(() => buildSnapshot(waiting), [refsVersion, statusVersion, tabsCount, recent, waiting])
   const { entries } = snapshot
 
   // The files of the repository in front, by name: listed when the palette opens (and kept for the next time).
@@ -422,6 +459,7 @@ function PalettePanel() {
                         )}
                       </span>
                       {e.detail &&
+                        (typed || !e.detailTyped) &&
                         (e.detailIsPath ? (
                           <span className="pal-item-detail pal-item-path">
                             <bdi>{e.detail}</bdi>
