@@ -4,7 +4,7 @@
 import { memo, useCallback, type Ref } from 'react'
 import { Search } from 'lucide-react'
 import { isMac } from '@renderer/api/client'
-import { IconButton, Spinner } from '@renderer/components/common/Button'
+import { Spinner } from '@renderer/components/common/Button'
 import { COLUMN_LIMITS, type ColumnId } from './columns'
 
 interface ColResizerProps {
@@ -84,15 +84,14 @@ function hiddenLanesTitle(n: number): string {
 
 export const GraphHeader = memo(function GraphHeader(props: GraphHeaderProps) {
   const { widths, scrollbar, loading, hiddenLanes, onFitLanes, graphCellRef, onResize, onContextMenu, onFind } = props
-  const findTitle = `Find commit (${isMac ? '⌘F' : 'Ctrl+F'})`
+  const findKey = isMac ? '⌘F' : 'Ctrl+F'
   return (
     <div className="gr-header" role="row" style={{ paddingRight: scrollbar }} onContextMenu={onContextMenu}>
       <div className="gr-hcell gr-c-refs" role="columnheader">
-        <span className="gr-hlabel">Branch / Tag</span>
+        <span className="gr-hlabel">Commits</span>
         <ColResizer id="refs" side="end" width={widths.refs} onResize={onResize} />
       </div>
-      <div ref={graphCellRef} className="gr-hcell gr-c-graph" role="columnheader">
-        <span className="gr-hlabel">Graph</span>
+      <div ref={graphCellRef} className="gr-hcell gr-c-graph" role="columnheader" aria-label="Graph">
         {loading && <Spinner size="sm" />}
         {hiddenLanes > 0 && (
           <button
@@ -110,26 +109,24 @@ export const GraphHeader = memo(function GraphHeader(props: GraphHeaderProps) {
         )}
         <ColResizer id="graph" side="end" width={widths.graph} onResize={onResize} />
       </div>
-      <div className="gr-hcell gr-c-msg" role="columnheader">
-        <span className="gr-hlabel">Commit message</span>
-        {onFind && (
-          <IconButton size="sm" className="gr-find" label={findTitle} onClick={onFind}>
-            <Search size={13} />
-          </IconButton>
-        )}
+      <div className="gr-hcell gr-c-msg" role="columnheader" aria-label="Commit message">
       </div>
-      <div className="gr-hcell gr-c-author" role="columnheader">
+      <div className="gr-hcell gr-c-author" role="columnheader" aria-label="Author">
         <ColResizer id="author" side="start" width={widths.author} onResize={onResize} />
-        <span className="gr-hlabel">Author</span>
       </div>
-      <div className="gr-hcell gr-c-date" role="columnheader">
+      <div className="gr-hcell gr-c-date" role="columnheader" aria-label="Date">
         <ColResizer id="date" side="start" width={widths.date} onResize={onResize} />
-        <span className="gr-hlabel">Date</span>
       </div>
-      <div className="gr-hcell gr-c-sha" role="columnheader">
+      <div className="gr-hcell gr-c-sha" role="columnheader" aria-label="SHA">
         <ColResizer id="sha" side="start" width={widths.sha} onResize={onResize} />
-        <span className="gr-hlabel">SHA</span>
       </div>
+      {onFind && (
+        <button type="button" className="gr-find" title={`Find commit (${findKey})`} onClick={onFind}>
+          <Search size={13} />
+          Search
+          <kbd>{findKey}</kbd>
+        </button>
+      )}
     </div>
   )
 })

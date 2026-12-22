@@ -168,9 +168,9 @@ describe('GraphHeader', () => {
     expect(header(1)).toContain('1 lane hidden — drag to widen')
   })
 
-  it('has the search over the messages, until it is open', () => {
+  it('has the search, until it is open', () => {
     const find = (onFind?: () => void) => renderToStaticMarkup(<GraphHeader widths={widths} scrollbar={0} loading={false} hiddenLanes={0} onFitLanes={noop} onResize={noop} onContextMenu={noop} onFind={onFind} />)
-    expect(find(noop)).toContain('aria-label="Find commit (')
+    expect(find(noop)).toContain('title="Find commit (')
     expect(find()).not.toContain('Find commit')
   })
 

@@ -614,7 +614,7 @@ function GraphSection() {
         </SettingRow>
         <SettingRow label="Columns" description="Extra columns next to the commit message.">
           <div className="md-chips" role="group" aria-label="Graph columns">
-            {(['author', 'date', 'sha'] as const).map((col) => (
+            {(['author', 'date', 'hash'] as const).map((col) => (
               <button
                 key={col}
                 type="button"
@@ -629,7 +629,7 @@ function GraphSection() {
                   })
                 }
               >
-                {col === 'sha' ? 'SHA' : col[0].toUpperCase() + col.slice(1)}
+                {col === 'hash' ? 'SHA' : col[0].toUpperCase() + col.slice(1)}
               </button>
             ))}
           </div>

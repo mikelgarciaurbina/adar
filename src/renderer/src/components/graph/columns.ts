@@ -59,6 +59,15 @@ export function fitColumns(enabled: Shown, widths: ColumnWidths, room: number): 
   return out
 }
 
+/** An avatar alone in the AUTHOR column. */
+export const AVATAR_W = 40
+/** With less than this left for the messages, authors are their avatar. */
+const NAMES_MSG_W = 460
+
+export function authorWidth(width: number, room: number): number {
+  return room - width >= NAMES_MSG_W ? width : Math.min(width, AVATAR_W)
+}
+
 export function setWidth(widths: ColumnWidths, id: ColumnId, value: number | null): ColumnWidths {
   if (value === null) return id === 'graph' ? { ...widths, graph: null } : { ...widths, [id]: DEFAULT_WIDTHS[id] }
   return { ...widths, [id]: clampWidth(id, value) }

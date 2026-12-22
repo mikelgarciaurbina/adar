@@ -664,8 +664,8 @@ export interface AppSettings {
   graphShowRemotes: boolean
   graphShowTags: boolean
   graphShowStashes: boolean
-  /** Column visibility in the graph. */
-  graphColumns: { author: boolean; date: boolean; sha: boolean }
+  /** Column visibility in the graph (`hash` is the SHA: `sha`, on by default until 0.37, is no longer read). */
+  graphColumns: { author: boolean; date: boolean; hash: boolean }
   /** Prompt for confirmation before force push / hard reset / discard. */
   confirmDangerous: boolean
   /** Check GitHub Releases for new Adar versions in the background. */
@@ -771,7 +771,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   graphShowRemotes: true,
   graphShowTags: true,
   graphShowStashes: true,
-  graphColumns: { author: true, date: true, sha: true },
+  graphColumns: { author: true, date: true, hash: false },
   confirmDangerous: true,
   checkForUpdates: true,
   menuBarIcon: true,

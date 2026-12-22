@@ -324,7 +324,7 @@ export function headerMenu(repo: string, onResetWidths: () => void): MenuItem[] 
     { type: 'header', label: 'Columns' },
     { label: 'Author', checked: cols.author, onClick: () => toggleCol('author') },
     { label: 'Date', checked: cols.date, onClick: () => toggleCol('date') },
-    { label: 'SHA', checked: cols.sha, onClick: () => toggleCol('sha') },
+    { label: 'SHA', checked: cols.hash, onClick: () => toggleCol('hash') },
     { type: 'separator' },
     { type: 'header', label: 'Show in graph' },
     {

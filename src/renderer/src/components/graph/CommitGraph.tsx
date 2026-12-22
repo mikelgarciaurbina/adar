@@ -19,7 +19,7 @@ import { isEditableTarget, isMod } from '@renderer/lib/keys'
 import { useApp, useSettings, type RepoTab } from '@renderer/store/appStore'
 import { useLanes } from '@renderer/store/laneStore'
 import type { Commit, Stash } from '@shared/types'
-import { DEFAULT_WIDTHS, fitColumns, loadWidths, saveWidths, setWidth, type ColumnId, type ColumnWidths } from './columns'
+import { AVATAR_W, authorWidth, DEFAULT_WIDTHS, fitColumns, loadWidths, saveWidths, setWidth, type ColumnId, type ColumnWidths } from './columns'
 import {
   autoGraphCap,
   autoGraphWidth,
@@ -292,19 +292,24 @@ export function CommitGraph({ tab }: { tab: RepoTab }) {
   // Lanes come before the optional columns, which give way first (SHA, date, author)…
   const graphWant = widths.graph ?? autoGraphWidth(fitLanes, { cap, mustShow: mustShowLanes })
   const cols = useMemo(
-    () => fitColumns(settings.graphColumns, widths, inner - widths.refs - graphWant - MIN_MSG_HIDE_W),
+    () => {
+      const { author, date, hash } = settings.graphColumns
+      return fitColumns({ author, date, sha: hash }, { ...widths, author: Math.min(widths.author, AVATAR_W) }, inner - widths.refs - graphWant - MIN_MSG_HIDE_W)
+    },
     [settings.graphColumns, widths, inner, graphWant]
   )
+  const others = (cols.date ? widths.date : 0) + (cols.sha ? widths.sha : 0)
+  const authorW = cols.author ? authorWidth(widths.author, inner - widths.refs - graphWant - others) : 0
   // …then the graph takes what is left while keeping the messages readable.
-  const graphRoom = inner - widths.refs - (cols.author ? widths.author : 0) - (cols.date ? widths.date : 0) - (cols.sha ? widths.sha : 0) - MIN_MSG_HIDE_W
+  const graphRoom = inner - widths.refs - authorW - others - MIN_MSG_HIDE_W
   const graphW = widths.graph ?? autoGraphWidth(fitLanes, { cap, available: graphRoom, mustShow: mustShowLanes })
   const drawW = graphContentWidth(model.maxLanes)
   // Real rendered width (flex may shrink a manual width in a cramped panel).
   const colW = graphColW || graphW
   const lanesHidden = countHiddenLanes(viewLanes, colW)
   const headerWidths = useMemo(
-    () => ({ refs: widths.refs, graph: graphW, author: widths.author, date: widths.date, sha: widths.sha }),
-    [widths, graphW]
+    () => ({ refs: widths.refs, graph: graphW, author: authorW, date: widths.date, sha: widths.sha }),
+    [widths, graphW, authorW]
   )
   const fitInput = useRef({ viewLanes, colW, inner, refs: widths.refs })
   fitInput.current = { viewLanes, colW, inner, refs: widths.refs }
@@ -345,7 +350,7 @@ export function CommitGraph({ tab }: { tab: RepoTab }) {
   useLayoutEffect(() => {
     const el = graphHeadRef.current
     if (el) setGraphColW(el.offsetWidth)
-  }, [graphW, inner, cols, widths])
+  }, [graphW, inner, cols, widths, authorW])
 
   // Infinite scroll. Auto-loads at most once per history length, so a failing
   // page load does not retry in a loop (the footer row offers a manual retry).
@@ -555,6 +560,7 @@ export function CommitGraph({ tab }: { tab: RepoTab }) {
   const rootCls =
     'gr-root' +
     (cols.author ? '' : ' gr-hide-author') +
+    (authorW > AVATAR_W ? '' : ' gr-avatars') +
     (cols.date ? '' : ' gr-hide-date') +
     (cols.sha ? '' : ' gr-hide-sha') +
     (lanesHidden > 0 ? ' gr-clipped' : '') +
@@ -562,7 +568,7 @@ export function CommitGraph({ tab }: { tab: RepoTab }) {
   const rootStyle = {
     '--gr-w-refs': `${widths.refs}px`,
     '--gr-w-graph': `${graphW}px`,
-    '--gr-w-author': `${widths.author}px`,
+    '--gr-w-author': `${authorW}px`,
     '--gr-w-date': `${widths.date}px`,
     '--gr-w-sha': `${widths.sha}px`,
     '--gr-row-h': `${rowH}px`
