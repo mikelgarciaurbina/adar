@@ -6,7 +6,7 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { useApp, type AppState } from '@renderer/store/appStore'
 import { DEFAULT_SETTINGS, type RepoInfo } from '@shared/types'
-import { AccentPicker } from './SettingsModal'
+import { AccentPicker, SettingsModal } from './SettingsModal'
 
 vi.mock('@renderer/components/common/Modal', () => ({
   Modal: ({ title, children, footer, className }: { title: ReactNode; children: ReactNode; footer?: ReactNode; className?: string }) => (
@@ -200,6 +200,15 @@ describe('ModalHost', () => {
     expect(diff).not.toContain('>Hunk<')
     expect(diff).toContain('Show full file by default')
     expect(diff).toContain('aria-label="Show full file by default"')
+  })
+
+  it('searches every section of the settings, and says where each one is', () => {
+    const html = renderToStaticMarkup(<SettingsModal initialQuery="notif review" />)
+    expect(html).toContain('<mark class="md-found">Review</mark> requests')
+    expect(html).toContain('<span class="md-row-section">General</span>')
+    expect(html).not.toContain('Auto-fetch')
+    const graph = renderToStaticMarkup(<SettingsModal initialQuery="commits per page" />)
+    expect(graph).toContain('<span class="md-row-section">Graph</span>')
   })
 
   it('renders the update controls in Settings → General', () => {

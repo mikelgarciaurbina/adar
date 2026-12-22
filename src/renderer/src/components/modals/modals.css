@@ -273,9 +273,7 @@
 .md-settings-layout {
   flex: 1;
   display: flex;
-  /* Tall enough for the longest section so switching sections does not resize the dialog. */
-  min-height: min(580px, calc(80vh - 60px));
-  max-height: calc(80vh - 60px);
+  height: min(640px, calc(80vh - 60px));
   border-top: 1px solid var(--border);
 }
 .md-settings-nav {
@@ -331,6 +329,84 @@
   font-weight: 600;
   letter-spacing: -0.02em;
   color: var(--text-0);
+}
+
+.md-find {
+  position: relative;
+  display: flex;
+  align-items: center;
+  margin-bottom: 16px;
+}
+.md-find > svg {
+  position: absolute;
+  left: 11px;
+  color: var(--text-3);
+  pointer-events: none;
+}
+.md-find .ui-input {
+  height: var(--field-h);
+  padding: 0 34px;
+}
+.md-find-clear {
+  position: absolute;
+  right: 4px;
+  display: grid;
+  place-items: center;
+  width: var(--control-h-row);
+  height: var(--control-h-row);
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text-2);
+}
+.md-find-clear:hover {
+  background: var(--bg-3);
+  color: var(--text-0);
+}
+.md-find-count {
+  margin: 0 0 10px;
+  font-size: var(--fs-sm);
+  color: var(--text-2);
+}
+.md-results {
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--bg-2);
+}
+.md-results-none {
+  display: none;
+}
+/* Every row draws the line above it; the first one's falls outside the box. */
+.md-results-list {
+  margin-top: -1px;
+}
+.md-results .md-group {
+  margin: 0;
+}
+.md-results .md-group:not(:has(.md-row)) {
+  display: none;
+}
+.md-results .md-group-card {
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+}
+.md-results .md-row {
+  border-top: 1px solid var(--border);
+  border-bottom: 0;
+}
+.md-results .md-row-label {
+  display: inline;
+}
+.md-row-section {
+  margin-left: 8px;
+  font-size: var(--fs-sm);
+  color: var(--text-3);
+}
+.md-found {
+  background: var(--term-match-active);
+  color: inherit;
 }
 
 /* A titled card of rows. */
@@ -1287,18 +1363,3 @@
   color: var(--text-3);
 }
 
-/* Settings › Terminal: the font's name beside its size, the cursor's shape beside its blinking. */
-.md-term-font {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-.md-term-font > input {
-  flex: 1;
-  min-width: 120px;
-}
-.md-term-cursor {
-  display: flex;
-  align-items: center;
-  gap: 14px;
-}
