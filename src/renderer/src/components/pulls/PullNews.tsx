@@ -41,7 +41,7 @@ export function NewsChip({ repo, pr }: { repo?: string; pr: PullRequest }) {
   )
   const count = news.newCommits || news.talk?.count || ''
   return (
-    <span className="pr-new" title={news.label ?? 'Changed since you looked'} aria-label={news.label ?? 'Changed since you looked'}>
+    <span className="pr-new" data-tip={news.label ?? 'Changed since you looked'} aria-label={news.label ?? 'Changed since you looked'}>
       {icon}
       {count}
     </span>

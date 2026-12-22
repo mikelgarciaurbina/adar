@@ -53,7 +53,7 @@ export const MergePane = forwardRef<MergePaneHandle, MergePaneProps>(function Me
 
   return (
     <section className={`cf-pane cf-pane-${side}`} aria-label={label}>
-      <header className="cf-pane-header" title={label}>
+      <header className="cf-pane-header" data-tip={label}>
         {label}
       </header>
       <div
@@ -92,7 +92,7 @@ function lastLineNo(rows: PaneRow[]): number {
 const PaneRowView = memo(function PaneRowView({ row, side, top, baseTitle }: { row: PaneRow; side: Side; top: number; baseTitle?: string }) {
   const cls = row.kind === 'common' ? '' : row.kind === 'filler' ? ' cf-row-filler' : ` cf-side-${side}`
   return (
-    <div className={`cf-row${cls}`} style={{ transform: `translateY(${top}px)`, height: PANE_ROW_H }} title={baseTitle}>
+    <div className={`cf-row${cls}`} style={{ transform: `translateY(${top}px)`, height: PANE_ROW_H }} data-tip={baseTitle}>
       <span className="cf-gutter">{row.kind === 'filler' ? '' : row.lineNo}</span>
       {row.kind === 'filler' ? <span className="cf-text cf-text-placeholder">{row.first && row.empty ? 'No lines here' : ''}</span> : <span className="cf-text">{row.text || ' '}</span>}
     </div>

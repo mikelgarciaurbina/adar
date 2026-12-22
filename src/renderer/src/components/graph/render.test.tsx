@@ -144,7 +144,7 @@ describe('GraphRow rendering', () => {
     expect(inPlace).not.toContain('gr-node-pinned')
     const pinned = render(idx, { selected: true, pinWidth: graphContentWidth(row.lane) - 4 })
     expect(pinned).toContain('gr-node-pinned')
-    expect(pinned).toMatch(/title="Lane \d+ is outside the GRAPH column/)
+    expect(pinned).toMatch(/data-tip="Lane \d+ is outside the graph&#x27;s column/)
     // Unselected rows never pin.
     expect(render(idx, { pinWidth: 0 })).not.toContain('gr-node-pinned')
   })
@@ -167,8 +167,8 @@ describe('GraphColumns', () => {
     const html = header(6)
     expect(html).toContain('gr-lanes-more')
     expect(html).toContain('+6')
-    expect(html).toContain('6 lanes hidden — drag to widen')
-    expect(header(1)).toContain('1 lane hidden — drag to widen')
+    expect(html).toContain('6 lanes hidden\nDrag to widen')
+    expect(header(1)).toContain('1 lane hidden\nDrag to widen')
   })
 
   it('has a handle for each column and no title', () => {

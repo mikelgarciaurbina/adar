@@ -305,12 +305,12 @@ export function FileTree({ repo, status, current, currentDraft, unsaved, onOpen 
           data-file-filter
         />
         {isElectron && (
-          <button type="button" className="ed-tree-tool ed-tree-new" title="New draft, file or folder" aria-label="New draft, file or folder" aria-haspopup="menu" onClick={(e) => newMenu(e.currentTarget)}>
+          <button type="button" className="ed-tree-tool ed-tree-new" data-tip="New draft, file or folder" aria-label="New draft, file or folder" aria-haspopup="menu" onClick={(e) => newMenu(e.currentTarget)}>
             <Plus size={14} />
           </button>
         )}
         {query && (
-          <button type="button" className="ed-tree-tool" title="Clear" aria-label="Clear" onClick={() => (setQuery(''), field.current?.focus())}>
+          <button type="button" className="ed-tree-tool" data-tip="Clear" aria-label="Clear" onClick={() => (setQuery(''), field.current?.focus())}>
             <X size={13} />
           </button>
         )}
@@ -331,7 +331,7 @@ export function FileTree({ repo, status, current, currentDraft, unsaved, onOpen 
             if (r.kind === 'rule') return <div key={id} className="ed-tree-rule" style={style} role="separator" />
             if (r.kind === 'drafts') {
               return (
-                <div key={id} className="ed-tree-part" style={style} title="Files with no place yet. Adar keeps them, outside the repository, until you save or discard them.">
+                <div key={id} className="ed-tree-part" style={style} data-tip="Drafts&#10;Files with no place yet. Adar keeps them, outside the repository, until you save or discard them.">
                   <span>Drafts</span>
                   <span className="ed-tree-count">{r.count}</span>
                 </div>
@@ -339,7 +339,7 @@ export function FileTree({ repo, status, current, currentDraft, unsaved, onOpen 
             }
             if (r.kind === 'problem') {
               return (
-                <div key={id} className="ed-row-problem" style={{ ...style, paddingLeft: 8 + r.depth * 14 + 37 }} role="alert" title={r.message}>
+                <div key={id} className="ed-row-problem" style={{ ...style, paddingLeft: 8 + r.depth * 14 + 37 }} role="alert" data-tip={r.message}>
                   {r.message}
                 </div>
               )
@@ -372,7 +372,7 @@ export function FileTree({ repo, status, current, currentDraft, unsaved, onOpen 
                   style={style}
                   role="treeitem"
                   aria-selected={isCurrent}
-                  title={title ? `${title} · a draft, kept by Adar until you save or discard it` : 'A draft that says nothing yet'}
+                  data-tip={title ? `${title}\nA draft, kept by Adar until you save or discard it` : 'A draft that says nothing yet'}
                   onClick={() => choose(r)}
                   onContextMenu={(e) => menu(e, r)}
                 >
@@ -381,7 +381,7 @@ export function FileTree({ repo, status, current, currentDraft, unsaved, onOpen 
                   <button
                     type="button"
                     className="ed-row-drop"
-                    title="Discard this draft"
+                    data-tip="Discard this draft"
                     aria-label={`Discard the draft ${title || 'Untitled'}`}
                     onClick={(e) => {
                       e.stopPropagation()
@@ -400,7 +400,7 @@ export function FileTree({ repo, status, current, currentDraft, unsaved, onOpen 
               const cut = r.file.path.lastIndexOf('/') + 1
               const mark = marks.files.get(path)
               return (
-                <div key={path} className={`${className}${r.file.ignored ? ' ed-row-ignored' : ''}`} style={style} role="treeitem" aria-selected={isCurrent} title={mark ? `${path} · ${mark}` : path} onClick={() => choose(r)} onContextMenu={(e) => menu(e, r)}>
+                <div key={path} className={`${className}${r.file.ignored ? ' ed-row-ignored' : ''}`} style={style} role="treeitem" aria-selected={isCurrent} data-tip={mark ? `${path}\n${mark}` : path} onClick={() => choose(r)} onContextMenu={(e) => menu(e, r)}>
                   <File size={14} className="ed-row-icon" />
                   <span className="ed-row-name" style={mark ? { color: statusColor(mark) } : undefined}>
                     {highlightSegments(r.file.path.slice(cut), r.file.indexes.filter((i) => i >= cut).map((i) => i - cut)).map((seg, i) => (seg.match ? <mark key={i}>{seg.text}</mark> : <span key={i}>{seg.text}</span>))}
@@ -424,7 +424,7 @@ export function FileTree({ repo, status, current, currentDraft, unsaved, onOpen 
                 role="treeitem"
                 aria-expanded={isFolder ? r.row.open : undefined}
                 aria-selected={isCurrent}
-                title={node.special ? `${path} is a link: Adar does not follow one` : mark ? `${path} · ${mark}` : path}
+                data-tip={node.special ? `${node.name}\nA link: Adar does not follow one` : mark ? `${node.name}\n${mark}` : node.name}
                 onClick={() => choose(r)}
                 onContextMenu={(e) => menu(e, r)}
               >
@@ -443,9 +443,9 @@ export function FileTree({ repo, status, current, currentDraft, unsaved, onOpen 
                   {node.name}
                 </span>
                 {reading && <Spinner size="sm" />}
-                {isCurrent && unsaved && <span className="ed-row-unsaved" role="img" aria-label="Not saved" title="Not saved" />}
+                {isCurrent && unsaved && <span className="ed-row-unsaved" role="img" aria-label="Not saved" data-tip="Not saved" />}
                 {hollow && <span className="ed-row-hollow">empty</span>}
-                {holdsChange && <span className="ed-row-holds" title="Holds changes" />}
+                {holdsChange && <span className="ed-row-holds" role="img" aria-label="Holds changes" data-tip="Holds changes" />}
               </div>
             )
           })}

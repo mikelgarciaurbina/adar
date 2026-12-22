@@ -61,7 +61,7 @@ function ColResizer({ id, side, width, onResize }: ColResizerProps) {
       className={`gr-col-resizer gr-col-resizer-${side}`}
       role="separator"
       aria-orientation="vertical"
-      title="Drag to resize · double-click to reset"
+      data-tip={'Drag to resize\nDouble-click to reset'}
       onPointerDown={onPointerDown}
       onClick={(e) => (dragged.current ? e.stopPropagation() : passToRow(e))}
       onContextMenu={passToRow}
@@ -88,7 +88,7 @@ export interface GraphColumnsProps {
 }
 
 function hiddenLanesTitle(n: number): string {
-  return `${n} ${n === 1 ? 'lane' : 'lanes'} hidden — drag to widen, or click to fit`
+  return `${n} ${n === 1 ? 'lane' : 'lanes'} hidden\nDrag to widen, or click to fit`
 }
 
 export const GraphColumns = memo(function GraphColumns(props: GraphColumnsProps) {
@@ -97,7 +97,7 @@ export const GraphColumns = memo(function GraphColumns(props: GraphColumnsProps)
     <div className="gr-columns" style={{ paddingRight: scrollbar }}>
       <div ref={graphCellRef} className="gr-column gr-c-graph">
         {hiddenLanes > 0 && (
-          <button type="button" className="gr-lanes-more" title={hiddenLanesTitle(hiddenLanes)} aria-label={hiddenLanesTitle(hiddenLanes)} onClick={onFitLanes}>
+          <button type="button" className="gr-lanes-more" data-tip={hiddenLanesTitle(hiddenLanes)} aria-label={hiddenLanesTitle(hiddenLanes)} onClick={onFitLanes}>
             +{hiddenLanes}
           </button>
         )}

@@ -149,7 +149,7 @@ export function GraphSearch({ tab, onClose }: { tab: RepoTab; onClose: () => voi
             type="button"
             role="radio"
             aria-checked={mode === m.value}
-            title={m.title}
+            data-tip={m.title}
             onClick={() => {
               useApp.getState().setSearch(path, { mode: m.value })
               if (getSearch()?.query.trim()) run()

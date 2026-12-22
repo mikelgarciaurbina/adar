@@ -478,7 +478,7 @@ export function TabBar() {
         role="tab"
         aria-selected={active}
         tabIndex={active ? 0 : -1}
-        title={[
+        data-tip={[
           tab.path,
           tab.mainWorktree ? `Worktree of ${tab.mainWorktree}${tab.branch ? ` · ${tab.branch}` : ''}` : null,
           group ? `Group: ${group.name || 'Unnamed group'}` : null
@@ -542,7 +542,7 @@ export function TabBar() {
           className="tb-tab-close"
           tabIndex={-1}
           aria-label={`Close ${tab.name}`}
-          title={`Close${shortcutOf('close-tab') ? ` (${shortcutOf('close-tab')})` : ''}`}
+          data-tip={`Close${shortcutOf('close-tab') ? ` (${shortcutOf('close-tab')})` : ''}`}
           onMouseDown={(e) => e.stopPropagation()}
           onClick={(e) => {
             e.stopPropagation()
@@ -588,7 +588,7 @@ export function TabBar() {
             >
               <button
                 className="tb-group-chip"
-                title={`${label}: ${seg.tabs.map((x) => x.tab.name).join(', ')}\nClick to ${group.collapsed ? 'expand' : 'collapse'}, drag to move the group, right-click for options`}
+                data-tip={`${label}: ${seg.tabs.map((x) => x.tab.name).join(', ')}\nClick to ${group.collapsed ? 'expand' : 'collapse'}, drag to move the group, right-click for options`}
                 aria-expanded={!group.collapsed}
                 aria-label={`Group ${label}, ${seg.tabs.length} ${seg.tabs.length === 1 ? 'tab' : 'tabs'}`}
                 onClick={() => useApp.getState().updateGroup(group.id, { collapsed: !group.collapsed })}
@@ -624,7 +624,7 @@ export function TabBar() {
         })}
         <button
           className="tb-tab-add"
-          title="Open, clone or init a repository"
+          data-tip="Open, clone or init a repository"
           aria-label="New tab"
           onClick={(e) => showMenuBelow(e.currentTarget, repoLifecycleItems())}
         >
@@ -633,7 +633,7 @@ export function TabBar() {
       </div>
       {reserveTrafficLights && <div className="tb-tabbar-grip" />}
       {overflow && (
-        <button className="tb-tab-list" title="All open repositories" aria-label="All open repositories" onClick={(e) => showMenuBelow(e.currentTarget, tabListItems())}>
+        <button className="tb-tab-list" data-tip="All open repositories" aria-label="All open repositories" onClick={(e) => showMenuBelow(e.currentTarget, tabListItems())}>
           <ChevronDown size={15} />
         </button>
       )}
@@ -641,7 +641,7 @@ export function TabBar() {
       {updateVersion && (
         <button
           className="tb-update-pill"
-          title={`Adar ${updateVersion} ${updateReady ? 'is ready to install' : 'is available'} — see what's new`}
+          data-tip={`Adar ${updateVersion} ${updateReady ? 'is ready to install' : 'is available'}\nSee what's new`}
           onClick={() => useUpdates.getState().setNotesOpen(true)}
         >
           <CircleArrowUp size={12} />
@@ -684,7 +684,7 @@ function GroupTerminalButton({ group, label, front }: { group: TabGroup; label: 
   return (
     <button
       className={`tb-group-term${front ? ' tb-group-term-on' : ''}`}
-      title={`The terminal of ${label}: a shell in the folder its repositories share`}
+      data-tip={`The terminal of ${label}: a shell in the folder its repositories share`}
       aria-label={`Open the terminal of the group ${label}`}
       aria-pressed={front}
       onClick={() => {

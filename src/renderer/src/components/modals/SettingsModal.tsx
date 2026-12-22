@@ -89,7 +89,7 @@ export function AccentPicker({ value }: { value: GroupColor }) {
               role="radio"
               aria-checked={value === c}
               aria-label={name}
-              title={name}
+              data-tip={name}
               className={`tb-colour-swatch${value === c ? ' tb-colour-swatch-on' : ''}${name === 'Custom…' && !custom ? ' md-accent-any' : ''}`}
               style={{ '--swatch': groupLine(c) } as React.CSSProperties}
               onClick={() => pick(c)}
@@ -244,7 +244,7 @@ function LauncherEditor({ value }: { value: TerminalLauncher[] }) {
   return (
     <div className="md-prefixes">
       {value.map((l) => (
-        <span key={l.id} className="md-prefix" title={l.name}>
+        <span key={l.id} className="md-prefix" data-tip={l.name}>
           <LauncherIcon launcher={l} />
           <code>{l.command}</code>
           {missing?.includes(l.id) && <span className="ui-tag">not installed</span>}

@@ -2,6 +2,7 @@
 
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
+import { TooltipHost } from '../components/common/Tooltip'
 import { MenuBarPanel } from './MenuBarPanel'
 import '../styles/theme.css'
 import '../styles/base.css'
@@ -11,5 +12,6 @@ import './menubar.css'
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <MenuBarPanel />
+    <TooltipHost />
   </StrictMode>
 )

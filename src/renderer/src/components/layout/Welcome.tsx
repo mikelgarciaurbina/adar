@@ -202,7 +202,7 @@ export function Welcome() {
                     className={`wl-recent-item${opening === r.path ? ' wl-opening' : ''}`}
                     role="button"
                     tabIndex={0}
-                    title={r.path}
+                    data-tip={r.path}
                     onClick={() => void open(r.path)}
                     onKeyDown={(e) => {
                       if (e.key === 'Enter' || e.key === ' ') {
@@ -235,7 +235,7 @@ export function Welcome() {
                     </span>
                     <button
                       className="wl-recent-remove"
-                      title="Remove from recent list"
+                      data-tip="Remove from recent list"
                       aria-label={`Remove ${r.name} from recent list`}
                       tabIndex={-1}
                       onClick={(e) => {
@@ -283,7 +283,7 @@ function GroupList({ groups, homeDir }: { groups: TabGroup[]; homeDir: string | 
               className={`wl-recent-item${opening === g.id ? ' wl-opening' : ''}`}
               role="button"
               tabIndex={0}
-              title={g.repos.map((p) => tildify(p, homeDir)).join('\n')}
+              data-tip={g.repos.map((p) => tildify(p, homeDir)).join('\n')}
               onClick={() => void open(g.id)}
               onKeyDown={(e) => {
                 if (e.key === 'Enter' || e.key === ' ') {
@@ -310,7 +310,7 @@ function GroupList({ groups, homeDir }: { groups: TabGroup[]; homeDir: string | 
               </span>
               <button
                 className="wl-recent-remove"
-                title="Forget this group (its repositories stay in the recent list)"
+                data-tip="Forget this group (its repositories stay in the recent list)"
                 aria-label={`Forget group ${g.name}`}
                 tabIndex={-1}
                 onClick={(e) => {

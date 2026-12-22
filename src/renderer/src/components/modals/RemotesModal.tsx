@@ -163,13 +163,13 @@ export function RemotesModal({ repo }: { repo: string }) {
                     </div>
                   </td>
                   <td>
-                    <button className="md-url" title={`${r.fetchUrl}\nClick to copy`} onClick={() => void git.copyText(r.fetchUrl, 'URL copied')}>
+                    <button className="md-url" data-tip={`${r.fetchUrl}\nClick to copy`} onClick={() => void git.copyText(r.fetchUrl, 'URL copied')}>
                       {r.fetchUrl || <em>(no URL)</em>}
                     </button>
                     {r.pushUrl && r.pushUrl !== r.fetchUrl && (
                       <div className="md-url-push">
                         <span className="ui-tag">push</span>
-                        <button className="md-url" title={`${r.pushUrl}\nClick to copy`} onClick={() => void git.copyText(r.pushUrl, 'URL copied')}>
+                        <button className="md-url" data-tip={`${r.pushUrl}\nClick to copy`} onClick={() => void git.copyText(r.pushUrl, 'URL copied')}>
                           {r.pushUrl}
                         </button>
                       </div>

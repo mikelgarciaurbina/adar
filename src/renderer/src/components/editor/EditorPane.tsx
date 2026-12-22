@@ -146,12 +146,12 @@ export function EditorPane({ docKey, onClose, autoFocus }: EditorPaneProps) {
     <div className="ed-pane">
       <div className="ed-bar">
         {draft ? (
-          <div className="ed-bar-file" title="A draft: a file with no place yet. Adar keeps it, outside the repository, until you save or discard it.">
+          <div className="ed-bar-file" data-tip="A draft&#10;A file with no place yet. Adar keeps it, outside the repository, until you save or discard it.">
             <span className={`ed-bar-name${doc.title ? '' : ' ed-bar-untitled'}`}>{called}</span>
           </div>
         ) : (
-          <div className="ed-bar-file" title={docKey}>
-            {doc.dirty && <span className="ed-bar-dot" role="img" aria-label="Not saved" title="Not saved" />}
+          <div className="ed-bar-file" data-tip={docKey}>
+            {doc.dirty && <span className="ed-bar-dot" role="img" aria-label="Not saved" data-tip="Not saved" />}
             {folder && (
               <>
                 <span className="ed-bar-folder">{folder}</span>
@@ -175,12 +175,12 @@ export function EditorPane({ docKey, onClose, autoFocus }: EditorPaneProps) {
           </IconButton>
         )}
         {ready && draft && (
-          <Button size="sm" className="ed-save" title={`Save it as a file (${shortcutLabel('Mod+S')})`} onClick={saveAs}>
+          <Button size="sm" className="ed-save" data-tip={`Save it as a file (${shortcutLabel('Mod+S')})`} onClick={saveAs}>
             Save…
           </Button>
         )}
         {(canSave || doc.saving) && !draft && (
-          <Button size="sm" className="ed-save" loading={doc.saving} title={`Save (${shortcutLabel('Mod+S')})`} onClick={() => void saveDoc(docKey)}>
+          <Button size="sm" className="ed-save" loading={doc.saving} data-tip={`Save (${shortcutLabel('Mod+S')})`} onClick={() => void saveDoc(docKey)}>
             Save
           </Button>
         )}
@@ -198,10 +198,10 @@ export function EditorPane({ docKey, onClose, autoFocus }: EditorPaneProps) {
           <span className="ed-notice-text">
             <strong>{called} changed on disk</strong> while you were editing it. Saving would write your text over what is there now.
           </span>
-          <Button size="sm" onClick={() => void reloadDoc(docKey)} title="Give up your changes and take the file as it is now">
+          <Button size="sm" onClick={() => void reloadDoc(docKey)} data-tip="Give up your changes and take the file as it is now">
             Reload from disk
           </Button>
-          <Button size="sm" onClick={() => void keepMine(docKey)} title="Keep your text: the next save writes over the file">
+          <Button size="sm" onClick={() => void keepMine(docKey)} data-tip="Keep your text: the next save writes over the file">
             Keep my text
           </Button>
         </div>
@@ -215,7 +215,7 @@ export function EditorPane({ docKey, onClose, autoFocus }: EditorPaneProps) {
           <Button size="sm" onClick={onClose}>
             Close it
           </Button>
-          <Button size="sm" onClick={() => void keepMine(docKey)} title="Keep the text: saving puts the file back">
+          <Button size="sm" onClick={() => void keepMine(docKey)} data-tip="Keep the text: saving puts the file back">
             Keep the text
           </Button>
         </div>

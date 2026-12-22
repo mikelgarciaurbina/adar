@@ -56,6 +56,35 @@ it('leaves no room after a terminal tab on its own in the toolbar', () => {
   expect(tabs?.values).toContainEqual({ name: 'min-width', value: 'min-content' })
 })
 
+/** Elements with a `title` of the system's, by the tag each `title=` is really in. */
+function nativeTitles(tsx: string): string[] {
+  const endOfTag = (from: number): number => {
+    let depth = 0
+    let quote = ''
+    for (let i = from; i < tsx.length; i++) {
+      const c = tsx[i]
+      if (quote) quote = c === quote ? '' : quote
+      else if (depth === 0 && (c === '"' || c === "'")) quote = c
+      else if (c === '{') depth++
+      else if (c === '}') depth--
+      else if (c === '>' && depth === 0) return i
+      if (depth < 0) return i
+    }
+    return tsx.length
+  }
+  return [...tsx.matchAll(/(?<![\w-])title=(?=["'{])/g)].flatMap(({ index }) => {
+    const tag = [...tsx.slice(0, index).matchAll(/<([A-Za-z][\w.]*)(?=\s)/g)].filter((m) => endOfTag(m.index + m[0].length) > index).pop()?.[1]
+    return tag && /^([a-z]|Button$|IconButton$)/.test(tag) ? [tag] : []
+  })
+}
+
+it('says what a thing is with its own tooltip, never the system one', () => {
+  for (const bad of ["<button className={n > 1 ? 'a' : 'b'} title=\"x\">", '<Button icon={<X size={1} />} title="x">', '<span aria-label={`${a} <${b}>`} title={x}>']) expect(nativeTitles(bad)).toHaveLength(1)
+  expect(nativeTitles('<Modal title="x"><button data-tip="x">')).toEqual([])
+  const native = Object.entries(code).flatMap(([file, text]) => nativeTitles(text).map((tag) => `${file} <${tag}>`))
+  expect(native).toEqual([])
+})
+
 describe('scale', () => {
   it('takes every radius from the tokens (hairline marks of 1 or 2px and circles aside)', () => {
     const ok = /^(var\(--radius(-\w+)?\)|0|1px|2px|50%|inherit)$/

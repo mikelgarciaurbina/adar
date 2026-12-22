@@ -601,7 +601,7 @@ export function CommitGraph({ tab }: { tab: RepoTab }) {
       {tab.error && (
         <div className="gr-error" role="alert">
           <AlertTriangle size={14} />
-          <span className="gr-error-msg" title={tab.error}>
+          <span className="gr-error-msg" data-tip={tab.error}>
             {tab.error}
           </span>
           <Button size="sm" onClick={() => void useApp.getState().refresh(path)}>

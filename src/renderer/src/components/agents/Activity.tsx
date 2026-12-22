@@ -83,7 +83,7 @@ function FileRow({ turn, item, counted }: { turn: Turn; item: FileItem; counted:
   const dir = fileDirName(item.path)
   return (
     <li>
-      <button aria-expanded={open} title={item.path} onClick={() => setOpen(!open)}>
+      <button aria-expanded={open} data-tip={item.path} onClick={() => setOpen(!open)}>
         <StatusIcon status={item.status} />
         <span className="ag-activity-words">
           <i>{dir && `${dir}/`}</i>
@@ -185,7 +185,7 @@ function Card({ id, turn }: { id: string; turn: Turn }) {
             <FileRow key={keyOf(item)} turn={turn} item={item} counted={n < COUNTED} />
           ) : (
             <li key={keyOf(item)}>
-              <button title={item.kind === 'commit' ? item.subject : undefined} onClick={() => go(() => showActivity(turn, item))}>
+              <button data-tip={item.kind === 'commit' ? item.subject : undefined} onClick={() => go(() => showActivity(turn, item))}>
                 <Mark item={item} />
                 <span className="ag-activity-words">
                   <Words item={item} />
@@ -232,7 +232,7 @@ export function ActivityPill({ id }: { id: string }) {
     <button
       className="ag-pill"
       aria-expanded={open}
-      title="What changed since you asked"
+      data-tip="What changed since you asked"
       onMouseDown={(e) => {
         e.preventDefault()
         e.stopPropagation()

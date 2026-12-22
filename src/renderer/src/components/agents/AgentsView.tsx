@@ -134,12 +134,12 @@ function AgentPane({ row }: { row: AgentRow }) {
   return (
     <section className="ag-pane" aria-label={row.task || AGENT_NAMES[row.agent]}>
       <header className="ag-pane-head">
-        <button className="ag-pane-place" title="Show it in its project" onClick={() => showTerminal(row.owner, row.id)}>
+        <button className="ag-pane-place" data-tip="Show it in its project" onClick={() => showTerminal(row.owner, row.id)}>
           {row.place}
         </button>
         {reminders && <ReminderMark reminders={reminders} who={AGENT_NAMES[row.agent]} words />}
         {repo && files > 0 && (
-          <button className="ag-pane-files" title="Show the changes" onClick={() => void showWorktree(repo, repo, 'changes')}>
+          <button className="ag-pane-files" data-tip="Show the changes" onClick={() => void showWorktree(repo, repo, 'changes')}>
             {pluralize(files, 'file')}
           </button>
         )}

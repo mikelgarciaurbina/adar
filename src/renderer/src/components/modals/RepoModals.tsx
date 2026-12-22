@@ -323,7 +323,7 @@ export function OpenModal() {
           <div className="md-quick">
             <div className="md-quick-title">Recent</div>
             {quick.map((r) => (
-              <button key={r.path} type="button" className="md-quick-item" disabled={busy} onClick={() => void openAt(r.path)} title={r.path}>
+              <button key={r.path} type="button" className="md-quick-item" disabled={busy} onClick={() => void openAt(r.path)} data-tip={r.path}>
                 <FolderGit2 size={14} />
                 <span className="md-quick-name">{r.name}</span>
                 {hints.has(r.path) && <span className="md-quick-hint">{hints.get(r.path)}</span>}

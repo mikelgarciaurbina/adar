@@ -256,7 +256,7 @@ export function CommitComposer({ tab, staged, unstaged, conflicted, unavailable 
             onKeyDown={onKeyDown}
           />
           {remaining <= COUNT_FROM && (
-            <span className={`det-summary-count${remaining < 0 ? ' det-warn' : ''}`} title={`${len} characters (keep summaries within ${SUMMARY_SOFT_LIMIT})`}>
+            <span className={`det-summary-count${remaining < 0 ? ' det-warn' : ''}`} data-tip={`${len} characters (keep summaries within ${SUMMARY_SOFT_LIMIT})`}>
               {remaining}
             </span>
           )}
@@ -286,13 +286,13 @@ export function CommitComposer({ tab, staged, unstaged, conflicted, unavailable 
           ) : null}
           <span className="det-spacer" />
           <span className="ui-split">
-            <Button variant={anySelected && canCommit ? 'primary' : undefined} loading={inFlight} disabled={!canPrimary} title={primaryTitle} onClick={() => void doCommit(all)}>
+            <Button variant={anySelected && canCommit ? 'primary' : undefined} loading={inFlight} disabled={!canPrimary} data-tip={primaryTitle} onClick={() => void doCommit(all)}>
               {primaryLabel}
             </Button>
             <Button
               variant={anySelected && canCommit ? 'primary' : undefined}
               className="ui-split-more"
-              title="Commit and push, stage all, amend"
+              data-tip="Commit and push, stage all, amend"
               aria-label="Commit and push, stage all, amend"
               onClick={(e) => showMenuBelow(e.currentTarget.parentElement ?? e.currentTarget, moreItems())}
             >

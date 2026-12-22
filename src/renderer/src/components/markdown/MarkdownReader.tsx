@@ -49,7 +49,7 @@ function Outline({ headings, onPick }: { headings: Heading[]; onPick: (id: strin
   return (
     <nav className="doc-outline" aria-label="Outline">
       {headings.map((h, i) => (
-        <button key={i} className="doc-outline-item" style={{ paddingLeft: 12 + (h.level - top) * 12 }} title={h.text} onClick={() => onPick(h.id)}>
+        <button key={i} className="doc-outline-item" style={{ paddingLeft: 12 + (h.level - top) * 12 }} data-tip={h.text} onClick={() => onPick(h.id)}>
           {h.text}
         </button>
       ))}
@@ -185,20 +185,20 @@ function Reader({ doc }: { doc: OpenDocument }) {
             </IconButton>
           )}
           <FileText size={15} className="doc-bar-icon" />
-          <span className="doc-bar-name" title={path}>
+          <span className="doc-bar-name" data-tip={path}>
             {name}
           </span>
-          <span className="doc-bar-folder" title={path}>
+          <span className="doc-bar-folder" data-tip={path}>
             {shortFolder(path, home)}
           </span>
           {gone ? <span className="doc-bar-state doc-bar-gone">The file is no longer there</span> : fresh ? <span className="doc-bar-state">Updated</span> : null}
           <span className="doc-bar-space" />
           <div className="ui-seg" role="radiogroup" aria-label="How the document is shown">
-            <button type="button" role="radio" aria-checked={mode === 'preview'} onClick={() => setMode('preview')} title="The document as it reads">
+            <button type="button" role="radio" aria-checked={mode === 'preview'} onClick={() => setMode('preview')} data-tip="The document as it reads">
               <Eye size={14} />
               <span>Preview</span>
             </button>
-            <button type="button" role="radio" aria-checked={mode === 'source'} onClick={() => setMode('source')} title="The Markdown as it is written">
+            <button type="button" role="radio" aria-checked={mode === 'source'} onClick={() => setMode('source')} data-tip="The Markdown as it is written">
               <Code size={14} />
               <span>Source</span>
             </button>
@@ -208,10 +208,10 @@ function Reader({ doc }: { doc: OpenDocument }) {
               <ListTree size={15} />
             </IconButton>
           )}
-          <Button size="sm" variant="ghost" className="doc-bar-btn" icon={<SquarePen size={14} />} title="Edit it in Adar" onClick={() => void editMarkdown(path)}>
+          <Button size="sm" variant="ghost" className="doc-bar-btn" icon={<SquarePen size={14} />} data-tip="Edit it in Adar" onClick={() => void editMarkdown(path)}>
             Edit
           </Button>
-          <Button size="sm" variant="ghost" className="doc-bar-btn" icon={<FolderOpen size={14} />} title={isMac ? 'Show it in the Finder' : 'Show it in its folder'} onClick={() => void api.showInFolder(path).catch(failed)}>
+          <Button size="sm" variant="ghost" className="doc-bar-btn" icon={<FolderOpen size={14} />} data-tip={isMac ? 'Show it in the Finder' : 'Show it in its folder'} onClick={() => void api.showInFolder(path).catch(failed)}>
             {isMac ? 'Show in Finder' : 'Show in folder'}
           </Button>
           <IconButton label="Close (Esc)" onClick={close}>

@@ -88,7 +88,7 @@ export function CommitPanel({ tab, sha }: { tab: RepoTab; sha: string }) {
         ) : (
           <div className={`det-message${canEdit ? ' det-message-editable' : ''}`}>
             {canEdit && (
-              <button type="button" className="ui-icon-btn ui-icon-btn-sm det-message-edit" aria-label="Edit commit message" title="Edit commit message" onClick={() => void startEdit()}>
+              <button type="button" className="ui-icon-btn ui-icon-btn-sm det-message-edit" aria-label="Edit commit message" data-tip="Edit commit message" onClick={() => void startEdit()}>
                 <Pencil size={13} />
               </button>
             )}
@@ -99,12 +99,12 @@ export function CommitPanel({ tab, sha }: { tab: RepoTab; sha: string }) {
 
         <div className="det-byline">
           <Avatar name={commit.authorName} email={commit.authorEmail} sha={commit.sha} size={18} />
-          <span className="det-person-name selectable" title={commit.authorEmail}>
+          <span className="det-person-name selectable" data-tip={commit.authorEmail}>
             {commit.authorName}
           </span>
           <DateText ts={commit.authorDate} />
           <span className="det-spacer" />
-          <button type="button" className="det-sha" title={shaTitle} onClick={() => void actions.copyText(commit.sha, 'Commit SHA copied')}>
+          <button type="button" className="det-sha" data-tip={shaTitle} onClick={() => void actions.copyText(commit.sha, 'Commit SHA copied')}>
             {commit.shortSha || shortSha(commit.sha)}
           </button>
         </div>
@@ -114,7 +114,7 @@ export function CommitPanel({ tab, sha }: { tab: RepoTab; sha: string }) {
           <div className="det-byline">
             <span>Committed{committerDiffers ? ' by' : ''}</span>
             {committerDiffers && (
-              <span className="det-person-name selectable" title={commit.committerEmail}>
+              <span className="det-person-name selectable" data-tip={commit.committerEmail}>
                 {commit.committerName}
               </span>
             )}
@@ -143,7 +143,7 @@ function Parents({ repo, parents }: { repo: string; parents: string[] }) {
     <div className="det-byline">
       <span>Merges</span>
       {parents.map((p) => (
-        <button key={p} type="button" className="det-sha" title={`Go to parent ${p}`} onClick={() => goToCommit(repo, p)}>
+        <button key={p} type="button" className="det-sha" data-tip={`Go to parent ${p}`} onClick={() => goToCommit(repo, p)}>
           {shortSha(p)}
         </button>
       ))}

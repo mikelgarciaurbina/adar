@@ -98,7 +98,7 @@ describe('RebaseEditor', () => {
       <RebaseEditor tab={makeTab({ unstaged: [{ path: 'x', status: 'modified' }] })} base="ROOT" commits={commits} />
     )
     expect(html).toContain('Commit or stash your changes first.')
-    expect(html).toMatch(/<button[^>]*disabled=""[^>]*title="Commit or stash your changes/)
+    expect(html).toMatch(/<button[^>]*disabled=""[^>]*data-tip="Commit or stash your changes/)
   })
 })
 

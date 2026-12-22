@@ -90,7 +90,7 @@ export function KeptBranchesDialog({ repo, onClose }: { repo: string; onClose():
                   {r.kind === 'base' ? 'default branch' : r.kind === 'protected' ? `protected on ${service}` : 'kept by you'}
                 </span>
                 {r.kind === 'mine' ? (
-                  <button type="button" className="ui-icon-btn md-kept-rm" aria-label={`Stop keeping ${r.name}`} title="Stop keeping it" onClick={() => void setKept(repo, r.name, false)}>
+                  <button type="button" className="ui-icon-btn md-kept-rm" aria-label={`Stop keeping ${r.name}`} data-tip="Stop keeping it" onClick={() => void setKept(repo, r.name, false)}>
                     <X size={14} />
                   </button>
                 ) : (

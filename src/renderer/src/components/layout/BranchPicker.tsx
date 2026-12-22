@@ -191,7 +191,7 @@ export function BranchPicker({ tab, anchor, onClose }: { tab: RepoTab; anchor: H
               )
             const ref = row.ref
             return (
-              <div key={vi.key} {...common} title={ref.upstream ? `${ref.name} → ${ref.upstream}` : ref.name}>
+              <div key={vi.key} {...common} data-tip={ref.upstream ? `${ref.name} → ${ref.upstream}` : ref.name}>
                 <span className="tb-popover-icon">
                   {row.kind === 'local' ? ref.isHead ? <Check size={14} className="tb-head-check" /> : <GitBranch size={14} /> : <Cloud size={14} />}
                 </span>

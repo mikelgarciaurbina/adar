@@ -57,10 +57,10 @@ function CompareEnd({ label, sha, commit, onOpen }: { label: string; sha: string
   return (
     <div className="det-compare-end">
       <span className="det-compare-label">{label}</span>
-      <button type="button" className="ui-link det-sha-link" onClick={onOpen} title={`Show ${sha}`}>
+      <button type="button" className="ui-link det-sha-link" onClick={onOpen} data-tip={`Show ${sha}`}>
         {shortSha(sha)}
       </button>
-      <span className="det-compare-subject" title={commit?.subject}>
+      <span className="det-compare-subject" data-tip={commit?.subject}>
         {commit?.subject ?? ''}
       </span>
     </div>

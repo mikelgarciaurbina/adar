@@ -63,7 +63,7 @@ describe('OperationBanner', () => {
     expect(html).toContain('>Resolve<')
     expect(html).not.toContain('Skip')
     expect(html).not.toMatch(/\d+ conflict/)
-    expect(html).toMatch(/<button[^>]*disabled=""[^>]*title="Resolve every conflict to finish the merge"[^>]*>(<[^>]*>)*Commit merge/)
+    expect(html).toMatch(/<button[^>]*disabled=""[^>]*data-tip="Resolve every conflict to finish the merge"[^>]*>(<[^>]*>)*Commit merge/)
   })
 
   it('offers Skip for rebases and shows where one stopped to amend', () => {

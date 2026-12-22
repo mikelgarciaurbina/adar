@@ -21,7 +21,7 @@ export function AgentsButton() {
   if (!any && !front) return null
   const label = waiting ? `Agents: ${waiting} ${waiting === 1 ? 'needs' : 'need'} you` : 'Agents in every project'
   return (
-    <button className={`ag-button${front ? ' ag-button-on' : ''}${waiting ? ' ag-button-waiting' : ''}`} title={label} aria-label={label} aria-pressed={front} onClick={toggleAgents}>
+    <button className={`ag-button${front ? ' ag-button-on' : ''}${waiting ? ' ag-button-waiting' : ''}`} data-tip={label} aria-label={label} aria-pressed={front} onClick={toggleAgents}>
       <Bot size={15} />
       {waiting > 1 && <span className="ui-badge ag-waiting">{waiting}</span>}
     </button>

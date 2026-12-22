@@ -69,7 +69,7 @@ function Highlighted({ text, query }: { text: string; query: string }): ReactNod
 function DateCell({ ts, now, named }: { ts: number; now: number; named: boolean }) {
   const { word, text } = commitDay(ts, now)
   return (
-    <span className={named ? undefined : 'gr-date-quiet'} title={`${absoluteTime(ts)} (${relativeTime(ts, now)})`}>
+    <span className={named ? undefined : 'gr-date-quiet'} data-tip={`${absoluteTime(ts)} (${relativeTime(ts, now)})`}>
       {word && <b className="gr-day">{word} </b>}
       {text}
     </span>
@@ -121,7 +121,7 @@ export const GraphRow = memo(function GraphRow(props: GraphRowProps) {
   } else if (row.kind === 'stash') {
     const s = row.stash
     message = (
-      <span className="gr-stash-msg" title={`${s.ref}\n${s.message}`}>
+      <span className="gr-stash-msg" data-tip={`${s.ref}\n${s.message}`}>
         {stashTitle(s.message)}
       </span>
     )
@@ -130,7 +130,7 @@ export const GraphRow = memo(function GraphRow(props: GraphRowProps) {
   } else {
     const counts = wip?.counts ?? NO_COUNTS
     message = (
-      <span className="gr-wip-label" title={wipTitle(counts)}>
+      <span className="gr-wip-label" data-tip={wipTitle(counts)}>
         {wip?.summary || wipTitle(counts)}
       </span>
     )
@@ -150,11 +150,11 @@ export const GraphRow = memo(function GraphRow(props: GraphRowProps) {
       <div className="gr-cell gr-c-graph">
         <GraphCell row={row} h={h} width={graphWidth} head={head} pinWidth={pinWidth} />
       </div>
-      <div className="gr-cell gr-c-msg" title={title}>
+      <div className="gr-cell gr-c-msg" data-tip={title}>
         {row.kind === 'commit' && <RefPills pills={pills} ctx={ctx} color={color} />}
         {message}
         {mark?.kind === 'seen' && !pills?.length && (
-          <span className="gr-seen" title={mark.title}>
+          <span className="gr-seen" data-tip={mark.title}>
             <Eye size={11} /> {mark.label}
           </span>
         )}

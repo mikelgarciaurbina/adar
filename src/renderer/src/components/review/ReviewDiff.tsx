@@ -125,7 +125,7 @@ export function ReviewDiff({ repo, number, pull, diff, path, threads, drafts, ag
                       <button
                         type="button"
                         className="rv-add"
-                        title={`${number === 'work' ? 'Leave a note on this line' : 'Comment on this line'}${features.multiLine ? ' (Shift-click: down to here)' : ''}`}
+                        data-tip={`${number === 'work' ? 'Leave a note on this line' : 'Comment on this line'}${features.multiLine ? ' (Shift-click: down to here)' : ''}`}
                         aria-label={`${number === 'work' ? 'Leave a note on' : 'Comment on'} line ${n}`}
                         onClick={(e) => start(side, n!, e.shiftKey)}
                       >

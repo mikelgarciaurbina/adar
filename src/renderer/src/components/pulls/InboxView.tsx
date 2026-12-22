@@ -149,7 +149,7 @@ export function InboxView({ tab }: { tab: RepoTab }) {
           </div>
         )}
         {(updatedCount > 0 || onlyUpdated) && (
-          <button type="button" className={`ib-toggle${onlyUpdated ? ' ib-toggle-on' : ''}`} aria-pressed={onlyUpdated} title="Only what waits for you or changed since you looked" onClick={() => setOnlyUpdated((v) => !v)}>
+          <button type="button" className={`ib-toggle${onlyUpdated ? ' ib-toggle-on' : ''}`} aria-pressed={onlyUpdated} data-tip="Only what waits for you or changed since you looked" onClick={() => setOnlyUpdated((v) => !v)}>
             <i className="ib-dot" /> Updated
           </button>
         )}
@@ -170,7 +170,7 @@ export function InboxView({ tab }: { tab: RepoTab }) {
             s.rows.length > 0 && (
               <div key={s.title} className="ib-group">
                 <div className="ib-gh">
-                  <span title={s.hint}>{s.title}</span>
+                  <span data-tip={s.hint}>{s.title}</span>
                 </div>
                 {s.rows.map((r) => (
                   <Row key={r.key} row={r} />
@@ -233,7 +233,7 @@ function Row({ row }: { row: InboxRow }) {
     showContextMenu(e, items)
   }
   return (
-    <div className={`ib-r${news.updated ? ' ib-r-upd' : ''}`} role="button" tabIndex={0} onClick={run} onKeyDown={(e) => e.key === 'Enter' && run()} onContextMenu={menu} title={`${pr.title}\n${pr.headRef} → ${pr.baseRef}`}>
+    <div className={`ib-r${news.updated ? ' ib-r-upd' : ''}`} role="button" tabIndex={0} onClick={run} onKeyDown={(e) => e.key === 'Enter' && run()} onContextMenu={menu} data-tip={`${pr.title}\n${pr.headRef} → ${pr.baseRef}`}>
       <span className="ib-repo">
         <i style={{ background: repoColour(repo, row.name) }} />
         <span>{row.name}</span>

@@ -386,7 +386,7 @@ function ImageCompare(props: { before: Shown; after: Shown; handle?: MutableRefO
         />
         <span className="diff-image-after">After</span>
         <span className="diff-image-pct">{view.onion}%</span>
-        <span className="diff-image-hint" title="Space, or a click on the image, flips between Before and After">
+        <span className="diff-image-hint" data-tip="Space, or a click on the image, flips between Before and After">
           · Space flips
         </span>
       </>
@@ -408,7 +408,7 @@ function ImageCompare(props: { before: Shown; after: Shown; handle?: MutableRefO
             · {percent(compare.cmp.changed, compare.cmp.width * compare.cmp.height)} of the pixels
           </span>
         )}
-        <label className="diff-image-check" title="Leave out the faint edge differences screenshots get from another machine or font smoothing">
+        <label className="diff-image-check" data-tip="Leave out the faint edge differences screenshots get from another machine or font smoothing">
           <input type="checkbox" checked={ignoreAntialiasing} onChange={(e) => setImageDiffIgnoreAntialiasing(e.target.checked)} /> Ignore anti-aliasing
         </label>
       </>
@@ -497,7 +497,7 @@ function ImageCompare(props: { before: Shown; after: Shown; handle?: MutableRefO
               {flash && current && <AreaBox area={current} scale={scale} now />}
             </div>
           ) : mode === 'onion' ? (
-            <div className="diff-image-box diff-image-onion" style={{ width: W * scale, height: H * scale }} onClick={flip} title="Click or press Space to flip between Before and After">
+            <div className="diff-image-box diff-image-onion" style={{ width: W * scale, height: H * scale }} onClick={flip} data-tip="Click or press Space to flip between Before and After">
               {img('before')}
               {img('after', { opacity: view.onion / 100 })}
               {flash && current && <AreaBox area={current} scale={scale} now />}
@@ -532,7 +532,7 @@ function ImageCompare(props: { before: Shown; after: Shown; handle?: MutableRefO
               type="button"
               role="radio"
               aria-checked={mode === m.value}
-              title={m.title}
+              data-tip={m.title}
               onClick={() => setImageDiffMode(m.value)}
             >
               {m.label}
@@ -545,7 +545,7 @@ function ImageCompare(props: { before: Shown; after: Shown; handle?: MutableRefO
             type="button"
             role="radio"
             aria-checked={view.zoom === 'fit'}
-            title="The whole image"
+            data-tip="The whole image"
             onClick={() => setImageView({ zoom: 'fit' })}
           >
             Fit
@@ -554,7 +554,7 @@ function ImageCompare(props: { before: Shown; after: Shown; handle?: MutableRefO
             type="button"
             role="radio"
             aria-checked={view.zoom === 'actual'}
-            title="Real pixels: one image pixel per screen point"
+            data-tip="Real pixels: one image pixel per screen point"
             onClick={() => setImageView({ zoom: 'actual' })}
           >
             1:1

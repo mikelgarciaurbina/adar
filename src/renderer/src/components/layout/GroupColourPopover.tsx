@@ -128,7 +128,7 @@ export function GroupColourPopover(props: {
             role="radio"
             aria-checked={color === c}
             aria-label={GROUP_COLOR_LABELS[c]}
-            title={GROUP_COLOR_LABELS[c]}
+            data-tip={GROUP_COLOR_LABELS[c]}
             className={`tb-colour-swatch${color === c ? ' tb-colour-swatch-on' : ''}`}
             style={{ '--swatch': groupLine(c) } as React.CSSProperties}
             onClick={() => pick(c)}
@@ -149,7 +149,7 @@ export function GroupColourPopover(props: {
                 key={c.color}
                 type="button"
                 aria-label={c.group ? `${c.color.toUpperCase()}, ${c.group}` : c.color.toUpperCase()}
-                title={c.group ? `${c.color.toUpperCase()} · ${c.group}` : c.color.toUpperCase()}
+                data-tip={c.group ? `${c.color.toUpperCase()} · ${c.group}` : c.color.toUpperCase()}
                 className={`tb-colour-swatch${color === c.color ? ' tb-colour-swatch-on' : ''}`}
                 style={{ '--swatch': c.color } as React.CSSProperties}
                 onClick={() => pick(c.color)}

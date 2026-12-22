@@ -93,7 +93,7 @@ export function RebaseView({ tab, base }: { tab: RepoTab; base: string }) {
     <div className="rb-root">
       <header className="rb-header">
         <span className="rb-title">
-          Rebase <b>{branch ?? 'HEAD'}</b> {baseInfo.root ? 'from the first commit' : 'onto'} {!baseInfo.root && <b title={baseInfo.subject}>{baseInfo.label}</b>}
+          Rebase <b>{branch ?? 'HEAD'}</b> {baseInfo.root ? 'from the first commit' : 'onto'} {!baseInfo.root && <b data-tip={baseInfo.subject}>{baseInfo.label}</b>}
         </span>
         <span className="rb-spacer" />
         <IconButton label="Close (Esc)" size="sm" onClick={() => closeRef.current()}>
@@ -533,7 +533,7 @@ export function RebaseEditor({ tab, base, commits, mergeCount = 0, closeRef }: R
           </span>
         ) : (
           pushedCount > 0 && (
-            <span className="rb-note" title="Pushing them again needs a force push">
+            <span className="rb-note" data-tip="Pushing them again needs a force push">
               <AlertTriangle size={14} /> Rewrites {pluralize(pushedCount, 'pushed commit')}
             </span>
           )
@@ -551,7 +551,7 @@ export function RebaseEditor({ tab, base, commits, mergeCount = 0, closeRef }: R
           variant="primary"
           loading={running}
           disabled={!canStart}
-          title={blockedReason ?? `Rewrite the branch (${isMac ? '⌘' : 'Ctrl+'}Enter)`}
+          data-tip={blockedReason ?? `Rewrite the branch (${isMac ? '⌘' : 'Ctrl+'}Enter)`}
           onClick={() => void start()}
         >
           {kept === n ? 'Rebase' : `Rebase to ${pluralize(kept, 'commit')}`}
@@ -646,7 +646,9 @@ const RebaseRow = memo(function RebaseRow(p: RowProps) {
       <div className="rb-row">
         <span
           className="rb-handle"
-          title="Drag to reorder"
+          role="img"
+          aria-label="Drag to reorder"
+          data-tip="Drag to reorder"
           onPointerDown={(e) => {
             if (e.button === 0 && !p.disabled) p.onArm(todoIndex)
           }}
@@ -657,13 +659,13 @@ const RebaseRow = memo(function RebaseRow(p: RowProps) {
           type="button"
           className={`rb-action rb-action-${action}`}
           disabled={p.disabled}
-          title={`${info.label} — ${info.description} (${info.key.toUpperCase()})`}
+          data-tip={`${info.label}\n${info.description} (${info.key.toUpperCase()})`}
           onClick={(e) => p.onOpenMenu(e.currentTarget, todoIndex)}
         >
           <span className="rb-action-label">{info.label}</span>
           <ChevronDown size={11} />
         </button>
-        <span className="rb-subject" title={`${commit.subject}${commit.body ? `\n\n${commit.body}` : ''}\n\n${commit.authorName}, ${absoluteTime(commit.authorDate)}`}>
+        <span className="rb-subject" data-tip={`${commit.subject}${commit.body ? `\n\n${commit.body}` : ''}\n\n${commit.authorName}, ${absoluteTime(commit.authorDate)}`}>
           {action === 'reword' && entry.message ? firstLineOf(entry.message) : commit.subject}
         </span>
         {isMeld(action) && p.meldTarget && <span className="rb-meld-hint">into {shortSha(p.meldTarget.sha)}</span>}
@@ -725,7 +727,7 @@ function MessageEditor({
       <div className="rb-msg-head">
         <span className="rb-msg-label">{label}</span>
         {summary.length > 72 && (
-          <span className="rb-msg-count" title="Keep the first line within 72 characters">
+          <span className="rb-msg-count" data-tip="Keep the first line within 72 characters">
             {summary.length}
           </span>
         )}

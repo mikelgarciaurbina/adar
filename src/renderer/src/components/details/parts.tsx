@@ -36,7 +36,7 @@ export const LinkifiedText = memo(function LinkifiedText({ text }: { text: strin
             key={i}
             href={s.href}
             className="det-link"
-            title={s.href}
+            data-tip={s.href}
             onClick={(e) => {
               e.preventDefault()
               openUrl(s.href)
@@ -57,7 +57,7 @@ export function DateText({ ts, prefix }: { ts: UnixSeconds; prefix?: string }) {
   const text = formatDate(ts)
   const tip = absoluteTime(ts)
   return (
-    <span className="det-date" title={tip}>
+    <span className="det-date" data-tip={tip}>
       {prefix ? `${prefix} ` : ''}
       {text}
     </span>

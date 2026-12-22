@@ -91,7 +91,7 @@ function LinkCard({ target, x, y }: { target: Exclude<LinkTarget, { kind: 'web' 
   return (
     <div ref={ref} className="tm-link-card" role="tooltip" style={at ?? { visibility: 'hidden' }}>
       {target.kind === 'image' && image && <img src={image.url} alt="" onLoad={(e) => setSize({ w: e.currentTarget.naturalWidth, h: e.currentTarget.naturalHeight })} />}
-      <div className="tm-link-name" title={target.path}>
+      <div className="tm-link-name" data-tip={target.path}>
         {name}
         {size && <span className="tm-link-meta"> · {size.w} × {size.h}</span>}
       </div>
@@ -134,19 +134,19 @@ function ImageViewer({ id, path }: { id: string; path: string }) {
       <figure className="tm-viewer-frame">
         {image && <img src={image.url} alt={name} onLoad={(e) => setSize({ w: e.currentTarget.naturalWidth, h: e.currentTarget.naturalHeight })} />}
         <figcaption className="tm-viewer-bar">
-          <span className="tm-viewer-name" title={path}>
+          <span className="tm-viewer-name" data-tip={path}>
             {name}
           </span>
           <span className="tm-viewer-meta">{[size && `${size.w} × ${size.h}`, image && formatBytes(image.size)].filter(Boolean).join(' · ')}</span>
-          <button className="tm-viewer-button" onClick={() => void api.terminalOpenFile(path).catch(failed)} title="Open it with its app">
+          <button className="tm-viewer-button" onClick={() => void api.terminalOpenFile(path).catch(failed)} data-tip="Open it with its app">
             <ExternalLink size={14} />
             Open
           </button>
-          <button className="tm-viewer-button" onClick={() => void api.showInFolder(path).catch(failed)} title={isMac ? 'Show it in the Finder' : 'Show it in its folder'}>
+          <button className="tm-viewer-button" onClick={() => void api.showInFolder(path).catch(failed)} data-tip={isMac ? 'Show it in the Finder' : 'Show it in its folder'}>
             <FolderOpen size={14} />
             {isMac ? 'Show in Finder' : 'Show in folder'}
           </button>
-          <button ref={close} className="tm-viewer-close" aria-label="Close" title="Close (Esc)" onClick={done}>
+          <button ref={close} className="tm-viewer-close" aria-label="Close" data-tip="Close (Esc)" onClick={done}>
             <X size={15} />
           </button>
         </figcaption>

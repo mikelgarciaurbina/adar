@@ -52,7 +52,7 @@ export const GraphCell = memo(function GraphCell({ row, h, width, head = false, 
           {!pinned && row.kind === 'wip' && <circle className="gr-wip-node" cx={x} cy={mid} r={WIP_R} style={{ stroke: color }} />}
         </svg>
         {!pinned && row.kind === 'stash' && (
-          <span className="gr-node gr-node-stash" style={nodeStyle} title={row.stash.ref}>
+          <span className="gr-node gr-node-stash" style={nodeStyle} role="img" aria-label={row.stash.ref} data-tip={row.stash.ref}>
             <Archive size={10} />
           </span>
         )}
@@ -61,7 +61,7 @@ export const GraphCell = memo(function GraphCell({ row, h, width, head = false, 
         <span
           className={`gr-node gr-node-pinned gr-node-pinned-${pinKind}`}
           style={nodeStyle}
-          title={`Lane ${row.lane + 1} is outside the GRAPH column — widen it to see this node in place`}
+          data-tip={`Lane ${row.lane + 1} is outside the graph's column\nWiden it to see this node in place`}
         >
           {row.kind === 'stash' && <Archive size={10} />}
           {isMerge && <span className="gr-node-dot" />}

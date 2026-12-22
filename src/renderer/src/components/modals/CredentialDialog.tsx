@@ -146,7 +146,7 @@ function CredentialPrompt({ req, queued }: { req: CredentialRequest; queued: num
                   className="md-cred-reveal"
                   onClick={() => setReveal((r) => !r)}
                   aria-label={reveal ? 'Hide' : 'Show'}
-                  title={reveal ? 'Hide' : 'Show'}
+                  data-tip={reveal ? 'Hide' : 'Show'}
                   tabIndex={-1}
                 >
                   {reveal ? <EyeOff size={14} /> : <Eye size={14} />}

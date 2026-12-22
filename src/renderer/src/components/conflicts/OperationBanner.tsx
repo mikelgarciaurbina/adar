@@ -47,17 +47,17 @@ export function OperationBanner({ tab }: { tab: RepoTab }) {
         )}
       </span>
       {paused && headSha && (
-        <span className="cf-banner-paused" title={headSubject}>
+        <span className="cf-banner-paused" data-tip={headSubject}>
           Stopped at <b>{shortSha(headSha)}</b> to amend it
         </span>
       )}
       <span className="cf-spacer" />
       {info.canSkip && (
-        <Button size="sm" variant="ghost" loading={skipping} disabled={busy} title="Leave this commit out" onClick={() => void skipOperation(repo)}>
+        <Button size="sm" variant="ghost" loading={skipping} disabled={busy} data-tip="Leave this commit out" onClick={() => void skipOperation(repo)}>
           Skip
         </Button>
       )}
-      <Button size="sm" variant="ghost" loading={aborting} disabled={busy} title={`Go back to how it was before the ${info.noun}`} onClick={() => void abortOperation(repo)}>
+      <Button size="sm" variant="ghost" loading={aborting} disabled={busy} data-tip={`Go back to how it was before the ${info.noun}`} onClick={() => void abortOperation(repo)}>
         Abort
       </Button>
       {conflicted.length > 0 && !inConflictTool && (
@@ -71,7 +71,7 @@ export function OperationBanner({ tab }: { tab: RepoTab }) {
           variant={statusKnown && !conflicted.length ? 'primary' : undefined}
           loading={continuing}
           disabled={busy || !statusKnown || conflicted.length > 0}
-          title={conflicted.length ? `Resolve every conflict to finish the ${info.noun}` : undefined}
+          data-tip={conflicted.length ? `Resolve every conflict to finish the ${info.noun}` : undefined}
           onClick={() => void continueWithDraft(repo)}
         >
           {state === 'merge' ? 'Commit merge' : 'Continue'}

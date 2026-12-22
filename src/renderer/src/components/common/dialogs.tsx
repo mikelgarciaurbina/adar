@@ -335,7 +335,7 @@ export function FormDialog({ req }: { req: Extract<DialogRequest, { kind: 'form'
                         name={`dialog-${req.id}-${f.name}`}
                         value={o.value}
                         aria-label={o.note ? `${o.label}, ${o.note}` : o.label}
-                        title={o.note ? `${o.label} (${o.note})` : o.label}
+                        data-tip={o.note ? `${o.label} (${o.note})` : o.label}
                         checked={values[f.name] === o.value}
                         style={{ '--swatch': o.color } as React.CSSProperties}
                         onChange={() => setValues((v) => ({ ...v, [f.name]: o.value }))}
@@ -348,7 +348,7 @@ export function FormDialog({ req }: { req: Extract<DialogRequest, { kind: 'form'
                         name={`dialog-${req.id}-${f.name}`}
                         value="custom"
                         aria-label={isCustom ? `${custom.label}, ${customColor.toUpperCase()}` : custom.label}
-                        title={custom.label}
+                        data-tip={custom.label}
                         checked={isCustom}
                         style={{ '--swatch': customColor } as React.CSSProperties}
                         onChange={() => setCustom(customColor)}

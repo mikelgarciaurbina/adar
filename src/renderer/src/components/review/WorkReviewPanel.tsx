@@ -40,7 +40,7 @@ export function WorkReviewPanel({ tab }: { tab: RepoTab }) {
             <div className="rv-pends">
               {notes.map((d, i) => (
                 <div key={i} className="rv-pend">
-                  <button type="button" className="rv-pend-main" onClick={() => show(d.path)} title="Show it in the diff">
+                  <button type="button" className="rv-pend-main" onClick={() => show(d.path)} data-tip="Show it in the diff">
                     <small>
                       {d.path.split('/').pop()} · {linesLabel(d.side, d.line, d.startLine)}
                     </small>
@@ -65,7 +65,7 @@ export function WorkReviewPanel({ tab }: { tab: RepoTab }) {
             className="rv-finish"
             loading={busy}
             disabled={!work || (!copy && !entry.files?.length)}
-            title={`${copy ? 'Paste it into the agent’s chat. ' : ''}Next time you see only what changed after this version.`}
+            data-tip={`${copy ? 'Paste it into the agent’s chat. ' : ''}Next time you see only what changed after this version.`}
             onClick={() => void finish()}
           >
             {copy ? 'Copy for the agent' : 'Mark as reviewed'}
@@ -88,7 +88,7 @@ function PullSection({ tab, branch, commits, uncommitted }: { tab: RepoTab; bran
       {!open && uncommitted > 0 && <p className="rv-hint">{pluralize(uncommitted, 'file')} not committed would not be in it.</p>}
       <Button
         icon={<GitPullRequest size={14} />}
-        title={open ? open.title : undefined}
+        data-tip={open ? open.title : undefined}
         onClick={() => (open ? selectPull(tab.path, open.number) : void startPullRequest(tab.path, { head: branch }))}
       >
         {open ? `Show ${pullRef(open)}` : `Create ${pullNoun(hosting.provider)}`}

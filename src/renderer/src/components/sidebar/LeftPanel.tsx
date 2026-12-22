@@ -957,7 +957,7 @@ export function LeftPanel({ tab }: { tab: RepoTab }) {
             <button
               type="button"
               className="sb-filter-clear"
-              title="Clear filter (Esc)"
+              data-tip="Clear filter (Esc)"
               aria-label="Clear filter"
               onMouseDown={(e) => e.preventDefault()}
               onClick={() => {

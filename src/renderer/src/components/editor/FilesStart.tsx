@@ -47,7 +47,7 @@ function StartList({ repo, title, files, now }: { repo: string; title: string; f
     <section aria-label={title}>
       <h2>{title}</h2>
       {files.map((f) => (
-        <button key={f.path} className="ed-start-file" title={f.path} onClick={() => void editFile(repo, f.path)}>
+        <button key={f.path} className="ed-start-file" data-tip={f.path} onClick={() => void editFile(repo, f.path)}>
           {f.status && <StatusIcon status={f.status} />}
           <span className="ed-start-path">
             {fileBaseName(f.path)}

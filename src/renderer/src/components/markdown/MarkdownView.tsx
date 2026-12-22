@@ -59,14 +59,14 @@ function Picture({ node, host }: { node: Extract<Inline, { t: 'image' }>; host: 
     }
   }, [node.src, host, direct, remote])
   if (url) {
-    return <img className="doc-img" src={url} alt={node.alt} title={node.title || undefined} width={node.width ?? undefined} height={node.width ? undefined : (node.height ?? undefined)} draggable={false} />
+    return <img className="doc-img" src={url} alt={node.alt} data-tip={node.title || undefined} width={node.width ?? undefined} height={node.width ? undefined : (node.height ?? undefined)} draggable={false} />
   }
   if (url === undefined) return <span className="doc-img-note" aria-busy="true" />
   if (remote) {
     return (
       <span
         className="doc-img-note doc-img-remote"
-        title={`${node.src}\nPictures on the web are not loaded. Click to see it in your browser.`}
+        data-tip={`${node.src}\nPictures on the web are not loaded. Click to see it in your browser.`}
         // Inside a link (a badge), the click is the link's.
         onClick={(e) => !(e.target as HTMLElement).closest('.doc-link') && host.openLink(node.src)}
       >
@@ -76,7 +76,7 @@ function Picture({ node, host }: { node: Extract<Inline, { t: 'image' }>; host: 
     )
   }
   return (
-    <span className="doc-img-note doc-img-missing" title={`${node.src}: no picture to show`}>
+    <span className="doc-img-note doc-img-missing" data-tip={`${node.src}: no picture to show`}>
       <ImageOff size={12} />
       {node.alt || node.src}
     </span>
@@ -99,7 +99,7 @@ function Link({ href, title, host, children }: { href: string; title: string; ho
   }
   // No href: the window never goes anywhere itself, whatever a document says.
   return (
-    <a className="doc-link" role="link" tabIndex={0} title={title ? `${title}\n${href}` : href} onClick={open} onKeyDown={(e) => e.key === 'Enter' && open(e)}>
+    <a className="doc-link" role="link" tabIndex={0} data-tip={title ? `${title}\n${href}` : href} onClick={open} onKeyDown={(e) => e.key === 'Enter' && open(e)}>
       {children}
     </a>
   )
@@ -167,7 +167,7 @@ const CodeBlock = memo(function CodeBlock({ lang, text }: { lang: string; text: 
     <div className="doc-code">
       <div className="doc-code-bar">
         <span className="doc-code-lang">{lang}</span>
-        <button className="doc-code-copy" onClick={copy} title="Copy the code" aria-label="Copy the code">
+        <button className="doc-code-copy" onClick={copy} data-tip="Copy the code" aria-label="Copy the code">
           {copied ? <Check size={13} /> : <Copy size={13} />}
         </button>
       </div>

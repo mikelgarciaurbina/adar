@@ -409,7 +409,7 @@ export function MergeEditor({ repo, path, versions, segments, oursLabel, theirsL
             variant={left.count ? undefined : 'primary'}
             loading={saving}
             disabled={!merge || (resolving && !saving)}
-            title={`Save ${basename(path)} and stage it (${isMac ? '⌘S' : 'Ctrl+S'})`}
+            data-tip={`Save ${basename(path)} and stage it (${isMac ? '⌘S' : 'Ctrl+S'})`}
             onClick={() => void save()}
           >
             Mark resolved

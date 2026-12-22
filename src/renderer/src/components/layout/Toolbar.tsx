@@ -95,7 +95,7 @@ interface ToolButtonProps {
 
 function ToolButton({ icon, title, onClick, onContextMenu, disabled, busy, badge, className }: ToolButtonProps) {
   return (
-    <button className={`tb-util${className ? ' ' + className : ''}`} onClick={onClick} onContextMenu={onContextMenu} disabled={disabled} title={title} aria-label={title}>
+    <button className={`tb-util${className ? ' ' + className : ''}`} onClick={onClick} onContextMenu={onContextMenu} disabled={disabled} data-tip={title} aria-label={title}>
       {busy ? <Spinner size="sm" /> : icon}
       {badge && !busy && <span className="tb-badge">{badge}</span>}
     </button>
@@ -129,7 +129,7 @@ function ReviewsButton({ repo }: { repo: string }) {
   return (
     <ToolButton
         icon={<Inbox size={16} />}
-        title={withShortcut(count ? `${count === 1 ? 'One pull request needs' : `${count} pull requests need`} you: waiting for your review or changed since you looked` : 'Pull requests of every open repository', 'pull-requests')}
+        title={withShortcut(count ? `${count === 1 ? 'One pull request needs' : `${count} pull requests need`} you\nWaiting for your review or changed since you looked` : 'Pull requests of every open repository', 'pull-requests')}
         badge={badgeCount(count)}
         className={shown ? 'tb-util-on' : undefined}
         onClick={() => (shown ? git.showGraph(repo) : openInbox())}
@@ -147,7 +147,7 @@ function ViewSwitch({ repo }: { repo: string }) {
   const state = useNews(repo)
   const section = sectionOf(view, center)
   const seg = (to: Section, label: string, icon: ReactNode, title: string, extra?: ReactNode) => (
-    <button aria-pressed={section === to} title={withShortcut(title, `view-${to}`)} aria-label={label} onClick={() => showSection(repo, to)}>
+    <button aria-pressed={section === to} data-tip={withShortcut(title, `view-${to}`)} aria-label={label} onClick={() => showSection(repo, to)}>
       {icon}
       <span className="tb-view-label">{label}</span>
       {extra}
@@ -186,7 +186,7 @@ function ViewSwitch({ repo }: { repo: string }) {
           className="tb-util tb-below"
           aria-pressed={view === 'both'}
           aria-label="Terminal below"
-          title={view === 'both' ? 'Hide the terminal below' : `Keep the terminal below the ${center === 'files' ? 'files' : 'graph'}`}
+          data-tip={view === 'both' ? 'Hide the terminal below' : `Keep the terminal below the ${center === 'files' ? 'files' : 'graph'}`}
           onClick={() => toggleBelow(repo)}
         >
           <PanelBottom size={16} />
@@ -202,7 +202,7 @@ function ToolbarEnd({ repo }: { repo: string }) {
     <>
       <ViewSwitch repo={repo} />
       {zoom !== 100 && (
-        <button className="tb-note" title={withShortcut('Back to 100%', 'zoom-reset')} onClick={() => runCommand('zoom-reset')}>
+        <button className="tb-note" data-tip={withShortcut('Back to 100%', 'zoom-reset')} onClick={() => runCommand('zoom-reset')}>
           {zoom}%
         </button>
       )}
@@ -224,7 +224,7 @@ function FolderToolbar({ path }: { path: string }) {
   return (
     <div className="tb-toolbar">
       <div className="tb-toolbar-left">
-        <button className="tb-dropdown" title={path} aria-haspopup="menu" onClick={(e) => menu(e.currentTarget)}>
+        <button className="tb-dropdown" data-tip={path} aria-haspopup="menu" onClick={(e) => menu(e.currentTarget)}>
           <span className="tb-dropdown-value">
             <span className="tb-dropdown-text">{tildify(path, home)}</span>
             <ChevronDown size={13} />
@@ -279,23 +279,23 @@ function RepoToolbar({ tab }: { tab: RepoTab }) {
   const fetched = tab.lastFetch ? `fetched ${relativeTime(Math.floor(tab.lastFetch / 1000), now)}` : 'not fetched yet'
   const commits = (n: number) => `${n} commit${n === 1 ? '' : 's'}`
   const PRIMARY: Record<PrimaryAction['kind'], { label: string; title: string; busy: boolean; run: () => void }> = {
-    pull: { label: 'Pull', title: withShortcut(PULL_MODE_LABEL[defaultPullMode], 'pull') + ` — ${commits(behind)} behind ${cur?.upstream}`, busy: pulling || fetching, run: () => void git.pull(repo) },
+    pull: { label: 'Pull', title: withShortcut(PULL_MODE_LABEL[defaultPullMode], 'pull') + `\n${commits(behind)} behind ${cur?.upstream}`, busy: pulling || fetching, run: () => void git.pull(repo) },
     push: {
       label: 'Push',
-      title: withShortcut('Push', 'push') + (act.count ? ` — ${commits(ahead)} ahead of ${cur?.upstream}` : ` — ${cur?.name} is not on the remote yet`),
+      title: withShortcut('Push', 'push') + (act.count ? `\n${commits(ahead)} ahead of ${cur?.upstream}` : `\n${cur?.name} is not on the remote yet`),
       busy: pushing,
       run: () => void git.push(repo)
     },
     // Push itself asks before it replaces what is on the remote.
     'force-push': {
       label: 'Force push',
-      title: withShortcut('Force push', 'push') + ` — ${cur?.name} was rewritten after it was pushed`,
+      title: withShortcut('Force push', 'push') + `\n${cur?.name} was rewritten after it was pushed`,
       busy: pushing,
       run: () => void git.push(repo)
     },
     'create-pull': { label: `Create ${noun}`, title: `Create a ${noun} from ${cur?.name}`, busy: pushing, run: () => void startPullRequest(repo) },
     'add-remote': { label: 'Add remote', title: 'This repository has no remotes yet', busy: false, run: () => useApp.getState().openModal({ kind: 'remotes', repo }) },
-    fetch: { label: 'Fetch', title: `${withShortcut('Fetch All', 'fetch')} — ${fetched}`, busy: fetching, run: () => void git.fetchAll(repo) }
+    fetch: { label: 'Fetch', title: `${withShortcut('Fetch All', 'fetch')}\n${fetched}`, busy: fetching, run: () => void git.fetchAll(repo) }
   }
   const primary = PRIMARY[act.kind]
   const percent = primary.busy && typeof progress?.percent === 'number' ? `${Math.round(progress.percent)}%` : null
@@ -335,7 +335,7 @@ function RepoToolbar({ tab }: { tab: RepoTab }) {
         <button
           className={`tb-dropdown${branchAnchor ? ' tb-dropdown-open' : ''}`}
           onClick={(e) => setBranchAnchor(branchAnchor ? null : e.currentTarget)}
-          title={branchTitle}
+          data-tip={branchTitle}
           aria-haspopup="dialog"
           aria-expanded={!!branchAnchor}
         >
@@ -346,19 +346,19 @@ function RepoToolbar({ tab }: { tab: RepoTab }) {
           </span>
         </button>
         {terminalOnly && state !== 'none' && (
-          <button className="ui-tag tb-state" title="Show it in the graph" onClick={() => showSection(repo, 'graph')}>
+          <button className="ui-tag tb-state" data-tip="Show it in the graph" onClick={() => showSection(repo, 'graph')}>
             {STATE_LABEL[state] ?? state}
           </button>
         )}
         {pull && <PullChip pr={pull} hash onClick={() => selectPull(repo, pull.number)} />}
         {branchAnchor && <BranchPicker tab={tab} anchor={branchAnchor} onClose={() => setBranchAnchor(null)} />}
         <div className={`tb-primary${act.main && !commitWaits ? ' tb-primary-main' : ''}`}>
-          <button className="tb-primary-btn" title={primaryTitle} aria-label={primaryTitle} aria-busy={primary.busy} onClick={() => !primary.busy && primary.run()}>
+          <button className="tb-primary-btn" data-tip={primaryTitle} aria-label={primaryTitle} aria-busy={primary.busy} onClick={() => !primary.busy && primary.run()}>
             {primary.busy ? <Spinner size="sm" /> : PRIMARY_ICON[act.kind]}
             <span className="tb-primary-label">{primary.label}</span>
             {(percent ?? act.count) && <span className="tb-primary-count">{percent ?? act.count}</span>}
           </button>
-          <button className="tb-primary-caret" title={`Fetch, pull and push — ${fetched}`} aria-label="Fetch, pull and push" onClick={(e) => openSyncMenu(e.currentTarget.parentElement ?? e.currentTarget)}>
+          <button className="tb-primary-caret" data-tip={`Fetch, pull and push\n${fetched}`} aria-label="Fetch, pull and push" onClick={(e) => openSyncMenu(e.currentTarget.parentElement ?? e.currentTarget)}>
             <ChevronDown size={13} />
           </button>
         </div>
@@ -377,7 +377,7 @@ function RepoToolbar({ tab }: { tab: RepoTab }) {
 
       <div className="tb-toolbar-right">
         {wsl && (
-          <span className="tb-note" title={`This repository uses the git of ${wsl.distro}`}>
+          <span className="tb-note" data-tip={`This repository uses the git of ${wsl.distro}`}>
             WSL {wsl.distro} · git {formatGitVersion(wsl.gitVersion)}
           </span>
         )}

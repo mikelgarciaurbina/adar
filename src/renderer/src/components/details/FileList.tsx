@@ -31,7 +31,7 @@ const STATUS_LABEL: Record<FileStatusCode, string> = {
 /** The status as a letter on a tint of its colour (M, A, D, R, U…), like the diff header. */
 export function StatusIcon({ status }: { status: FileStatusCode }) {
   return (
-    <span className="det-status" style={{ color: statusColor(status) }} title={STATUS_LABEL[status] ?? status}>
+    <span className="det-status" style={{ color: statusColor(status) }} data-tip={STATUS_LABEL[status] ?? status}>
       {STATUS_LETTER[status] ?? '?'}
     </span>
   )
@@ -416,7 +416,7 @@ const Row = memo(function Row({ row, index, mode, style, active, selected, focus
         role="option"
         aria-selected={false}
         aria-expanded={!row.collapsed}
-        title={row.path}
+        data-tip={row.name}
         onClick={(e) => callbacks.click(row, e)}
         onContextMenu={(e) => callbacks.contextMenu(row, e)}
       >
@@ -438,7 +438,7 @@ const Row = memo(function Row({ row, index, mode, style, active, selected, focus
   const oldName = renamed ? fileBaseName(f.oldPath!) : ''
   const oldDir = renamed ? fileDirName(f.oldPath!) : ''
   const sameDir = renamed && oldDir === dir
-  const title = renamed ? `${f.oldPath} → ${f.path}` : f.path
+  const title = renamed ? `${f.oldPath} → ${f.path}` : mode === 'tree' ? name : f.path
 
   let label: ReactNode
   if (mode === 'tree') {
@@ -491,7 +491,7 @@ const Row = memo(function Row({ row, index, mode, style, active, selected, focus
       data-row-index={index}
       role="option"
       aria-selected={selected || active}
-      title={title}
+      data-tip={title}
       onClick={(e) => callbacks.click(row, e)}
       onDoubleClick={(e) => callbacks.doubleClick(row, e)}
       onContextMenu={(e) => callbacks.contextMenu(row, e)}

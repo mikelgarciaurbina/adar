@@ -246,14 +246,14 @@ function Group(props: {
         items.map((i) => (
           <label key={i.key} className="md-cleanup-row">
             <input type="checkbox" checked={chosen.has(i.key)} onChange={(e) => onToggle([i.key], e.target.checked)} />
-            <span className="md-cleanup-name" title={i.subject}>
+            <span className="md-cleanup-name" data-tip={i.subject}>
               {i.label}
             </span>
             <Reason item={i} />
             <button
               type="button"
               className="md-cleanup-keep"
-              title={`Clean up branches never offers ${i.name} again, here or on the remote`}
+              data-tip={`Clean up branches never offers ${i.name} again, here or on the remote`}
               onClick={(e) => {
                 e.preventDefault()
                 props.onKeep(i)

@@ -120,7 +120,7 @@ export function CommitMessageEditor({ repo, edit, onDone }: CommitMessageEditorP
         onChange={(e) => patch(repo, { description: e.target.value })}
       />
       {warnings.map((w) => (
-        <div key={w.text} className="det-msg-editor-warn" title={w.full}>
+        <div key={w.text} className="det-msg-editor-warn" data-tip={w.full}>
           <AlertTriangle size={13} />
           <span>{w.text}</span>
         </div>
@@ -135,7 +135,7 @@ export function CommitMessageEditor({ repo, edit, onDone }: CommitMessageEditorP
           onClick={() => void save()}
           disabled={!canSave}
           loading={locked}
-          title={`Update message (${shortcutLabel('Mod+Enter')})`}
+          data-tip={`Update message (${shortcutLabel('Mod+Enter')})`}
         >
           Update message
         </Button>

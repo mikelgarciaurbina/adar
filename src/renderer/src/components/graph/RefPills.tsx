@@ -39,7 +39,7 @@ export function PillView({ pill, ctx, onDragState }: { pill: Pill; ctx: GraphCtx
   return (
     <span
       className={`gr-pill gr-pill-${pill.kind}${pill.isHead ? ' gr-pill-head' : ''}`}
-      title={pillTitle(pill)}
+      data-tip={pillTitle(pill)}
       draggable={draggable}
       onDragStart={
         draggable
@@ -182,7 +182,8 @@ function MoreBadge({ pills, ctx, color }: { pills: readonly Pill[]; ctx: GraphCt
       <span
         ref={badge}
         className={`gr-pill-more${open ? ' gr-open' : ''}`}
-        title={pills.map(pillText).join('\n')}
+        aria-label={`${pills.length} more: ${pills.map(pillText).join(', ')}`}
+        role="button"
         onMouseEnter={openSoon}
         onMouseLeave={closeSoon}
         onClick={() => {

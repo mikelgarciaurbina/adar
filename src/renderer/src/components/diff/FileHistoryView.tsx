@@ -228,7 +228,7 @@ export function FileHistoryView({ tab, path }: { tab: RepoTab; path: string }) {
                         setSelectedSha(c.sha)
                         commitMenu(e, c)
                       }}
-                      title={[c.subject, `${c.authorName} <${c.authorEmail}>`, `${absoluteTime(c.authorDate)} · ${shortSha(c.sha)}`, p?.oldPath && `Renamed from ${p.oldPath}`].filter(Boolean).join('\n')}
+                      data-tip={[c.subject, `${c.authorName} <${c.authorEmail}>`, `${absoluteTime(c.authorDate)} · ${shortSha(c.sha)}`, p?.oldPath && `Renamed from ${p.oldPath}`].filter(Boolean).join('\n')}
                     >
                       <span className="diff-hl-subject">{c.subject || '(no message)'}</span>
                       <span className="diff-hl-meta">

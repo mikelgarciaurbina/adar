@@ -55,12 +55,12 @@ describe('the terminals of a project', () => {
   it('has a button for each launcher that is on this computer, with the agents’ own marks', () => {
     app({ settings: { ...DEFAULT_SETTINGS, terminalLaunchers: [...DEFAULT_SETTINGS.terminalLaunchers, { id: 'mine', name: 'Mine', command: 'mine --fast' }] } })
     terminals({ infos: { t1: info('t1') }, workspaces: one, missing: ['codex'] })
-    expect(html()).toContain('title="Run Claude Code here, or in a new tab when this terminal is not at its prompt"')
+    expect(html()).toContain('data-tip="Run Claude Code here, or in a new tab when this terminal is not at its prompt"')
     expect(html()).toContain('tm-mark-claude')
-    expect(html()).toContain('title="Run Mine here, or in a new tab when this terminal is not at its prompt"')
+    expect(html()).toContain('data-tip="Run Mine here, or in a new tab when this terminal is not at its prompt"')
     expect(html()).not.toContain('Codex')
     terminals({ infos: { t1: info('t1', { busy: true, process: 'node' }) }, missing: [] })
-    expect(html()).toContain('title="Run Claude Code in a new tab"')
+    expect(html()).toContain('data-tip="Run Claude Code in a new tab"')
     expect(html()).toContain('tm-mark-codex')
     terminals({ missing: null })
     expect(html()).not.toContain('Claude Code')
@@ -143,7 +143,7 @@ describe('the terminals of a project', () => {
     const html = renderToStaticMarkup(<TerminalWorkspace owner="/p/landing" cwd="/p/landing" />)
     const title = 'A reminder, set by Claude Code. It only runs while this terminal stays open.'
     expect(html.split('class="tm-reminder"')).toHaveLength(2)
-    expect(html).toContain(`<span class="tm-reminder" title="${title}" role="img" aria-label="${title}">`)
+    expect(html).toContain(`<span class="tm-reminder" data-tip="${title}" role="img" aria-label="${title}">`)
     // The same terminals with nothing set: no mark.
     terminals({ infos: { t1: info('t1', []), t2: info('t2', []) } })
     expect(renderToStaticMarkup(<TerminalWorkspace owner="/p/landing" cwd="/p/landing" />)).not.toContain('tm-reminder')

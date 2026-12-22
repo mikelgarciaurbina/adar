@@ -98,7 +98,7 @@ describe('ModalHost', () => {
 
   it('leads to the repository, its star and an update check from about, and closes only with its ×', () => {
     const about = render({ kind: 'about' })
-    expect(about).toContain('title="github.com/mikelgarciaurbina/adar"')
+    expect(about).toContain('data-tip="github.com/mikelgarciaurbina/adar"')
     expect(about).toContain('aria-label="Star Adar on GitHub"')
     expect(about).toContain('Check for updates')
     expect(about).not.toContain('>Close<')
@@ -229,7 +229,7 @@ describe('ModalHost', () => {
       ]
     })
     const html = render({ kind: 'open' })
-    expect(html).not.toContain('title="/Users/me/Projects/adar"') // already open as a tab
+    expect(html).not.toContain('data-tip="/Users/me/Projects/adar"') // already open as a tab
     expect(html).toContain('md-quick-hint">a<')
     expect(html).toContain('md-quick-hint">b<')
   })

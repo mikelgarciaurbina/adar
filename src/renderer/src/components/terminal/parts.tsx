@@ -10,7 +10,7 @@ import './terminal.css'
 /** Shape alone says the state, since any colour can be a project's: `--dot`, else the accent. */
 export function StateDot({ state, title, color }: { state: AgentRunState; title?: string; color?: string }) {
   const label = title ?? STATE_TITLE[state]
-  return <span className={`tm-dot tm-dot-${state}`} style={color ? ({ '--dot': color } as React.CSSProperties) : undefined} role="img" aria-label={label} title={label} />
+  return <span className={`tm-dot tm-dot-${state}`} style={color ? ({ '--dot': color } as React.CSSProperties) : undefined} role="img" aria-label={label} data-tip={label} />
 }
 
 /** Now, looked at again each minute while `on`: what a time reads as ("tomorrow at 9:00") changes with the day. */
@@ -34,7 +34,7 @@ export function ReminderMark({ reminders, who, words }: { reminders: readonly Te
   if (!reminders.length) return null
   const title = reminderTitle(reminders, who, now)
   return (
-    <span className="tm-reminder" title={title} {...(words ? {} : { role: 'img', 'aria-label': title })}>
+    <span className="tm-reminder" data-tip={title} {...(words ? {} : { role: 'img', 'aria-label': title })}>
       <AlarmClock size={12} aria-hidden="true" />
       {words && <span className="tm-reminder-when">{remindersShort(reminders, now)}</span>}
     </span>

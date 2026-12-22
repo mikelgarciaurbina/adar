@@ -236,7 +236,7 @@ export function Composer({
             Comment now
           </Button>
         )}
-        <Button size="sm" variant="primary" disabled={!c.body.trim()} title={note ? 'Kept until you copy the notes for the agent (⌘↩)' : 'Kept with your review until you submit it (⌘↩)'} onClick={add}>
+        <Button size="sm" variant="primary" disabled={!c.body.trim()} data-tip={note ? 'Kept until you copy the notes for the agent (⌘↩)' : 'Kept with your review until you submit it (⌘↩)'} onClick={add}>
           {note ? 'Add note' : 'Add to review'}
         </Button>
       </div>

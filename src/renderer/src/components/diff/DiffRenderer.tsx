@@ -708,7 +708,7 @@ const UnifiedLine = memo(function UnifiedLine({
         className={`diff-gutter${selectable ? ' diff-gutter-sel' : ''}`}
         data-sel={selectable ? 'unified' : undefined}
         data-row={rowIndex}
-        title={
+        data-tip={
           selectable
             ? selected
               ? 'Click to deselect · drag or shift-click for ranges'
@@ -784,12 +784,12 @@ export const Code = memo(function Code({ text, tokens, ranges, type, noNewline, 
     <span className="diff-code">
       {renderSegments(text, tokens, ranges, type === 'add' ? 'diff-w-add' : 'diff-w-del')}
       {eol && (
-        <span className="diff-eol" title={`Only the line ending differs: this side ends with ${eol}`}>
+        <span className="diff-eol" data-tip={`Only the line ending differs: this side ends with ${eol}`}>
           {eol}
         </span>
       )}
       {noNewline && (
-        <span className="diff-nonl" title="No newline at end of file">
+        <span className="diff-nonl" data-tip="No newline at end of file">
           <CircleSlash size={11} />
         </span>
       )}
@@ -890,7 +890,7 @@ function BlockActions({ top, model, block, index, staging, active, onHot }: Bloc
                 type="button"
                 className="diff-block-btn diff-block-btn-primary"
                 disabled={staging.busy}
-                title={`Stage ${what}`}
+                data-tip={`Stage ${what}`}
                 aria-label={`Stage ${what}`}
                 onClick={() => run('stage')}
               >
@@ -900,7 +900,7 @@ function BlockActions({ top, model, block, index, staging, active, onHot }: Bloc
                 type="button"
                 className="diff-block-btn diff-block-btn-danger"
                 disabled={staging.busy}
-                title={`Discard ${what}`}
+                data-tip={`Discard ${what}`}
                 aria-label={`Discard ${what}`}
                 onClick={() => run('discard')}
               >
@@ -912,7 +912,7 @@ function BlockActions({ top, model, block, index, staging, active, onHot }: Bloc
               type="button"
               className="diff-block-btn"
               disabled={staging.busy}
-              title={`Unstage ${what}`}
+              data-tip={`Unstage ${what}`}
               aria-label={`Unstage ${what}`}
               onClick={() => run('unstage')}
             >

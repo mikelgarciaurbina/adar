@@ -52,7 +52,7 @@ export function StashPanel({ tab, index, sha }: { tab: RepoTab; index: number; s
   return (
     <div className="det-panel">
       <div className="det-info">
-        <div className="det-subject selectable" title={`${stash.ref}\n${stash.message}`}>
+        <div className="det-subject selectable" data-tip={`${stash.ref}\n${stash.message}`}>
           {title}
         </div>
         <div className="det-byline">
@@ -60,15 +60,15 @@ export function StashPanel({ tab, index, sha }: { tab: RepoTab; index: number; s
           {stash.branch && <span className="det-name selectable">{stash.branch}</span>}
           <DateText ts={stash.date} />
           <span className="det-spacer" />
-          <button type="button" className="det-sha" title={`The commit it was made on\n${stash.baseSha}`} onClick={() => goToCommit(repo, stash.baseSha)}>
+          <button type="button" className="det-sha" data-tip={`The commit it was made on\n${stash.baseSha}`} onClick={() => goToCommit(repo, stash.baseSha)}>
             {shortSha(stash.baseSha)}
           </button>
         </div>
         <div className="det-actions-row">
-          <Button size="sm" icon={<ArchiveRestore size={13} />} disabled={busy} onClick={() => void actions.popStash(repo, curIndex)} title="Apply the stash and remove it">
+          <Button size="sm" icon={<ArchiveRestore size={13} />} disabled={busy} onClick={() => void actions.popStash(repo, curIndex)} data-tip="Apply the stash and remove it">
             Pop
           </Button>
-          <Button size="sm" icon={<PackageOpen size={13} />} disabled={busy} onClick={() => void actions.applyStash(repo, curIndex)} title="Apply the stash and keep it">
+          <Button size="sm" icon={<PackageOpen size={13} />} disabled={busy} onClick={() => void actions.applyStash(repo, curIndex)} data-tip="Apply the stash and keep it">
             Apply
           </Button>
           <span className="det-spacer" />

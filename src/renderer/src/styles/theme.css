@@ -45,6 +45,7 @@
   --bg-2: #171717; /* bars, the active tab, menus, dialogs */
   --bg-3: #202020; /* hover */
   --bg-4: #292929; /* selected */
+  --bg-tip: #292929;
   --bg-input: #0c0c0c;
   --bg-overlay: rgb(6 6 6 / 0.72);
   --border: rgb(245 245 245 / 0.085);
@@ -155,6 +156,7 @@
   --bg-2: #e9e8e6;
   --bg-3: #dfdedc;
   --bg-4: #d4d3d1;
+  --bg-tip: #ffffff;
   --bg-input: #ffffff;
   --bg-overlay: rgb(16 16 14 / 0.3);
   --border: rgb(16 16 14 / 0.11);

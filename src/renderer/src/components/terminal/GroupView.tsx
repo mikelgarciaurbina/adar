@@ -37,7 +37,7 @@ function RepoRow({ path, tab }: { path: string; tab: RepoTab | undefined }) {
   return (
     <button
       className="tm-repo"
-      title={tab ? `${path}\nOpen its tab` : `${path}\nNot open: click to open it`}
+      data-tip={tab ? `${path}\nOpen its tab` : `${path}\nNot open: click to open it`}
       onClick={() => (tab ? useApp.getState().setActive(path) : void git.openRepoAt(path))}
     >
       <FolderGit2 size={15} className="tm-repo-icon" />
@@ -90,7 +90,7 @@ export function GroupWorkspace({ group }: { group: TabGroup }) {
     <>
       <div className="tb-toolbar tm-group-bar" style={groupStyle(group.color)}>
         <div className="tb-toolbar-left">
-          <button className="tb-dropdown" title="Rename the group" onClick={() => void renameGroup(group.id)}>
+          <button className="tb-dropdown" data-tip="Rename the group" onClick={() => void renameGroup(group.id)}>
             <span className="tb-dropdown-value">
               <span className="tb-group-mark" aria-hidden="true" />
               <span className="tb-dropdown-text">{label}</span>
@@ -99,7 +99,7 @@ export function GroupWorkspace({ group }: { group: TabGroup }) {
           <span className="tb-dropdown-sep" aria-hidden="true">
             /
           </span>
-          <button className="tb-dropdown" title={`${folder}${group.folder ? '' : `\nThe folder its repositories share (${commonFolder(group.repos)})`}`} onClick={(e) => folderMenu(e.currentTarget)}>
+          <button className="tb-dropdown" data-tip={`${folder}${group.folder ? '' : `\nThe folder its repositories share (${commonFolder(group.repos)})`}`} onClick={(e) => folderMenu(e.currentTarget)}>
             <span className="tb-dropdown-value">
               <span className="tb-dropdown-text tm-group-folder">{shortFolder(folder)}</span>
               <ChevronDown size={13} />
@@ -108,7 +108,7 @@ export function GroupWorkspace({ group }: { group: TabGroup }) {
           <TerminalBar owner={owner} cwd={folder} />
         </div>
         <div className="tb-toolbar-right">
-          <button className="tb-util" title="Settings" aria-label="Settings" onClick={() => useApp.getState().openModal({ kind: 'settings', section: 'terminal' })}>
+          <button className="tb-util" data-tip="Settings" aria-label="Settings" onClick={() => useApp.getState().openModal({ kind: 'settings', section: 'terminal' })}>
             <Settings size={16} />
           </button>
         </div>

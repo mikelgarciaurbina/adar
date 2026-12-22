@@ -104,7 +104,7 @@ describe('chrome render smoke tests', () => {
     expect(html).toContain('tb-tab-active')
     expect(html).toContain('>adar<')
     expect(html).toContain('>other<')
-    expect(html).toContain('title="/Users/me/Projects/adar"')
+    expect(html).toContain('data-tip="/Users/me/Projects/adar"')
   })
 
   it('shows the update pill only while an update is available or downloaded', () => {
@@ -263,7 +263,7 @@ describe('chrome render smoke tests', () => {
     const pushing = { ...tab, info: { ...tab.info!, state: 'none' as const }, refs: ahead }
     const html = renderToStaticMarkup(<Toolbar tab={pushing} />)
     expect(html).toContain('tb-primary-count">40%<')
-    expect(html).toContain('title="Writing objects: 40% (4/10)"')
+    expect(html).toContain('data-tip="Writing objects: 40% (4/10)"')
     expect(html).toContain('>110%<')
     seed({ settings: { ...DEFAULT_SETTINGS, zoom: 1 } })
     expect(renderToStaticMarkup(<Toolbar tab={pushing} />)).not.toContain('100%')

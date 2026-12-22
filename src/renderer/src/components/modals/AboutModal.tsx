@@ -76,7 +76,7 @@ export function AboutModal() {
         <p className="md-about-version selectable">{[appInfo?.version, gitVersion && `git ${gitVersion}`].filter(Boolean).join(' · ')}</p>
         <p className="md-about-meaning">“Branch” and “antler” in Basque.</p>
         <div className="md-about-actions">
-          <Button title={REPO_URL.replace(/^https:\/\//, '')} onClick={openRepositoryPage}>
+          <Button data-tip={REPO_URL.replace(/^https:\/\//, '')} onClick={openRepositoryPage}>
             GitHub
           </Button>
           <Button loading={checking} onClick={() => void check()}>

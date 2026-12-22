@@ -522,6 +522,11 @@ private hosts). Clean-room implementation: never copy GitKraken code, assets or 
   nor heavier than 600; the toolbar and the
   terminal's bars start their content at `--bar-gutter`. `--bg-0` is repeated in
   `src/main/windowTheme.ts` for the native window's background (`nativeTheme` follows the theme setting).
+- Tooltips are Adar's own (`components/common/Tooltip.tsx`, one `TooltipHost` per window; `tip.ts` is its pure part): an
+  element says its own with `data-tip`, never with `title` (`styles.test.ts` checks it). The first line is the name, a
+  shortcut in brackets at its end is drawn apart (`Settings (⌘,)`) and the lines after it are the detail. One that only
+  repeats what its element reads shows when that text is cut. A person's is their `Avatar`'s (`data-tip-person`). An
+  icon alone still needs its `aria-label`.
 - Icons: `lucide-react`. Virtualised lists: `@tanstack/react-virtual`. Syntax highlighting: `highlight.js`.
 - Do not add npm dependencies without discussing it first. `dependencies` holds only what the main process loads from
   `node_modules` when the app runs (node-pty): electron-builder copies every entry there into the app as it is.

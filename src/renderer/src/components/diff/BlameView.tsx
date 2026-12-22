@@ -264,7 +264,7 @@ const BlameRow = memo(function BlameRow({
       onMouseEnter={() => onHover(groupIndex)}
     >
       <div className="diff-blame-fixed">
-        <div className="diff-blame-gutter" title={title} onClick={() => onOpen(group)} onContextMenu={(e) => onMenu(e, group)}>
+        <div className="diff-blame-gutter" data-tip={title} onClick={() => onOpen(group)} onContextMenu={(e) => onMenu(e, group)}>
           {first &&
             (uncommitted ? (
               <span className="diff-blame-info">

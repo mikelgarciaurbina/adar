@@ -23,7 +23,7 @@ const STATUS_WORD: Record<FileStatusCode, string> = {
 
 export function StatusBadge({ status }: { status: FileStatusCode }) {
   return (
-    <span className="diff-status" style={{ color: statusColor(status) }} title={STATUS_WORD[status]}>
+    <span className="diff-status" style={{ color: statusColor(status) }} data-tip={STATUS_WORD[status]}>
       {STATUS_LETTER[status]}
     </span>
   )
@@ -33,7 +33,7 @@ export function StatusBadge({ status }: { status: FileStatusCode }) {
 export function PathLabel({ path }: { path: string }) {
   const dir = dirname(path)
   return (
-    <span className="diff-path selectable" title={path}>
+    <span className="diff-path selectable" data-tip={path}>
       {dir && (
         <>
           <span className="diff-path-dir">{dir}</span>
@@ -59,7 +59,7 @@ export function FileBar({ status, path, oldPath, what, stats, loading, children 
       {status && <StatusBadge status={status} />}
       <PathLabel path={path} />
       {oldPath && oldPath !== path && (
-        <span className="diff-renamed" title={`Renamed from ${oldPath}`}>
+        <span className="diff-renamed" data-tip={`Renamed from ${oldPath}`}>
           ← {oldPath}
         </span>
       )}

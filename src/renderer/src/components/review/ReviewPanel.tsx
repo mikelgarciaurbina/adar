@@ -54,7 +54,7 @@ export function ReviewPanel({ tab, number }: { tab: RepoTab; number: number }) {
               <div className="rv-pends">
                 {drafts.map((d, i) => (
                   <div key={i} className="rv-pend">
-                    <button type="button" className="rv-pend-main" onClick={() => show(d.path)} title="Show it in the diff">
+                    <button type="button" className="rv-pend-main" onClick={() => show(d.path)} data-tip="Show it in the diff">
                       <small>
                         {d.path.split('/').pop()} · {linesLabel(d.side, d.line, d.startLine)}
                       </small>
@@ -71,7 +71,7 @@ export function ReviewPanel({ tab, number }: { tab: RepoTab; number: number }) {
               {VERDICTS.filter((v) => !entry.data || entry.data.features.events.includes(v.event)).map((v) => {
                 const disabled = own && v.event !== 'comment'
                 return (
-                  <label key={v.event} className={`rv-vo${event === v.event ? ' rv-vo-on' : ''}${disabled ? ' rv-vo-off' : ''}`} title={disabled ? 'Not on your own pull request' : pr?.provider === 'azure' && v.event !== 'comment' ? `Votes “${v.event === 'approve' ? 'Approved' : 'Waiting for author'}”` : undefined}>
+                  <label key={v.event} className={`rv-vo${event === v.event ? ' rv-vo-on' : ''}${disabled ? ' rv-vo-off' : ''}`} data-tip={disabled ? 'Not on your own pull request' : pr?.provider === 'azure' && v.event !== 'comment' ? `Votes “${v.event === 'approve' ? 'Approved' : 'Waiting for author'}”` : undefined}>
                     <input type="radio" name={`verdict-${number}`} checked={event === v.event} disabled={disabled} onChange={() => setEvent(v.event)} />
                     <span>{v.label}</span>
                   </label>
@@ -83,7 +83,7 @@ export function ReviewPanel({ tab, number }: { tab: RepoTab; number: number }) {
               variant="primary"
               loading={busy}
               disabled={needsWords || !entry.range}
-              title={needsWords ? 'Write a summary or add a comment first' : undefined}
+              data-tip={needsWords ? 'Write a summary or add a comment first' : undefined}
               onClick={() => void submit()}
             >
               Submit review
@@ -134,7 +134,7 @@ export function ReviewPanel({ tab, number }: { tab: RepoTab; number: number }) {
                 ) : (
                   <CircleDashed size={13} className="rv-muted" />
                 )}
-                <span className="rv-check-name" title={c.name}>
+                <span className="rv-check-name" data-tip={c.name}>
                   {c.name}
                 </span>
                 {c.url && (

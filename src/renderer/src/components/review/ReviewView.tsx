@@ -103,7 +103,7 @@ export function ReviewView({ tab, view }: { tab: RepoTab; view: View }) {
         {work ? (
           <WorkTitle branch={entry.work ? entry.work.branch : (tab.info?.head.branch ?? tab.name)} base={entry.work ? entry.work.baseRef : null} loaded={!!entry.work} commits={inCommits} />
         ) : (
-          <div className="rv-title" title={pr ? `${pr.headFork ? `${pr.headFork.split('/')[0]}:` : ''}${pr.headRef} → ${pr.baseRef} · ${pr.authorName ?? pr.author}` : undefined}>
+          <div className="rv-title" data-tip={pr ? `${pr.headFork ? `${pr.headFork.split('/')[0]}:` : ''}${pr.headRef} → ${pr.baseRef} · ${pr.authorName ?? pr.author}` : undefined}>
             {pr ? <PullStateIcon state={pr.state} size={14} /> : <GitPullRequest size={14} />}
             <span className="rv-num">{pr ? pullRef(pr) : `#${number}`}</span>
             <b>{pr?.title ?? entry.data?.title ?? `Pull request #${number}`}</b>
@@ -111,7 +111,7 @@ export function ReviewView({ tab, view }: { tab: RepoTab; view: View }) {
         )}
         <span className="rv-spacer" />
         {stale && (
-          <Button size="sm" variant="ghost" icon={<RefreshCw size={13} />} title="The worktree changed after this review looked at it" onClick={() => void load(repo, id, true)}>
+          <Button size="sm" variant="ghost" icon={<RefreshCw size={13} />} data-tip="The worktree changed after this review looked at it" onClick={() => void load(repo, id, true)}>
             New changes
           </Button>
         )}
@@ -339,7 +339,7 @@ function FileList(props: {
             key={f.path}
             type="button"
             className={`rv-f${f.path === props.current ? ' rv-f-sel' : ''}${props.dim ? ' rv-f-dim' : ''}`}
-            title={f.oldPath ? `${f.oldPath} → ${f.path}` : f.path}
+            data-tip={f.oldPath ? `${f.oldPath} → ${f.path}` : f.path}
             onClick={() => props.onSelect(f.path)}
           >
             <StatusBadge status={f.status} />
@@ -348,7 +348,7 @@ function FileList(props: {
               <span className="rv-f-name">{baseName(f.path)}</span>
             </span>
             {props.counts.get(f.path) ? (
-              <span className="rv-f-bub" title="Open comment threads">
+              <span className="rv-f-bub" data-tip="Open comment threads">
                 <MessageSquare size={11} /> {props.counts.get(f.path)}
               </span>
             ) : null}
@@ -420,7 +420,7 @@ function FileBody(props: {
             </IconButton>
           </div>
         )}
-        <Button size="sm" className="rv-viewed" aria-pressed={props.viewed} icon={props.viewed ? <Check size={13} /> : undefined} title={props.viewed ? 'Not viewed (V)' : 'Mark as viewed (V)'} onClick={() => void setViewed(repo, id, file.path, !props.viewed)}>
+        <Button size="sm" className="rv-viewed" aria-pressed={props.viewed} icon={props.viewed ? <Check size={13} /> : undefined} data-tip={props.viewed ? 'Not viewed (V)' : 'Mark as viewed (V)'} onClick={() => void setViewed(repo, id, file.path, !props.viewed)}>
           Viewed
         </Button>
         <DiffMoreButton repo={repo} path={file.path} exists={editable} first={editable ? [{ label: 'Edit', icon: <SquarePen size={14} />, onClick: edit }] : []} />
@@ -505,7 +505,7 @@ function Conversation({ repo, number, data, pr }: { repo: string; number: number
     <div className="rv-conv-scroll">
       <div className="rv-conv">
         {entries.map((e, i) => {
-          const when = e.at ? <span title={absoluteTime(Math.floor(Date.parse(e.at) / 1000))}>{ago(e.at)}</span> : null
+          const when = e.at ? <span data-tip={absoluteTime(Math.floor(Date.parse(e.at) / 1000))}>{ago(e.at)}</span> : null
           if (e.kind === 'description')
             return (
               <div key={i} className="rv-ev">
@@ -564,7 +564,7 @@ function Conversation({ repo, number, data, pr }: { repo: string; number: number
                 {e.event.kind === 'commits' && (
                   <div className="rv-ev-commits">
                     {e.event.commits.map((c) => (
-                      <button key={c.sha} type="button" className="rv-ev-commit" title="Select it in the graph" onClick={() => goToCommit(repo, c.sha)}>
+                      <button key={c.sha} type="button" className="rv-ev-commit" data-tip="Select it in the graph" onClick={() => goToCommit(repo, c.sha)}>
                         <code>{shortSha(c.sha)}</code> {c.subject}
                       </button>
                     ))}
@@ -615,7 +615,7 @@ function Commits({ repo, entry }: { repo: string; entry: ReviewEntry }) {
           </div>
         )}
         {commits.map((c, i) => (
-          <button key={c.sha} type="button" className={`rv-commit${sinceIndex > 0 && i < sinceIndex ? ' rv-commit-new' : ''}`} title="Select it in the graph" onClick={() => goToCommit(repo, c.sha)}>
+          <button key={c.sha} type="button" className={`rv-commit${sinceIndex > 0 && i < sinceIndex ? ' rv-commit-new' : ''}`} data-tip="Select it in the graph" onClick={() => goToCommit(repo, c.sha)}>
             <Avatar name={c.authorName} email={c.authorEmail} sha={c.sha} size={20} />
             <span className="rv-commit-subject">{c.subject}</span>
             {coAuthorAgents([c.body]).map((a) => (

@@ -175,7 +175,7 @@ export function GroupRows(props: { repo: string; group: LostGroup; selected: str
   return (
     <section className="rl-group" aria-label={groupTitle(g)}>
       <header className="rl-gh">
-        <span className="rl-gtitle" title={`${groupDetail(g)}\n${absoluteTime(g.date)}`}>
+        <span className="rl-gtitle" data-tip={`${groupDetail(g)}\n${absoluteTime(g.date)}`}>
           {groupTitle(g)}, {relativeTime(g.date)}
         </span>
         {kept && <span className="rl-kept">{kept}</span>}
@@ -211,14 +211,14 @@ function CommitRow(props: {
   const { repo, commit: c, selected, onSelect, onMenu, restorable, note } = props
   return (
     <div className={`rl-row${selected ? ' rl-row-sel' : ''}`} onContextMenu={(e) => onMenu(e, c, { lost: true })}>
-      <button type="button" className="rl-row-main" aria-current={selected || undefined} title={absoluteTime(c.date)} onClick={() => (onSelect(c.sha), useApp.getState().showRight())}>
+      <button type="button" className="rl-row-main" aria-current={selected || undefined} data-tip={absoluteTime(c.date)} onClick={() => (onSelect(c.sha), useApp.getState().showRight())}>
         <span className="rl-subject">{c.subject || '(no message)'}</span>
         {note && <span className="rl-who">{note}</span>}
         <span className="rl-who">{c.author}</span>
         <span className="rl-sha">{shortSha(c.sha)}</span>
       </button>
       {restorable && (
-        <Button size="sm" title="Make a branch here" onClick={() => void branchFromLost(repo, c)}>
+        <Button size="sm" data-tip="Make a branch here" onClick={() => void branchFromLost(repo, c)}>
           Restore…
         </Button>
       )}
@@ -300,10 +300,10 @@ function MoveList(props: {
                   onMenu(e, m, { lost: m.lost, moves: true })
                 }}
               >
-                <span className="rl-when" title={absoluteTime(m.date)}>
+                <span className="rl-when" data-tip={absoluteTime(m.date)}>
                   {relativeTime(m.date)}
                 </span>
-                <span className="rl-what" title={m.detail}>
+                <span className="rl-what" data-tip={m.detail}>
                   {moveText(m)}
                 </span>
                 <span className="rl-subject">{m.subject}</span>

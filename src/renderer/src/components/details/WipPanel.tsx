@@ -206,7 +206,7 @@ export function WipPanel({ tab }: { tab: RepoTab }) {
                 <button
                   type="button"
                   className="det-row-icon-btn"
-                  title="Mark as resolved (stage the file as it is)"
+                  data-tip="Mark as resolved (stage the file as it is)"
                   aria-label={`Mark ${f.path} as resolved`}
                   onClick={() => void markResolvedAndAdvance(repo, f.path)}
                 >
@@ -412,7 +412,7 @@ const WipSection = memo(function WipSection(props: WipSectionProps) {
               <button
                 type="button"
                 className="det-row-icon-btn det-row-discard"
-                title="Discard changes"
+                data-tip="Discard changes"
                 aria-label={`Discard changes to ${f.path}`}
                 onClick={() => void actions.discardFiles(repo, [f.path])}
               >

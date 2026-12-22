@@ -104,7 +104,7 @@ describe('RightPanel smoke', () => {
     expect(html).toContain('det-section-count">3<')
     expect(html).toContain('>Staged<')
     expect(html.match(/det-section-count/g)).toHaveLength(1)
-    expect(html).toContain('title="Commit what is staged')
+    expect(html).toContain('data-tip="Commit what is staged')
     expect(html).toContain('data-commit-summary')
   })
 
@@ -126,7 +126,7 @@ describe('RightPanel smoke', () => {
         center: { kind: 'diff', target: { kind: 'unstaged', path: 'src/app.ts' } }
       })
     )
-    expect(html).toContain('title="Replace the last commit')
+    expect(html).toContain('data-tip="Replace the last commit')
     expect(html).toContain('det-warn')
     expect(html).toContain('>-8<')
     const merge = render(makeTab({ selection: { kind: 'wip' }, info: { ...makeTab({}).info!, state: 'merge' } }))
@@ -160,12 +160,12 @@ describe('RightPanel smoke', () => {
 
   it('commits everything when nothing is staged, with no colour until something is', () => {
     const html = render(makeTab({ selection: { kind: 'wip' }, status: { ...status, staged: [] } }))
-    expect(html).toContain('title="Stage every change and commit')
+    expect(html).toContain('data-tip="Stage every change and commit')
     expect(html).toContain('Commit all')
     expect(html).not.toContain('ui-btn-primary')
     expect(render(makeTab({ selection: { kind: 'wip' } })).match(/ui-btn-primary/g)).toHaveLength(2)
     const amend = render(makeTab({ selection: { kind: 'wip' }, status: { ...status, staged: [] }, draft: { summary: 's', description: '', amend: true } }))
-    expect(amend).toContain('title="Replace the last commit')
+    expect(amend).toContain('data-tip="Replace the last commit')
   })
 
   it('keeps what else Commit can do behind its arrow', () => {
@@ -199,7 +199,7 @@ describe('RightPanel smoke', () => {
   it('lists many changes by folder, each staged in one go, and keeps them so while they are staged', () => {
     const files = Array.from({ length: 11 }, (_, i) => ({ path: `apps/mobile/f${i}.ts`, status: 'modified' as const }))
     const html = (unstaged: typeof files, staged: typeof files) => render(makeTab({ selection: { kind: 'wip' }, status: { ...status, unstaged, staged } }))
-    expect(html(files, [])).toMatch(/title="apps\/mobile".*?>Stage<\/button>/)
+    expect(html(files, [])).toMatch(/data-tip="apps\/mobile".*?>Stage<\/button>/)
     expect(html(files.slice(0, 5), files.slice(5))).toContain('det-row-dir-node')
     expect(html(files.slice(1), [])).toContain('det-row-dir-node')
     expect(html(files.slice(7), [])).not.toContain('det-row-dir-node')
@@ -219,7 +219,7 @@ describe('RightPanel smoke', () => {
       expect(html).not.toContain('Reading working tree')
       // The draft is kept (and editable) but the commit button is disabled with an explanation.
       expect(html).toContain('value="Keep my draft"')
-      expect(html).toMatch(/<button[^>]*disabled=""[^>]*title="Commit what is staged/)
+      expect(html).toMatch(/<button[^>]*disabled=""[^>]*data-tip="Commit what is staged/)
       expect(html).toContain('The repository is unavailable: committing is disabled')
     }
     // Stale operation info does not leak into the composer either.
@@ -229,8 +229,8 @@ describe('RightPanel smoke', () => {
     const ok = render(makeTab({ selection: { kind: 'wip' }, draft }))
     expect(ok).toContain('>Changes<')
     expect(ok).not.toContain('Repository unavailable')
-    expect(ok).toContain('title="Commit what is staged')
-    expect(ok).not.toMatch(/<button[^>]*disabled=""[^>]*title="Commit what is staged/)
+    expect(ok).toContain('data-tip="Commit what is staged')
+    expect(ok).not.toMatch(/<button[^>]*disabled=""[^>]*data-tip="Commit what is staged/)
   })
 
   it('keeps the merge composer reachable when the resolved merge has no file changes', () => {
@@ -265,8 +265,8 @@ describe('RightPanel smoke', () => {
     expect(html).toContain('Second')
     expect(html).toContain('https://example.com/x')
     expect(html).toContain('Committed by')
-    expect(html).toContain('title="ada@example.com"')
-    expect(html).toMatch(/title="[^"]*Parent 1111111/)
+    expect(html).toContain('data-tip="ada@example.com"')
+    expect(html).toMatch(/data-tip="[^"]*Parent 1111111/)
     expect(html).not.toContain('v1.0.0')
     expect(html).not.toContain('>1111111<')
     expect(html).toContain('Loading files')

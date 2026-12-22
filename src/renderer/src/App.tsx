@@ -6,6 +6,8 @@ import { useVisits } from '@renderer/components/since/sinceStore'
 import { AgentsView } from '@renderer/components/agents/AgentsView'
 import { Resizer, RowResizer } from '@renderer/components/common/Resizer'
 import { ToastHost } from '@renderer/components/common/toast'
+import { Avatar } from '@renderer/components/common/Avatar'
+import { TooltipHost, type PersonPicture } from '@renderer/components/common/Tooltip'
 import { Spinner } from '@renderer/components/common/Button'
 import { ConflictView } from '@renderer/components/conflicts/ConflictView'
 import { OperationBanner } from '@renderer/components/conflicts/OperationBanner'
@@ -161,6 +163,8 @@ function useAccent(group: TabGroup | null): void {
   useAccentTokens(color, lane)
 }
 
+const tipPicture: PersonPicture = (who) => <Avatar {...who} size={32} />
+
 export function App() {
   const ready = useApp((s) => s.ready)
   const tab = useActiveTab()
@@ -214,6 +218,7 @@ export function App() {
       <MarkdownReader />
       <FileSheet />
       <ToastHost />
+      <TooltipHost picture={tipPicture} />
     </div>
   )
 }

@@ -104,7 +104,7 @@ function LauncherButtons({ owner, cwd, front }: { owner: string; cwd: string; fr
         <button
           key={l.id}
           className={`tm-launcher${markSays(l) ? '' : ' tm-launcher-named'}`}
-          title={front && !front.busy ? `Run ${l.name} here, or in a new tab when this terminal is not at its prompt` : `Run ${l.name} in a new tab`}
+          data-tip={front && !front.busy ? `Run ${l.name} here, or in a new tab when this terminal is not at its prompt` : `Run ${l.name} in a new tab`}
           aria-label={`Run ${l.name}`}
           onClick={(e) => e.detail < 2 && void runLauncher(owner, cwd, l.id)}
         >
@@ -128,7 +128,7 @@ function NewButton({ owner, cwd, launchers }: { owner: string; cwd: string; laun
     <button
       ref={at}
       className="tm-add"
-      title={`New terminal (${termShortcut('T')}). Hold to choose what it starts`}
+      data-tip={`New terminal (${termShortcut('T')})\nHold to choose what it starts`}
       aria-label="New terminal"
       aria-haspopup="menu"
       onPointerDown={(e) => {
@@ -248,7 +248,7 @@ function TerminalStrip({ owner, cwd }: { owner: string; cwd: string }) {
       {tab && (tab.zoomed || tab.tree.kind === 'pane') && <ActivityPill id={tab.focused} />}
       <LauncherButtons owner={owner} cwd={cwd} front={tab && infos[tab.focused]} />
       <div className="tm-tools">
-        <button className="tm-tool" title="More" aria-label="More terminal actions" disabled={!tab} onClick={(e) => more(e.currentTarget)}>
+        <button className="tm-tool" data-tip="More" aria-label="More terminal actions" disabled={!tab} onClick={(e) => more(e.currentTarget)}>
           <Ellipsis size={15} />
         </button>
       </div>
@@ -268,7 +268,7 @@ export function TerminalBar({ owner, cwd }: { owner: string; cwd: string }) {
         <NewButton owner={owner} cwd={cwd} launchers={launchers} />
         <button
           className="tm-tool tm-tool-narrow"
-          title="Start an agent, split, find…"
+          data-tip="Start an agent, split, find…"
           aria-label="More terminal actions"
           aria-haspopup="menu"
           onClick={(e) => showMenuBelow(e.currentTarget, [...newTerminalItems(owner, cwd, launchers), ...(tab ? [{ type: 'separator' } as MenuItem, ...paneItems(owner, cwd, tab)] : [])])}
@@ -427,7 +427,7 @@ function TabButton({ owner, tab, label, active, infos, place, next, drop, onOver
         className="tm-tab-main"
         role="tab"
         aria-selected={active}
-        title={(about.length > 1 ? [full, ...about.map((t) => [labelText(tabLabel(t, t.cwd)), shortFolder(t.cwd), t.message].filter(Boolean).join(' — '))] : [about[0] ? `${full} — ${shortFolder(about[0].cwd)}` : full, about[0]?.message]).filter(Boolean).join('\n')}
+        data-tip={(about.length > 1 ? [full, ...about.map((t) => [labelText(tabLabel(t, t.cwd)), shortFolder(t.cwd), t.message].filter(Boolean).join(' — '))] : [about[0] ? `${full}\n${shortFolder(about[0].cwd)}` : full, about[0]?.message]).filter(Boolean).join('\n')}
         onClick={() => selectTermTab(owner, tab.id)}
         onDoubleClick={() => void renameTab(owner, tab, label)}
         onAuxClick={(e) => e.button === 1 && void closeTermTab(owner, tab.id)}
@@ -453,7 +453,7 @@ function TabButton({ owner, tab, label, active, infos, place, next, drop, onOver
         {label.detail && <span className="tm-tab-task">{label.detail}</span>}
         <ReminderMark reminders={waiting.flatMap((t) => t.reminders)} who={[...new Set(waiting.map((t) => t.name || 'an agent'))].join(', ')} />
       </button>
-      <button className="tm-tab-close" title="Close tab" aria-label={`Close ${full}`} onClick={() => void closeTermTab(owner, tab.id)}>
+      <button className="tm-tab-close" data-tip="Close tab" aria-label={`Close ${full}`} onClick={() => void closeTermTab(owner, tab.id)}>
         <X size={12} />
       </button>
     </div>
@@ -664,13 +664,13 @@ function Pane({ owner, cwd, tab, id, only }: { owner: string; cwd: string; tab: 
           }}
         >
           <span className="tm-pane-name">{terminalLabel(info)}</span>
-          <span className="tm-pane-cwd" title={info?.cwd}>
+          <span className="tm-pane-cwd" data-tip={info?.cwd}>
             {info && info.cwd !== cwd ? shortFolder(info.cwd) : ''}
           </span>
           {info && <ReminderMark reminders={info.reminders} who={info.name} words />}
           {state && state !== 'working' && <StateDot state={state} title={info?.message || undefined} />}
           <ActivityPill id={id} />
-          <button className="tm-pane-close" title={`Close pane (${termShortcut('W')})`} aria-label="Close pane" onMouseDown={(e) => e.stopPropagation()} onClick={() => void closeTerminal(id)}>
+          <button className="tm-pane-close" data-tip={`Close pane (${termShortcut('W')})`} aria-label="Close pane" onMouseDown={(e) => e.stopPropagation()} onClick={() => void closeTerminal(id)}>
             <X size={12} />
           </button>
         </header>
@@ -779,7 +779,7 @@ function FindBar({ id, onClose }: { id: string; onClose: () => void }) {
         }}
       />
       {found === false && <span className="tm-find-none">No results</span>}
-      <button className="tm-tool" title="Close (Esc)" aria-label="Close find" onClick={onClose}>
+      <button className="tm-tool" data-tip="Close (Esc)" aria-label="Close find" onClick={onClose}>
         <X size={13} />
       </button>
     </div>
