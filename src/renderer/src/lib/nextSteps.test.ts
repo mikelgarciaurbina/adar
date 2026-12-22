@@ -6,6 +6,7 @@ const quiet: Situation = {
   hasCommits: true,
   hasRemotes: true,
   canCreatePull: false,
+  inOperation: false,
   noun: 'pull request',
   staged: 0,
   unstaged: 0,
@@ -38,7 +39,9 @@ describe('nextSteps', () => {
   })
 
   it('knows a branch that is only here, and one with nowhere to go', () => {
-    expect(labels({ branch: { name: 'x', upstream: 'origin/x', upstreamGone: true } })).toEqual(['Push x'])
+    expect(labels({ branch: { name: 'x', upstream: 'origin/x', upstreamGone: true } })).toEqual([])
+    expect(labels({ branch: { name: 'x' } })).toEqual(['Push x'])
+    expect(labels({ branch: { name: 'x' }, inOperation: true })).toEqual([])
     expect(labels({ branch: { name: 'x' }, hasRemotes: false })).toEqual([])
     expect(labels({ branch: null })).toEqual([])
   })

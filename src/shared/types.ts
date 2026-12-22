@@ -470,6 +470,14 @@ export interface OperationResult {
   message: string
   /** Repo operation state after the command ran. */
   state: RepoOperationState
+  /** The checked-out branch went from one commit to another, and only by this operation: what can be undone. */
+  moved?: { from: string; to: string; branch: string }
+}
+
+export interface HeadSnapshot {
+  sha: string | null
+  /** null when HEAD is detached. */
+  branch: string | null
 }
 
 export type RebaseAction = 'pick' | 'reword' | 'edit' | 'squash' | 'fixup' | 'drop'
@@ -838,6 +846,8 @@ export type AdarErrorCode =
   | 'AUTH_FAILED'
   | 'NETWORK'
   | 'CONFLICT'
+  /** The repository is no longer where the caller saw it (reset with `expect`). */
+  | 'HEAD_MOVED'
   | 'DIRTY_WORKTREE'
   | 'NOT_FOUND'
   | 'INVALID_ARGUMENT'

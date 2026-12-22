@@ -51,6 +51,7 @@ export interface CommitDay {
 
 export function commitDay(ts: UnixSeconds, now = Date.now()): CommitDay {
   const d = new Date(ts * 1000)
+  if (Number.isNaN(d.getTime())) return { group: 0, word: '', text: 'no valid date' }
   const n = new Date(now)
   const midnight = (back: number) => new Date(n.getFullYear(), n.getMonth(), n.getDate() - back).getTime()
   const at = d.getTime()

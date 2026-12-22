@@ -34,6 +34,7 @@ export function situationOf(tab: RepoTab): Situation | null {
     hasCommits: !!tab.refs.head.sha,
     hasRemotes: !!tab.info?.remotes.length,
     canCreatePull: !!branch && canCreatePull(repo, branch),
+    inOperation: (tab.info?.state ?? 'none') !== 'none',
     noun: pullNounFor(repo),
     staged: st?.staged.filter((f) => !conflicts.has(f.path)).length ?? 0,
     unstaged: st?.unstaged.filter((f) => !conflicts.has(f.path)).length ?? 0,

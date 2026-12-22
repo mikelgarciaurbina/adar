@@ -638,14 +638,14 @@ function pushUndo(repo: string, before: string | null, note: Note): void {
   }
   record(repo, {
     label: 'Interactive rebase',
-    undo: async () => {
+    undo: async (at) => {
       ensureClean()
-      await api.reset(repo, before, 'hard')
+      await api.reset(repo, before, 'hard', at)
       await useApp.getState().refresh(repo)
     },
-    redo: async () => {
+    redo: async (at) => {
       ensureClean()
-      await api.reset(repo, after, 'hard')
+      await api.reset(repo, after, 'hard', at)
       await useApp.getState().refresh(repo)
     }
   }, note)

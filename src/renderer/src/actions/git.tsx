@@ -20,7 +20,7 @@ import { currentBranch, defaultRemote, localForRemote, mainBranch, remoteBranchN
 import { pullNounFor, pullRequestForDrop, shouldOfferPullRequest, usePulls } from '@renderer/components/pulls/pullStore'
 import { StaleHistoryError, useApp, type HistoryEntry, type RefreshScope, type RepoTab } from '@renderer/store/appStore'
 import { describeError, AdarError } from '@shared/errors'
-import type { DiffTarget, OperationResult, PullMode, Ref, ResetMode, RewordInfo } from '@shared/types'
+import type { DiffTarget, HeadSnapshot, OperationResult, PullMode, Ref, ResetMode, RewordInfo } from '@shared/types'
 
 // ── Helpers ────────────────────────────────────────────────────────────────
 
@@ -55,15 +55,18 @@ export function record(repo: string, entry: HistoryEntry, note: Note = {}, detai
   toast.update(note.id, { duration: UNDO_MS, ...(detail && { detail }), actions: [{ label: 'Undo', hint: isMac ? '⌘Z' : 'Ctrl+Z', onClick: () => void undo(repo, entry) }] })
 }
 
-/** After a merge, rebase or pull: undo takes the branch back to `before`, keeping uncommitted changes (reset --keep). */
-function recordMove(repo: string, label: string, before: string | null, note: Note): void {
-  const after = headSha(repo)
-  if (!before || !after || before === after) return
-  const go = async (to: string) => {
-    await api.reset(repo, to, 'keep')
+/**
+ * After an operation that moved the branch: undo takes it back, keeping uncommitted changes (as unstaged ones). Without
+ * `moved` someone else moved it too, and there is no undo to offer.
+ */
+function recordMove(repo: string, label: string, res: OperationResult | undefined, note: Note): void {
+  const m = res?.moved
+  if (!m) return
+  const go = async (to: string, at?: HeadSnapshot) => {
+    await api.reset(repo, to, 'keep', at)
     await refresh(repo)
   }
-  record(repo, { label, undo: () => go(before), redo: () => go(after) }, note)
+  record(repo, { label, head: { sha: m.to, branch: m.branch }, undo: (at) => go(m.from, at), redo: (at) => go(m.to, at) }, note)
 }
 
 interface RunOpts<T> {
@@ -109,15 +112,6 @@ async function run<T>(repo: string, opts: RunOpts<T>, fn: () => Promise<T>): Pro
 
 function headSha(repo: string): string | null {
   return tabOf(repo)?.refs?.head.sha ?? tabOf(repo)?.info?.head.sha ?? null
-}
-
-/** Where HEAD is now, asked of git: what undo goes back to must not be the state of a moment ago. */
-async function headNow(repo: string): Promise<string | null> {
-  try {
-    return (await api.getRepoInfo(repo)).head.sha
-  } catch {
-    return null
-  }
 }
 
 function headLabel(repo: string): string | null {
@@ -660,10 +654,9 @@ export async function setUpstreamDialog(repo: string, branch: Ref): Promise<void
 export async function fastForward(repo: string, branch: string, to: string): Promise<void> {
   const cur = currentBranch(tabOf(repo)?.refs ?? null)
   if (cur?.name === branch) {
-    const before = await headNow(repo)
     const note: Note = {}
     const res = await run(repo, { busy: 'merge', busyLabel: 'Fast-forwarding…' }, () => api.merge(repo, to, { ffOnly: true }))
-    if (handleOperationResult(repo, res, `Fast-forwarded ${branch} to ${to}`, note)) recordMove(repo, `Fast-forward ${branch}`, before, note)
+    if (handleOperationResult(repo, res, `Fast-forwarded ${branch} to ${to}`, note)) recordMove(repo, `Fast-forward ${branch}`, res, note)
   } else {
     await run(repo, { success: `Fast-forwarded ${branch} to ${to}` }, () => api.fastForwardBranch(repo, branch, to))
   }
@@ -681,10 +674,9 @@ export async function merge(repo: string, source: string, into?: string): Promis
     if (!ok || !(await checkout(repo, into, { silent: true }))) return
   }
   const target = into ?? cur?.name ?? 'HEAD'
-  const before = await headNow(repo)
   const note: Note = {}
   const res = await run(repo, { busy: 'merge', busyLabel: `Merging ${source}…` }, () => api.merge(repo, source))
-  if (handleOperationResult(repo, res, `Merged ${source} into ${target}`, note)) recordMove(repo, `Merge ${source}`, before, note)
+  if (handleOperationResult(repo, res, `Merged ${source} into ${target}`, note)) recordMove(repo, `Merge ${source}`, res, note)
 }
 
 /** Rebase `branch` (default: current) onto `onto`. */
@@ -699,10 +691,9 @@ export async function rebase(repo: string, onto: string, branch?: string): Promi
     if (!ok || !(await checkout(repo, branch, { silent: true }))) return
   }
   const name = branch ?? cur?.name ?? 'HEAD'
-  const before = await headNow(repo)
   const note: Note = {}
   const res = await run(repo, { busy: 'rebase', busyLabel: `Rebasing onto ${onto}…` }, () => api.rebase(repo, onto))
-  if (handleOperationResult(repo, res, `Rebased ${name} onto ${onto}`, note)) recordMove(repo, `Rebase ${name}`, before, note)
+  if (handleOperationResult(repo, res, `Rebased ${name} onto ${onto}`, note)) recordMove(repo, `Rebase ${name}`, res, note)
 }
 
 export function startInteractiveRebase(repo: string, base: string): void {
@@ -715,10 +706,9 @@ export function startInteractiveRebase(repo: string, base: string): void {
 
 export async function cherryPick(repo: string, shas: string[]): Promise<void> {
   if (!shas.length) return
-  const before = await headNow(repo)
   const note: Note = {}
   const res = await run(repo, { busy: 'cherry-pick', busyLabel: 'Cherry-picking…' }, () => api.cherryPick(repo, shas))
-  if (handleOperationResult(repo, res, shas.length === 1 ? `Cherry-picked ${shas[0].slice(0, 7)}` : `Cherry-picked ${shas.length} commits`, note)) recordMove(repo, 'Cherry-pick', before, note)
+  if (handleOperationResult(repo, res, shas.length === 1 ? `Cherry-picked ${shas[0].slice(0, 7)}` : `Cherry-picked ${shas.length} commits`, note)) recordMove(repo, 'Cherry-pick', res, note)
 }
 
 export async function revert(repo: string, sha: string, isMerge = false): Promise<void> {
@@ -735,10 +725,9 @@ export async function revert(repo: string, sha: string, isMerge = false): Promis
     if (!pick) return
     mainline = pick
   }
-  const before = await headNow(repo)
   const note: Note = {}
   const res = await run(repo, { busy: 'revert', busyLabel: 'Reverting…' }, () => api.revert(repo, sha, { mainline }))
-  if (handleOperationResult(repo, res, `Reverted ${sha.slice(0, 7)}`, note)) recordMove(repo, `Revert ${sha.slice(0, 7)}`, before, note)
+  if (handleOperationResult(repo, res, `Reverted ${sha.slice(0, 7)}`, note)) recordMove(repo, `Revert ${sha.slice(0, 7)}`, res, note)
 }
 
 export async function reset(repo: string, target: string, mode?: ResetMode): Promise<void> {
@@ -773,14 +762,14 @@ export async function reset(repo: string, target: string, mode?: ResetMode): Pro
     record(repo, {
       label: `Reset (${m})`,
       // Undo with the same mode: mixed restores the index too (soft would leave a staged revert behind).
-      undo: async () => {
+      undo: async (at) => {
         if (m === 'hard') await guardHardReset(repo, 'Undoing this hard reset')
-        await api.reset(repo, before, m)
+        await api.reset(repo, before, m, at)
         await refresh(repo)
       },
-      redo: async () => {
+      redo: async (at) => {
         if (m === 'hard') await guardHardReset(repo, 'Redoing this hard reset')
-        await api.reset(repo, target, m)
+        await api.reset(repo, target, m, at)
         await refresh(repo)
       }
     }, note)
@@ -885,12 +874,7 @@ export async function deleteTag(repo: string, tag: Ref): Promise<void> {
   if (!res) return
   const note: Note = {}
   const fromRemote = !!res.remote && !!remotes[0]
-  const ok = await run(repo, { note, success: `Deleted tag ${tag.name}` }, async () => {
-    await api.deleteTag(repo, tag.name)
-    if (fromRemote) await api.deleteRemoteTag(repo, remotes[0].name, tag.name)
-    return true
-  })
-  if (!ok) return
+  if (!(await run(repo, { note, success: `Deleted tag ${tag.name}` }, () => api.deleteTag(repo, tag.name).then(() => true)))) return
   record(
     repo,
     {
@@ -905,8 +889,9 @@ export async function deleteTag(repo: string, tag: Ref): Promise<void> {
       }
     },
     note,
-    fromRemote ? 'Undo brings back the local one' : `It was at ${tag.sha.slice(0, 7)}`
+    `It was at ${tag.sha.slice(0, 7)}`
   )
+  if (fromRemote) await run(repo, { busy: 'push', busyLabel: `Deleting tag ${tag.name}…`, success: `Deleted tag ${tag.name} from ${remotes[0].name}` }, () => api.deleteRemoteTag(repo, remotes[0].name, tag.name))
 }
 
 export async function pushTag(repo: string, name: string): Promise<void> {
@@ -1023,13 +1008,12 @@ export async function pull(repo: string, mode?: PullMode): Promise<void> {
   }
   const m = mode ?? store().settings.defaultPullMode
   const opId = newOpId('pull')
-  const before = await headNow(repo)
   const res = await run(repo, { busy: 'pull', busyLabel: 'Pulling…' }, () => api.pull(repo, { mode: m, opId }))
   store().setProgress(opId, null)
   if (!res) return
   if (res.ok) {
     const note: Note = { id: toast.success(/up to date/i.test(res.message) ? `${cur.name} is already up to date` : `Pulled ${cur.upstream} into ${cur.name}`) }
-    recordMove(repo, `Pull ${cur.upstream}`, before, note)
+    recordMove(repo, `Pull ${cur.upstream}`, res, note)
     return
   }
   if (m === 'ff-only' && !res.conflicts.length && /not possible to fast-forward|diverg/i.test(res.message)) {
@@ -1309,9 +1293,9 @@ export async function commit(repo: string, message: string, opts: { amend?: bool
   if (before && (opts.amend || hadParent)) {
     record(repo, {
       label: `${opts.amend ? 'Amend' : 'Commit'} "${msg.split('\n')[0].slice(0, 40)}${msg.split('\n')[0].length > 40 ? '…' : ''}"`,
-      undo: async () => {
+      undo: async (at) => {
         // Soft reset keeps the committed changes staged.
-        await api.reset(repo, opts.amend ? before : `${sha}~1`, 'soft')
+        await api.reset(repo, opts.amend ? before : `${sha}~1`, 'soft', at)
         useApp.getState().updateDraft(repo, { summary: msg.split('\n')[0], description: msg.split('\n').slice(2).join('\n') })
         await refresh(repo)
       },
@@ -1405,8 +1389,8 @@ export async function rewordCommit(repo: string, sha: string, message: string): 
       label: `Edit message of ${sha.slice(0, 7)}`,
       // Only messages changed (same trees): a soft reset to the old HEAD restores the old history
       // without touching the index or the working tree.
-      undo: async () => {
-        await api.reset(repo, previousHead, 'soft')
+      undo: async (at) => {
+        await api.reset(repo, previousHead, 'soft', at)
         if (pushToast !== null) toast.dismiss(pushToast)
         store().select(repo, { kind: 'commit', sha })
         await refresh(repo)

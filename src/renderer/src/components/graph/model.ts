@@ -374,17 +374,22 @@ export function wipCounts(status: WorkingStatus | null | undefined): WipCounts {
   return out
 }
 
-/** Where a new period starts (today, yesterday, this week, a year), going down the graph: a late rebase does not open one twice. */
-export function dayStarts(rows: readonly DisplayRow[], now: number): Map<string, 'first' | 'next'> {
-  const out = new Map<string, 'first' | 'next'>()
+/**
+ * Going down the graph, where a period starts (today, yesterday, this week, a year) for the first time ('next', or
+ * 'first' at the top) and where the day has to be named again, since author dates come in any order ('again').
+ */
+export function dayStarts(rows: readonly DisplayRow[], now: number): Map<string, 'first' | 'next' | 'again'> {
+  const out = new Map<string, 'first' | 'next' | 'again'>()
   let last = -1
+  let above = ''
   for (const row of rows) {
     if (row.kind !== 'commit') continue
-    const { group } = commitDay(row.commit.authorDate, now)
-    if (group > last) {
-      out.set(row.key, out.size ? 'next' : 'first')
-      last = group
-    }
+    const { group, word } = commitDay(row.commit.authorDate, now)
+    const here = `${group}${word}`
+    if (group > last) out.set(row.key, out.size ? 'next' : 'first')
+    else if (here !== above) out.set(row.key, 'again')
+    last = Math.max(last, group)
+    above = here
   }
   return out
 }

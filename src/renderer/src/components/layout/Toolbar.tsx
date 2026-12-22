@@ -18,6 +18,7 @@ import {
   Inbox,
   Network,
   PanelBottom,
+  Plus,
   Redo2,
   RefreshCw,
   Settings,
@@ -96,7 +97,8 @@ const PRIMARY_ICON: Record<PrimaryAction['kind'], ReactNode> = {
   pull: <ArrowDownToLine size={15} />,
   push: <ArrowUpFromLine size={15} />,
   'create-pull': <GitPullRequest size={15} />,
-  fetch: <RefreshCw size={14} />
+  fetch: <RefreshCw size={14} />,
+  'add-remote': <Plus size={15} />
 }
 
 /** Undo's own menu: the last action, and the reflog for what Undo cannot bring back. */
@@ -245,12 +247,13 @@ export function Toolbar({ tab }: { tab: RepoTab }) {
     branch: cur ?? null,
     hasCommits: !!head?.sha,
     hasRemotes: !!tab.info?.remotes.length,
-    canCreatePull: usePulls(() => !!cur && canCreatePull(repo, cur))
+    canCreatePull: usePulls(() => !!cur && canCreatePull(repo, cur)),
+    inOperation: (tab.info?.state ?? 'none') !== 'none'
   })
   const noun = pullNounFor(repo)
   const commits = (n: number) => `${n} commit${n === 1 ? '' : 's'}`
   const PRIMARY: Record<PrimaryAction['kind'], { label: string; title: string; busy: boolean; run: () => void }> = {
-    pull: { label: 'Pull', title: withShortcut(PULL_MODE_LABEL[defaultPullMode], 'pull') + ` — ${commits(behind)} behind ${cur?.upstream}`, busy: pulling, run: () => void git.pull(repo) },
+    pull: { label: 'Pull', title: withShortcut(PULL_MODE_LABEL[defaultPullMode], 'pull') + ` — ${commits(behind)} behind ${cur?.upstream}`, busy: pulling || fetching, run: () => void git.pull(repo) },
     push: {
       label: 'Push',
       title: withShortcut('Push', 'push') + (act.count ? ` — ${commits(ahead)} ahead of ${cur?.upstream}` : ` — ${cur?.name} is not on the remote yet`),
@@ -258,6 +261,7 @@ export function Toolbar({ tab }: { tab: RepoTab }) {
       run: () => void git.push(repo)
     },
     'create-pull': { label: `Create ${noun}`, title: `Create a ${noun} from ${cur?.name}`, busy: pushing, run: () => void startPullRequest(repo) },
+    'add-remote': { label: 'Add remote', title: 'This repository has no remotes yet', busy: false, run: () => useApp.getState().openModal({ kind: 'remotes', repo }) },
     fetch: { label: 'Fetch', title: withShortcut('Fetch All', 'fetch'), busy: fetching, run: () => void git.fetchAll(repo) }
   }
   const primary = PRIMARY[act.kind]
@@ -266,7 +270,7 @@ export function Toolbar({ tab }: { tab: RepoTab }) {
     const setDefault = (mode: PullMode) => void useApp.getState().updateSettings({ defaultPullMode: mode })
     const modes: PullMode[] = ['merge', 'ff-only', 'rebase']
     showMenuBelow(el, [
-      { label: 'Fetch All', icon: <RefreshCw size={14} />, shortcut: shortcutOf('fetch'), disabled: fetching, onClick: () => git.fetchAll(repo) },
+      { label: 'Fetch All', icon: <RefreshCw size={14} />, shortcut: shortcutOf('fetch'), disabled: fetching || !tab.info?.remotes.length, onClick: () => git.fetchAll(repo) },
       { type: 'separator' },
       ...modes.map<MenuItem>((m) => ({
         label: PULL_MODE_LABEL[m],

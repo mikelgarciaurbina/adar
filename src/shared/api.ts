@@ -45,7 +45,8 @@ import type {
   RewordInfo,
   RewordResult,
   WorkingStatus,
-  Worktree
+  Worktree,
+  HeadSnapshot
 } from './types'
 import type {
   AuthorAsk,
@@ -303,7 +304,8 @@ export interface AdarApi {
   rebase(repo: string, onto: string): Promise<OperationResult>
   cherryPick(repo: string, shas: string[], opts?: { noCommit?: boolean }): Promise<OperationResult>
   revert(repo: string, sha: string, opts?: { noCommit?: boolean; mainline?: number }): Promise<OperationResult>
-  reset(repo: string, target: string, mode: ResetMode): Promise<void>
+  /** `expect`: refuse (HEAD_MOVED) unless HEAD is there when the reset runs, after whatever was waiting before it. */
+  reset(repo: string, target: string, mode: ResetMode, expect?: HeadSnapshot): Promise<void>
   /** Continue the in-progress merge/rebase/cherry-pick/revert. */
   continueOperation(repo: string, opts?: { message?: string }): Promise<OperationResult>
   abortOperation(repo: string): Promise<void>

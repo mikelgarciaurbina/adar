@@ -3,7 +3,7 @@
 // calls not fully merged (asked about only when commits would be lost).
 
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import type { RepoTab } from '@renderer/store/appStore'
+import type { HistoryEntry, RepoTab } from '@renderer/store/appStore'
 import type { Ref } from '@shared/types'
 
 type FormOpts = {
@@ -18,8 +18,7 @@ const apiMock = vi.hoisted(() => ({
   checkout: vi.fn(async (_repo: string, _ref: string, _opts?: unknown): Promise<void> => undefined),
   deleteBranch: vi.fn(async (_repo: string, _name: string, _opts?: unknown): Promise<void> => undefined),
   createBranch: vi.fn(async (): Promise<void> => undefined),
-  getRepoInfo: vi.fn(async () => ({ head: { sha: 'b'.repeat(40) } })),
-  merge: vi.fn(async () => ({ ok: true, state: 'none', conflicts: [], message: '' })),
+  merge: vi.fn(async () => ({ ok: true, state: 'none', conflicts: [], message: '', moved: { from: 'b'.repeat(40), to: 'c'.repeat(40), branch: 'next' } })),
   reset: vi.fn(async (): Promise<void> => undefined),
   getBranchOwnCommits: vi.fn(async (_repo: string, _name: string): Promise<number> => 0)
 }))
@@ -270,7 +269,7 @@ describe('delete of a branch git calls not fully merged', () => {
 
 describe('undo in the toast', () => {
   const offered = () => (toasts.update.mock.calls.at(-1)![1] as { actions?: { label: string; onClick: () => void }[] }).actions?.[0]
-  const entries: { label: string; undo: () => Promise<void> }[] = []
+  const entries: HistoryEntry[] = []
   beforeEach(() => {
     entries.length = 0
     setBranches([branch('next', { isHead: true }), branch('feat')])
@@ -300,7 +299,12 @@ describe('undo in the toast', () => {
   it('takes the branch back after a merge without touching uncommitted changes', async () => {
     await merge(REPO, 'feat')
     expect(entries[0].label).toBe('Merge feat')
-    await entries[0].undo()
-    expect(apiMock.reset).toHaveBeenCalledWith(REPO, 'b'.repeat(40), 'keep')
+    const at = { sha: 'c'.repeat(40), branch: 'next' }
+    expect(entries[0].head).toEqual(at)
+    await entries[0].undo(at)
+    expect(apiMock.reset).toHaveBeenCalledWith(REPO, 'b'.repeat(40), 'keep', at)
+    apiMock.merge.mockResolvedValueOnce({ ok: true, state: 'none', conflicts: [], message: '' } as never)
+    await merge(REPO, 'feat')
+    expect(entries).toHaveLength(1)
   })
 })

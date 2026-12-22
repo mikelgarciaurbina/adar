@@ -220,7 +220,9 @@ describe('chrome render smoke tests', () => {
   })
 
   it('shows one main button for what the branch needs, and only the tools that can do something', () => {
-    const tab = useApp.getState().tabs[0]
+    const merging = useApp.getState().tabs[0]
+    expect(renderToStaticMarkup(<Toolbar tab={merging} />)).toContain('tb-primary-label">Fetch<')
+    const tab = { ...merging, info: { ...merging.info!, state: 'none' as const } }
     const html = renderToStaticMarkup(<Toolbar tab={tab} />)
     expect(html).toContain('>main<')
     expect(html).toContain('tb-primary-label">Pull</span><span class="tb-primary-count">3<')

@@ -48,6 +48,7 @@ const CODES: ReadonlySet<string> = new Set<AdarErrorCode>([
   'AUTH_FAILED',
   'NETWORK',
   'CONFLICT',
+  'HEAD_MOVED',
   'DIRTY_WORKTREE',
   'NOT_FOUND',
   'INVALID_ARGUMENT',

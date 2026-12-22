@@ -18,7 +18,8 @@ import {
   notFound,
   refExists,
   tryResolveCommit,
-  withCode
+  withCode,
+  withMove
 } from './util'
 
 type RemoteOps = Pick<
@@ -65,7 +66,7 @@ export function createRemoteOps(ctx: GitContext): RemoteOps {
     async pull(repo, opts = {}) {
       const mode = opts.mode ?? 'ff-only'
       if (!PULL_MODES.includes(mode)) throw invalid(`Invalid pull mode: ${String(mode)}`)
-      return ctx.exclusive(repo, async (): Promise<OperationResult> => {
+      return ctx.exclusive(repo, () => withMove(ctx, repo, async (): Promise<OperationResult> => {
         const branch = await currentBranch(ctx, repo)
         if (!branch) throw invalid('Cannot pull: HEAD is detached')
         if (!(await branchUpstream(ctx, repo, branch))) throw invalid(`${branch} has no upstream`)
@@ -87,7 +88,7 @@ export function createRemoteOps(ctx: GitContext): RemoteOps {
           }
         }
         return finishOperation(ctx, repo, args, res, FAMILY.pull)
-      })
+      }))
     },
 
     async push(repo, opts = {}) {

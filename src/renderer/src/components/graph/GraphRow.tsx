@@ -34,8 +34,8 @@ export interface GraphRowProps {
   dateMode: 'relative' | 'absolute'
   /** Minute tick so relative dates refresh. */
   now: number
-  /** The first commit of its period: its day is named and, but for the graph's first, a hairline goes above it. */
-  dayStart?: 'first' | 'next'
+  /** The first commit of its period: its day is named and, but for the graph's first, a hairline goes above it (not for 'again'). */
+  dayStart?: 'first' | 'next' | 'again'
   wip?: WipInfo
   /** Just arrived on top of the graph: its node grows into the lane. */
   fresh?: boolean

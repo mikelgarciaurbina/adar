@@ -436,6 +436,24 @@ export async function runOperation(
   return finishOperation(ctx, repo, args, res, family)
 }
 
+/**
+ * Run an operation (inside `exclusive`) and say how it moved the branch. Agents and terminals commit without Adar's
+ * lock: when one did meanwhile, or the branch changed, there is no `moved`, since undoing it would take their work.
+ */
+export async function withMove(ctx: GitContext, repo: string, run: () => Promise<OperationResult>): Promise<OperationResult> {
+  const branch = await currentBranch(ctx, repo)
+  const from = await tryResolveCommit(ctx, repo, 'HEAD')
+  const res = await run()
+  if (!res.ok || !branch || !from) return res
+  const to = await tryResolveCommit(ctx, repo, 'HEAD')
+  if (!to || to === from || (await currentBranch(ctx, repo)) !== branch) return res
+  const log = await ctx.git(repo, ['log', '-g', '-n', '1000', '--no-show-signature', '--format=%H %gs', 'HEAD', '--'], { allowFailure: true })
+  const steps = log.stdout.split('\n')
+  const start = steps.findIndex((l) => l.startsWith(from))
+  if (log.code !== 0 || start < 1 || steps.slice(0, start).some((l) => /^\S+ commit\b/.test(l))) return res
+  return { ...res, moved: { from, to, branch } }
+}
+
 /** Short sha + subject of a commit-ish ("abc1234 Fix the thing"), or null. */
 export async function describeCommit(ctx: GitContext, repo: string, rev: string): Promise<string | null> {
   const res = await ctx.git(repo, ['log', '-1', '--no-show-signature', '--format=%h %s', rev, '--'], {

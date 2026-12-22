@@ -24,6 +24,10 @@ describe('commitDay', () => {
     expect(at(2025, 2, 12)).toEqual({ group: 4, word: '', text: '12 Mar 2025' })
   })
 
+  it('survives a date no calendar has', () => {
+    expect(commitDay(9_999_999_999_999, now).text).toBe('no valid date')
+  })
+
   it('does not call a commit from a clock that runs ahead today', () => {
     expect(at(2027, 0, 2)).toEqual({ group: 0, word: '', text: '2 Jan 2027' })
   })

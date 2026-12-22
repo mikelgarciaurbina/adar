@@ -22,7 +22,8 @@ import {
   type RefsResult,
   type RepoInfo,
   type TabGroup,
-  type WorkingStatus
+  type WorkingStatus,
+  HeadSnapshot
 } from '@shared/types'
 import { arrangeTabs, moveGroupTabs, newGroupId, nextGroupColor, syncGroupOrder, withMembership } from '@renderer/lib/tabGroups'
 import type { HostingProvider } from '@shared/hosting'
@@ -64,17 +65,15 @@ export type CenterView =
 export type ReviewMode = 'all' | 'since'
 export type ReviewTab = 'files' | 'conversation' | 'commits'
 
-export interface HeadSnapshot {
-  sha: string | null
-  branch: string | null
-}
-
 export interface HistoryEntry {
   label: string
-  undo: () => Promise<void>
-  redo: () => Promise<void>
+  /** `at`: the HEAD it may run from; what resets hands it on, to be checked again once its turn comes. */
+  undo: (at?: HeadSnapshot) => Promise<void>
+  redo: (at?: HeadSnapshot) => Promise<void>
   /** HEAD right after the action (captured by pushHistory): undo refuses to run from any other state. */
   head?: HeadSnapshot
+  /** The reading of `head`, while it goes on. */
+  reading?: Promise<void>
   /** HEAD right after the undo: redo refuses to run from any other state. */
   headAfterUndo?: HeadSnapshot
 }
@@ -335,6 +334,15 @@ async function currentHead(path: string): Promise<HeadSnapshot> {
 
 function sameHead(a: HeadSnapshot, b: HeadSnapshot): boolean {
   return a.sha === b.sha && a.branch === b.branch
+}
+
+async function fromHead(path: string, entry: HistoryEntry, at: HeadSnapshot | undefined, run: (at: HeadSnapshot) => Promise<void>): Promise<void> {
+  if (!at || !sameHead(at, await currentHead(path))) throw new StaleHistoryError(entry.label)
+  try {
+    await run(at)
+  } catch (err) {
+    throw err instanceof AdarError && err.code === 'HEAD_MOVED' ? new StaleHistoryError(entry.label) : err
+  }
 }
 
 let settingsSaveTimer: ReturnType<typeof setTimeout> | null = null
@@ -773,7 +781,7 @@ export const useApp = create<AppState>()((set, get) => {
     pushHistory(path, entry) {
       updateTab(path, (t) => ({ undoStack: [...t.undoStack.slice(-49), entry], redoStack: [] }))
       // Record where HEAD is right after the action; undo only runs from exactly that state.
-      if (!entry.head) void currentHead(path).then((h) => (entry.head = entry.head ?? h), () => undefined)
+      if (!entry.head) entry.reading = currentHead(path).then((h) => void (entry.head ??= h), () => undefined)
     },
 
     async undo(path) {
@@ -781,8 +789,8 @@ export const useApp = create<AppState>()((set, get) => {
       if (!entry || historyBusy.has(path)) return false
       historyBusy.add(path)
       try {
-        if (entry.head && !sameHead(entry.head, await currentHead(path))) throw new StaleHistoryError(entry.label)
-        await entry.undo()
+        await entry.reading
+        await fromHead(path, entry, entry.head, entry.undo)
         entry.headAfterUndo = await currentHead(path).catch(() => undefined)
         updateTab(path, (t) => ({ undoStack: t.undoStack.slice(0, -1), redoStack: [...t.redoStack, entry] }))
         return true
@@ -796,8 +804,7 @@ export const useApp = create<AppState>()((set, get) => {
       if (!entry || historyBusy.has(path)) return false
       historyBusy.add(path)
       try {
-        if (entry.headAfterUndo && !sameHead(entry.headAfterUndo, await currentHead(path))) throw new StaleHistoryError(entry.label)
-        await entry.redo()
+        await fromHead(path, entry, entry.headAfterUndo, entry.redo)
         entry.head = await currentHead(path).catch(() => undefined)
         updateTab(path, (t) => ({ redoStack: t.redoStack.slice(0, -1), undoStack: [...t.undoStack, entry] }))
         return true

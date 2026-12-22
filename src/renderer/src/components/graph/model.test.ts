@@ -253,11 +253,11 @@ describe('lanesInRange', () => {
 })
 
 describe('dayStarts', () => {
-  it('opens each period once, whatever order the author dates come in', () => {
+  it('opens each period once and names the day again when author dates go back', () => {
     const now = new Date(2026, 11, 16, 12).getTime()
     const at = (sha: string, day: number, parent?: string) => ({ ...commit(sha, ...(parent ? [parent] : [])), authorDate: new Date(2026, 11, day, 10).getTime() / 1000 })
     const m = model([at('D', 16, 'C'), at('C', 15, 'B'), at('B', 16, 'A'), at('A', 1)])
-    expect([...dayStarts(m.rows, now)]).toEqual([['D', 'first'], ['C', 'next'], ['A', 'next']])
+    expect([...dayStarts(m.rows, now)]).toEqual([['D', 'first'], ['C', 'next'], ['B', 'again'], ['A', 'next']])
   })
 })
 

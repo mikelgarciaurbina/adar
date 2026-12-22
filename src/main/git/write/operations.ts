@@ -18,7 +18,8 @@ import {
   finishOperation,
   hasStagedChanges,
   invalid,
-  runOperation
+  runOperation,
+  withMove
 } from './util'
 
 type OperationOps = Pick<
@@ -139,21 +140,21 @@ export function createOperationOps(ctx: GitContext): OperationOps {
       if (opts.squash) args.push('--squash')
       if (!opts.squash && typeof opts.message === 'string' && opts.message.trim()) args.push('-m', opts.message)
       args.push(r)
-      return ctx.exclusive(repo, () => runOperation(ctx, repo, args, FAMILY.merge))
+      return ctx.exclusive(repo, () => withMove(ctx, repo, () => runOperation(ctx, repo, args, FAMILY.merge)))
     },
 
     async rebase(repo, onto) {
       const o = arg(onto, 'branch')
       return ctx.exclusive(repo, async () => {
         await clearInteractiveRebaseMarker(ctx, repo)
-        return runOperation(ctx, repo, ['rebase', '--autostash', o], FAMILY.rebase)
+        return withMove(ctx, repo, () => runOperation(ctx, repo, ['rebase', '--autostash', o], FAMILY.rebase))
       })
     },
 
     async cherryPick(repo, shas, opts = {}) {
       if (!Array.isArray(shas) || shas.length === 0) throw invalid('No commits to cherry-pick')
       const list = shas.map((s) => arg(s, 'commit'))
-      return ctx.exclusive(repo, async () => {
+      return ctx.exclusive(repo, () => withMove(ctx, repo, async () => {
         const ordered = await oldestFirst(repo, list)
         if (!ordered.length) throw invalid('No commits to cherry-pick')
         const parents = await ctx.git(repo, ['rev-list', '--no-walk', '--parents', ...ordered, '--'])
@@ -176,7 +177,7 @@ export function createOperationOps(ctx: GitContext): OperationOps {
           ? `Skipped ${skipped.length} commit${skipped.length === 1 ? '' : 's'} whose changes are already present: ${skipped.join('; ')}`
           : undefined
         return finishOperation(ctx, repo, args, res, FAMILY.cherryPick, extra)
-      })
+      }))
     },
 
     async revert(repo, sha, opts = {}) {
@@ -188,7 +189,7 @@ export function createOperationOps(ctx: GitContext): OperationOps {
       if (opts.noCommit) args.push('--no-commit')
       if (opts.mainline) args.push('-m', String(opts.mainline))
       args.push(s)
-      return ctx.exclusive(repo, () => runOperation(ctx, repo, args, FAMILY.revert))
+      return ctx.exclusive(repo, () => withMove(ctx, repo, () => runOperation(ctx, repo, args, FAMILY.revert)))
     },
 
     async continueOperation(repo, opts = {}) {

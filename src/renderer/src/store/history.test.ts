@@ -15,6 +15,7 @@ vi.mock('@renderer/api/client', () => ({
   onAdarEvent: () => () => undefined
 }))
 
+import { AdarError } from '@shared/errors'
 import { StaleHistoryError, useApp, type RepoTab } from './appStore'
 
 const REPO = '/repo'
@@ -54,6 +55,15 @@ describe('undo/redo history', () => {
     await expect(useApp.getState().undo(REPO)).rejects.toBeInstanceOf(StaleHistoryError)
     expect(undo).not.toHaveBeenCalled()
     expect(useApp.getState().tabs[0].undoStack).toHaveLength(1)
+  })
+
+  it('treats a HEAD that moved while the undo waited its turn as stale', async () => {
+    const undo = vi.fn(async () => {
+      throw new AdarError({ code: 'HEAD_MOVED', message: 'moved' })
+    })
+    useApp.getState().pushHistory(REPO, { label: 'Merge x', undo, redo: async () => undefined, head: { sha: 'a1', branch: 'main' } })
+    await expect(useApp.getState().undo(REPO)).rejects.toBeInstanceOf(StaleHistoryError)
+    expect(undo).toHaveBeenCalledWith({ sha: 'a1', branch: 'main' })
   })
 
   it('never runs the same entry twice concurrently', async () => {

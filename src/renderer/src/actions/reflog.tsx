@@ -49,8 +49,8 @@ export async function moveBranchBack(repo: string, group: LostGroup): Promise<vo
   const note = { id: toast.success(`${branch} is back at ${shortSha(tip)}`) }
   git.record(repo, {
     label: `Move ${branch} back`,
-    undo: async () => {
-      if (checkedOut()) await api.reset(repo, now, 'keep')
+    undo: async (at) => {
+      if (checkedOut()) await api.reset(repo, now, 'keep', at)
       else await api.moveBranch(repo, branch, now, tip)
       await afterChange(repo)
     },
