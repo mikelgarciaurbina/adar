@@ -1,7 +1,7 @@
 // Basoa design system page copy. Strings may contain trusted inline HTML (set:html).
 import type { Locale } from './config';
 
-type Section = 'principles' | 'logo' | 'color' | 'type' | 'space' | 'motion' | 'icons' | 'graph' | 'components' | 'voice' | 'story' | 'downloads';
+type Section = 'principles' | 'logo' | 'color' | 'type' | 'space' | 'motion' | 'icons' | 'graph' | 'components' | 'app' | 'voice' | 'story' | 'downloads';
 
 const en = {
   meta: {
@@ -17,8 +17,8 @@ const en = {
     turn: 'Rotate the logo',
   },
   toc: 'Contents', tocAria: 'On this page',
-  ids: { principles: 'principles', logo: 'logo', color: 'color', type: 'type', space: 'space', motion: 'motion', icons: 'icons', graph: 'graph', components: 'components', voice: 'voice', story: 'story', downloads: 'downloads' } as Record<Section, string>,
-  nav: { principles: 'Principles', logo: 'Logo', color: 'Colour', type: 'Typography', space: 'Space &amp; shape', motion: 'Motion', icons: 'Icons', graph: 'Graph language', components: 'Components', voice: 'Voice', story: 'Story', downloads: 'Downloads' } as Record<Section, string>,
+  ids: { principles: 'principles', logo: 'logo', color: 'color', type: 'type', space: 'space', motion: 'motion', icons: 'icons', graph: 'graph', components: 'components', app: 'app', voice: 'voice', story: 'story', downloads: 'downloads' } as Record<Section, string>,
+  nav: { principles: 'Principles', logo: 'Logo', color: 'Colour', type: 'Typography', space: 'Space &amp; shape', motion: 'Motion', icons: 'Icons', graph: 'Graph language', components: 'Components', app: 'App interface', voice: 'Voice', story: 'Story', downloads: 'Downloads' } as Record<Section, string>,
   principles: [
     ['Grown, not built.', 'Shapes branch and taper like living things. Curves are soft, ends are round, nothing is boxy for its own sake.'],
     ['The history is the hero.', 'The commit graph is the most important picture. Colour, glow and motion exist to make it readable.'],
@@ -68,6 +68,24 @@ const en = {
     chip: 'New',
     copyCommand: 'Copy command',
     card: ['Eyebrow', 'A card <span class="serif accent">grows</span>', 'Surface, hairline border, a faint top light.'],
+  },
+  app: {
+    text: 'The website breathes; the app is a tool people look at all day. It shares the palette and the typefaces, and has a tighter scale of its own. These are its rules, with the values read from the app’s stylesheet.',
+    previewAria: 'Main parts of the app’s interface', night: 'Gaua · night', day: 'Eguna · day',
+    radius: 'Radius', radii: ['Marks, inline code', 'Controls in a bar, tags, menu items', 'Tabs, fields, buttons, cards', 'Dialogs, sheets', 'Counts, pills, switches'],
+    size: 'Text', sizes: ['Labels, counts, metadata', 'Lists, tabs, buttons', 'Body, commit messages', 'Titles'],
+    rules: 'Rules', head: ['Topic', 'Rule'],
+    rows: [
+      ['Nested radius', 'The inner radius is the outer one minus the gap between them: a tab 3 px inside a group of radius 8 has radius 5.'],
+      ['Text', 'Four sizes, and nothing under 11 px. Larger sizes are only for display.'],
+      ['Dim text', 'Always 4.5:1 or more. On a selected row, dim text moves up to the secondary text colour.'],
+      ['Edges', 'Anything rounded has a real border. Inset shadows are only for straight marks, since they bend at the corners.'],
+      ['Focus', 'A 2 px ring in the focus colour: inside in bars and lists, outside around a button on its own.'],
+      ['Accent', 'What is selected gets a fill. In a terminal, the fern line means one thing: this pane has the keyboard.'],
+      ['Tabs', 'Tabs and groups are 36 px tall and share one axis. The bar has a base line, and the active tab breaks it to run into the toolbar.'],
+      ['Bars', 'In the toolbar, the terminal’s bars and the status bar, content starts 16 px from the edge.'],
+      ['Window', 'The system draws the frame and its corners. The app tells it the theme and gives it the tab bar’s colour, and never draws an outline of its own.'],
+    ],
   },
   voice: {
     text: 'Plain words, short sentences, and the real git name for things. Say what will happen before it happens.',
@@ -129,8 +147,8 @@ const es: DesignContent = {
     turn: 'Girar el logotipo',
   },
   toc: 'Contenido', tocAria: 'En esta página',
-  ids: { principles: 'principios', logo: 'logo', color: 'color', type: 'tipografia', space: 'espacio', motion: 'movimiento', icons: 'iconos', graph: 'grafo', components: 'componentes', voice: 'voz', story: 'historia', downloads: 'descargas' },
-  nav: { principles: 'Principios', logo: 'Logo', color: 'Color', type: 'Tipografía', space: 'Espacio y forma', motion: 'Movimiento', icons: 'Iconos', graph: 'Lenguaje del grafo', components: 'Componentes', voice: 'Voz', story: 'Historia', downloads: 'Descargas' },
+  ids: { principles: 'principios', logo: 'logo', color: 'color', type: 'tipografia', space: 'espacio', motion: 'movimiento', icons: 'iconos', graph: 'grafo', components: 'componentes', app: 'app', voice: 'voz', story: 'historia', downloads: 'descargas' },
+  nav: { principles: 'Principios', logo: 'Logo', color: 'Color', type: 'Tipografía', space: 'Espacio y forma', motion: 'Movimiento', icons: 'Iconos', graph: 'Lenguaje del grafo', components: 'Componentes', app: 'Interfaz de la app', voice: 'Voz', story: 'Historia', downloads: 'Descargas' },
   principles: [
     ['Crecido, no construido.', 'Las formas se ramifican y se afinan como algo vivo. Las curvas son suaves, los extremos redondos y nada es cuadrado porque sí.'],
     ['La historia es la protagonista.', 'El grafo de commits es la imagen más importante. El color, el brillo y el movimiento existen para que se lea mejor.'],
@@ -180,6 +198,24 @@ const es: DesignContent = {
     chip: 'Nuevo',
     copyCommand: 'Copiar comando',
     card: ['Antetítulo', 'Una tarjeta <span class="serif accent">crece</span>', 'Superficie, borde fino y una luz suave arriba.'],
+  },
+  app: {
+    text: 'La web respira; la app es una herramienta que se mira todo el día. Comparte la paleta y las tipografías, y tiene una escala propia más ajustada. Estas son sus normas, con los valores leídos de la hoja de estilos de la app.',
+    previewAria: 'Piezas principales de la interfaz de la app', night: 'Gaua · noche', day: 'Eguna · día',
+    radius: 'Radio', radii: ['Marcas, código en línea', 'Controles de una barra, etiquetas, opciones de menú', 'Pestañas, campos, botones, tarjetas', 'Diálogos, hojas', 'Contadores, píldoras, interruptores'],
+    size: 'Texto', sizes: ['Etiquetas, contadores, metadatos', 'Listas, pestañas, botones', 'Texto, mensajes de commit', 'Títulos'],
+    rules: 'Normas', head: ['Tema', 'Norma'],
+    rows: [
+      ['Radio anidado', 'El radio interior es el exterior menos la separación: una pestaña a 3 px del borde de un grupo de radio 8 tiene radio 5.'],
+      ['Texto', 'Cuatro tamaños y nada por debajo de 11 px. Los mayores son solo para titulares.'],
+      ['Texto tenue', 'Siempre 4,5:1 o más. En una fila seleccionada, el texto tenue sube al color de texto secundario.'],
+      ['Bordes', 'Todo lo redondeado lleva un borde real. Las sombras interiores son solo para marcas rectas, porque se deforman en las esquinas.'],
+      ['Foco', 'Un anillo de 2 px en el color de foco: por dentro en barras y listas, por fuera en un botón suelto.'],
+      ['Acento', 'Lo seleccionado lleva relleno. En un terminal, la línea helecho significa una sola cosa: este panel tiene el teclado.'],
+      ['Pestañas', 'Pestañas y grupos miden 36 px de alto y comparten eje. La barra tiene una línea de base y la pestaña activa la interrumpe para unirse a la barra de herramientas.'],
+      ['Barras', 'En la barra de herramientas, las del terminal y la de estado, el contenido empieza a 16 px del borde.'],
+      ['Ventana', 'El sistema dibuja el marco y sus esquinas. La app le indica el tema y le da el color de la barra de pestañas, y nunca dibuja un contorno propio.'],
+    ],
   },
   voice: {
     text: 'Palabras sencillas, frases cortas y el nombre real de las cosas en git. Di lo que va a pasar antes de que pase.',
@@ -239,8 +275,8 @@ const eu: DesignContent = {
     turn: 'Biratu logotipoa',
   },
   toc: 'Edukia', tocAria: 'Orri honetan',
-  ids: { principles: 'printzipioak', logo: 'logoa', color: 'kolorea', type: 'tipografia', space: 'espazioa', motion: 'mugimendua', icons: 'ikonoak', graph: 'grafoa', components: 'osagaiak', voice: 'ahotsa', story: 'istorioa', downloads: 'deskargak' },
-  nav: { principles: 'Printzipioak', logo: 'Logoa', color: 'Kolorea', type: 'Tipografia', space: 'Espazioa eta forma', motion: 'Mugimendua', icons: 'Ikonoak', graph: 'Grafoaren hizkera', components: 'Osagaiak', voice: 'Ahotsa', story: 'Istorioa', downloads: 'Deskargak' },
+  ids: { principles: 'printzipioak', logo: 'logoa', color: 'kolorea', type: 'tipografia', space: 'espazioa', motion: 'mugimendua', icons: 'ikonoak', graph: 'grafoa', components: 'osagaiak', app: 'aplikazioa', voice: 'ahotsa', story: 'istorioa', downloads: 'deskargak' },
+  nav: { principles: 'Printzipioak', logo: 'Logoa', color: 'Kolorea', type: 'Tipografia', space: 'Espazioa eta forma', motion: 'Mugimendua', icons: 'Ikonoak', graph: 'Grafoaren hizkera', components: 'Osagaiak', app: 'Aplikazioaren interfazea', voice: 'Ahotsa', story: 'Istorioa', downloads: 'Deskargak' },
   principles: [
     ['Hazia, ez eraikia.', 'Formak bizidunak bezala adarkatzen eta mehetzen dira. Kurbak leunak dira, muturrak biribilak, eta ezer ez da koadroa koadro izateagatik.'],
     ['Historia da protagonista.', 'Commit grafoa da irudirik garrantzitsuena. Kolorea, distira eta mugimendua hura hobeto irakurtzeko daude.'],
@@ -291,6 +327,24 @@ const eu: DesignContent = {
     copyCommand: 'Kopiatu komandoa',
     card: ['Aurretitulua', 'Txartel bat <span class="serif accent">hazten da</span>', 'Gainazala, ertz fina eta goiko argi leun bat.'],
   },
+  app: {
+    text: 'Webguneak arnasa hartzen du; aplikazioa egun osoan begiratzen den tresna da. Paleta eta tipografiak partekatzen ditu, eta eskala estuago bat du berea. Hauek dira haren arauak, balioak aplikazioaren estilo-orritik irakurrita.',
+    previewAria: 'Aplikazioaren interfazearen pieza nagusiak', night: 'Gaua', day: 'Eguna',
+    radius: 'Erradioa', radii: ['Markak, lerroko kodea', 'Barretako kontrolak, etiketak, menuko aukerak', 'Fitxak, eremuak, botoiak, txartelak', 'Elkarrizketa-koadroak, orriak', 'Kontagailuak, pilulak, etengailuak'],
+    size: 'Testua', sizes: ['Etiketak, kontagailuak, metadatuak', 'Zerrendak, fitxak, botoiak', 'Testua, commit mezuak', 'Izenburuak'],
+    rules: 'Arauak', head: ['Gaia', 'Araua'],
+    rows: [
+      ['Erradio habiaratua', 'Barruko erradioa kanpokoa ken bien arteko tartea da: 8ko erradioko talde baten ertzetik 3 px-era dagoen fitxak 5eko erradioa du.'],
+      ['Testua', 'Lau tamaina, eta ezer ez 11 px-tik behera. Handiagoak izenburuetarako bakarrik dira.'],
+      ['Testu ahula', 'Beti 4,5:1 edo gehiago. Hautatutako errenkada batean, testu ahula bigarren mailako testuaren kolorera igotzen da.'],
+      ['Ertzak', 'Biribildutako guztiak benetako ertza du. Barruko itzalak marka zuzenetarako bakarrik dira, izkinetan okertu egiten baitira.'],
+      ['Fokua', '2 px-eko eraztuna foku-kolorean: barrutik barretan eta zerrendetan, kanpotik botoi solte batean.'],
+      ['Azentua', 'Hautatutakoak betegarria du. Terminal batean, iratze-koloreko lerroak gauza bakarra esan nahi du: panel honek du teklatua.'],
+      ['Fitxak', 'Fitxek eta taldeek 36 px-eko altuera dute eta ardatz bera partekatzen dute. Barrak oinarri-lerro bat du, eta fitxa aktiboak eten egiten du tresna-barrarekin bat egiteko.'],
+      ['Barrak', 'Tresna-barran, terminalaren barretan eta egoera-barran, edukia ertzetik 16 px-era hasten da.'],
+      ['Leihoa', 'Sistemak marrazten ditu markoa eta haren izkinak. Aplikazioak gaia adierazten dio eta fitxa-barraren kolorea ematen dio, eta ez du inoiz ingerada propiorik marrazten.'],
+    ],
+  },
   voice: {
     text: 'Hitz arruntak, esaldi laburrak eta gauzen benetako izena git-en. Esan zer gertatuko den gertatu aurretik.',
     do: 'Bai', dont: 'Ez',
@@ -336,4 +390,4 @@ const eu: DesignContent = {
 };
 
 export const design: Record<Locale, DesignContent> = { en, es, eu };
-export const SECTIONS: Section[] = ['principles', 'logo', 'color', 'type', 'space', 'motion', 'icons', 'graph', 'components', 'voice', 'story', 'downloads'];
+export const SECTIONS: Section[] = ['principles', 'logo', 'color', 'type', 'space', 'motion', 'icons', 'graph', 'components', 'app', 'voice', 'story', 'downloads'];

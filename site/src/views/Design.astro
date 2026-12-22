@@ -5,6 +5,7 @@ import Icon from '../components/Icon.astro';
 import '../styles/design.css';
 import { url } from '../lib/url';
 import { token, nature, ramps, semantic, curves } from '../lib/designTokens';
+import { appThemes, appToken } from '../lib/appTokens';
 import sprite from '../icons/icons.svg?raw';
 import { chaptersFor } from '../lib/story';
 import type { Locale } from '../i18n/config';
@@ -290,8 +291,69 @@ const head = (n: number, key: keyof typeof id, title = t.nav[key]) => ({ n: Stri
           </div>
         </section>
 
-        <section class="ds-sec" id={id.voice} aria-labelledby={head(10, 'voice').id}>
-          <header class="ds-sec__head"><p class="eyebrow">10</p><h2 id={head(10, 'voice').id}>{t.nav.voice}</h2>
+        <section class="ds-sec" id={id.app} aria-labelledby={head(10, 'app').id}>
+          <header class="ds-sec__head"><p class="eyebrow">10</p><h2 id={head(10, 'app').id}>{t.nav.app}</h2>
+            <p>{t.app.text}</p></header>
+          <div class="appuis">
+            {appThemes.map((theme, i) => (
+              <figure class="appui-fig">
+                <figcaption class="mono">{i === 0 ? t.app.night : t.app.day}</figcaption>
+                <div class="appui" style={theme} role="img" aria-label={`${t.app.previewAria} · ${i === 0 ? t.app.night : t.app.day}`}>
+                  <div class="au-tabs">
+                    <span class="au-tab"><Icon name="folder" />alf</span>
+                    <span class="au-group"><span class="au-chip"><i></i>mirai</span><span class="au-tab au-tab--on"><Icon name="folder" />web</span><span class="au-tab">api</span></span>
+                    <span class="au-tab au-hover">hover</span>
+                  </div>
+                  <div class="au-bar">
+                    <span class="au-tool"><Icon name="arrow-down" />Pull</span>
+                    <span class="au-tool au-tool--hover"><Icon name="branch" />hover</span>
+                    <span class="au-tool au-focus"><Icon name="layers" />focus</span>
+                    <span class="au-tool au-off"><Icon name="undo" />disabled</span>
+                    <span class="au-seg"><b>Graph</b><span>Both</span><span>Terminal</span></span>
+                  </div>
+                  <div class="au-body">
+                    <div class="au-panel">
+                      <p>Local <span>4</span></p>
+                      <div>main <span>↑1</span></div>
+                      <div class="au-row--hover">hover <span>2</span></div>
+                      <div class="au-row--on">selected <span>↑3</span></div>
+                      <div class="au-focus">focus <span>1</span></div>
+                    </div>
+                    <div class="au-stack">
+                      <div class="au-menu"><div>Checkout</div><div class="au-menu--on">active</div><div class="au-off">disabled</div><div class="au-danger">Delete</div></div>
+                    </div>
+                    <div class="au-dialog">
+                      <h4>New branch</h4>
+                      <div class="au-field">feature/login</div>
+                      <div class="au-field au-field--focus">focus</div>
+                      <div class="au-actions"><span class="au-btn">Cancel</span><span class="au-btn au-btn--main">Create</span></div>
+                    </div>
+                  </div>
+                </div>
+              </figure>
+            ))}
+          </div>
+          <div class="app-scales">
+            <div class="card space-card"><h3>{t.app.radius}</h3><ul class="app-scale">
+              {['--radius-xs', '--radius-sm', '--radius', '--radius-lg', '--radius-full'].map((name, i) => <li>
+                <i class="app-scale__box" style={`border-radius:${appToken(name)}`}></i><span class="mono">{name}<br />{appToken(name)}</span><span>{t.app.radii[i]}</span>
+              </li>)}
+            </ul></div>
+            <div class="card space-card"><h3>{t.app.size}</h3><ul class="app-scale">
+              {['--fs-xs', '--fs-sm', '--fs-md', '--fs-lg'].map((name, i) => <li>
+                <span class="app-scale__aa" style={`font-size:${appToken(name)}`}>main</span><span class="mono">{name}<br />{appToken(name)}</span><span>{t.app.sizes[i]}</span>
+              </li>)}
+            </ul></div>
+          </div>
+          <h3 class="ds-h3">{t.app.rules}</h3>
+          <div class="app-rules card"><table aria-label={t.app.rules}>
+            <thead><tr>{t.app.head.map((h) => <th scope="col">{h}</th>)}</tr></thead>
+            <tbody>{t.app.rows.map(([topic, rule]) => <tr><th scope="row">{topic}</th><td>{rule}</td></tr>)}</tbody>
+          </table></div>
+        </section>
+
+        <section class="ds-sec" id={id.voice} aria-labelledby={head(11, 'voice').id}>
+          <header class="ds-sec__head"><p class="eyebrow">11</p><h2 id={head(11, 'voice').id}>{t.nav.voice}</h2>
             <p>{t.voice.text}</p></header>
           <div class="voice">
             <div class="voice__col card"><h3 class="voice__do">{t.voice.do}</h3><ul>{t.voice.good.map((g) => <li set:html={g} />)}</ul></div>
@@ -299,8 +361,8 @@ const head = (n: number, key: keyof typeof id, title = t.nav[key]) => ({ n: Stri
           </div>
         </section>
 
-        <section class="ds-sec" id={id.story} aria-labelledby={head(11, 'story').id}>
-          <header class="ds-sec__head"><p class="eyebrow">11</p><h2 id={head(11, 'story').id}>{t.nav.story}</h2>
+        <section class="ds-sec" id={id.story} aria-labelledby={head(12, 'story').id}>
+          <header class="ds-sec__head"><p class="eyebrow">12</p><h2 id={head(12, 'story').id}>{t.nav.story}</h2>
             <p set:html={t.story.text} /></header>
           <div class="story-table card" tabindex="0" role="region" aria-label={t.story.table}>
             <table aria-label={t.story.table}>
@@ -317,8 +379,8 @@ const head = (n: number, key: keyof typeof id, title = t.nav[key]) => ({ n: Stri
           </ol>
         </section>
 
-        <section class="ds-sec" id={id.downloads} aria-labelledby={head(12, 'downloads').id}>
-          <header class="ds-sec__head"><p class="eyebrow">12</p><h2 id={head(12, 'downloads').id}>{t.nav.downloads}</h2>
+        <section class="ds-sec" id={id.downloads} aria-labelledby={head(13, 'downloads').id}>
+          <header class="ds-sec__head"><p class="eyebrow">13</p><h2 id={head(13, 'downloads').id}>{t.nav.downloads}</h2>
             <p>{t.downloads.text}</p></header>
           <div class="downloads">
             {[

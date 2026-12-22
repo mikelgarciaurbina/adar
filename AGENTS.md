@@ -362,7 +362,7 @@ private hosts). Clean-room implementation: never copy GitKraken code, assets or 
   `/eu/claude-code-eta-codex`; made of the agents page's parts, with two screenshots of the app and, for the
   reminders, a terminal drawn as the landing's cards are — `.tmx` — with the app's own words), `Roadmap.astro` (renders the
   repository's `ROADMAP.md` and the GitHub Releases at build time — `src/lib/roadmap.ts`, `src/lib/releases.ts`) and
-  `Design.astro` (the Basoa design system); `src/pages/404.astro` is the trilingual not-found page. Shared layout/nav/footer/icon in `src/layouts` and
+  `Design.astro` (the Basoa design system; `src/lib/appTokens.ts` reads the app's own tokens from its `theme.css`); `src/pages/404.astro` is the trilingual not-found page. Shared layout/nav/footer/icon in `src/layouts` and
   `src/components`; tokens in `src/styles/tokens.css` (also published as `/tokens.css`); fonts self-hosted; build
   telemetry off; the browser calls the GitHub API for the star count. The website counts views and download clicks
   without cookies (`site/src/scripts/metrics.js`, `site/functions/metrics.js`, production-only Analytics Engine binding,
@@ -384,6 +384,15 @@ private hosts). Clean-room implementation: never copy GitKraken code, assets or 
   `pal-` palette/console, `up-` updates, `mb-` menu bar panel, `pr-` pull requests, `rl-` reflog, `rv-` review, `ib-` pull
   request inbox, `tm-` terminals, `doc-` Markdown documents, `ed-` the file editor and its tree. Each module imports
   its own `.css` file.
+- Interface rules (documented for people in the *App interface* chapter of the Basoa page, whose values are read from
+  `theme.css`; `src/main/styles.test.ts` enforces what it can): radii come from the `--radius…` tokens, and a box
+  inside a rounded one takes the outer radius minus the gap; interface text is `--fs-xs/-sm/-md/-lg` and never under
+  11px (an avatar's initials scale with it); anything rounded has a real `border`, inset shadows are for straight marks; focus is a 2px `--focus` ring,
+  inside in bars and lists, outside for a button on its own (`.ui-btn`); `--text-3` keeps 4.5:1 up to `--bg-3`, so a
+  selected row sets `--text-3: var(--text-2)`; what is selected gets a fill, and in a terminal the fern line only means
+  the pane has the keyboard; the toolbar, the
+  terminal's bars and the status bar start their content at `--bar-gutter`. `--chrome` is repeated in
+  `src/main/windowTheme.ts` for the native window's background (`nativeTheme` follows the theme setting).
 - Icons: `lucide-react`. Virtualised lists: `@tanstack/react-virtual`. Syntax highlighting: `highlight.js`.
 - Do not add npm dependencies without discussing it first. `dependencies` holds only what the main process loads from
   `node_modules` when the app runs (node-pty): electron-builder copies every entry there into the app as it is.
