@@ -903,6 +903,9 @@
   align-items: center;
   gap: 6px;
 }
+.md-group-title + .md-prefixes {
+  justify-content: flex-start;
+}
 .md-prefix {
   display: inline-flex;
   align-items: center;

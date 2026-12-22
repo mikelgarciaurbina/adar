@@ -43,7 +43,6 @@ import { shortcutLabel } from '@renderer/lib/keys'
 import { PullNoun } from '@renderer/lib/pulls'
 import { currentBranch } from '@renderer/lib/refs'
 import { useApp, type RepoTab } from '@renderer/store/appStore'
-import { rightShown } from '@renderer/store/panels'
 import type { PullMode } from '@shared/types'
 import { BranchDot } from './BranchDot'
 import { BranchPicker } from './BranchPicker'
@@ -257,7 +256,6 @@ function RepoToolbar({ tab }: { tab: RepoTab }) {
   const lastUndo = tab.undoStack[tab.undoStack.length - 1]
   const lastRedo = tab.redoStack[tab.redoStack.length - 1]
   const terminalOnly = useApp((s) => terminalsAvailable && terminalViewOf(s.settings.terminalViews, repo) === 'terminal')
-  const commitWaits = useApp((s) => rightShown(s, tab.center.kind)) && !terminalOnly && !!tab.status?.staged.length
   const progress = useApp((s) => pickProgress(s.progress, repo))?.state
   const now = useNow()
 
@@ -352,7 +350,7 @@ function RepoToolbar({ tab }: { tab: RepoTab }) {
         )}
         {pull && <PullChip pr={pull} hash onClick={() => selectPull(repo, pull.number)} />}
         {branchAnchor && <BranchPicker tab={tab} anchor={branchAnchor} onClose={() => setBranchAnchor(null)} />}
-        <div className={`tb-primary${act.main && !commitWaits ? ' tb-primary-main' : ''}`}>
+        <div className="tb-primary">
           <button className="tb-primary-btn" data-tip={primaryTitle} aria-label={primaryTitle} aria-busy={primary.busy} onClick={() => !primary.busy && primary.run()}>
             {primary.busy ? <Spinner size="sm" /> : PRIMARY_ICON[act.kind]}
             <span className="tb-primary-label">{primary.label}</span>

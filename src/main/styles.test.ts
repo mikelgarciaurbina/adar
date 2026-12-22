@@ -273,3 +273,16 @@ it('keeps the mono out of tabs, bars and lists', () => {
   const bars = /^(layout|sidebar|palette|terminal|agents|menubar)\.css /
   expect(rules.filter((r) => bars.test(r.where) && r.values.some((v) => v.value.includes('--font-name'))).map((r) => r.where)).toEqual(['layout.css .wl-title'])
 })
+
+it('draws every Cancel without a border', () => {
+  const cancels = Object.entries(code).flatMap(([file, text]) =>
+    text
+      .split('<Button')
+      .slice(1)
+      .map((b) => b.slice(0, b.indexOf('</Button>')))
+      .filter((b) => /(?:>|\?\? '|: '|\n)\s*Cancel(?:'\})?\s*$/.test(b))
+      .map((b) => ({ file, ghost: b.includes('variant="ghost"') }))
+  )
+  expect(cancels.length).toBeGreaterThan(15)
+  expect(cancels.filter((c) => !c.ghost)).toEqual([])
+})

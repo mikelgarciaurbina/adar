@@ -118,6 +118,12 @@ export function Welcome() {
               <Plus size={16} />
               Start a new one
             </button>
+            {identityMissing && (
+              <button className="wl-action wl-action-needed" data-tip="Every commit names its author" onClick={() => openModal({ kind: 'identity', repo: null })}>
+                <UserRound size={16} />
+                Set your name and email
+              </button>
+            )}
           </div>
 
           {!isElectron && (
@@ -147,18 +153,6 @@ export function Welcome() {
             </form>
           )}
 
-          {identityMissing && (
-            <div className="wl-warning">
-              <UserRound size={18} />
-              <div className="wl-warning-body">
-                <strong>Your Git identity is not set</strong>
-                <span>Commits need a name and email. Set a global identity used by all repositories.</span>
-              </div>
-              <Button size="sm" variant="primary" onClick={() => openModal({ kind: 'identity', repo: null })}>
-                Set identity…
-              </Button>
-            </div>
-          )}
         </div>
 
         <div className="wl-lists">

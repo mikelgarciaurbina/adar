@@ -269,13 +269,13 @@ describe('chrome render smoke tests', () => {
     expect(renderToStaticMarkup(<Toolbar tab={pushing} />)).not.toContain('100%')
   })
 
-  it('has one coloured button: Push waits for the commit that is staged', () => {
+  it('leaves the accent to Commit: Push is grey with and without something staged', () => {
     const tab = useApp.getState().tabs[0]
     const ahead = { ...refs, branches: [{ ...refs.branches[0], behind: 0 }, refs.branches[1]] }
     const push = { ...tab, info: { ...tab.info!, state: 'none' as const }, refs: ahead }
     seed({ busy: {}, progress: {} })
-    expect(renderToStaticMarkup(<Toolbar tab={push} />)).not.toContain('tb-primary-main')
-    expect(renderToStaticMarkup(<Toolbar tab={{ ...push, status: { ...tab.status!, staged: [] } }} />)).toContain('tb-primary-main')
+    for (const staged of [tab.status!.staged, []])
+      expect(renderToStaticMarkup(<Toolbar tab={{ ...push, status: { ...tab.status!, staged } }} />)).toContain('class="tb-primary"')
   })
 
   it('shows the git of a repository inside WSL', () => {

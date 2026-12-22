@@ -262,7 +262,7 @@ export function FormDialog({ req }: { req: Extract<DialogRequest, { kind: 'form'
       width={opts.width ?? 460}
       footer={
         <>
-          <Button data-autofocus={cautious || undefined} onClick={() => close(null)}>
+          <Button variant="ghost" data-autofocus={cautious || undefined} onClick={() => close(null)}>
             {opts.cancelLabel ?? 'Cancel'}
           </Button>
           <Button data-autofocus={!cautious || undefined} variant={opts.danger ? 'danger' : 'primary'} onClick={submit} disabled={touched && hasErrors}>
@@ -434,7 +434,7 @@ function ChooseDialog({ req }: { req: Extract<DialogRequest, { kind: 'choose' }>
       title={opts.title}
       onClose={() => close(null)}
       width={480}
-      footer={<Button onClick={() => close(null)}>{opts.cancelLabel ?? 'Cancel'}</Button>}
+      footer={<Button variant="ghost" onClick={() => close(null)}>{opts.cancelLabel ?? 'Cancel'}</Button>}
     >
       {opts.message && <div className="ui-dialog-message">{opts.message}</div>}
       <div className="ui-choices">

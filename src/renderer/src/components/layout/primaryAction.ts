@@ -16,8 +16,6 @@ export interface PrimaryAction {
   kind: 'pull' | 'push' | 'force-push' | 'create-pull' | 'fetch' | 'add-remote'
   /** Commits to bring or to push, as shown after the word; '' for none. */
   count: string
-  /** Fetch is there when nothing waits: it does not take the accent. */
-  main: boolean
 }
 
 /**
@@ -25,15 +23,14 @@ export interface PrimaryAction {
  * here (an amend, a rebase) is behind only its own old commits, and pulling would bring them back: it is force pushed.
  */
 export function primaryAction({ branch, hasCommits, hasRemotes, canCreatePull, inOperation }: PrimaryInput): PrimaryAction {
-  const idle: PrimaryAction = { kind: 'fetch', count: '', main: false }
+  const idle: PrimaryAction = { kind: 'fetch', count: '' }
   if (!hasRemotes) return { ...idle, kind: 'add-remote' }
   // Gone from the remote, as after its pull request was merged: pushing would bring it back.
   if (!branch || inOperation || branch.upstreamGone) return idle
   const tracked = !!branch.upstream
-  if (tracked && branch.ahead && branch.behind && branch.rewritten) return { kind: 'force-push', count: badgeCount(branch.ahead), main: true }
-  // Behind and ahead: Pull is there, without insisting, since a force push may be what the user wants.
-  if (tracked && branch.behind) return { kind: 'pull', count: badgeCount(branch.behind), main: !branch.ahead }
-  if (tracked && branch.ahead) return { kind: 'push', count: badgeCount(branch.ahead), main: true }
-  if (!tracked) return hasCommits ? { kind: 'push', count: '', main: true } : idle
-  return canCreatePull ? { kind: 'create-pull', count: '', main: true } : idle
+  if (tracked && branch.ahead && branch.behind && branch.rewritten) return { kind: 'force-push', count: badgeCount(branch.ahead) }
+  if (tracked && branch.behind) return { kind: 'pull', count: badgeCount(branch.behind) }
+  if (tracked && branch.ahead) return { kind: 'push', count: badgeCount(branch.ahead) }
+  if (!tracked) return hasCommits ? { kind: 'push', count: '' } : idle
+  return canCreatePull ? { kind: 'create-pull', count: '' } : idle
 }

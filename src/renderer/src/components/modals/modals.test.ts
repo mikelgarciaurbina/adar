@@ -13,7 +13,7 @@ import {
   validateFolderName,
   validateRemoteName
 } from './cloneUrl'
-import { validateIdentity } from './identity'
+import { identityProblem, validateIdentity } from './identity'
 import { describeUpdateStatus, REPO_URL } from './updates'
 import type { UpdateStatus } from '@shared/update'
 import {
@@ -224,6 +224,11 @@ describe('urlHost', () => {
 
 describe('identity validation', () => {
   it('requires a name and a plausible email', () => {
+    const none = { name: '', email: '' }
+    expect(identityProblem('', '', none)).toBeNull()
+    expect(identityProblem('Jane', '', none)).toBeNull()
+    expect(identityProblem('', 'not-an-email', none)).toMatch(/valid email/)
+    expect(identityProblem('', 'jane@example.com', { name: 'Jane', email: 'jane@example.com' })).toMatch(/Name is required/)
     expect(validateIdentity('Jane Doe', 'jane@example.com')).toBeNull()
     expect(validateIdentity('', 'jane@example.com')).toMatch(/Name/)
     expect(validateIdentity('Jane <x>', 'jane@example.com')).toMatch(/cannot contain/)

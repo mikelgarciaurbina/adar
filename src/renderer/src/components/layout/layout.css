@@ -619,11 +619,6 @@
   background: var(--bg-3);
   color: var(--text-0);
 }
-.tb-primary-main {
-  border-color: var(--accent-edge);
-  background: var(--accent-fill);
-  color: var(--accent-text);
-}
 .tb-primary > button {
   height: 100%;
   display: inline-flex;
@@ -650,9 +645,6 @@
 }
 .tb-primary > button:hover {
   background: color-mix(in srgb, currentColor var(--tint), transparent);
-}
-.tb-primary-main > button:focus-visible {
-  outline-color: var(--accent-text);
 }
 .tb-badge {
   position: absolute;
@@ -940,6 +932,7 @@ button.tb-note:hover {
   margin: 0;
   font-size: var(--fs-md);
   line-height: 1.5;
+  text-wrap: balance;
   color: var(--text-2);
 }
 .wl-actions {
@@ -969,6 +962,9 @@ button.tb-note:hover {
   color: var(--accent);
 }
 
+.wl-action-needed > svg {
+  color: var(--warning);
+}
 .wl-path-form {
   display: flex;
   align-items: center;

@@ -79,7 +79,7 @@ function CredentialPrompt({ req, queued }: { req: CredentialRequest; queued: num
           </>
         ) : (
           <>
-            <Button onClick={() => void answer(null)} disabled={sending}>
+            <Button variant="ghost" onClick={() => void answer(null)} disabled={sending}>
               Cancel
             </Button>
             <Button variant="primary" onClick={submit} loading={sending} disabled={kind === 'username' && !value.trim()}>

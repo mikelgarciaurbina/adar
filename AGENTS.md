@@ -235,7 +235,7 @@ private hosts). Clean-room implementation: never copy GitKraken code, assets or 
     shown when everything is committed (`components/details/AllClear.tsx`) and first in the empty palette, after the agents
     that need an answer (their terminal, in its project's colour) and above what was
     used last (`components/palette/idle.ts`). The toolbar's one main button is pure in `components/layout/primaryAction.ts`
-    (never a push of a branch whose upstream is gone, and nothing that moves HEAD during a merge or a rebase). A branch
+    (always grey: the accent is Commit's; never a push of a branch whose upstream is gone, and nothing that moves HEAD during a merge or a rebase). A branch
     behind its upstream is one of two things, told apart by `Ref.rewritten` (`getRefs`, for the branch checked out: what
     it lacks was in its own reflog, `branchHasContained`, the check a force push with lease makes): rewritten here by an
     amend, a rebase or a reset, and then the button is Force push, which asks first; or with commits of someone else's,

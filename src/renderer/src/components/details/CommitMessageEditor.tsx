@@ -126,7 +126,7 @@ export function CommitMessageEditor({ repo, edit, onDone }: CommitMessageEditorP
         </div>
       ))}
       <div className="det-msg-editor-actions">
-        <Button size="sm" onClick={() => onDone(null)} disabled={locked}>
+        <Button size="sm" variant="ghost" onClick={() => onDone(null)} disabled={locked}>
           Cancel
         </Button>
         <Button

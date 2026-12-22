@@ -24,7 +24,7 @@ import { isCustomGroupColor } from '@shared/groupColor'
 import { DEFAULT_SETTINGS, TAB_GROUP_COLORS, type AppSettings, type CustomGroupColor, type GroupColor, type Identity, type PullMode, type ThemeSetting } from '@shared/types'
 import { MAX_TERMINAL_LAUNCHERS, type TerminalLauncher } from '@shared/terminal'
 import { closeIfTopmost, Segmented, Select, SettingGroup, SettingRow, Switch } from './controls'
-import { validateIdentity } from './identity'
+import { identityProblem, validateIdentity } from './identity'
 import { describeUpdateStatus, type UpdateAction } from './updates'
 
 type SectionId = 'general' | 'terminal' | 'git' | 'accounts'
@@ -173,10 +173,10 @@ function TerminalSection() {
   }
   return (
     <>
+      <SettingGroup title="Launchers">
+        <LauncherEditor value={s.terminalLaunchers} />
+      </SettingGroup>
       <SettingGroup title="Look">
-        <SettingRow label="Launchers">
-          <LauncherEditor value={s.terminalLaunchers} />
-        </SettingRow>
         <SettingRow label="Font" htmlFor={fontId}>
           <input
             id={fontId}
@@ -261,7 +261,7 @@ function LauncherEditor({ value }: { value: TerminalLauncher[] }) {
           <Button size="sm" disabled={!ok} onClick={add}>
             Add
           </Button>
-          <Button size="sm" onClick={() => setAdding(false)}>
+          <Button size="sm" variant="ghost" onClick={() => setAdding(false)}>
             Cancel
           </Button>
         </span>
@@ -639,6 +639,7 @@ function GitSection() {
   }, [])
 
   const error = validateIdentity(name, email)
+  const problem = identity && identityProblem(name, email, identity)
   const dirty = !!identity && (name.trim() !== identity.name || email.trim() !== identity.email)
 
   const save = async () => {
@@ -709,8 +710,9 @@ function GitSection() {
               />
             </SettingRow>
             <div className="md-form-actions">
-              {(dirty || !identity.name || !identity.email) && error && <small className="ui-error">{error}</small>}
-              {identity.scope === 'none' && <small className="ui-hint">No identity is configured yet.</small>}
+              {problem && <small className="ui-error">{problem}</small>}
+              {!problem && dirty && error && <small className="ui-hint">{error}</small>}
+              {!dirty && identity.scope === 'none' && <small className="ui-hint">No identity is configured yet.</small>}
               <Button type="submit" variant="primary" size="sm" loading={saving} disabled={!dirty || !!error}>
                 Save identity
               </Button>

@@ -109,7 +109,7 @@ export function CloneModal({ initialUrl }: { initialUrl?: string }) {
       onClose={() => closeIfTopmost('md-clone')}
       footer={
         <>
-          <Button onClick={() => closeIfTopmost('md-clone')}>{cloning ? 'Hide' : 'Cancel'}</Button>
+          <Button variant="ghost" onClick={() => closeIfTopmost('md-clone')}>{cloning ? 'Hide' : 'Cancel'}</Button>
           <Button variant="primary" onClick={() => void submit()} loading={cloning} disabled={touched && hasErrors}>
             {cloning ? 'Cloning…' : 'Clone'}
           </Button>
@@ -206,7 +206,7 @@ export function InitModal() {
       onClose={() => closeIfTopmost('md-init')}
       footer={
         <>
-          <Button onClick={() => closeIfTopmost('md-init')}>Cancel</Button>
+          <Button variant="ghost" onClick={() => closeIfTopmost('md-init')}>Cancel</Button>
           <Button variant="primary" onClick={() => void submit()} loading={busy} disabled={touched && hasErrors}>
             Create
           </Button>
@@ -294,7 +294,7 @@ export function OpenModal() {
       onClose={() => closeIfTopmost('md-open')}
       footer={
         <>
-          <Button onClick={() => closeIfTopmost('md-open')}>Cancel</Button>
+          <Button variant="ghost" onClick={() => closeIfTopmost('md-open')}>Cancel</Button>
           <Button variant="primary" onClick={submit} loading={busy} disabled={touched && !!error}>
             Open
           </Button>

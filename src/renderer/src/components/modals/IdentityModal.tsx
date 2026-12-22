@@ -63,7 +63,7 @@ export function IdentityModal({ repo }: { repo: string | null }) {
       onClose={() => closeIfTopmost('md-identity')}
       footer={
         <>
-          <Button onClick={() => closeIfTopmost('md-identity')}>Cancel</Button>
+          <Button variant="ghost" onClick={() => closeIfTopmost('md-identity')}>Cancel</Button>
           <Button variant="primary" onClick={() => void save()} loading={saving} disabled={!identity || (touched && !!error)}>
             Save
           </Button>
