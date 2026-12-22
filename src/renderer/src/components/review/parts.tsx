@@ -256,7 +256,7 @@ export function DraftCard({ pull, draft, index }: { pull: string; draft: DraftCo
         <div className="rv-ct">
           <div className="rv-who">
             <b>You</b>
-            <span className="rv-pending">{isWorkKey(pull) ? 'Note' : 'Pending'}</span>
+            <span className="ui-tag ui-tag-accent">{isWorkKey(pull) ? 'Note' : 'Pending'}</span>
             <span className="rv-spacer" />
             {!editing && (
               <>

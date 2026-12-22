@@ -6,7 +6,7 @@ describe('group colours in CSS', () => {
     expect(groupLine('ember')).toBe('var(--group-ember)')
     expect(groupInk('ember')).toBe('var(--group-ember-ink)')
     expect(groupLine('#e8559a')).toBe('light-dark(#e75499, #ff73b1)')
-    expect(groupInk('#e8559a')).toBe('light-dark(#ab1167, #ff73b1)')
+    expect(groupInk('#e8559a')).toBe('light-dark(#a40161, #ff73b1)')
     expect(groupColorLabel('sea')).toBe('Sea')
     expect(groupColorLabel('#e8559a')).toBe('#E8559A')
   })

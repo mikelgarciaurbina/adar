@@ -36,7 +36,7 @@ export interface Edge {
   type: 'pass' | 'in' | 'out'
   from: number
   to: number
-  /** Colour index (see lib/colors laneColor); negative = neutral (stash). */
+  /** Colour index (see lib/colors branchColor); negative = neutral (stash). */
   color: number
   /** Dashed line (connectors of virtual nodes: WIP, stashes; lines of commits in no branch). */
   dashed?: boolean

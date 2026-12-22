@@ -46,9 +46,9 @@
   width: 18px;
   height: 18px;
   border-radius: var(--radius-sm);
-  background: color-mix(in srgb, currentColor 16%, transparent);
+  background: color-mix(in srgb, currentColor var(--wash), transparent);
   font-family: var(--font-mono);
-  font-size: 10.5px;
+  font-size: var(--fs-xs);
   font-weight: 600;
   line-height: 1;
 }
@@ -88,7 +88,7 @@
   text-overflow: ellipsis;
   white-space: nowrap;
   padding: 1px 8px;
-  border-radius: 10px;
+  border-radius: var(--radius-full);
   background: var(--bg-3);
   color: var(--text-1);
   font-size: var(--fs-xs);
@@ -108,7 +108,7 @@
   display: inline-flex;
   gap: 6px;
   font-family: var(--font-mono);
-  font-size: 11.5px;
+  font-size: var(--fs-sm);
   font-weight: 600;
 }
 
@@ -157,7 +157,7 @@
   flex: 0 1 auto;
   min-width: 0;
   font-family: var(--font-mono);
-  font-size: 12.5px;
+  font-size: var(--fs-sm);
 }
 .diff-bar .diff-path-dir {
   flex: 0 1 auto;
@@ -199,7 +199,7 @@
 }
 
 @container diffbar (max-width: 950px) {
-  .diff-seg-btn > span {
+  .ui-seg > button > span {
     display: none;
   }
 }
@@ -246,7 +246,7 @@
 }
 
 @container difftb (max-width: 640px) {
-  .diff-seg-btn > span {
+  .ui-seg > button > span {
     display: none;
   }
 }
@@ -264,7 +264,7 @@
 }
 
 @container diffhd (max-width: 380px) {
-  .diff-seg-btn > span {
+  .ui-seg > button > span {
     display: none;
   }
 }
@@ -296,46 +296,6 @@
   font-size: var(--fs-xs);
   color: var(--text-2);
   font-variant-numeric: tabular-nums;
-}
-
-.diff-seg {
-  display: inline-flex;
-  height: 24px;
-  border: 1px solid var(--border-strong);
-  border-radius: var(--radius);
-  overflow: hidden;
-  background: var(--bg-input);
-  flex: none;
-}
-
-.diff-seg-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  padding: 0 9px;
-  border: none;
-  border-right: 1px solid var(--border);
-  background: transparent;
-  color: var(--text-1);
-  font-size: var(--fs-sm);
-  transition:
-    background 0.12s var(--ease),
-    color 0.12s var(--ease);
-}
-
-.diff-seg-btn:last-child {
-  border-right: none;
-}
-
-.diff-seg-btn:hover {
-  background: var(--bg-3);
-  color: var(--text-0);
-}
-
-.diff-seg-btn.diff-seg-on {
-  background: var(--accent-soft);
-  color: var(--accent);
-  font-weight: 600;
 }
 
 .diff-toggle {
@@ -469,14 +429,14 @@
   padding: 5px 6px 5px 14px;
   background: var(--bg-2);
   border: 1px solid var(--border-strong);
-  border-radius: 18px;
+  border-radius: var(--radius-full);
   box-shadow: var(--shadow-2);
   white-space: nowrap;
   animation: diff-pop 0.14s var(--ease);
 }
 
 .diff-selbar .ui-btn {
-  border-radius: 14px;
+  border-radius: var(--radius-full);
 }
 
 .diff-selbar-count {
@@ -545,7 +505,7 @@
   outline: none;
   background: var(--bg-0);
   font-family: var(--font-mono);
-  font-size: 12px;
+  font-size: var(--fs-sm);
   line-height: 20px;
   tab-size: 4;
   -moz-tab-size: 4;
@@ -618,7 +578,7 @@
   width: calc(var(--diff-digits, 3) * 1ch + 14px);
   padding: 0 6px 0 4px;
   text-align: right;
-  font-size: 11px;
+  font-size: var(--fs-xs);
   font-variant-numeric: tabular-nums;
   color: var(--text-3);
   user-select: none;
@@ -682,9 +642,9 @@
   margin-left: 8px;
   padding: 0 4px;
   border: 1px solid var(--border-strong);
-  border-radius: 3px;
+  border-radius: var(--radius-xs);
   font-family: var(--font-ui);
-  font-size: 9.5px;
+  font-size: var(--fs-xs);
   font-weight: 700;
   line-height: 14px;
   vertical-align: 1px;
@@ -790,7 +750,7 @@
   text-overflow: ellipsis;
   white-space: nowrap;
   font-family: var(--font-mono);
-  font-size: 11.5px;
+  font-size: var(--fs-sm);
   color: var(--text-2);
 }
 
@@ -803,7 +763,7 @@
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  height: 22px;
+  height: var(--control-h);
   padding: 0 9px;
   border: 1px solid var(--border-strong);
   border-radius: var(--radius-sm);
@@ -1007,7 +967,7 @@
 .diff-scroll .hljs-property,
 .diff-scroll .hljs-selector-id,
 .diff-scroll .hljs-link {
-  color: var(--link);
+  color: var(--code-accent);
 }
 
 .diff-scroll .hljs-title.class_,
@@ -1030,7 +990,7 @@
 
 .diff-scroll .hljs-meta,
 .diff-scroll .hljs-subst {
-  color: var(--accent);
+  color: var(--code-accent);
 }
 
 .diff-scroll .hljs-params {
@@ -1339,7 +1299,7 @@
   inset: 0;
 }
 
-/* Swipe's line: fern with a dark edge, so it shows on light and dark screenshots alike. */
+/* Swipe's line: the accent with a dark edge, so it shows on light and dark screenshots alike. */
 .diff-image-line {
   position: absolute;
   top: 0;
@@ -1375,9 +1335,9 @@
   align-items: center;
   height: 20px;
   padding: 0 7px;
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
   background: var(--bg-1);
-  box-shadow: inset 0 0 0 1px var(--border-strong);
+  border: 1px solid var(--border-strong);
   font-size: var(--fs-xs);
   font-weight: 700;
   pointer-events: none;
@@ -1410,7 +1370,7 @@
 .diff-image-area {
   position: absolute;
   border: 1.5px dashed var(--lane-5);
-  border-radius: 3px;
+  border-radius: var(--radius-xs);
   pointer-events: none;
 }
 
@@ -1429,10 +1389,10 @@
   height: 15px;
   padding: 0 3px;
   box-sizing: border-box;
-  border-radius: 8px;
+  border-radius: var(--radius-full);
   background: var(--lane-5);
   color: #ffffff;
-  font: 700 9px var(--font-ui);
+  font: 700 var(--fs-xs) var(--font-ui);
 }
 
 /* ── File history ──────────────────────────────────────────────────────── */
@@ -1475,12 +1435,12 @@
 }
 
 .diff-hl-item.diff-hl-active {
+  --text-3: var(--text-2);
   background: var(--bg-4);
-  box-shadow: inset 3px 0 0 var(--accent);
 }
 
-.diff-hl-scroll:focus .diff-hl-active {
-  background: linear-gradient(var(--accent-soft), var(--accent-soft)), var(--bg-4);
+.diff-hl-scroll:focus-visible .diff-hl-active {
+  box-shadow: inset 0 0 0 2px var(--focus);
 }
 
 .diff-hl-text {
@@ -1531,7 +1491,7 @@
 
 .diff-hl-sha {
   font-family: var(--font-mono);
-  font-size: 11px;
+  font-size: var(--fs-xs);
   color: var(--text-2);
 }
 
@@ -1579,7 +1539,7 @@
   background: none;
   padding: 0;
   font-family: var(--font-mono);
-  font-size: 11px;
+  font-size: var(--fs-xs);
   color: var(--link);
   cursor: pointer;
 }
@@ -1678,7 +1638,7 @@
 .diff-blame-sha {
   flex: none;
   font-family: var(--font-mono);
-  font-size: 10.5px;
+  font-size: var(--fs-xs);
   color: var(--text-3);
 }
 
@@ -1687,7 +1647,7 @@
 }
 
 .diff-blame-uncommitted {
-  color: var(--accent);
+  color: var(--lane-1-ink);
   font-style: italic;
 }
 

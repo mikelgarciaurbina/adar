@@ -7,7 +7,7 @@ import * as git from '@renderer/actions/git'
 import { Button } from '@renderer/components/common/Button'
 import { Modal } from '@renderer/components/common/Modal'
 import { validateRefName } from '@renderer/components/common/dialogs'
-import { readJson, writeJson } from '@renderer/components/palette/history'
+import { readJson, writeJson } from '@renderer/components/palette/storage'
 import { distinctParents, tildify } from '@renderer/components/layout/chrome'
 import { useApp } from '@renderer/store/appStore'
 import {
@@ -153,7 +153,7 @@ export function CloneModal({ initialUrl }: { initialUrl?: string }) {
           hint={warning ?? undefined}
           trailing={
             kind && !urlError ? (
-              <span className={`md-kind md-kind-${kind}`}>
+              <span className={`ui-tag md-kind-${kind}`}>
                 {kind === 'ssh' ? <KeyRound size={11} /> : kind === 'local' || kind === 'file' ? <HardDrive size={11} /> : kind === 'https' ? <Lock size={11} /> : <Globe size={11} />}
                 {KIND_LABEL[kind]}
               </span>

@@ -32,7 +32,7 @@ import { shortcutLabel } from '@renderer/lib/keys'
 import { getActiveTab, useApp } from '@renderer/store/appStore'
 import type { DiffTarget } from '@shared/types'
 import { fuzzyFilter, highlightSegments, type FuzzyResult } from './fuzzy'
-import { loadStringList, writeJson } from './history'
+import { loadStringList, writeJson } from './storage'
 import './palette.css'
 
 const MAX_RESULTS = 50
@@ -409,7 +409,7 @@ function PalettePanel() {
                           <span className="pal-item-detail">{e.detail}</span>
                         ))}
                     </span>
-                    {deferredQuery.trim() && <span className="pal-item-group">{e.group}</span>}
+                    {deferredQuery.trim() && <span className="ui-tag">{e.group}</span>}
                     {e.shortcut && <kbd className="ui-kbd pal-item-kbd">{e.shortcut}</kbd>}
                   </div>
                 </div>

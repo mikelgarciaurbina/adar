@@ -53,6 +53,10 @@ describe('terminals in the UI', () => {
     // A title that only says what runs is no task: the launcher, the program, or the command a shell put there.
     expect(taskOf(info({ name: 'Claude (fast)', title: 'Claude (fast)' }))).toBe('')
     expect(taskOf(info({ title: 'CLAUDE' }))).toBe('')
+    const gemini = (title: string) => taskOf(info({ name: 'Gemini CLI', process: 'node', busy: true, title }))
+    expect(['◇  Ready (web)', '✦  Working… (web)', '✋  Action Required (web)', '✦  Reading the form (web)'].map(gemini)).toEqual(['', '', '', 'Reading the form'])
+    const grok = (title: string) => taskOf(info({ name: 'Grok', process: 'grok', busy: true, title }))
+    expect(['grok', '⠙ - Thinking - grok', '⚠ Action Required - ⠙ - Waiting - Fix it - grok', 'Fix it - grok'].map(grok)).toEqual(['', '', 'Fix it', 'Fix it'])
     expect(taskOf(info({ name: 'Codex', process: 'codex', title: 'codex' }))).toBe('')
     expect(taskOf(info({ command: 'claude --resume --model opus', title: 'claude --resume' }))).toBe('')
     expect(taskOf(info({ command: 'claude --resume --model opus', title: 'claude --resume --mo…' }))).toBe('')
@@ -97,18 +101,28 @@ describe('terminals in the UI', () => {
     const shell = (over: Partial<TerminalInfo> = {}) => info({ launcher: 'shell', name: '', process: 'zsh', busy: false, ...over })
     const labels = tabLabels(
       [
-        { name: '', info: shell() },
-        { name: '', info: info({ title: '◐ Fix the login form' }) },
-        { name: '', info: shell() },
-        { name: 'zsh', info: shell() },
-        { name: '', info: shell({ cwd: `${at}/site` }) },
-        { name: '', info: info({ title: '✳ Fix the login form' }) },
-        { name: '', info: shell() },
-        { name: 'server', info: shell({ busy: true, process: 'node', command: 'npm run dev' }) }
+        { name: '', panes: [shell()] },
+        { name: '', panes: [info({ title: '◐ Fix the login form' })] },
+        { name: '', panes: [shell()] },
+        { name: 'zsh', panes: [shell()] },
+        { name: '', panes: [shell({ cwd: `${at}/site` })] },
+        { name: '', panes: [info({ title: '✳ Fix the login form' })] },
+        { name: '', panes: [shell()] },
+        { name: 'server', panes: [shell({ busy: true, process: 'node', command: 'npm run dev' })] }
       ],
       at
     )
     expect(labels.map(labelText)).toEqual(['zsh', 'Claude Code · Fix the login form', 'zsh 2', 'zsh', 'site', 'Claude Code 2 · Fix the login form', 'zsh 3', 'server'])
+  })
+
+  it('names every pane of a split tab, whichever has the keyboard', () => {
+    const agent = info({ title: '◐ Fix the login form' })
+    const zsh = info({ launcher: '', name: '', process: 'zsh', busy: false })
+    const read = (...panes: TerminalInfo[]) => labelText(tabLabels([{ name: '', panes }], zsh.cwd)[0])
+    expect(read(agent, zsh)).toBe('Claude Code + zsh')
+    expect(read(zsh, agent, zsh)).toBe('zsh + Claude Code')
+    expect(read(agent)).toBe('Claude Code · Fix the login form')
+    expect(labelText(tabLabels([{ name: 'work', panes: [agent, zsh] }], zsh.cwd)[0])).toBe('work')
   })
 
   it('adds an owner’s terminals up to its most urgent state', () => {

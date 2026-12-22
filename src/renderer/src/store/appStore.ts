@@ -91,7 +91,7 @@ export interface SearchState {
   open: boolean
   query: string
   mode: CommitSearch['mode']
-  /** Matching shas, newest first. */
+  /** Matching shas: the branches and tags of that name, then newest first. */
   results: string[]
   index: number
   loading: boolean
@@ -183,7 +183,6 @@ export interface AppState {
   rightCollapsed: boolean
   modal: ModalState | null
   paletteOpen: boolean
-  consoleOpen: boolean
   /** Long-running operations in flight: key → label (e.g. "push:/repo" → "Pushing…"). */
   busy: Record<string, string>
   /** Latest progress line per opId. */
@@ -245,7 +244,6 @@ export interface AppState {
   openModal(modal: ModalState): void
   closeModal(): void
   setPaletteOpen(open: boolean): void
-  setConsoleOpen(open: boolean): void
   toggleLeft(): void
   toggleRight(): void
   setBusy(key: string, label: string | null): void
@@ -258,7 +256,7 @@ export type RefreshScope = 'info' | 'refs' | 'log' | 'status'
 
 // ── Helpers ────────────────────────────────────────────────────────────────
 
-const EMPTY_SEARCH: SearchState = { open: false, query: '', mode: 'message', results: [], index: 0, loading: false }
+const EMPTY_SEARCH: SearchState = { open: false, query: '', mode: 'all', results: [], index: 0, loading: false }
 
 function newTab(path: string, name: string): RepoTab {
   return {
@@ -288,6 +286,15 @@ function newTab(path: string, name: string): RepoTab {
 function basename(p: string): string {
   const parts = p.replace(/[\\/]+$/, '').split(/[\\/]/)
   return parts[parts.length - 1] || p
+}
+
+export function refTips(tab: RepoTab, settings: AppSettings, query: string): string[] {
+  const q = query.trim().toLowerCase()
+  const { refs } = tab
+  if (!q || !refs) return []
+  const all = [...refs.branches, ...(settings.graphShowRemotes ? refs.remotes : []), ...refs.tags]
+  const shown = all.filter((r) => (tab.soloRef ? r.fullName === tab.soloRef : !tab.hiddenRefs.includes(r.fullName)) && r.name.toLowerCase().includes(q))
+  return shown.sort((a, b) => Number(b.name.toLowerCase() === q) - Number(a.name.toLowerCase() === q)).map((r) => r.sha)
 }
 
 /** Revisions the graph should show given hidden/solo refs and settings. undefined = --all. */
@@ -394,7 +401,6 @@ export const useApp = create<AppState>()((set, get) => {
     rightCollapsed: false,
     modal: null,
     paletteOpen: false,
-    consoleOpen: false,
     busy: {},
     progress: {},
     credentialQueue: [],
@@ -408,7 +414,8 @@ export const useApp = create<AppState>()((set, get) => {
         for (const p of toRestore) {
           try {
             const info = await api.openRepo(p)
-            set((s) => ({ tabs: [...s.tabs, { ...newTab(info.path, info.name), info }] }))
+            // Two saved paths can be one repository, and StrictMode runs init twice in development.
+            set((s) => (s.tabs.some((t) => t.path === info.path) ? s : { tabs: [...s.tabs, { ...newTab(info.path, info.name), info }] }))
           } catch (err) {
             // A repo that gained command-running config since it was last opened needs a fresh decision.
             if (err instanceof AdarError && err.code === 'UNTRUSTED_REPO') {
@@ -719,7 +726,7 @@ export const useApp = create<AppState>()((set, get) => {
         if (!cur) return
         // A newer search superseded this one: let it own the loading flag.
         if (cur.search.query !== query || cur.search.mode !== mode) return
-        get().setSearch(path, { results: page.commits.map((c) => c.sha), index: 0, loading: false })
+        get().setSearch(path, { results: [...new Set([...(mode === 'all' ? refTips(cur, get().settings, query) : []), ...page.commits.map((c) => c.sha)])], index: 0, loading: false })
       } catch (err) {
         const cur = getTab(path)
         if (cur && cur.search.query === query && cur.search.mode === mode) get().setSearch(path, { results: [], index: 0, loading: false })
@@ -826,9 +833,6 @@ export const useApp = create<AppState>()((set, get) => {
     },
     setPaletteOpen(open) {
       set({ paletteOpen: open })
-    },
-    setConsoleOpen(open) {
-      set({ consoleOpen: open })
     },
     toggleLeft() {
       set((s) => ({ leftCollapsed: !s.leftCollapsed }))

@@ -7,7 +7,6 @@
   padding: calc(var(--nav-h) + 32px) 0 var(--space-9);
   background: radial-gradient(ellipse 52% 470px at 75% 290px, color-mix(in srgb, var(--tone) 7%, transparent), transparent);
 }
-.product-features { --tone: var(--lane-3); }
 .product-security { --tone: var(--lane-2); }
 .product-page h1, .product-page h2 { letter-spacing: -.042em; }
 .product-page h1 { font-size: clamp(2.6rem, 5.25vw, 4.65rem); line-height: 1.03; text-wrap: balance; }

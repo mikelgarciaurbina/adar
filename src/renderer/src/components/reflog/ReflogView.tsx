@@ -78,14 +78,14 @@ export function ReflogView({ tab, mode }: { tab: RepoTab; mode: ReflogMode }) {
       <div className="rl-titlebar">
         <History size={15} className="rl-title-icon" />
         <span className="rl-title">Reflog</span>
-        <div className="rl-seg" role="radiogroup" aria-label="Show">
+        <div className="ui-seg" role="radiogroup" aria-label="Show">
           {(
             [
               ['lost', 'Lost commits'],
               ['moves', 'Every move']
             ] as const
           ).map(([value, label]) => (
-            <button key={value} type="button" role="radio" aria-checked={mode === value} className={`rl-seg-btn${mode === value ? ' rl-seg-on' : ''}`} onClick={() => openReflog(repo, value)}>
+            <button key={value} type="button" role="radio" aria-checked={mode === value} onClick={() => openReflog(repo, value)}>
               {label}
             </button>
           ))}
@@ -173,7 +173,7 @@ function LostList(props: { tab: RepoTab; groups: LostGroup[]; rewritten: LostGro
           <div className="rl-group">
             <button type="button" className="rl-fold rl-fold-head" aria-expanded={showRewritten} onClick={() => setShowRewritten((v) => !v)}>
               {showRewritten ? <ChevronDown size={13} /> : <ChevronRight size={13} />}
-              <span className="rl-kind rl-kind-rewritten">{KIND_LABEL.rewritten}</span>
+              <span className="ui-tag rl-kind-rewritten">{KIND_LABEL.rewritten}</span>
               <span>
                 {rewrittenText(rewritten.reduce((n, g) => n + g.commits.length, 0))} · their changes live on in the new commits
               </span>
@@ -217,7 +217,7 @@ function GroupCard(props: { repo: string; group: LostGroup; selected: string | n
   return (
     <section className="rl-group" aria-label={groupTitle(g)}>
       <header className="rl-gh">
-        <span className={`rl-kind rl-kind-${g.kind}`}>{KIND_LABEL[g.kind]}</span>
+        <span className={`ui-tag rl-kind-${g.kind}`}>{KIND_LABEL[g.kind]}</span>
         <div className="rl-gt">
           <span className="rl-gtitle">
             {groupTitle(g)} · <span title={absoluteTime(g.date)}>{relativeTime(g.date)}</span>
@@ -283,7 +283,7 @@ function DeeperCard(props: { repo: string; commits: DanglingCommit[]; selected: 
   return (
     <section className="rl-group" aria-label="Found by looking deeper">
       <header className="rl-gh">
-        <span className="rl-kind rl-kind-other">Deeper</span>
+        <span className="ui-tag rl-kind-other">Deeper</span>
         <div className="rl-gt">
           <span className="rl-gtitle">
             {commits.length ? `${commits.length} more ${commits.length === 1 ? 'commit' : 'commits'} that no reflog remembers` : 'Nothing more found'}
@@ -375,7 +375,7 @@ function MoveList(props: {
                 <span className="rl-when" title={absoluteTime(m.date)}>
                   {relativeTime(m.date)}
                 </span>
-                <span className={`rl-act rl-act-${m.kind}`}>{MOVE_LABEL[m.kind]}</span>
+                <span className={`ui-tag rl-act rl-act-${m.kind}`}>{MOVE_LABEL[m.kind]}</span>
                 <span className="rl-what" title={m.detail}>
                   {moveDetail(m)}
                 </span>

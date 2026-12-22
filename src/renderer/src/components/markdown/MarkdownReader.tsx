@@ -190,12 +190,12 @@ function Reader({ doc }: { doc: OpenDocument }) {
           </span>
           {gone ? <span className="doc-bar-state doc-bar-gone">The file is no longer there</span> : fresh ? <span className="doc-bar-state">Updated</span> : null}
           <span className="doc-bar-space" />
-          <div className="doc-seg" role="radiogroup" aria-label="How the document is shown">
-            <button type="button" role="radio" aria-checked={mode === 'preview'} className={`doc-seg-btn${mode === 'preview' ? ' doc-seg-on' : ''}`} onClick={() => setMode('preview')} title="The document as it reads">
+          <div className="ui-seg" role="radiogroup" aria-label="How the document is shown">
+            <button type="button" role="radio" aria-checked={mode === 'preview'} onClick={() => setMode('preview')} title="The document as it reads">
               <Eye size={14} />
               <span>Preview</span>
             </button>
-            <button type="button" role="radio" aria-checked={mode === 'source'} className={`doc-seg-btn${mode === 'source' ? ' doc-seg-on' : ''}`} onClick={() => setMode('source')} title="The Markdown as it is written">
+            <button type="button" role="radio" aria-checked={mode === 'source'} onClick={() => setMode('source')} title="The Markdown as it is written">
               <Code size={14} />
               <span>Source</span>
             </button>

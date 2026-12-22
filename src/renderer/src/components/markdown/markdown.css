@@ -14,7 +14,7 @@
   display: flex;
   flex-direction: column;
   border: 1px solid var(--border-strong);
-  border-radius: 10px;
+  border-radius: var(--radius-lg);
   background: var(--bg-1);
   box-shadow: var(--shadow-2);
   overflow: hidden;
@@ -63,7 +63,7 @@
 .doc-bar-state {
   flex: none;
   padding: 1px 7px;
-  border-radius: 99px;
+  border-radius: var(--radius-full);
   background: var(--accent-soft);
   color: var(--accent);
   font-size: var(--fs-xs);
@@ -79,50 +79,9 @@
   flex: 1;
 }
 
-.doc-seg {
-  display: inline-flex;
-  height: 24px;
-  border: 1px solid var(--border-strong);
-  border-radius: var(--radius);
-  overflow: hidden;
-  background: var(--bg-input);
-  flex: none;
-}
-
-.doc-seg-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  padding: 0 9px;
-  border: none;
-  border-right: 1px solid var(--border);
-  background: transparent;
-  color: var(--text-1);
-  font-size: var(--fs-sm);
-  cursor: pointer;
-  transition:
-    background 0.12s var(--ease),
-    color 0.12s var(--ease);
-}
-
-.doc-seg-btn:last-child {
-  border-right: none;
-}
-
-.doc-seg-btn:hover {
-  background: var(--bg-3);
-  color: var(--text-0);
-}
-
-.doc-seg-btn.doc-seg-on {
-  background: var(--accent-soft);
-  color: var(--accent);
-  font-weight: 600;
-}
-
 @container docsheet (max-width: 760px) {
   .doc-bar-btn > span:not(.ui-spinner),
-  .doc-seg-btn > span {
+  .doc-bar .ui-seg > button > span {
     display: none;
   }
   .doc-bar-folder {
@@ -203,7 +162,7 @@
   margin: 0;
   padding: 22px 28px 64px;
   font-family: var(--font-mono);
-  font-size: 12.5px;
+  font-size: var(--fs-sm);
   line-height: 1.6;
   color: var(--text-1);
   white-space: pre-wrap;
@@ -230,7 +189,7 @@
 
 .doc-body {
   color: var(--text-1);
-  font-size: 14.5px;
+  font-size: var(--fs-lg);
   line-height: 1.68;
   overflow-wrap: break-word;
 }
@@ -316,7 +275,7 @@
 
 .doc-body mark {
   padding: 0 2px;
-  border-radius: 3px;
+  border-radius: var(--radius-xs);
   background: var(--warning-soft);
   color: var(--text-0);
 }
@@ -332,7 +291,7 @@
   padding: 0 5px;
   border: 1px solid var(--border-strong);
   border-bottom-width: 2px;
-  border-radius: 4px;
+  border-radius: var(--radius-sm);
   background: var(--bg-2);
   color: var(--text-0);
   font-family: var(--font-mono);
@@ -414,7 +373,7 @@
   align-items: center;
   justify-content: center;
   border: 1.5px solid var(--border-strong);
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
   background: var(--bg-input);
   color: var(--accent-text);
 }
@@ -428,7 +387,7 @@
 
 .doc-body code {
   padding: 0.12em 0.36em;
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
   background: var(--bg-3);
   color: var(--text-0);
   font-family: var(--font-mono);
@@ -472,7 +431,7 @@
   align-items: center;
   justify-content: center;
   border: 1px solid var(--border);
-  border-radius: 5px;
+  border-radius: var(--radius-sm);
   background: var(--bg-2);
   color: var(--text-2);
   cursor: pointer;
@@ -496,7 +455,7 @@
   padding: 13px 16px;
   overflow-x: auto;
   font-family: var(--font-mono);
-  font-size: 12.5px;
+  font-size: var(--fs-sm);
   line-height: 1.6;
   tab-size: 4;
 }
@@ -542,7 +501,7 @@
 .doc-code .hljs-property,
 .doc-code .hljs-selector-id,
 .doc-code .hljs-link {
-  color: var(--link);
+  color: var(--code-accent);
 }
 .doc-code .hljs-title.class_,
 .doc-code .hljs-type,
@@ -562,7 +521,7 @@
 }
 .doc-code .hljs-meta,
 .doc-code .hljs-subst {
-  color: var(--accent);
+  color: var(--code-accent);
 }
 .doc-code .hljs-emphasis {
   font-style: italic;
@@ -623,7 +582,7 @@
   padding: 0.6em 1em;
   border-left: 3px solid var(--doc-alert);
   border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
-  background: color-mix(in srgb, var(--doc-alert) 7%, transparent);
+  background: color-mix(in srgb, var(--doc-alert) var(--tint), transparent);
 }
 
 .doc-alert-tip {
@@ -702,7 +661,7 @@
 .doc-img {
   max-width: 100%;
   height: auto;
-  border-radius: 4px;
+  border-radius: var(--radius-sm);
   vertical-align: middle;
 }
 
@@ -715,7 +674,7 @@
   min-width: 20px;
   padding: 1px 8px;
   border: 1px dashed var(--border-strong);
-  border-radius: 99px;
+  border-radius: var(--radius-full);
   color: var(--text-2);
   font-size: 0.82em;
   line-height: 1.5;

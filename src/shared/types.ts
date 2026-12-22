@@ -280,8 +280,8 @@ export interface LogOptions {
 
 export interface CommitSearch {
   text: string
-  /** message: --grep, author: --author, sha: prefix match, content: -G (pickaxe regex), path: -- <path> */
-  mode: 'message' | 'author' | 'sha' | 'content' | 'path'
+  /** all: message, author or sha; message: --grep, author: --author, sha: prefix match, content: -G (pickaxe regex), path: -- <path> */
+  mode: 'all' | 'message' | 'author' | 'sha' | 'content' | 'path'
 }
 
 export interface CommitPage {
@@ -611,6 +611,8 @@ export interface AppSettings {
   terminalApp: string
   /** Terminals inside Adar: the programs a new terminal can start with, besides the shell. */
   terminalLaunchers: TerminalLauncher[]
+  /** The agents whose launcher was offered once: one removed by the user is not added again. */
+  terminalAgentsOffered: string[]
   /** Start the agents Adar knows so that they say what they are doing (the dot on a tab, its notifications). */
   terminalAgentState: boolean
   /** The terminals' font; '' is Geist Mono, the bundled one. */
@@ -646,6 +648,10 @@ export interface AppSettings {
   activeTab: string | null
   /** Tab groups, also when none of their tabs is open. */
   tabGroups: TabGroup[]
+  /** Colours of single tabs (repository path → colour); inside a group the group's colour is drawn instead. */
+  tabColors: Record<string, GroupColor>
+  /** The accent where no project's or group's own colour is in front. */
+  accentColor: GroupColor
   /** Custom group colours picked lately, newest first (the colour picker's Recent row). */
   recentGroupColors: CustomGroupColor[]
   /** Folders whose "group these repositories?" suggestion the user turned off. */
@@ -732,6 +738,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   editorCommand: '',
   terminalApp: 'Terminal',
   terminalLaunchers: DEFAULT_TERMINAL_LAUNCHERS.map((l) => ({ ...l })),
+  terminalAgentsOffered: DEFAULT_TERMINAL_LAUNCHERS.map((l) => l.id),
   terminalAgentState: true,
   terminalFontFamily: '',
   terminalFontSize: 13,
@@ -752,6 +759,8 @@ export const DEFAULT_SETTINGS: AppSettings = {
   openTabs: [],
   activeTab: null,
   tabGroups: [],
+  tabColors: {},
+  accentColor: 'fern',
   recentGroupColors: [],
   groupSuggestionsDismissed: [],
   leftPanelWidth: 260,
@@ -797,11 +806,13 @@ export interface AppInfo {
 
 export type NodeJSPlatform = 'darwin' | 'win32' | 'linux' | string
 
-export interface GitCommandResult {
-  stdout: string
-  stderr: string
-  code: number
+export interface HistoryPathEntry {
+  status: FileStatusCode
+  path: string
+  oldPath?: string
 }
+
+export type FilePaths = Record<string, HistoryPathEntry>
 
 /** Serialised error crossing the IPC / HTTP boundary. */
 export interface AdarErrorPayload {
@@ -949,6 +960,8 @@ export const MENU_COMMANDS = [
   'terminal-new',
   'terminal-claude',
   'terminal-codex',
+  'terminal-gemini',
+  'terminal-grok',
   'terminal-split-right',
   'terminal-split-down',
   'terminal-zoom',
@@ -968,7 +981,6 @@ export const MENU_COMMANDS = [
   'zoom-reset',
   'open-in-terminal',
   'open-in-finder',
-  'git-console',
   'check-for-updates',
   'install-cli',
   'uninstall-cli',

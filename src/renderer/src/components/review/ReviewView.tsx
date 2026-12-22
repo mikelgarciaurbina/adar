@@ -116,9 +116,9 @@ export function ReviewView({ tab, view }: { tab: RepoTab; view: View }) {
           </Button>
         )}
         {tabName === 'files' && (
-          <div className="rv-seg" role="group" aria-label="Which changes">
+          <div className="ui-seg ui-seg-lg" role="group" aria-label="Which changes">
             <button type="button" aria-pressed={mode === 'all'} onClick={() => set({ mode: 'all' })}>
-              All changes <span>{entry.files?.length ?? ''}</span>
+              All changes <span className="ui-seg-count">{entry.files?.length ?? ''}</span>
             </button>
             <button
               type="button"
@@ -127,21 +127,21 @@ export function ReviewView({ tab, view }: { tab: RepoTab; view: View }) {
               title={canSince ? undefined : 'You have not reviewed it yet'}
               onClick={() => set({ mode: 'since' })}
             >
-              {entry.since?.how === 'comment' ? 'Since your comment' : entry.since?.how === 'seen' ? 'Since you looked' : 'Since your review'} <span>{canSince ? (entry.sinceFiles?.length ?? '') : ''}</span>
+              {entry.since?.how === 'comment' ? 'Since your comment' : entry.since?.how === 'seen' ? 'Since you looked' : 'Since your review'} <span className="ui-seg-count">{canSince ? (entry.sinceFiles?.length ?? '') : ''}</span>
             </button>
           </div>
         )}
-        <div className="rv-seg" role="group" aria-label="What to show">
+        <div className="ui-seg ui-seg-lg" role="group" aria-label="What to show">
           <button type="button" aria-pressed={tabName === 'files'} onClick={() => set({ tab: 'files' })}>
             Files
           </button>
           {!work && (
             <button type="button" aria-pressed={tabName === 'conversation'} onClick={() => set({ tab: 'conversation' })}>
-              Conversation <span>{entry.data ? entry.data.comments.length + entry.data.reviews.length : ''}</span>
+              Conversation <span className="ui-seg-count">{entry.data ? entry.data.comments.length + entry.data.reviews.length : ''}</span>
             </button>
           )}
           <button type="button" aria-pressed={tabName === 'commits'} onClick={() => set({ tab: 'commits' })}>
-            Commits <span>{entry.commits?.length ?? ''}</span>
+            Commits <span className="ui-seg-count">{entry.commits?.length ?? ''}</span>
           </button>
         </div>
         <IconButton label="Refresh" onClick={() => void load(repo, id, true)} disabled={entry.loading}>

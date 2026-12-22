@@ -52,14 +52,13 @@ const LAYOUTS: Array<{ value: DiffViewMode; label: string; icon: React.ReactNode
 /** Unified / Split segmented control bound to settings.diffViewMode. */
 export function ViewModeSwitch({ value }: { value: DiffViewMode }) {
   return (
-    <div className="diff-seg" role="radiogroup" aria-label="Diff layout">
+    <div className="ui-seg" role="radiogroup" aria-label="Diff layout">
       {LAYOUTS.map((m) => (
         <button
           key={m.value}
           type="button"
           role="radio"
           aria-checked={value === m.value}
-          className={`diff-seg-btn${value === m.value ? ' diff-seg-on' : ''}`}
           title={m.title}
           onClick={() => setDiffMode(m.value)}
         >

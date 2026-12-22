@@ -5,7 +5,7 @@
 import { randomBytes } from 'node:crypto'
 import { promises as fs } from 'node:fs'
 import path from 'node:path'
-import { sanitizeTerminalLaunchers, TERMINAL_CURSORS, TERMINAL_VIEWS, type TerminalViewMode } from '@shared/terminal'
+import { agentOfCommand, DEFAULT_TERMINAL_LAUNCHERS, MAX_TERMINAL_LAUNCHERS, sanitizeTerminalLaunchers, TERMINAL_CURSORS, TERMINAL_VIEWS, type TerminalViewMode } from '@shared/terminal'
 import type { HostingServer, ServerAuth } from '@shared/hosting'
 import { normalizeHexColor } from '@shared/groupColor'
 import {
@@ -52,6 +52,11 @@ function groupColor(raw: unknown): GroupColor {
   if ((TAB_GROUP_COLORS as readonly string[]).includes(raw)) return raw as TabGroupColor
   if (raw.startsWith('#')) return normalizeHexColor(raw) ?? 'mist'
   return Object.hasOwn(LEGACY_GROUP_COLORS, raw) ? LEGACY_GROUP_COLORS[raw] : 'mist'
+}
+
+function knownColor(raw: unknown): GroupColor | null {
+  if ((TAB_GROUP_COLORS as readonly unknown[]).includes(raw)) return raw as TabGroupColor
+  return typeof raw === 'string' && raw.startsWith('#') ? normalizeHexColor(raw) : null
 }
 
 /** Recent custom group colours: well-formed, without repeats, at most MAX_RECENT_GROUP_COLORS. */
@@ -142,6 +147,7 @@ export function sanitizePullsSeen(raw: unknown): Record<string, PullSeen> | null
 
 /** Projects whose view (terminal, both) is remembered. */
 const MAX_TERMINAL_VIEWS = 300
+const MAX_TAB_COLORS = 300
 /** Number settings kept inside a range. */
 const NUMBER_RANGES: Record<string, readonly [number, number]> = {
   terminalFontSize: [8, 32],
@@ -174,6 +180,21 @@ export function sanitizeSettings(base: AppSettings, rawPatch: unknown): AppSetti
       if (groups) target[key] = groups
       continue
     }
+    if (key === 'tabColors') {
+      if (isPlainObject(value)) {
+        const colors: Record<string, GroupColor> = {}
+        for (const [repo, raw] of Object.entries(value).slice(-MAX_TAB_COLORS)) {
+          const color = knownColor(raw)
+          if (path.isAbsolute(repo) && color) colors[repo] = color
+        }
+        target[key] = colors
+      }
+      continue
+    }
+    if (key === 'accentColor') {
+      target[key] = knownColor(value) ?? target[key]
+      continue
+    }
     if (key === 'recentGroupColors') {
       const colors = sanitizeRecentGroupColors(value)
       if (colors) target[key] = colors
@@ -191,6 +212,10 @@ export function sanitizeSettings(base: AppSettings, rawPatch: unknown): AppSetti
     if (key === 'terminalLaunchers') {
       const launchers = sanitizeTerminalLaunchers(value)
       if (launchers) target[key] = launchers
+      continue
+    }
+    if (key === 'terminalAgentsOffered') {
+      if (Array.isArray(value)) target[key] = DEFAULT_TERMINAL_LAUNCHERS.map((l) => l.id).filter((id) => value.includes(id))
       continue
     }
     if (key === 'terminalViews') {
@@ -285,6 +310,16 @@ export async function writeJsonAtomic(file: string, data: unknown): Promise<void
   }
 }
 
+/** Launchers saved by an Adar that knew fewer agents get the new ones, once. */
+export function offerNewAgents(settings: AppSettings, saved: unknown): void {
+  if (!isPlainObject(saved) || !Array.isArray(saved.terminalLaunchers)) return
+  const offered = Array.isArray(saved.terminalAgentsOffered) ? settings.terminalAgentsOffered : ['claude', 'codex']
+  const has = settings.terminalLaunchers
+  const added = DEFAULT_TERMINAL_LAUNCHERS.filter((l) => !offered.includes(l.id) && !has.some((h) => h.id === l.id || agentOfCommand(h.command) === l.id))
+  settings.terminalLaunchers = [...has, ...added.map((l) => ({ ...l }))].slice(0, MAX_TERMINAL_LAUNCHERS)
+  settings.terminalAgentsOffered = [...DEFAULT_SETTINGS.terminalAgentsOffered]
+}
+
 export class SettingsStore {
   private readonly settingsFile: string
   private readonly recentsFile: string
@@ -306,6 +341,7 @@ export class SettingsStore {
       this.loading = (async () => {
         const [s, r, t] = await Promise.all([readJson(this.settingsFile), readJson(this.recentsFile), readJson(this.trustedFile)])
         this.settings = sanitizeSettings(DEFAULT_SETTINGS, s)
+        offerNewAgents(this.settings, s)
         // Saved by an Adar that did not record lastRunVersion yet (Adar writes every setting, unlike hand-written seeds
         // such as the e2e ones): this run follows an update, so What's new shows once.
         if (isPlainObject(s) && !('lastRunVersion' in s) && 'skippedUpdateVersion' in s) this.settings.lastRunVersion = UNRECORDED_VERSION

@@ -34,7 +34,8 @@ export default defineConfig({
     forceRerunTriggers: [
       ...configDefaults.forceRerunTriggers,
       '**/resources/bin/adar', '**/build/release-notes.md', '**/electron-builder.yml', '**/.github/workflows/release.yml',
-      '**/package-lock.json'
+      '**/package-lock.json', '**/build/icon*.svg', '**/scripts/render-tray-icons.cjs', '**/site/public/assets/*.svg',
+      '**/site/src/scripts/design.js', '**/site/src/views/Design.astro'
     ],
     // Backend integration tests spawn real git and file watchers; on a loaded machine (or a busy CI
     // runner) a single test can take 20 s+, so keep a generous bound instead of flaky timeouts.

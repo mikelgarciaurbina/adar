@@ -38,8 +38,6 @@ vi.mock('@xterm/xterm', () => ({
   }
 }))
 
-/** What has the keyboard on the page: null, or the choice of what to start of a view with no terminal. */
-let onChoice = false
 vi.stubGlobal('requestAnimationFrame', (run: () => void) => (run(), 0))
 vi.stubGlobal('CSS', { escape: (s: string) => s })
 vi.stubGlobal('getComputedStyle', () => ({ getPropertyValue: () => '' }))
@@ -50,10 +48,13 @@ vi.stubGlobal('document', {
   hasFocus: () => true,
   visibilityState: 'visible',
   get activeElement() {
-    return { closest: (selector: string) => (onChoice && selector === '.tm-empty[data-owner]' ? {} : null) }
+    return { closest: (selector: string) => null }
   }
 })
 
+const editorKey = vi.hoisted(() => vi.fn((_what: string, _anywhere?: boolean) => false))
+vi.mock('@renderer/components/editor/editorStore', async (original) => ({ ...(await original<typeof import('@renderer/components/editor/editorStore')>()), editorKey }))
+const { useEditor } = await import('@renderer/components/editor/editorStore')
 const { useApp } = await import('@renderer/store/appStore')
 const { pane, splitPane } = await import('@renderer/components/terminal/layout')
 const { useTerminals, workspaceOf } = await import('@renderer/components/terminal/terminalStore')
@@ -78,11 +79,10 @@ const settled = async () => {
 /** The project's tab in front, showing `shows`, with these terminals and the keyboard in `focus`. */
 function given(shows: 'graph' | 'both' | 'terminal', workspace: ReturnType<typeof one> | null, focus: string | null = null): void {
   useApp.setState({ settings: { ...DEFAULT_SETTINGS, terminalViews: shows === 'graph' ? {} : { [REPO]: shows } } })
-  useTerminals.setState({ infos: {}, workspaces: workspace ? { [REPO]: workspace } : {}, focus, choices: {} })
+  useTerminals.setState({ infos: {}, workspaces: workspace ? { [REPO]: workspace } : {}, focus })
 }
 
 beforeEach(() => {
-  onChoice = false
   calls.terminalClose.mockClear()
   calls.closeRepo.mockClear()
   calls.terminalList.mockReset().mockResolvedValue([])
@@ -125,7 +125,7 @@ describe('⌘W among terminals', () => {
     expect(open()).toEqual([REPO, OTHER])
   })
 
-  it('closes the view when no terminal is there, only the choice of what to start', async () => {
+  it('closes the view when no terminal is there', async () => {
     given('terminal', null)
     runCommand('close-tab')
     await settled()
@@ -142,17 +142,8 @@ describe('⌘W among terminals', () => {
     expect(view()).toBe('graph')
     expect(open()).toEqual([REPO, OTHER])
 
-    // On the choice of what to start: the same.
-    given('both', null)
-    onChoice = true
-    runCommand('close-tab')
-    await settled()
-    expect(view()).toBe('graph')
-    expect(open()).toEqual([REPO, OTHER])
-
     // In the graph: the tab, as ever.
     given('both', one('t1'))
-    onChoice = false
     runCommand('close-tab')
     await settled()
     expect(open()).toEqual([OTHER])
@@ -171,7 +162,7 @@ describe('⌘W among terminals', () => {
   })
 
   it('leaves a group’s view, and never closes the tab behind it', async () => {
-    useTerminals.setState({ infos: {}, workspaces: { [GROUP]: { ...one('g1'), tabs: one('g1').tabs } }, focus: null, choices: {} })
+    useTerminals.setState({ infos: {}, workspaces: { [GROUP]: { ...one('g1'), tabs: one('g1').tabs } }, focus: null })
     useApp.setState({ settings: { ...DEFAULT_SETTINGS }, groupView: GROUP })
     runCommand('close-tab')
     await settled()
@@ -201,5 +192,55 @@ describe('⌘W among terminals', () => {
     await settled()
     expect(calls.terminalClose).toHaveBeenCalledWith('t1')
     expect(view()).toBe('graph')
+  })
+})
+
+describe('⌘F', () => {
+  const search = () => useApp.getState().tabs[0].search?.open
+  const found = vi.fn()
+  beforeEach(() => {
+    found.mockClear()
+    editorKey.mockReset().mockReturnValue(false)
+    useEditor.setState({ sheet: null })
+    vi.stubGlobal('window', { dispatchEvent: found })
+    useApp.setState({ tabs: [{ ...tab(REPO), search: { open: false, query: '', mode: 'all', results: [], index: 0, loading: false } }, tab(OTHER)] })
+  })
+
+  it('finds in the terminals while they are all the tab shows, whatever has the keyboard', () => {
+    given('terminal', one('t1'))
+    runCommand('search-commits')
+    expect(found).toHaveBeenCalledTimes(1)
+    expect(search()).toBe(false)
+  })
+
+  it('finds in the file over the window, never behind it', () => {
+    given('terminal', one('t1'))
+    useEditor.setState({ sheet: '/x/notes.txt' } as never)
+    runCommand('search-commits')
+    expect(editorKey).toHaveBeenCalledWith('find', true)
+    expect(found).not.toHaveBeenCalled()
+  })
+
+  it('finds in the open file of the Files view, whatever has the keyboard', () => {
+    given('graph', null)
+    editorKey.mockImplementation((_what, anywhere) => !!anywhere)
+    useApp.getState().setCenter(REPO, { kind: 'files', path: 'a.ts' })
+    runCommand('search-commits')
+    expect(search()).toBe(false)
+    expect(editorKey).toHaveBeenLastCalledWith('find', true)
+  })
+
+  it('finds in the graph beside a terminal that has no keyboard', () => {
+    given('both', one('t1'))
+    runCommand('search-commits')
+    expect(found).not.toHaveBeenCalled()
+    expect(search()).toBe(true)
+  })
+
+  it('shows the graph when Find Commit is picked by its name', () => {
+    given('terminal', one('t1'))
+    runCommand('search-commits', true)
+    expect(view()).toBe('graph')
+    expect(search()).toBe(true)
   })
 })

@@ -34,7 +34,7 @@ export function Segmented<T extends string>({
   disabled?: boolean
 }) {
   return (
-    <div className="md-seg" role="radiogroup" aria-label={ariaLabel}>
+    <div className="ui-seg md-seg" role="radiogroup" aria-label={ariaLabel}>
       {options.map((o) => (
         <button
           key={o.value}
@@ -43,7 +43,6 @@ export function Segmented<T extends string>({
           aria-checked={o.value === value}
           title={o.title}
           disabled={disabled}
-          className={`md-seg-btn${o.value === value ? ' md-seg-active' : ''}`}
           onClick={() => onChange(o.value)}
         >
           {o.label}

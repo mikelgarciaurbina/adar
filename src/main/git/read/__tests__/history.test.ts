@@ -117,6 +117,17 @@ describe('getLog', () => {
     expect(sha.hasMore).toBe(false)
     expect((await backend.getLog(repo, { search: { mode: 'sha', text: 'deadbeefdeadbeef' } })).commits).toEqual([])
 
+    const all = async (text: string, page = {}) => (await backend.getLog(repo, { ...page, search: { mode: 'all', text } })).commits.map((c) => c.subject)
+    expect(await all('important bug')).toEqual(['Fix: Important BUG'])
+    expect(await all('ann other')).toEqual(['commit 5'])
+    expect(await all(shas[6].slice(0, 9))).toEqual(['commit 7'])
+    expect(await all(shas[6].slice(0, 9), { revisions: [shas[2]] })).toEqual([])
+    expect(await all(shas[2].slice(0, 9), { revisions: [shas[6]] })).toEqual(['Fix: Important BUG'])
+    const both = await all('commit')
+    expect(both.length).toBeGreaterThan(3)
+    expect(new Set(both).size).toBe(both.length)
+    expect(await all('commit', { skip: 1, maxCount: 2 })).toEqual(both.slice(1, 3))
+
     const content = await backend.getLog(repo, { search: { mode: 'content', text: 'needle' } })
     expect(content.commits.map((c) => c.subject)).toEqual(['commit 7'])
 
@@ -347,6 +358,13 @@ describe('commit details, file history and blame', () => {
     expect(history.map((c) => c.subject)).toEqual(['rename and extend', 'root'])
     expect(await backend.getFileHistory(repo, 'b.txt', { maxCount: 1 })).toHaveLength(1)
     expect(await backend.getFileHistory(initTestRepo(), 'x.txt')).toEqual([])
+    const [renamed, first] = history.map((c) => c.sha)
+    expect(await backend.getFilePaths(repo, 'b.txt')).toEqual({
+      [renamed]: { status: 'renamed', oldPath: 'a.txt', path: 'b.txt' },
+      [first]: { status: 'added', path: 'a.txt' }
+    })
+    expect(await backend.getFilePaths(initTestRepo(), 'x.txt')).toEqual({})
+    await expect(backend.getFilePaths(repo, '../x.txt')).rejects.toMatchObject({ code: 'INVALID_ARGUMENT' })
   })
 
   it('blames lines to the commits that introduced them', async () => {

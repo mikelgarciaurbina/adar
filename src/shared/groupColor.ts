@@ -20,7 +20,7 @@ export function isCustomGroupColor(color: GroupColor): color is CustomGroupColor
 /** Lightness (OKLCH) of a group's line, dot and name in Gaua; of its line and dot, and of its name, in Eguna. */
 const NIGHT: Range = [0.74, 0.92]
 const DAY_LINE: Range = [0.5, 0.66]
-const DAY_INK: Range = [0.4, 0.49]
+const DAY_INK: Range = [0.4, 0.47]
 type Range = readonly [number, number]
 
 export interface GroupColorVariants {

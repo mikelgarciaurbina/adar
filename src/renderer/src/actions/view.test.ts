@@ -1,0 +1,64 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import type { TerminalViewMode } from '@shared/terminal'
+import { DEFAULT_SETTINGS } from '@shared/types'
+import type { CenterView, RepoTab } from '@renderer/store/appStore'
+
+vi.mock('@renderer/api/client', async (original) => ({ ...(await original<typeof import('@renderer/api/client')>()), isElectron: true }))
+vi.stubGlobal('document', { querySelector: () => null, documentElement: {} })
+const { useApp } = await import('@renderer/store/appStore')
+const { sectionOf, showSection, toggleBelow, toggleFiles } = await import('./view')
+
+const REPO = '/p/landing'
+const given = (view: TerminalViewMode, center: CenterView) =>
+  useApp.setState({ settings: { ...DEFAULT_SETTINGS, terminalViews: view === 'graph' ? {} : { [REPO]: view } }, tabs: [{ path: REPO, center } as RepoTab], activePath: REPO })
+const view = () => useApp.getState().settings.terminalViews[REPO] ?? 'graph'
+const center = () => useApp.getState().tabs[0].center.kind
+const now = () => [sectionOf(view(), center()), view()]
+
+describe('Terminal, Graph and Files', () => {
+  beforeEach(() => vi.spyOn(console, 'error').mockImplementation(() => undefined))
+
+  it('shows one of them alone', () => {
+    given('graph', { kind: 'graph' })
+    showSection(REPO, 'files')
+    expect(now()).toEqual(['files', 'graph'])
+    showSection(REPO, 'terminal')
+    expect(now()).toEqual(['terminal', 'terminal'])
+    showSection(REPO, 'files')
+    expect(now()).toEqual(['files', 'graph'])
+    showSection(REPO, 'terminal')
+    showSection(REPO, 'graph')
+    expect(now()).toEqual(['graph', 'graph'])
+    expect(center()).toBe('graph')
+  })
+
+  it('keeps the terminal below while what is above changes', () => {
+    given('graph', { kind: 'files' })
+    toggleBelow(REPO)
+    expect(now()).toEqual(['files', 'both'])
+    showSection(REPO, 'graph')
+    expect(now()).toEqual(['graph', 'both'])
+    showSection(REPO, 'files')
+    expect(now()).toEqual(['files', 'both'])
+    toggleBelow(REPO)
+    expect(now()).toEqual(['files', 'graph'])
+  })
+
+  it('goes to the graph itself from what was opened over it, through the files too', () => {
+    given('graph', { kind: 'inbox' })
+    expect(now()[0]).toBe('graph')
+    showSection(REPO, 'graph')
+    expect(center()).toBe('graph')
+    given('graph', { kind: 'files', back: { kind: 'inbox' } })
+    showSection(REPO, 'graph')
+    expect(center()).toBe('graph')
+  })
+
+  it('the files’ shortcut shows them, from the terminal too, and goes back', () => {
+    given('terminal', { kind: 'files', back: { kind: 'inbox' } })
+    toggleFiles(REPO)
+    expect(now()).toEqual(['files', 'graph'])
+    toggleFiles(REPO)
+    expect(center()).toBe('inbox')
+  })
+})

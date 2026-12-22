@@ -121,13 +121,13 @@ export function InboxView({ tab }: { tab: RepoTab }) {
         <span className="ib-title">
           <InboxIcon size={15} /> Pull requests
         </span>
-        <div className="rv-seg" role="group" aria-label="Repositories">
+        <div className="ui-seg ui-seg-lg" role="group" aria-label="Repositories">
           <button type="button" aria-pressed={scope === 'all'} onClick={() => setScope('all')}>
-            Every open repository <span>{count(all)}</span>
+            Every open repository <span className="ui-seg-count">{count(all)}</span>
           </button>
           {group && (
             <button type="button" aria-pressed={scope === 'group'} onClick={() => setScope('group')}>
-              {group.name || 'This group'} <span>{all.filter((r) => group.repos.includes(r.repo)).length}</span>
+              {group.name || 'This group'} <span className="ui-seg-count">{all.filter((r) => group.repos.includes(r.repo)).length}</span>
             </button>
           )}
         </div>
@@ -239,7 +239,7 @@ function Row({ row }: { row: InboxRow }) {
         <Avatar name={pr.authorName ?? pr.author} size={18} />
         <span>{pr.viewerIsAuthor ? 'You' : (pr.authorName ?? pr.author)}</span>
       </span>
-      <span className={`ib-pill ib-pill-${pill.tone}`}>
+      <span className={`ui-tag ib-pill ib-pill-${pill.tone}`}>
         {pr.state !== 'merged' && <PullStateIcon state={pr.state} size={11} />}
         <span>{pill.text}</span>
       </span>

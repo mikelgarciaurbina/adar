@@ -3,10 +3,10 @@
 
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
-import { ArrowLeft, ArrowRight, ChevronDown, CircleArrowUp, Copy, Download, FolderGit2, FolderInput, FolderOpen, FolderPlus, GitBranch, Layers, Plus, RefreshCw, SquareTerminal, Terminal, X } from 'lucide-react'
+import { ArrowLeft, ArrowRight, ChevronDown, CircleArrowUp, Copy, Download, FolderGit2, FolderInput, FolderOpen, FolderPlus, GitBranch, Layers, Palette, Plus, RefreshCw, SquareTerminal, Terminal, X } from 'lucide-react'
 import { isElectron, isMac, platform } from '@renderer/api/client'
 import * as git from '@renderer/actions/git'
-import { closeGroup, fetchGroup, forgetGroup, newGroup, openGroup, renameGroup, setGroupColor } from '@renderer/actions/groups'
+import { closeGroup, fetchGroup, forgetGroup, newGroup, openGroup, renameGroup, setGroupColor, setTabColor } from '@renderer/actions/groups'
 import { showContextMenu, showMenuBelow, type MenuItem } from '@renderer/components/common/ContextMenu'
 import { getCommand } from '@renderer/commands'
 import { useUpdates } from '@renderer/components/update/updateStore'
@@ -20,7 +20,7 @@ import { isMod, shortcutLabel } from '@renderer/lib/keys'
 import { dropPlacement, groupOf, tabSegments } from '@renderer/lib/tabGroups'
 import { useApp } from '@renderer/store/appStore'
 import { TAB_GROUP_COLORS, type GroupColor, type TabGroup } from '@shared/types'
-import { pendingUpdateVersion, tabHints } from './chrome'
+import { groupWidth, pendingUpdateVersion, tabHints, tabWidth } from './chrome'
 import { GroupColourPopover } from './GroupColourPopover'
 import { groupStyle } from './GroupTray'
 import { useWindowFullscreen } from './hooks'
@@ -29,12 +29,6 @@ import './layout.css'
 const TAB_MIME = 'application/x-adar-tab'
 /** A group dragged by its label: it moves with all its tabs. */
 const GROUP_MIME = 'application/x-adar-tab-group'
-/** Tabs share the bar: they start at this width, grow to TAB_MAX_W and shrink down to an icon. */
-const TAB_BASIS_W = 200
-const TAB_MAX_W = 220
-/** Room for a group's label (and its tray padding) when it shares the bar with its tabs. */
-const CHIP_BASIS_W = 96
-const CHIP_MAX_W = 176
 
 function shortcutOf(id: string): string | undefined {
   const spec = getCommand(id)?.shortcut
@@ -44,6 +38,49 @@ function shortcutOf(id: string): string | undefined {
 /** Coloured dot for menus and lists. */
 export function GroupDot({ group }: { group: Pick<TabGroup, 'color'> }) {
   return <span className="tb-group-dot" style={{ background: groupLine(group.color) }} />
+}
+
+interface ColourEdit {
+  kind: 'group' | 'tab'
+  id: string
+  anchor: DOMRect
+}
+
+/** What the colour picker is open on, or null once it is gone (a tab in a group shows the group's colour). */
+export function colourTarget(
+  edit: Pick<ColourEdit, 'kind' | 'id'>,
+  tabs: readonly { path: string; name: string }[],
+  groups: readonly TabGroup[],
+  tabColors: Readonly<Record<string, GroupColor>>
+): { name: string; color: GroupColor | null } | null {
+  if (edit.kind === 'group') {
+    const group = groups.find((g) => g.id === edit.id)
+    return group ? { name: group.name || 'Unnamed group', color: group.color } : null
+  }
+  const tab = groupOf(groups, edit.id) ? undefined : tabs.find((t) => t.path === edit.id)
+  return tab ? { name: tab.name, color: tabColors[tab.path] ?? null } : null
+}
+
+/** The colours a group or a tab can take; one that another group uses says which. */
+export function colourItems(current: GroupColor | null, others: readonly TabGroup[], pick: (color: GroupColor) => void, custom: () => void): MenuItem[] {
+  const item = (color: GroupColor, label: string): MenuItem => {
+    const other = others.find((g) => g.color === color)
+    return {
+      label,
+      icon: <GroupDot group={{ color }} />,
+      checked: color === current,
+      shortcut: other ? other.name || 'Unnamed group' : undefined,
+      onClick: () => pick(color)
+    }
+  }
+  const inUse = customColorsInUse(current ? [...others, { name: '', color: current }] : others)
+  return [
+    ...TAB_GROUP_COLORS.map((c) => item(c, GROUP_COLOR_LABELS[c])),
+    { type: 'separator' },
+    ...inUse.map(({ color }) => item(color, color.toUpperCase())),
+    ...(inUse.length ? [{ type: 'separator' } as const] : []),
+    { label: 'Custom Colour…', icon: <span className="tb-group-dot tb-group-dot-custom" />, onClick: custom }
+  ]
 }
 
 /** "Open Group" entries (one per saved group), or nothing when there are no groups. */
@@ -106,6 +143,7 @@ export function TabBar() {
     [tabsKey]
   )
   const groups = useApp((s) => s.settings.tabGroups)
+  const tabColors = useApp((s) => s.settings.tabColors)
   const hints = useMemo(() => tabHints(tabs, groups), [tabs, groups])
   const segments = useMemo(() => tabSegments(tabs, groups), [tabs, groups])
   const busyRepos = useMemo(() => {
@@ -123,10 +161,16 @@ export function TabBar() {
   const [drop, setDrop] = useState<{ index: number; after: boolean; chip?: string } | null>(null)
   /** Group chip under a dragged tab (dropping there joins the group). */
   const [chipDrop, setChipDrop] = useState<string | null>(null)
-  /** A group's colour picker (under its label), and the colour it shows the group in meanwhile. */
-  const [colourEdit, setColourEdit] = useState<{ id: string; anchor: DOMRect } | null>(null)
+  const [colourEdit, setColourEdit] = useState<ColourEdit | null>(null)
   const [colourPreview, setColourPreview] = useState<{ id: string; color: GroupColor } | null>(null)
-  const colourGroup = colourEdit ? (groups.find((g) => g.id === colourEdit.id) ?? null) : null
+  const colourOf = colourEdit && colourTarget(colourEdit, tabs, groups, tabColors)
+  // A tab's id is its path: left set, the picker would open again with the repository.
+  const colourLost = !!colourEdit && !colourOf
+  useEffect(() => {
+    if (!colourLost) return
+    setColourEdit(null)
+    setColourPreview(null)
+  }, [colourLost])
   const dragFrom = useRef<number | null>(null)
   /** The group dragged by its label, and where it would land: before or after an ungrouped tab or another group. */
   const [groupDrag, setGroupDrag] = useState<string | null>(null)
@@ -200,13 +244,33 @@ export function TabBar() {
     return items
   }
 
+  const tabColourItem = (tab: TabLite, anchor: DOMRect): MenuItem => {
+    const current = tabColors[tab.path] ?? null
+    return {
+      label: 'Colour',
+      icon: current ? <GroupDot group={{ color: current }} /> : <Palette size={14} />,
+      submenu: [
+        { label: 'No Colour', checked: !current, onClick: () => setTabColor(tab.path, null) },
+        { type: 'separator' },
+        ...colourItems(
+          current,
+          groups,
+          (color) => setTabColor(tab.path, color),
+          () => setColourEdit({ kind: 'tab', id: tab.path, anchor })
+        )
+      ]
+    }
+  }
+
   const onContextMenu = (e: React.MouseEvent, tab: TabLite, index: number) => {
+    const anchor = e.currentTarget.getBoundingClientRect()
     showContextMenu(e, [
       { type: 'header', label: tab.name },
       { label: 'Close', icon: <X size={14} />, shortcut: shortcutOf('close-tab'), onClick: () => close(tab.path) },
       { label: 'Close Others', disabled: tabs.length < 2, onClick: () => closeOthers(tab.path) },
       { label: 'Close Tabs to the Right', disabled: index >= tabs.length - 1, onClick: () => closeToRight(tab.path) },
       { type: 'separator' },
+      ...(groupOf(groups, tab.path) ? [] : [tabColourItem(tab, anchor)]),
       ...groupItems(tab),
       { type: 'separator' },
       { label: isMac ? 'Reveal in Finder' : 'Show in Folder', icon: <FolderOpen size={14} />, onClick: () => git.showInFolder(tab.path) },
@@ -332,39 +396,17 @@ export function TabBar() {
     const st = useApp.getState()
     const openCount = tabs.filter((t) => group.repos.includes(t.path)).length
     const anchor = e.currentTarget.getBoundingClientRect()
-    // Custom colours groups use, by hex: this group's checked, another's with that group's name.
-    const custom: MenuItem[] = customColorsInUse(groups).map(({ color }) => {
-      const other = groups.find((g) => g.id !== group.id && g.color === color)
-      return {
-        label: color.toUpperCase(),
-        icon: <GroupDot group={{ color }} />,
-        checked: color === group.color,
-        shortcut: other ? other.name || 'Unnamed group' : undefined,
-        onClick: () => setGroupColor(group.id, color)
-      }
-    })
     showContextMenu(e, [
       { type: 'header', label: group.name || 'Unnamed group' },
       { label: 'Rename Group…', onClick: () => void renameGroup(group.id) },
       {
         label: 'Colour',
-        submenu: [
-          ...TAB_GROUP_COLORS.map((c): MenuItem => {
-            const other = groups.find((g) => g.id !== group.id && g.color === c)
-            return {
-              label: GROUP_COLOR_LABELS[c],
-              icon: <GroupDot group={{ color: c }} />,
-              checked: c === group.color,
-              // Shows which other group already uses the colour.
-              shortcut: other ? other.name || 'Unnamed group' : undefined,
-              onClick: () => setGroupColor(group.id, c)
-            }
-          }),
-          { type: 'separator' },
-          ...custom,
-          ...(custom.length ? [{ type: 'separator' } as const] : []),
-          { label: 'Custom Colour…', icon: <span className="tb-group-dot tb-group-dot-custom" />, onClick: () => setColourEdit({ id: group.id, anchor }) }
-        ]
+        submenu: colourItems(
+          group.color,
+          groups.filter((g) => g.id !== group.id),
+          (color) => setGroupColor(group.id, color),
+          () => setColourEdit({ kind: 'group', id: group.id, anchor })
+        )
       },
       { label: group.collapsed ? 'Expand' : 'Collapse', onClick: () => st.updateGroup(group.id, { collapsed: !group.collapsed }) },
       ...(terminalsAvailable ? [{ label: 'Open the Group’s Terminal', icon: <SquareTerminal size={14} />, onClick: () => (st.setGroupView(groupOwner(group.id)), focusTerminalSoon(groupOwner(group.id))) }] : []),
@@ -395,6 +437,7 @@ export function TabBar() {
     // While a group's own view is in front, no tab is.
     const active = tab.path === activePath && !groupView
     const isBusy = busyRepos.has(tab.path)
+    const color = group ? null : colourPreview?.id === tab.path ? colourPreview.color : tabColors[tab.path]
     const groupHere = !group && groupDrop?.key === `tab:${tab.path}` ? groupDrop : null
     const indicator = groupHere
       ? groupHere.after
@@ -412,7 +455,8 @@ export function TabBar() {
           if (el) tabEls.current.set(tab.path, el)
           else tabEls.current.delete(tab.path)
         }}
-        className={`tb-tab${active ? ' tb-tab-active' : ''}${group ? ' tb-tab-grouped' : ''}${indicator}`}
+        className={`tb-tab${active ? ' tb-tab-active' : ''}${group ? ' tb-tab-grouped' : ''}${color ? ' tb-tab-coloured' : ''}${indicator}`}
+        style={{ ...(color ? groupStyle(color) : {}), flexBasis: tabWidth(tab, hints.get(tab.path)) }}
         role="tab"
         aria-selected={active}
         tabIndex={active ? 0 : -1}
@@ -510,16 +554,13 @@ export function TabBar() {
           // A collapsed group still shows the active tab, so the open repository is never hidden.
           const shown = group.collapsed ? seg.tabs.filter((x) => x.tab.path === activePath) : seg.tabs
           const label = group.name || 'Unnamed group'
-          // The group is a tray: its label and tabs share a tint and a line in the group's colour.
           return (
             <div
               key={`group:${group.id}`}
               className={`tb-group${group.collapsed ? ' tb-group-collapsed' : ''}${groupView === groupOwner(group.id) ? ' tb-group-front' : ''}${chipDrop === group.id ? ' tb-group-drop' : ''}${drop?.chip === group.id || (groupDrop?.key === `group:${group.id}` && !groupDrop.after) ? ' tb-drop-before' : ''}${groupDrop?.key === `group:${group.id}` && groupDrop.after ? ' tb-drop-after' : ''}${groupDrag === group.id ? ' tb-group-dragging' : ''}`}
               style={{
                 ...groupStyle(colourPreview?.id === group.id ? colourPreview.color : group.color),
-                // The tray shares the bar like its tabs would on their own (its tabs split the tray).
-                flex: shown.length ? `${shown.length} 1 ${shown.length * TAB_BASIS_W + CHIP_BASIS_W}px` : 'none',
-                maxWidth: shown.length ? shown.length * TAB_MAX_W + CHIP_MAX_W : undefined
+                flexBasis: groupWidth(label, shown.map((x) => tabWidth(x.tab, hints.get(x.tab.path))), group.collapsed && seg.tabs.length > 1)
               }}
               onDragOver={(e) => isGroupDrag(e) && onGroupOver(e, `group:${group.id}`)}
               onDragLeave={(e) => {
@@ -555,7 +596,7 @@ export function TabBar() {
               >
                 <span className="tb-group-mark" aria-hidden="true" />
                 <span className="tb-group-name">{label}</span>
-                {group.collapsed && <span className="tb-group-count">{seg.tabs.length}</span>}
+                {group.collapsed && seg.tabs.length > 1 && <span className="ui-badge">{seg.tabs.length}</span>}
                 {group.collapsed && <GroupTabsDot paths={seg.tabs.map((x) => x.tab.path)} />}
               </button>
               {terminalsAvailable && <GroupTerminalButton group={group} label={label} front={groupView === groupOwner(group.id)} />}
@@ -571,8 +612,8 @@ export function TabBar() {
         >
           <Plus size={15} />
         </button>
-        <div className="tb-tabs-fill" />
       </div>
+      {reserveTrafficLights && <div className="tb-tabbar-grip" />}
       {overflow && (
         <button className="tb-tab-list" title="All open repositories" aria-label="All open repositories" onClick={(e) => showMenuBelow(e.currentTarget, tabListItems())}>
           <ChevronDown size={15} />
@@ -588,12 +629,16 @@ export function TabBar() {
           <span>Update</span>
         </button>
       )}
-      {colourEdit && colourGroup && (
+      {colourEdit && colourOf && (
         <GroupColourPopover
-          key={colourGroup.id}
-          group={colourGroup}
+          key={colourEdit.id}
+          kind={colourEdit.kind}
+          groupId={colourEdit.kind === 'group' ? colourEdit.id : undefined}
+          name={colourOf.name}
+          current={colourOf.color}
           anchor={colourEdit.anchor}
-          onPreview={(color) => setColourPreview(color ? { id: colourGroup.id, color } : null)}
+          onPreview={(color) => setColourPreview(color ? { id: colourEdit.id, color } : null)}
+          onPick={(color) => (colourEdit.kind === 'group' ? setGroupColor(colourEdit.id, color) : setTabColor(colourEdit.id, color))}
           onClose={() => setColourEdit(null)}
         />
       )}

@@ -1,50 +1,6 @@
 // Pure helpers for file history and blame.
 
-import type { BlameLine, FileStatusCode } from '@shared/types'
-
-export interface HistoryPathEntry {
-  status: FileStatusCode
-  /** Path of the file in that commit. */
-  path: string
-  /** Previous path when the commit renamed / copied the file. */
-  oldPath?: string
-}
-
-const STATUS_BY_LETTER: Record<string, FileStatusCode> = {
-  A: 'added',
-  M: 'modified',
-  D: 'deleted',
-  R: 'renamed',
-  C: 'copied',
-  T: 'typechange',
-  U: 'conflicted'
-}
-
-/** git log arguments producing the per-commit path of a file (parsed by parseFollowLog). */
-export function followLogArgs(path: string, maxCount: number): string[] {
-  return ['log', '--follow', '-M', '--name-status', '--format=%x01%H', `--max-count=${maxCount}`, '--', path]
-}
-
-/**
- * Parse `git log --follow --name-status --format=%x01%H` output into
- * sha → path / status of the followed file in that commit.
- */
-export function parseFollowLog(stdout: string): Map<string, HistoryPathEntry> {
-  const out = new Map<string, HistoryPathEntry>()
-  for (const record of stdout.split('\x01')) {
-    const lines = record.split('\n').filter((l) => l.length)
-    if (!lines.length) continue
-    const sha = lines[0].trim()
-    if (!/^[0-9a-f]{7,64}$/i.test(sha)) continue
-    const entry = lines.slice(1).find((l) => /^[A-Z]\d*\t/.test(l))
-    if (!entry) continue
-    const parts = entry.split('\t')
-    const status = STATUS_BY_LETTER[parts[0][0]] ?? 'modified'
-    if ((status === 'renamed' || status === 'copied') && parts.length >= 3) out.set(sha, { status, oldPath: parts[1], path: parts[2] })
-    else out.set(sha, { status, path: parts[1] })
-  }
-  return out
-}
+import type { BlameLine } from '@shared/types'
 
 export interface BlameGroup {
   /** Index of the first line (into the BlameLine array). */

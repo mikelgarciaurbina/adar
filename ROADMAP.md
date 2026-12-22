@@ -18,7 +18,7 @@ self-contained.
 Commit graph with lanes, avatars, ref labels, WIP and stash nodes · drag & drop merge/rebase/fast-forward/push ·
 branches, remotes, tags, stashes and submodules panel · staging by file, hunk and line · commit/amend · unified and
 split diffs, hunks or full file · file history and blame · merge-conflict tool · visual interactive rebase ·
-fetch/pull/push with upstream handling · undo/redo of git actions · command palette and git console · tabs ·
+fetch/pull/push with upstream handling · undo/redo of git actions · command palette · tabs ·
 dark/light themes · credential prompts for HTTPS tokens and SSH passphrases · in-app updates from GitHub Releases ·
 `adar` command-line tool (open the current repository from a terminal) · edit the message of existing commits in place ·
 tab groups (a project's repositories together, reopened in one click) · the Basoa look of adargit.com in the app (night
@@ -67,9 +67,9 @@ folder its repositories share, launchers for Claude Code and Codex, and a dot on
 there is working, needs you or has finished, with a notification for the last two (it takes the place of the Agents
 view of 0.20), and terminal tabs that say what goes on in them: an agent with its task, the command a shell runs or
 the folder it is in · terminal tabs reordered by dragging, and a pane moved by its header to a side of another one ·
-files dropped on a terminal type their paths there, which is how an agent is handed a screenshot · a choice of what to
-start when a terminal view opens (the shell, Claude Code, Codex or a launcher of yours), and in a new pane (⌘D) or tab
-(⌘T) · pictures shown over their
+files dropped on a terminal type their paths there, which is how an agent is handed a screenshot · a terminal
+opens with your shell, and a button turns it into an agent found on the computer (Claude Code, Codex, Gemini CLI, Grok)
+or a launcher of yours · pictures shown over their
 links and opened large with ⌘-click, web pages and PDFs opened with their app · accents with a held key, as elsewhere on
 the Mac · Codex's own working, waiting and finished states on the dot · new-commit notifications after a fetch for every
 local branch that tracks a remote · a Markdown preview: a `.md` file read as it will look, with its outline, following
@@ -152,7 +152,6 @@ Less pressing now that agents make most commits, merges and stashes themselves.
 - [ ] **Git LFS**: file status, lock/unlock, pointer-file awareness in diffs.
 - [ ] Submodules: init/update per submodule, open a submodule in its own tab, show its diff as a commit range.
 - [ ] Patch workflow: export (`format-patch`), apply (`am`), copy a diff as a patch.
-- [ ] Streaming output and cancel for long commands in the git console.
 - [ ] Multiple identities: per-folder profiles (`includeIf`), SSH key helper.
 
 ### Scale and performance
@@ -192,7 +191,6 @@ Less pressing now that agents make most commits, merges and stashes themselves.
 - The interface is English-only (see *Localization*).
 - Conflict resolution works per conflict chunk, not per line; there is no base pane.
 - Line staging is mouse-only; untracked, added, deleted and binary files can only be staged whole.
-- The git console waits for a command to finish (no streaming, no cancel); interactive commands are not supported.
 - File history shows up to 2000 commits and older paths across renames are resolved best-effort.
 - Clones cannot be cancelled once started.
 - When macOS file events are unavailable, Adar falls back to polling: changes show up after 1–2 s instead of instantly.

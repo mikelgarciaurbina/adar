@@ -8,16 +8,17 @@
   flex-direction: column;
   background: var(--term-bg);
   position: relative;
+  container: tm-root / inline-size;
 }
 
 /* ── Strip ─────────────────────────────────────────────────────────────── */
 
 .tm-strip {
   flex: none;
-  height: 34px;
+  height: 36px;
   display: flex;
   align-items: stretch;
-  padding: 0 8px 0 6px;
+  padding: 0 8px 0 calc(var(--bar-gutter) - 12px);
   background: var(--bg-1);
   border-bottom: 1px solid var(--border);
 }
@@ -25,7 +26,7 @@
   flex: 1;
   min-width: 0;
   display: flex;
-  align-items: stretch;
+  align-items: center;
   gap: 2px;
   overflow-x: auto;
   scrollbar-width: none;
@@ -37,24 +38,30 @@
 .tm-tab {
   position: relative;
   flex: 0 1 auto;
+  height: 26px;
   display: flex;
   align-items: stretch;
+  border-radius: var(--radius-sm);
   color: var(--text-2);
 }
 .tm-tab:hover {
+  background: var(--bg-3);
   color: var(--text-0);
 }
-.tm-tab-active {
+/* A fill, not an accent line: the only one here is the pane that has the keyboard. */
+.tm-tab-active,
+.tm-tab-active:hover {
+  --text-3: var(--text-2);
+  background: var(--bg-4);
   color: var(--text-0);
-  box-shadow: inset 0 -2px 0 var(--accent);
 }
 /* Where a dragged tab would land. */
 .tm-tab-drop-before::before,
 .tm-tab-drop-after::before {
   content: '';
   position: absolute;
-  top: 6px;
-  bottom: 6px;
+  top: 3px;
+  bottom: 3px;
   width: 2px;
   border-radius: 1px;
   background: var(--accent);
@@ -69,7 +76,7 @@
 /* Columns, so that the narrowest a tab can get leaves out the task and nothing else. */
 .tm-tab-main {
   display: grid;
-  grid-template-columns: [dot] max-content [name] max-content [task] minmax(0, max-content) [count] max-content [reminder] max-content;
+  grid-template-columns: [dot] max-content [mark] max-content [name] max-content [task] minmax(0, max-content) [count] max-content [reminder] max-content;
   align-items: center;
   padding: 0 4px 0 12px;
   border: 0;
@@ -84,15 +91,21 @@
   grid-area: 1 / dot;
   margin-right: 8px;
 }
+.tm-tab-marks {
+  grid-area: 1 / mark;
+  display: flex;
+  gap: 4px;
+  margin-right: 6px;
+}
 .tm-tab-active .tm-tab-main {
   font-weight: 500;
 }
 .tm-tab-main:focus-visible,
 .tm-tab-close:focus-visible,
 .tm-add:focus-visible,
+.tm-launcher:focus-visible,
 .tm-tool:focus-visible,
-.tm-pane-close:focus-visible,
-.tm-empty-button:focus-visible {
+.tm-pane-close:focus-visible {
   outline: 2px solid var(--focus);
   outline-offset: -2px;
 }
@@ -101,6 +114,9 @@
   max-width: 180px;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+.tm-tab-name-split {
+  max-width: 280px;
 }
 /* What an agent says it is doing, after its name. */
 .tm-tab-task {
@@ -119,13 +135,9 @@
 .tm-tab-active .tm-tab-task {
   color: var(--text-2);
 }
-.tm-tab-count {
+.tm-tab-main > .ui-badge {
   grid-area: 1 / count;
   margin-left: 8px;
-  font-family: var(--font-mono);
-  font-size: var(--fs-xs);
-  font-weight: 400;
-  color: var(--text-3);
 }
 /* An agent in it has something set for later (a reminder, a task that repeats): gone with the terminal. */
 .tm-reminder {
@@ -164,7 +176,7 @@
   align-items: center;
   justify-content: center;
   border: 0;
-  border-radius: 4px;
+  border-radius: var(--radius-sm);
   background: none;
   color: var(--text-3);
   opacity: 0;
@@ -179,8 +191,12 @@
   background: var(--bg-4);
   color: var(--text-0);
 }
+.tm-tab-active .tm-tab-close:hover {
+  background: color-mix(in srgb, var(--text-0) var(--wash), transparent);
+}
 .tm-add {
   flex: none;
+  align-self: stretch;
   display: flex;
   align-items: center;
   gap: 2px;
@@ -192,6 +208,61 @@
 }
 .tm-add:hover {
   color: var(--text-0);
+}
+.tm-add-more {
+  padding: 0 6px 0 2px;
+}
+.tm-mark {
+  flex: none;
+}
+.tm-mark-claude {
+  color: var(--mark-claude);
+}
+.tm-mark-gemini {
+  color: var(--mark-gemini);
+}
+.tm-launchers {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  margin: 0 4px 0 8px;
+  padding-right: 6px;
+  border-right: 1px solid var(--border);
+}
+.tm-launcher {
+  height: 26px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: var(--text-1);
+  font: inherit;
+  font-size: var(--fs-sm);
+  white-space: nowrap;
+  cursor: pointer;
+}
+.tm-launcher:hover {
+  background: var(--bg-3);
+  color: var(--text-0);
+}
+.tm-launcher-name {
+  max-width: 120px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+@container tm-root (max-width: 860px) {
+  .tm-launcher:not(.tm-launcher-named) .tm-launcher-name {
+    display: none;
+  }
+}
+@container tm-root (max-width: 620px) {
+  .tm-launcher-name {
+    display: none;
+  }
 }
 .tm-tools {
   flex: none;
@@ -207,7 +278,7 @@
   align-items: center;
   justify-content: center;
   border: 0;
-  border-radius: 5px;
+  border-radius: var(--radius-sm);
   background: none;
   color: inherit;
   cursor: pointer;
@@ -281,7 +352,7 @@
 }
 /* A pane is moved by its header: the one dragged fades, and the half of the pane under the pointer where it would
    land lights up. */
-.tm-pane-head-movable {
+.tm-pane-head {
   cursor: grab;
 }
 .tm-pane-moving {
@@ -291,8 +362,8 @@
   position: absolute;
   z-index: 5;
   border: 1px solid var(--accent);
-  border-radius: 4px;
-  background: color-mix(in srgb, var(--accent) 16%, transparent);
+  border-radius: var(--radius-sm);
+  background: color-mix(in srgb, var(--accent) var(--wash), transparent);
   pointer-events: none;
 }
 .tm-pane-drop-left {
@@ -314,7 +385,7 @@
   max-width: 360px;
   padding: 8px;
   border: 1px solid var(--border-strong);
-  border-radius: 8px;
+  border-radius: var(--radius);
   background: var(--bg-2);
   box-shadow: var(--shadow-2);
   pointer-events: none;
@@ -324,7 +395,7 @@
   max-width: 340px;
   max-height: 240px;
   margin-bottom: 6px;
-  border-radius: 4px;
+  border-radius: var(--radius-sm);
   object-fit: contain;
   background: var(--bg-1);
 }
@@ -357,7 +428,7 @@
   display: flex;
   flex-direction: column;
   border: 1px solid var(--border-strong);
-  border-radius: 10px;
+  border-radius: var(--radius-lg);
   background: var(--bg-1);
   box-shadow: var(--shadow-2);
   overflow: hidden;
@@ -403,7 +474,7 @@
   gap: 6px;
   padding: 0 10px;
   border: 1px solid var(--border);
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
   background: none;
   color: var(--text-1);
   font: inherit;
@@ -434,7 +505,7 @@
   gap: 2px;
   padding: 4px;
   border: 1px solid var(--border-strong);
-  border-radius: 8px;
+  border-radius: var(--radius);
   background: var(--bg-2);
   box-shadow: var(--shadow-1);
 }
@@ -446,7 +517,7 @@
   gap: 1px;
   padding: 4px 6px 3px;
   border: 0;
-  border-radius: 5px;
+  border-radius: var(--radius-sm);
   background: none;
   color: var(--text-0);
   font: inherit;
@@ -466,7 +537,7 @@
 }
 .tm-accent-key {
   font-family: var(--font-mono);
-  font-size: 10px;
+  font-size: var(--fs-xs);
   color: var(--text-3);
 }
 .tm-accent-on .tm-accent-key {
@@ -483,7 +554,7 @@
 }
 .tm-pane-drop-files > span {
   padding: 6px 12px;
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
   background: var(--bg-2);
   border: 1px solid var(--border);
   color: var(--text-0);
@@ -491,14 +562,14 @@
 }
 .tm-pane-head {
   flex: none;
-  height: 27px;
+  height: 28px;
   display: flex;
   align-items: center;
   gap: 9px;
-  padding: 0 6px 0 12px;
+  padding: 0 8px 0 var(--bar-gutter);
   background: var(--bg-1);
   border-bottom: 1px solid var(--border);
-  font-size: 11.5px;
+  font-size: var(--fs-xs);
   color: var(--text-3);
   white-space: nowrap;
   overflow: hidden;
@@ -508,6 +579,15 @@
 }
 .tm-pane-keyboard > .tm-pane-head {
   box-shadow: inset 0 2px 0 var(--accent);
+}
+.tm-pane-alone.tm-pane-keyboard::before {
+  content: '';
+  position: absolute;
+  inset: 0 0 auto;
+  z-index: 1;
+  height: 2px;
+  background: var(--accent);
+  pointer-events: none;
 }
 .tm-pane-name {
   flex: none;
@@ -545,7 +625,7 @@
   align-items: center;
   justify-content: center;
   border: 0;
-  border-radius: 4px;
+  border-radius: var(--radius-sm);
   background: none;
   color: var(--text-3);
   opacity: 0;
@@ -656,129 +736,7 @@
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 4px;
-  padding: 20px 16px;
-  overflow: auto;
-  color: var(--text-3);
 }
-.tm-empty-title {
-  font-size: var(--fs-lg);
-  font-weight: 600;
-  color: var(--text-1);
-}
-.tm-empty-folder {
-  max-width: 100%;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-family: var(--font-mono);
-  font-size: var(--fs-xs);
-}
-.tm-empty-actions {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 10px;
-  max-width: 680px;
-  margin-top: 16px;
-}
-.tm-empty-button {
-  width: 200px;
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto;
-  align-items: center;
-  column-gap: 10px;
-  row-gap: 3px;
-  padding: 12px 14px;
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  background: var(--bg-1);
-  color: var(--text-1);
-  font: inherit;
-  text-align: left;
-  cursor: pointer;
-}
-.tm-empty-button:hover {
-  border-color: var(--border-strong);
-  background: var(--bg-2);
-  color: var(--text-0);
-}
-.tm-empty-button > svg {
-  grid-column: 1;
-  grid-row: 1 / span 2;
-  color: var(--text-2);
-}
-.tm-empty-name {
-  grid-column: 2;
-  grid-row: 1;
-  font-weight: 500;
-}
-.tm-empty-key {
-  grid-column: 3;
-  grid-row: 1;
-  font-family: var(--font-mono);
-  font-size: var(--fs-xs);
-  color: var(--text-3);
-}
-.tm-empty-what {
-  grid-column: 2 / span 2;
-  grid-row: 2;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  font-family: var(--font-mono);
-  font-size: var(--fs-xs);
-  color: var(--text-3);
-}
-.tm-empty-more {
-  margin-top: 12px;
-  padding: 2px 4px;
-  border: 0;
-  border-radius: 4px;
-  background: none;
-  color: var(--text-3);
-  font: inherit;
-  font-size: var(--fs-xs);
-  cursor: pointer;
-}
-.tm-empty-more:hover {
-  color: var(--text-1);
-}
-.tm-empty-more:focus-visible {
-  outline: 2px solid var(--focus);
-}
-/* The same choice in the pane a split just made, sized for a pane's room (a short one scrolls, from the top). */
-.tm-choice {
-  position: absolute;
-  inset: 0;
-  align-items: safe center;
-  justify-content: safe center;
-  padding: 12px;
-}
-.tm-choice .tm-empty-actions {
-  max-width: 100%;
-  margin-top: 0;
-  gap: 8px;
-}
-/* A narrow pane narrows its options: their names and commands are cut short, never the options. */
-.tm-choice .tm-empty-button {
-  width: 184px;
-  max-width: 100%;
-  padding: 9px 12px;
-}
-.tm-choice .tm-empty-name {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.tm-choice .tm-empty-more {
-  margin-top: 8px;
-}
-.tm-pane-dim .tm-choice {
-  opacity: 0.68;
-}
-
 /* ── A tab group's view ────────────────────────────────────────────────── */
 
 .tm-group-bar {
@@ -799,7 +757,7 @@
   border-bottom: 1px solid var(--border);
   font-size: var(--fs-xs);
   font-weight: 600;
-  letter-spacing: 0.09em;
+  letter-spacing: var(--tracking-caps);
   text-transform: uppercase;
   color: var(--text-2);
 }

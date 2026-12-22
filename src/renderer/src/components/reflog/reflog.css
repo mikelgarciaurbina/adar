@@ -32,42 +32,6 @@
   white-space: nowrap;
 }
 
-.rl-seg {
-  flex: none;
-  display: inline-flex;
-  height: 26px;
-  border: 1px solid var(--border-strong);
-  border-radius: var(--radius);
-  overflow: hidden;
-  background: var(--bg-input);
-}
-
-.rl-seg-btn {
-  padding: 0 10px;
-  border: none;
-  border-right: 1px solid var(--border);
-  background: transparent;
-  color: var(--text-1);
-  font-size: var(--fs-sm);
-  white-space: nowrap;
-  cursor: pointer;
-}
-
-.rl-seg-btn:last-child {
-  border-right: none;
-}
-
-.rl-seg-btn:hover {
-  background: var(--bg-3);
-  color: var(--text-0);
-}
-
-.rl-seg-btn.rl-seg-on {
-  background: var(--accent-soft);
-  color: var(--accent);
-  font-weight: 600;
-}
-
 .rl-ref {
   width: auto;
   max-width: 220px;
@@ -111,9 +75,9 @@
 
 .rl-group {
   flex: none;
-  border-radius: var(--radius-lg, 10px);
+  border-radius: var(--radius-lg);
   background: var(--bg-1);
-  box-shadow: inset 0 0 0 1px var(--border);
+  border: 1px solid var(--border);
   overflow: hidden;
 }
 
@@ -155,40 +119,25 @@
 }
 
 /* What left a group behind: reset (ember), deleted branch (heather), no branch (sun), rewritten and the rest (muted). */
-.rl-kind {
-  flex: none;
-  display: inline-flex;
-  align-items: center;
-  height: 20px;
-  padding: 0 7px;
-  border-radius: 6px;
-  font-size: var(--fs-xs);
-  font-weight: 600;
-  white-space: nowrap;
-  color: var(--kind-ink);
-  background: color-mix(in srgb, var(--kind) 14%, transparent);
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--kind) 40%, transparent);
-}
-
 .rl-kind-reset {
-  --kind: var(--lane-5);
-  --kind-ink: var(--lane-5-ink);
+  --tag: var(--lane-5);
+  --tag-ink: var(--lane-5-ink);
 }
 
 .rl-kind-deleted {
-  --kind: var(--lane-4);
-  --kind-ink: var(--lane-4-ink);
+  --tag: var(--lane-4);
+  --tag-ink: var(--lane-4-ink);
 }
 
 .rl-kind-detached {
-  --kind: var(--lane-6);
-  --kind-ink: var(--lane-6-ink);
+  --tag: var(--lane-6);
+  --tag-ink: var(--lane-6-ink);
 }
 
 .rl-kind-rewritten,
 .rl-kind-other {
-  --kind: var(--text-3);
-  --kind-ink: var(--text-2);
+  --tag: var(--text-3);
+  --tag-ink: var(--text-2);
 }
 
 .rl-row {
@@ -219,8 +168,8 @@
 
 .rl-row.rl-row-sel,
 .rl-move.rl-row-sel {
-  background: var(--accent-soft);
-  box-shadow: inset 2px 0 0 var(--accent);
+  --text-3: var(--text-2);
+  background: var(--bg-4);
 }
 
 .rl-dot {
@@ -228,7 +177,7 @@
   height: 9px;
   border-radius: 50%;
   background: var(--bg-1);
-  box-shadow: inset 0 0 0 2px var(--dot, var(--text-3));
+  border: 2px solid var(--dot, var(--text-3));
 }
 
 .rl-dot-reset {
@@ -363,14 +312,15 @@
 }
 
 .rl-th {
+  white-space: nowrap;
   flex: none;
   height: 30px;
   border-bottom: 1px solid var(--border);
   font-size: var(--fs-xs);
   font-weight: 600;
-  letter-spacing: 0.06em;
+  letter-spacing: var(--tracking-caps);
   text-transform: uppercase;
-  color: var(--text-3);
+  color: var(--text-2);
 }
 
 .rl-th-count {
@@ -406,48 +356,20 @@
   white-space: nowrap;
 }
 
-/* A move's kind: commits (moss), resets (ember), checkouts (sea), merges and pulls (heather), rewrites (sun). */
 .rl-act {
   justify-self: start;
-  display: inline-flex;
-  align-items: center;
-  height: 20px;
-  padding: 0 7px;
-  border-radius: 6px;
-  font-size: var(--fs-xs);
-  font-weight: 600;
-  color: var(--act-ink);
-  background: color-mix(in srgb, var(--act) 14%, transparent);
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--act) 38%, transparent);
-  --act: var(--text-3);
-  --act-ink: var(--text-2);
 }
 
-.rl-act-commit {
-  --act: var(--lane-2);
-  --act-ink: var(--lane-2-ink);
-}
-
+/* Only the moves that rewrite or leave commits behind have a colour. */
 .rl-act-reset {
-  --act: var(--lane-5);
-  --act-ink: var(--lane-5-ink);
-}
-
-.rl-act-checkout {
-  --act: var(--lane-3);
-  --act-ink: var(--lane-3-ink);
-}
-
-.rl-act-merge,
-.rl-act-pull {
-  --act: var(--lane-4);
-  --act-ink: var(--lane-4-ink);
+  --tag: var(--lane-5);
+  --tag-ink: var(--lane-5-ink);
 }
 
 .rl-act-rebase,
 .rl-act-amend {
-  --act: var(--lane-6);
-  --act-ink: var(--lane-6-ink);
+  --tag: var(--lane-6);
+  --tag-ink: var(--lane-6-ink);
 }
 
 .rl-lost {
@@ -455,11 +377,11 @@
   align-items: center;
   height: 18px;
   padding: 0 6px;
-  border-radius: 5px;
-  font-size: 10.5px;
+  border-radius: var(--radius-sm);
+  font-size: var(--fs-xs);
   font-weight: 600;
   color: var(--lane-5-ink);
-  background: color-mix(in srgb, var(--lane-5) 12%, transparent);
+  background: color-mix(in srgb, var(--lane-5) var(--wash), transparent);
 }
 
 /* In the right panel: a commit no branch reaches, and its way back. */
@@ -470,8 +392,8 @@
   margin-top: 12px;
   padding: 10px 12px;
   border-radius: var(--radius);
-  background: color-mix(in srgb, var(--lane-5) 9%, transparent);
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--lane-5) 35%, transparent);
+  background: color-mix(in srgb, var(--lane-5) var(--tint), transparent);
+  border: 1px solid color-mix(in srgb, var(--lane-5) var(--edge), transparent);
   font-size: var(--fs-sm);
   line-height: 1.5;
   color: var(--text-1);

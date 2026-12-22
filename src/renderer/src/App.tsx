@@ -19,7 +19,6 @@ import { Welcome } from '@renderer/components/layout/Welcome'
 import { CredentialDialog } from '@renderer/components/modals/CredentialDialog'
 import { ModalHost } from '@renderer/components/modals/ModalHost'
 import { CommandPalette } from '@renderer/components/palette/CommandPalette'
-import { GitConsole } from '@renderer/components/palette/GitConsole'
 import { RebaseView } from '@renderer/components/rebase/RebaseView'
 import { UpdateNotice } from '@renderer/components/update/UpdateNotice'
 import { showWhatsNewAfterUpdate } from '@renderer/components/update/WhatsNew'
@@ -36,10 +35,14 @@ import { TerminalLinkLayer } from '@renderer/components/terminal/LinkLayer'
 import { MarkdownReader } from '@renderer/components/markdown/MarkdownReader'
 import { FilesView } from '@renderer/components/editor/FilesView'
 import { FileSheet } from '@renderer/components/editor/FileSheet'
+import { useAccentTokens } from '@renderer/lib/colors'
+import { projectColor } from '@renderer/lib/tabGroups'
+import { useLanes } from '@renderer/store/laneStore'
 import { useStarPrompt } from '@renderer/actions/star'
 import { showTerminal, terminalsAvailable } from '@renderer/actions/terminal'
 import { useAutoFetch, useBackendEvents, useGlobalShortcuts, useOpenRequests, useRefreshOnFocus, useTheme } from '@renderer/hooks/useAppEffects'
 import { useActiveTab, useApp, type RepoTab } from '@renderer/store/appStore'
+import type { TabGroup } from '@shared/types'
 
 function CenterPanel({ tab }: { tab: RepoTab }) {
   const view = tab.center
@@ -143,6 +146,13 @@ function RepoWorkspace({ tab }: { tab: RepoTab }) {
   )
 }
 
+function useAccent(group: TabGroup | null): void {
+  const color = useApp((s) => group?.color ?? (s.activePath ? projectColor(s.settings, s.activePath) : null) ?? s.settings.accentColor)
+  const sha = useApp((s) => s.tabs.find((t) => t.path === s.activePath)?.refs?.head.sha)
+  const lane = useLanes((s) => (sha ? s.tips[useApp.getState().activePath ?? '']?.get(sha) : undefined))
+  useAccentTokens(color, lane)
+}
+
 export function App() {
   const ready = useApp((s) => s.ready)
   const tab = useActiveTab()
@@ -164,6 +174,7 @@ export function App() {
   usePullRequestSync()
   useAgentSync()
   useStarPrompt(ready)
+  useAccent(group)
   useTerminalSync(showTerminal)
 
   return (
@@ -181,7 +192,6 @@ export function App() {
         <Welcome />
       )}
       <StatusBar />
-      <GitConsole />
       <ModalHost />
       <CommandPalette />
       <CredentialDialog />

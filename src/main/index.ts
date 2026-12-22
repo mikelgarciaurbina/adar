@@ -1,13 +1,13 @@
 import { copyFileSync, existsSync, mkdirSync, statSync } from 'node:fs'
 import { join } from 'node:path'
-import { app, BrowserWindow, dialog, ipcMain, Menu, net, Notification, safeStorage, shell, type MenuItemConstructorOptions } from 'electron'
+import { app, BrowserWindow, dialog, ipcMain, Menu, nativeTheme, net, Notification, safeStorage, shell, type MenuItemConstructorOptions } from 'electron'
 import { IPC_EVENT_CHANNEL, IPC_INVOKE_CHANNEL, type InvokeResponse } from '@shared/api'
 import { MENUBAR_METHODS, PANEL_API_METHODS, type MenuBarMethod } from '@shared/menubar'
 import type { AppSettings, MenuCommand, AdarEvent, RepoInfo } from '@shared/types'
 import { UPDATE_METHODS, type UpdateMethod } from '@shared/update'
 import { CLI_METHODS, parseOpenRepoArgs, type CliMethod } from '@shared/cli'
 import { parsePathArgs } from '@shared/files'
-import { TERMINAL_WINDOW_METHODS } from '@shared/terminal'
+import { AGENT_KINDS, AGENT_NAMES, TERMINAL_WINDOW_METHODS } from '@shared/terminal'
 import { toErrorPayload } from '@shared/errors'
 import { createBackend, type Backend } from './backend'
 import { dispatch } from './dispatch'
@@ -19,6 +19,7 @@ import { Notices, WindowGate, type NoticeTarget, type NoticeText } from './notic
 import { endOpenRequests, pauseOpenRequests, requestOpen, resumeOpenRequests, takeOpenRequests } from './openRequests'
 import { bypassQuitGuard, isQuitGuardBypassed, quitQuestion } from './quitGuard'
 import { Updater } from './updater'
+import { followTheme, windowBackground } from './windowTheme'
 
 /** The installed app's bundle id on macOS (`appId` in electron-builder.yml). */
 const APP_BUNDLE_ID = 'dev.adar.gitclient'
@@ -51,6 +52,7 @@ function migrateLegacyUserData(): void {
 migrateLegacyUserData()
 
 let mainWindow: BrowserWindow | null = null
+let setTheme: ReturnType<typeof followTheme> | null = null
 let backend: Backend | null = null
 let updater: Updater | null = null
 let menuBar: MenuBar | null = null
@@ -200,7 +202,10 @@ async function invokeBackend(method: unknown, args: unknown, fromPanel: boolean)
   const mb = menuBar
   if (!mb || !repo || typeof method !== 'string' || !NETWORK_METHODS.has(method)) {
     const res = await dispatch(backend!, method, args)
-    if (res.ok && method === 'updateSettings') mb?.apply(res.value as AppSettings)
+    if (res.ok && method === 'updateSettings') {
+      mb?.apply(res.value as AppSettings)
+      setTheme?.((res.value as AppSettings).theme)
+    }
     if (res.ok && REPO_OPENING_METHODS.has(method as string)) mb?.admit((res.value as RepoInfo).path)
     return res
   }
@@ -290,6 +295,12 @@ const platform: PlatformAdapter = {
   notifyTerminal(notice) {
     showNotice(notice, { kind: 'terminal', ...notice.open })
   },
+  launchersFound(ids) {
+    for (const id of AGENT_KINDS) {
+      const entry = Menu.getApplicationMenu()?.getMenuItemById(`terminal-${id}`)
+      if (entry) entry.visible = ids.includes(id)
+    }
+  },
   fetch: (input, init) => net.fetch(input, init),
   // Development only (scripted e2e runs): a fake GitHub API on this machine.
   githubApi: !app.isPackaged && /^http:\/\/127\.0\.0\.1:\d+$/.test(process.env['ADAR_GITHUB_API'] ?? '') ? process.env['ADAR_GITHUB_API'] : undefined,
@@ -316,7 +327,7 @@ function createWindow(): void {
     minHeight: 600,
     show: false,
     title: 'Adar',
-    backgroundColor: '#0a0d0c',
+    backgroundColor: windowBackground(nativeTheme.shouldUseDarkColors),
     titleBarStyle: process.platform === 'darwin' ? 'hiddenInset' : 'default',
     trafficLightPosition: { x: 14, y: 15 },
     webPreferences: {
@@ -566,7 +577,7 @@ function buildMenu(): void {
         { role: 'paste' },
         { role: 'selectAll' },
         { type: 'separator' },
-        item('Find Commit…', 'search-commits', 'CmdOrCtrl+F'),
+        item('Find…', 'search-commits', 'CmdOrCtrl+F'),
         item('Command Palette…', 'command-palette', 'CmdOrCtrl+P')
       ]
     },
@@ -611,8 +622,7 @@ function buildMenu(): void {
         item('Review Pull Request', 'review-pull-request'),
         { type: 'separator' },
         item('Open in External Terminal', 'open-in-terminal', 'CmdOrCtrl+Alt+T'),
-        item(isMac ? 'Reveal in Finder' : 'Show in Folder', 'open-in-finder', 'CmdOrCtrl+Alt+R'),
-        item('Git Console', 'git-console', 'Ctrl+`')
+        item(isMac ? 'Reveal in Finder' : 'Show in Folder', 'open-in-finder', 'CmdOrCtrl+Alt+R')
       ]
     },
     {
@@ -620,13 +630,13 @@ function buildMenu(): void {
       label: 'Terminal',
       submenu: [
         item('Switch Between Graph and Terminal', 'toggle-terminal', 'CmdOrCtrl+E'),
-        item('Show the Graph Only', 'view-graph'),
-        item('Show the Graph and the Terminal', 'view-both'),
-        item('Show the Terminal Only', 'view-terminal'),
+        item('Show the Terminal', 'view-terminal'),
+        item('Show the Graph', 'view-graph'),
+        item('Terminal Below, On or Off', 'view-both'),
         { type: 'separator' },
         item('New Terminal', 'terminal-new', isMac ? 'Cmd+T' : 'Ctrl+Shift+T'),
-        item('New Terminal: Claude Code', 'terminal-claude'),
-        item('New Terminal: Codex', 'terminal-codex'),
+        // Shown once their program was found on this computer (launchersFound).
+        ...AGENT_KINDS.map((k) => ({ ...item(`New Terminal: ${AGENT_NAMES[k]}`, `terminal-${k}`), id: `terminal-${k}`, visible: false })),
         item('Split Right', 'terminal-split-right', isMac ? 'Cmd+D' : 'Ctrl+Shift+D'),
         item('Split Down', 'terminal-split-down', isMac ? 'Cmd+Shift+D' : undefined),
         { type: 'separator' },
@@ -694,9 +704,16 @@ app.whenReady().then(() => {
     sendMenu,
     emit
   })
+  setTheme = followTheme(nativeTheme, () => mainWindow)
   // Notifications an earlier run left in Notification Center open their project again.
   if (!CAPTURE_MODE) void notices.restore()
-  void b.getSettings().then((s) => menuBar?.apply(s), () => undefined)
+  void b.getSettings().then(
+    (s) => {
+      menuBar?.apply(s)
+      setTheme?.(s.theme)
+    },
+    () => undefined
+  )
 
   ipcMain.handle(IPC_INVOKE_CHANNEL, (event, method: unknown, args: unknown) => {
     // The menu bar panel may read a repository and fetch, pull or push, and drive its own window; nothing else.

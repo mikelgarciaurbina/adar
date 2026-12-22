@@ -1,7 +1,7 @@
-// The checked-out branch as a dot in the colour of its graph lane (fern until the graph has laid it out),
+// The checked-out branch as a dot in the colour of its graph lane (--ref-head until the graph has laid it out),
 // like the HEAD node in the graph and the current branch in the left panel.
 
-import { laneColor } from '@renderer/lib/colors'
+import { branchColor } from '@renderer/lib/colors'
 import { useLanes } from '@renderer/store/laneStore'
 
 export function BranchDot({ repo, sha, size = 'md' }: { repo: string; sha: string | null; size?: 'sm' | 'md' }) {
@@ -9,7 +9,7 @@ export function BranchDot({ repo, sha, size = 'md' }: { repo: string; sha: strin
   return (
     <span
       className={`tb-branch-dot tb-branch-dot-${size}`}
-      style={lane === undefined ? undefined : ({ '--tb-branch': laneColor(lane) } as React.CSSProperties)}
+      style={lane === undefined ? undefined : ({ '--tb-branch': branchColor(lane) } as React.CSSProperties)}
       aria-hidden="true"
     />
   )

@@ -1,17 +1,16 @@
-// A tab group's "Custom Colour…" picker: opens under the group's label with the eight Basoa colours,
+// The "Custom Colour…" picker of a tab group or a single tab: opens under the group's label or the tab with the eight Basoa colours,
 // the picker, the Recent row and the group as each theme draws it. The tab bar shows the colour as it
 // changes (onPreview); Done, Enter or a click elsewhere keeps it, Cancel and Esc put the old one back.
 
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { setGroupColor } from '@renderer/actions/groups'
 import { Button } from '@renderer/components/common/Button'
 import { ColourPicker, HexField } from '@renderer/components/common/ColourPicker'
 import { GROUP_COLOR_LABELS, groupColorLabel, groupLine, recentColorChoices } from '@renderer/lib/groupColors'
 import { useApp } from '@renderer/store/appStore'
 import { groupColorVariants, isCustomGroupColor, normalizeHexColor } from '@shared/groupColor'
-import { TAB_GROUP_COLORS, type CustomGroupColor, type GroupColor, type TabGroup } from '@shared/types'
-import { GroupTrayPreview } from './GroupTray'
+import { TAB_GROUP_COLORS, type CustomGroupColor, type GroupColor } from '@shared/types'
+import { GroupTrayPreview, TabColourPreview } from './GroupTray'
 
 /** Where a custom colour starts: the group's colour as this theme shows it, else the last one picked. */
 function startingColor(color: GroupColor, recent: readonly CustomGroupColor[]): CustomGroupColor {
@@ -22,25 +21,42 @@ function startingColor(color: GroupColor, recent: readonly CustomGroupColor[]): 
 
 const WIDTH = 296
 
-export function GroupColourPopover(props: { group: TabGroup; anchor: DOMRect; onPreview(color: GroupColor | null): void; onClose(): void }) {
-  const { group, anchor, onPreview, onClose } = props
+/** What closing the picker saves. A tab without a colour opens on Sea: a click elsewhere must not give it one. */
+export function colourToSave(shown: GroupColor, current: GroupColor | null, chosen: boolean): GroupColor | null {
+  return chosen && shown !== current ? shown : null
+}
+
+export function GroupColourPopover(props: {
+  kind: 'group' | 'tab'
+  /** The group it colours, whose colour is not listed as another group's. */
+  groupId?: string
+  name: string
+  current: GroupColor | null
+  anchor: DOMRect
+  onPreview(color: GroupColor | null): void
+  onPick(color: GroupColor): void
+  onClose(): void
+}) {
+  const { kind, groupId, name, current, anchor, onPreview, onPick, onClose } = props
   const groups = useApp((s) => s.settings.tabGroups)
   const recent = useApp((s) => s.settings.recentGroupColors)
-  const [color, setColor] = useState<GroupColor>(group.color)
-  const [custom, setCustom] = useState<CustomGroupColor>(() => startingColor(group.color, recent))
+  const [color, setColor] = useState<GroupColor>(current ?? 'sea')
+  const [custom, setCustom] = useState<CustomGroupColor>(() => startingColor(current ?? 'sea', recent))
   const ref = useRef<HTMLDivElement>(null)
   const [pos, setPos] = useState({ left: anchor.left, top: anchor.bottom + 6 })
-  const name = group.name || 'Unnamed group'
 
+  const touched = useRef(false)
   const pick = (c: GroupColor) => {
+    touched.current = true
     setColor(c)
     if (isCustomGroupColor(c)) setCustom(c)
     onPreview(c)
   }
-  const done = () => {
+  const done = (explicit = true) => {
     onPreview(null)
     onClose()
-    if (color !== group.color) setGroupColor(group.id, color)
+    const save = colourToSave(color, current, explicit || touched.current)
+    if (save) onPick(save)
   }
   const cancel = () => {
     onPreview(null)
@@ -67,7 +83,7 @@ export function GroupColourPopover(props: { group: TabGroup; anchor: DOMRect; on
       latest.current.cancel()
     }
     const onDown = (e: PointerEvent) => {
-      if (ref.current && !ref.current.contains(e.target as Node)) latest.current.done()
+      if (ref.current && !ref.current.contains(e.target as Node)) latest.current.done(false)
     }
     window.addEventListener('keydown', onKey, true)
     window.addEventListener('pointerdown', onDown, true)
@@ -78,10 +94,11 @@ export function GroupColourPopover(props: { group: TabGroup; anchor: DOMRect; on
   }, [])
 
   const choices = recentColorChoices(
-    groups.filter((g) => g.id !== group.id),
+    groups.filter((g) => g.id !== groupId),
     recent
   )
-  if (isCustomGroupColor(group.color) && !choices.some((c) => c.color === group.color)) choices.unshift({ color: group.color })
+  if (current && isCustomGroupColor(current) && !choices.some((c) => c.color === current)) choices.unshift({ color: current })
+  const Preview = kind === 'group' ? GroupTrayPreview : TabColourPreview
   const variants = isCustomGroupColor(color) ? groupColorVariants(color) : null
 
   // On <body>: the tab bar's stacking context would put the graph and the panels on top of it.
@@ -121,7 +138,7 @@ export function GroupColourPopover(props: { group: TabGroup; anchor: DOMRect; on
       <ColourPicker value={custom} onChange={pick} />
       <div className="tb-colour-hexrow">
         <span className="tb-colour-sample" style={{ background: custom }} aria-hidden="true" />
-        <HexField value={custom} onChange={pick} onSubmit={done} />
+        <HexField value={custom} onChange={pick} onSubmit={() => done()} />
       </div>
       {choices.length > 0 && (
         <div className="tb-colour-section">
@@ -145,14 +162,14 @@ export function GroupColourPopover(props: { group: TabGroup; anchor: DOMRect; on
         <span className="tb-colour-label">In each theme</span>
         <div className="tb-colour-themes">
           <div className="tb-colour-theme" data-theme="dark">
-            <GroupTrayPreview name={name} color={color} />
+            <Preview name={name} color={color} />
             <span className="tb-colour-cap">
               <span>Gaua</span>
               {variants && <span>{variants.night.toUpperCase()}</span>}
             </span>
           </div>
           <div className="tb-colour-theme" data-theme="light">
-            <GroupTrayPreview name={name} color={color} />
+            <Preview name={name} color={color} />
             <span className="tb-colour-cap">
               <span>Eguna</span>
               {variants && <span>{variants.day.toUpperCase()}</span>}
@@ -165,7 +182,7 @@ export function GroupColourPopover(props: { group: TabGroup; anchor: DOMRect; on
         <Button variant="ghost" onClick={cancel}>
           Cancel
         </Button>
-        <Button variant="primary" onClick={done}>
+        <Button variant="primary" onClick={() => done()}>
           Done
         </Button>
       </div>

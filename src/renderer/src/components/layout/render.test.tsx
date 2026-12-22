@@ -8,7 +8,8 @@ import { useUpdates } from '@renderer/components/update/updateStore'
 import { useApp, type RepoTab } from '@renderer/store/appStore'
 import { DEFAULT_SETTINGS, type RefsResult } from '@shared/types'
 import { StatusBar } from './StatusBar'
-import { repoLifecycleItems, TabBar } from './TabBar'
+import { colourToSave } from './GroupColourPopover'
+import { colourItems, colourTarget, repoLifecycleItems, TabBar } from './TabBar'
 import { Toolbar } from './Toolbar'
 import { Welcome } from './Welcome'
 
@@ -151,7 +152,7 @@ describe('chrome render smoke tests', () => {
 
     seed({ settings: { ...DEFAULT_SETTINGS, tabGroups: [{ ...group, collapsed: true }] } })
     html = renderToStaticMarkup(<TabBar />)
-    expect(html).toContain('tb-group-count">2<')
+    expect(html).toContain('ui-badge">2<')
     expect(html).not.toContain('>api<')
     expect(html).toContain('>app<') // active
     expect(html).toContain('>other<')
@@ -164,7 +165,58 @@ describe('chrome render smoke tests', () => {
     // A custom colour follows the theme: Eguna's version first, Gaua's second.
     seed({ tabs: [api, app], activePath: app.path, settings: { ...DEFAULT_SETTINGS, tabGroups: [{ ...group, color: '#e8559a' }] } })
     html = renderToStaticMarkup(<TabBar />)
-    expect(html).toContain('--tb-group:light-dark(#e75499, #ff73b1);--tb-group-ink:light-dark(#ab1167, #ff73b1)')
+    expect(html).toContain('--tb-group:light-dark(#e75499, #ff73b1);--tb-group-ink:light-dark(#a40161, #ff73b1)')
+  })
+
+  it('counts the tabs of a folded group from two on', () => {
+    const [a, b] = [makeTab('/w/a', 'a'), makeTab('/w/b', 'b')]
+    const folded = (repos: string[]) => {
+      seed({ tabs: [a, b], activePath: b.path, settings: { ...DEFAULT_SETTINGS, tabGroups: [{ id: 'g', name: 'P', color: 'sea', repos, collapsed: true }] } })
+      return renderToStaticMarkup(<TabBar />)
+    }
+    expect(folded([a.path])).not.toContain('ui-badge')
+    expect(folded([a.path, b.path])).toContain('ui-badge">2<')
+  })
+
+  it("draws a single tab in its own colour, and in its group's inside a group", () => {
+    const api = makeTab('/w/api', 'api')
+    const other = makeTab('/w/other', 'other')
+    const tabColors = { [api.path]: 'ember' as const }
+    seed({ tabs: [api, other], activePath: other.path, settings: { ...DEFAULT_SETTINGS, tabColors } })
+    let html = renderToStaticMarkup(<TabBar />)
+    expect(html.match(/tb-tab-coloured/g)).toHaveLength(1)
+    expect(html).toContain('style="--tb-group:var(--group-ember);--tb-group-ink:var(--group-ember-ink);flex-basis:')
+    seed({ settings: { ...DEFAULT_SETTINGS, tabColors, tabGroups: [{ id: 'g', name: 'P', color: 'sea', repos: [api.path], collapsed: false }] } })
+    html = renderToStaticMarkup(<TabBar />)
+    expect(html).not.toContain('tb-tab-coloured')
+    expect(html).not.toContain('group-ember')
+  })
+
+  it('forgets what its colour picker was open on once the tab or the group is gone', () => {
+    const one = { path: '/p/one', name: 'one' }
+    const g = { id: 'g', name: '', color: 'moss' as const, repos: ['/p/two'], collapsed: false }
+    expect(colourTarget({ kind: 'tab', id: '/p/one' }, [one], [g], { '/p/one': 'ember' })).toEqual({ name: 'one', color: 'ember' })
+    expect(colourTarget({ kind: 'tab', id: '/p/one' }, [one], [g], {})).toEqual({ name: 'one', color: null })
+    expect(colourTarget({ kind: 'tab', id: '/p/one' }, [], [g], {})).toBeNull()
+    expect(colourTarget({ kind: 'tab', id: '/p/one' }, [one], [{ ...g, repos: ['/p/one'] }], {})).toBeNull()
+    expect(colourTarget({ kind: 'group', id: 'g' }, [one], [g], {})).toEqual({ name: 'Unnamed group', color: 'moss' })
+    expect(colourTarget({ kind: 'group', id: 'g' }, [one], [], {})).toBeNull()
+  })
+
+  it('gives a tab without a colour none when its picker is left without choosing', () => {
+    expect(colourToSave('sea', null, false)).toBeNull()
+    expect(colourToSave('sea', null, true)).toBe('sea')
+    expect(colourToSave('ember', 'ember', true)).toBeNull()
+  })
+
+  it('lists the colours to pick, with the group that already uses one and the custom ones in use', () => {
+    const group = { id: 'g', name: 'Proj', color: '#e8559a' as const, repos: ['/w/a'], collapsed: false }
+    const items = colourItems('sea', [group, { ...group, id: 'h', name: 'Web', color: 'moss' }], () => undefined, () => undefined)
+    const find = (label: string) => items.find((i) => 'label' in i && i.label === label)
+    expect(find('Sea')).toMatchObject({ checked: true })
+    expect(find('Moss')).toMatchObject({ checked: false, shortcut: 'Web' })
+    expect(find('#E8559A')).toMatchObject({ checked: false, shortcut: 'Proj' })
+    expect(find('Custom Colour…')).toBeTruthy()
   })
 
   it('renders the toolbar with badges, busy state and labels', () => {

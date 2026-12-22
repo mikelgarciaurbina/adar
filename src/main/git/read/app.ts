@@ -1,12 +1,12 @@
 // App / system integration: info, settings, recents, credentials, terminal/editor,
-// identity and the git console escape hatch.
+// identity.
 
 import { execFile, spawn, type SpawnOptions } from 'node:child_process'
 import { existsSync, promises as fs, type Dirent, type Stats } from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { AdarError } from '@shared/errors'
-import type { FoundRepo, GitCommandResult, Identity } from '@shared/types'
+import type { FoundRepo, Identity } from '@shared/types'
 import type { GitContext } from '../context'
 import type { ReadOps } from '../ops'
 import { summarizeGitOutput } from '../runner'
@@ -44,14 +44,10 @@ type AppOps = Pick<
   | 'findRepositories'
   | 'answerCredentialRequest'
   | 'getIdentity'
-  | 'runGit'
 >
 
 /** Repositories reported by findRepositories (opening more as tabs would not be useful). */
 const MAX_FOUND_REPOS = 100
-
-/** Max stdout kept for git console commands (the UI cannot render more anyway). */
-const CONSOLE_MAX_OUTPUT = 10 * 1024 * 1024
 
 /** Split a command line into argv, honouring single/double quotes and backslash escapes. */
 export function tokenizeCommand(cmd: string): string[] {
@@ -433,22 +429,6 @@ export function createAppOps(ctx: GitContext, services: SystemServices): AppOps 
         email: email?.value ?? '',
         scope: source ? mapScope(source.scope, fallback) : 'none'
       }
-    },
-
-    async runGit(repo, args): Promise<GitCommandResult> {
-      await assertRepo(ctx, repo)
-      if (!Array.isArray(args) || !args.every((a) => typeof a === 'string')) throw invalidArgument('args must be an array of strings')
-      const argv = args[0] === 'git' ? args.slice(1) : [...args]
-      if (!argv.length) throw invalidArgument('Enter a git command')
-      const res = await ctx.gitNetwork(repo, argv, {
-        allowFailure: true,
-        timeoutMs: 120_000,
-        maxBuffer: CONSOLE_MAX_OUTPUT,
-        cancelAsError: false
-      })
-      let stderr = res.stderr
-      if (res.truncated) stderr += `\n[output truncated after ${CONSOLE_MAX_OUTPUT / (1024 * 1024)} MB]`
-      return { stdout: res.stdout, stderr, code: res.code }
     }
   }
 }

@@ -12,7 +12,7 @@
   min-height: 34px;
   padding: 3px 8px 3px 12px;
   background: color-mix(in srgb, var(--warning) 15%, var(--bg-1));
-  border-bottom: 1px solid color-mix(in srgb, var(--warning) 45%, transparent);
+  border-bottom: 1px solid color-mix(in srgb, var(--warning) var(--edge), transparent);
   box-shadow: inset 3px 0 0 var(--warning);
   color: var(--text-0);
   font-size: var(--fs-sm);
@@ -112,7 +112,7 @@
   color: var(--text-1);
 }
 .cf-banner .ui-btn-ghost:hover:not(:disabled) {
-  background: color-mix(in srgb, var(--warning) 18%, transparent);
+  background: color-mix(in srgb, var(--warning) var(--wash-strong), transparent);
   color: var(--text-0);
 }
 .cf-banner .cf-banner-abort:hover:not(:disabled) {
@@ -183,18 +183,8 @@
   font-weight: 600;
 }
 .cf-kind {
-  flex: none;
-  padding: 1px 7px;
-  border-radius: 9px;
-  font-size: var(--fs-xs);
-  font-weight: 600;
-  white-space: nowrap;
-  color: var(--c-conflict);
-  background: color-mix(in srgb, var(--c-conflict) 16%, transparent);
-}
-.cf-kind-muted {
-  color: var(--text-1);
-  background: var(--bg-4);
+  --tag: var(--c-conflict);
+  --tag-ink: var(--c-conflict);
 }
 .cf-header-spacer,
 .cf-toolbar-spacer,
@@ -320,38 +310,7 @@
   font-variant-numeric: tabular-nums;
 }
 .cf-seg {
-  display: inline-flex;
   margin-left: 6px;
-  border: 1px solid var(--border-strong);
-  border-radius: var(--radius);
-  overflow: hidden;
-  flex: none;
-}
-.cf-seg-btn {
-  height: 24px;
-  padding: 0 9px;
-  border: none;
-  background: var(--bg-3);
-  color: var(--text-1);
-  font-size: var(--fs-sm);
-  font-weight: 600;
-  transition: background 0.1s var(--ease);
-}
-.cf-seg-btn + .cf-seg-btn {
-  border-left: 1px solid var(--border-strong);
-}
-.cf-seg-btn:hover:not(:disabled) {
-  background: var(--bg-4);
-  color: var(--text-0);
-}
-.cf-seg-btn.cf-active {
-  background: var(--bg-4);
-  box-shadow: inset 0 0 0 1px var(--border-strong);
-  color: var(--text-0);
-}
-.cf-seg-btn:disabled {
-  opacity: 0.5;
-  cursor: default;
 }
 .cf-progress {
   display: inline-flex;
@@ -359,17 +318,17 @@
   gap: 5px;
   flex: none;
   padding: 2px 9px;
-  border-radius: 10px;
+  border-radius: var(--radius-full);
   font-size: var(--fs-sm);
   font-weight: 600;
   white-space: nowrap;
   font-variant-numeric: tabular-nums;
   color: var(--c-conflict);
-  background: color-mix(in srgb, var(--c-conflict) 14%, transparent);
+  background: color-mix(in srgb, var(--c-conflict) var(--wash), transparent);
 }
 .cf-progress-done {
   color: var(--success);
-  background: color-mix(in srgb, var(--success) 14%, transparent);
+  background: color-mix(in srgb, var(--success) var(--wash), transparent);
 }
 .cf-progress-manual {
   color: var(--warning);
@@ -473,8 +432,8 @@ body.cf-resizing * {
   font-size: var(--fs-xs);
   font-weight: 800;
   color: var(--cf-side);
-  background: color-mix(in srgb, var(--cf-side) 22%, transparent);
-  border: 1px solid color-mix(in srgb, var(--cf-side) 55%, transparent);
+  background: color-mix(in srgb, var(--cf-side) var(--wash-strong), transparent);
+  border: 1px solid color-mix(in srgb, var(--cf-side) var(--edge), transparent);
 }
 .cf-pane-label {
   min-width: 0;
@@ -499,7 +458,7 @@ body.cf-resizing * {
   position: relative;
   background: var(--bg-0);
   font-family: var(--font-mono);
-  font-size: 12px;
+  font-size: var(--fs-sm);
 }
 .cf-pane-sizer {
   position: relative;
@@ -555,18 +514,18 @@ body.cf-resizing * {
   box-shadow: inset 3px 0 0 var(--cf-bar, var(--c-conflict));
 }
 .cf-row-chunk.cf-unresolved {
-  background-color: color-mix(in srgb, var(--c-conflict) 10%, transparent);
+  background-color: color-mix(in srgb, var(--c-conflict) var(--tint), transparent);
   color: var(--text-0);
 }
 .cf-row-chunk.cf-taken {
   --cf-bar: var(--cf-side);
-  background-color: color-mix(in srgb, var(--cf-side) 20%, transparent);
+  background-color: color-mix(in srgb, var(--cf-side) var(--wash-strong), transparent);
   color: var(--text-0);
 }
 .cf-row-chunk.cf-rejected,
 .cf-row-chunk.cf-neither {
   --cf-bar: var(--border-strong);
-  background-color: color-mix(in srgb, var(--text-3) 7%, transparent);
+  background-color: color-mix(in srgb, var(--text-3) var(--tint), transparent);
   color: var(--text-3);
 }
 .cf-row-chunk.cf-rejected .cf-text {
@@ -630,10 +589,10 @@ body.cf-resizing * {
 .cf-output-title {
   flex: none;
   font-size: var(--fs-xs);
-  font-weight: 700;
-  letter-spacing: 0.05em;
+  font-weight: 600;
+  letter-spacing: var(--tracking-caps);
   text-transform: uppercase;
-  color: var(--text-0);
+  color: var(--text-2);
 }
 .cf-output-hint {
   color: var(--success);
@@ -691,7 +650,7 @@ body.cf-resizing * {
   display: flex;
   background: var(--bg-0);
   font-family: var(--font-mono);
-  font-size: 12px;
+  font-size: var(--fs-sm);
   line-height: 20px;
 }
 .cf-out-gutter {
@@ -731,28 +690,28 @@ body.cf-resizing * {
   right: 0;
 }
 .cf-band-ours {
-  background: color-mix(in srgb, var(--cf-a) 15%, transparent);
+  background: color-mix(in srgb, var(--cf-a) var(--wash), transparent);
   box-shadow: inset 3px 0 0 var(--cf-a);
 }
 .cf-band-theirs {
-  background: color-mix(in srgb, var(--cf-b) 15%, transparent);
+  background: color-mix(in srgb, var(--cf-b) var(--wash), transparent);
   box-shadow: inset 3px 0 0 var(--cf-b);
 }
 .cf-band-unresolved {
-  background: color-mix(in srgb, var(--c-conflict) 13%, transparent);
+  background: color-mix(in srgb, var(--c-conflict) var(--wash), transparent);
   box-shadow: inset 3px 0 0 var(--c-conflict);
 }
 .cf-band-none {
   background: var(--text-3);
 }
 .cf-band-current.cf-band-ours {
-  background: color-mix(in srgb, var(--cf-a) 26%, transparent);
+  background: color-mix(in srgb, var(--cf-a) var(--wash-strong), transparent);
 }
 .cf-band-current.cf-band-theirs {
-  background: color-mix(in srgb, var(--cf-b) 26%, transparent);
+  background: color-mix(in srgb, var(--cf-b) var(--wash-strong), transparent);
 }
 .cf-band-current.cf-band-unresolved {
-  background: color-mix(in srgb, var(--c-conflict) 22%, transparent);
+  background: color-mix(in srgb, var(--c-conflict) var(--wash-strong), transparent);
 }
 .cf-band-current.cf-band-none {
   background: var(--accent);
@@ -819,6 +778,7 @@ body.cf-resizing * {
   gap: 10px;
 }
 .cf-side-card {
+  position: relative;
   display: flex;
   align-items: flex-start;
   gap: 10px;
@@ -826,8 +786,18 @@ body.cf-resizing * {
   border: 1px solid var(--border);
   border-radius: var(--radius);
   background: var(--bg-1);
-  box-shadow: inset 3px 0 0 var(--cf-side);
   min-width: 0;
+}
+/* Drawn as a mark of its own: an inset shadow would bend with the rounded corners. */
+.cf-side-card::before {
+  content: '';
+  position: absolute;
+  top: 8px;
+  bottom: 8px;
+  left: 0;
+  width: 3px;
+  border-radius: 0 2px 2px 0;
+  background: var(--cf-side);
 }
 .cf-side-card-ours {
   --cf-side: var(--cf-a);
@@ -908,16 +878,6 @@ body.cf-resizing * {
   gap: 8px;
   font-weight: 600;
 }
-.cf-option-tag {
-  padding: 0 6px;
-  border-radius: 8px;
-  font-size: 10px;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
-  color: var(--accent);
-  background: var(--accent-soft);
-}
 .cf-option-desc {
   font-size: var(--fs-sm);
   color: var(--text-2);
@@ -966,7 +926,7 @@ body.cf-resizing * {
   overflow: auto;
   background: var(--bg-0);
   font-family: var(--font-mono);
-  font-size: 12px;
+  font-size: var(--fs-sm);
   line-height: 20px;
 }
 .cf-preview-line {

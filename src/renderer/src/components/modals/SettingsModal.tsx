@@ -10,13 +10,18 @@ import { GITLAB_COM } from '@shared/hosting'
 import { usePulls } from '@renderer/components/pulls/pullStore'
 import type { CliStatus } from '@shared/cli'
 import { Button, Spinner } from '@renderer/components/common/Button'
+import { ColourPicker, HexField } from '@renderer/components/common/ColourPicker'
 import { Modal } from '@renderer/components/common/Modal'
 import { toast } from '@renderer/components/common/toast'
 import { formatGitVersion } from '@renderer/components/layout/chrome'
 import { checkForUpdatesNow, installUpdate, startUpdate } from '@renderer/components/update/UpdateNotice'
 import { useUpdates } from '@renderer/components/update/updateStore'
+import { LauncherIcon } from '@renderer/components/terminal/LauncherIcon'
+import { lookUpLaunchers, useTerminals } from '@renderer/components/terminal/terminalStore'
+import { GROUP_COLOR_LABELS, groupLine } from '@renderer/lib/groupColors'
 import { useApp, useSettings } from '@renderer/store/appStore'
-import type { AppSettings, DiffViewMode, Identity, PullMode, ThemeSetting } from '@shared/types'
+import { isCustomGroupColor } from '@shared/groupColor'
+import { TAB_GROUP_COLORS, type AppSettings, type CustomGroupColor, type DiffViewMode, type GroupColor, type Identity, type PullMode, type ThemeSetting } from '@shared/types'
 import { MAX_TERMINAL_LAUNCHERS, type TerminalLauncher } from '@shared/terminal'
 import { closeIfTopmost, Segmented, Select, SettingGroup, SettingRow, Switch } from './controls'
 import { validateIdentity } from './identity'
@@ -114,7 +119,7 @@ const THEMES: Array<{
     value: 'light',
     name: 'Eguna',
     meaning: 'day',
-    note: 'Warm paper, deeper inks'
+    note: 'Soft paper, deeper inks'
   },
   { value: 'system', name: 'System', note: 'Follows macOS' }
 ]
@@ -173,6 +178,43 @@ function ThemePicker({ value }: { value: ThemeSetting }) {
   )
 }
 
+export function AccentPicker({ value }: { value: GroupColor }) {
+  const custom = isCustomGroupColor(value)
+  const [own, setOwn] = useState<CustomGroupColor>(() => (custom ? value : (useApp.getState().settings.recentGroupColors[0] ?? '#e8559a')))
+  const pick = (accentColor: GroupColor) => {
+    if (isCustomGroupColor(accentColor)) setOwn(accentColor)
+    update({ accentColor })
+  }
+  return (
+    <div className="md-accent">
+      <div className="tb-colour-swatches" role="radiogroup" aria-label="Accent">
+        {[...TAB_GROUP_COLORS, custom ? value : own].map((c) => {
+          const name = isCustomGroupColor(c) ? 'Custom…' : GROUP_COLOR_LABELS[c]
+          return (
+            <button
+              key={isCustomGroupColor(c) ? 'custom' : c}
+              type="button"
+              role="radio"
+              aria-checked={value === c}
+              aria-label={name}
+              title={name}
+              className={`tb-colour-swatch${value === c ? ' tb-colour-swatch-on' : ''}${name === 'Custom…' && !custom ? ' md-accent-any' : ''}`}
+              style={{ '--swatch': groupLine(c) } as React.CSSProperties}
+              onClick={() => pick(c)}
+            />
+          )
+        })}
+      </div>
+      {custom && (
+        <>
+          <ColourPicker value={value} onChange={pick} />
+          <HexField value={value} onChange={pick} />
+        </>
+      )}
+    </div>
+  )
+}
+
 function GeneralSection() {
   const s = useSettings()
   const appInfo = useApp((st) => st.appInfo)
@@ -184,6 +226,9 @@ function GeneralSection() {
       <SettingGroup title="Appearance">
         <SettingRow label="Theme" description="Gaua and Eguna are Basque for night and day." stacked>
           <ThemePicker value={s.theme} />
+        </SettingRow>
+        <SettingRow label="Accent" description="Buttons, links and the current branch. A project or a group with a colour of its own uses that one instead." stacked>
+          <AccentPicker value={s.accentColor} />
         </SettingRow>
         <SettingRow label="Zoom" description="Interface scale.">
           <Segmented
@@ -300,13 +345,13 @@ function TerminalSection() {
   }
   return (
     <>
-      <SettingGroup title="Launchers" description="What a new terminal can start with, besides your shell: each runs its command in your login shell, in the project's folder.">
+      <SettingGroup title="Launchers" description="Buttons over a terminal that run a program in it, in your login shell. Claude Code, Codex, Gemini CLI and Grok are offered when they are on this computer.">
         <SettingRow label="Programs" stacked>
           <LauncherEditor value={s.terminalLaunchers} />
         </SettingRow>
         <SettingRow
           label="Let agents say what they are doing"
-          description="Claude Code is started with hooks that tell Adar when it works, asks or finishes (they do nothing outside Adar), and Codex with its terminal notifications on, which say when it asks or finishes. That is what the dot on a tab shows."
+          description="Claude Code is started with hooks that tell Adar when it works, asks or finishes (they do nothing outside Adar), and Codex with its terminal notifications on, which say when it asks or finishes. Gemini CLI and Grok say it in their terminal's title. That is what the dot on a tab shows."
         >
           <Switch label="Let agents say what they are doing" checked={s.terminalAgentState} onChange={(terminalAgentState) => update({ terminalAgentState })} />
         </SettingRow>
@@ -414,6 +459,8 @@ function TerminalSection() {
 }
 
 function LauncherEditor({ value }: { value: TerminalLauncher[] }) {
+  const missing = useTerminals((t) => t.missing)
+  useEffect(() => void lookUpLaunchers(), [])
   const [adding, setAdding] = useState(false)
   const [name, setName] = useState('')
   const [command, setCommand] = useState('')
@@ -434,7 +481,9 @@ function LauncherEditor({ value }: { value: TerminalLauncher[] }) {
     <div className="md-prefixes">
       {value.map((l) => (
         <span key={l.id} className="md-prefix">
+          <LauncherIcon launcher={l} />
           {l.name} → <code>{l.command}</code>
+          {missing?.includes(l.id) && <span className="ui-tag">not installed</span>}
           <button type="button" aria-label={`Remove ${l.name}`} onClick={() => set(value.filter((x) => x.id !== l.id))}>
             <X size={11} />
           </button>

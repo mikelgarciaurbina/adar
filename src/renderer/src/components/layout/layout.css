@@ -16,7 +16,8 @@
   height: var(--tabbar-h);
   display: flex;
   align-items: stretch;
-  background: var(--chrome);
+  /* The bar's base line: the active tab covers it and runs into the toolbar. */
+  background: linear-gradient(var(--border-strong), var(--border-strong)) bottom / 100% 1px no-repeat var(--chrome);
   -webkit-app-region: drag;
   position: relative;
   z-index: 2;
@@ -39,28 +40,30 @@
 .tb-tabs::-webkit-scrollbar {
   display: none;
 }
-.tb-tabs-fill {
-  flex: 1;
-  min-width: 24px;
-  align-self: stretch;
+/* Always there to take the window by, however many tabs are open. */
+.tb-tabbar-grip {
+  /* Its own: a tab scrolled out of the strip lies over it and would take it away. */
+  -webkit-app-region: drag;
+  flex: none;
+  width: 64px;
 }
 
 .tb-tab {
   -webkit-app-region: no-drag;
   position: relative;
-  /* Tabs share the bar: they grow up to 220px and shrink down to a few letters of their name (every
-     tab has the same icon, so the name is what tells them apart); the active one keeps more room.
+  /* As wide as its name (`tabWidth`), and narrower when they do not all fit; the active one keeps more room.
      Only when even that does not fit does the strip scroll, and a list of all tabs appears. */
-  flex: 1 1 200px;
+  flex: 0 1 auto;
   min-width: 64px;
-  max-width: 220px;
   container-type: inline-size;
   /* Tab labels line up with the macOS traffic lights (see trafficLightPosition). */
-  height: calc(var(--tabbar-h) - 5px);
+  height: var(--tab-h);
   display: flex;
   align-items: center;
   gap: 7px;
-  padding: 0 5px 0 12px;
+  padding: 0 4px 0 11px;
+  border: 1px solid transparent;
+  border-bottom: 0;
   border-radius: var(--radius) var(--radius) 0 0;
   color: var(--text-2);
   font-size: var(--fs-sm);
@@ -85,6 +88,7 @@
 .tb-tab-active::after,
 .tb-tab:has(+ .tb-tab-active)::after,
 .tb-tab:has(+ .tb-tab:hover)::after,
+.tb-tab:has(+ .tb-group)::after,
 .tb-tab:has(+ .tb-tab-add)::after,
 .tb-tab:last-child::after {
   opacity: 0;
@@ -93,13 +97,14 @@
 .tb-tab-active,
 .tb-tab-active:hover {
   z-index: 1;
-  min-width: 120px;
+  min-width: 112px;
+  border-color: var(--border-strong);
   background: var(--bg-2);
   color: var(--text-0);
-  box-shadow: inset 0 1px 0 var(--border), inset 1px 0 0 var(--border), inset -1px 0 0 var(--border);
 }
 .tb-tab:focus-visible {
-  box-shadow: inset 0 0 0 2px var(--focus);
+  outline: 2px solid var(--focus);
+  outline-offset: -2px;
 }
 .tb-tab-icon {
   flex: none;
@@ -120,8 +125,8 @@
 .tb-tab-close {
   -webkit-app-region: no-drag;
   flex: none;
-  width: 18px;
-  height: 18px;
+  width: var(--control-h-row);
+  height: var(--control-h-row);
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -163,57 +168,45 @@
   right: -2px;
 }
 
-/* Tab groups: a tray (tint + a line in the group's colour along its top) holding the group's
-   label and its tabs, so the group reads as one piece. The label is a coloured name, not a sticker. */
 .tb-group {
   position: relative;
-  /* flex and max-width come inline: the tray takes the room its tabs would. */
+  /* Its flex-basis is inline (`groupWidth`). */
+  flex: 0 1 auto;
+  font-size: var(--fs-sm);
   display: flex;
   align-items: flex-end;
   gap: 2px;
-  height: calc(var(--tabbar-h) - 2px);
-  padding: 0 3px 0 2px;
-  border-radius: var(--radius-lg) var(--radius-lg) 0 0;
-  background: color-mix(in srgb, var(--tb-group) 9%, transparent);
-  box-shadow: inset 0 2px 0 var(--tb-group);
-  transition: background 0.12s var(--ease), box-shadow 0.12s var(--ease);
+  height: var(--tab-h);
+  margin-left: 6px;
+  padding-left: 2px;
+  box-shadow: inset 0 -2px var(--tb-group);
+}
+.tb-group + .tb-tab,
+.tb-group + .tb-tab-add {
+  margin-left: 6px;
+}
+.tb-tab-coloured {
+  box-shadow: inset 0 -2px var(--tb-group);
+}
+.tb-tab-coloured .tb-tab-icon,
+.tb-group .tb-tab-active .tb-tab-icon {
+  color: var(--tb-group-ink);
 }
 /* A group being dragged by its label fades where it was. */
 .tb-group-dragging {
   opacity: 0.45;
 }
-.tb-group-drop {
-  background: color-mix(in srgb, var(--tb-group) 18%, transparent);
-  box-shadow: inset 0 2px 0 var(--tb-group), inset 0 0 0 1px color-mix(in srgb, var(--tb-group) 50%, transparent);
-}
-.tb-group .tb-tab {
-  flex: 1 1 0;
-  max-width: none;
-}
-/* In a group the active tab takes the group's colour: a wash that fades into the toolbar (so the tab
-   still runs into it), edges and icon in the group's colour. */
-.tb-group .tb-tab-active,
-.tb-group .tb-tab-active:hover {
-  background: linear-gradient(color-mix(in srgb, var(--tb-group) 14%, var(--bg-2)), var(--bg-2));
-  box-shadow:
-    inset 0 1px 0 color-mix(in srgb, var(--tb-group) 50%, var(--border)),
-    inset 1px 0 0 color-mix(in srgb, var(--tb-group) 30%, var(--border)),
-    inset -1px 0 0 color-mix(in srgb, var(--tb-group) 30%, var(--border));
-}
-.tb-group .tb-tab-active:focus-visible {
-  box-shadow: inset 0 0 0 2px var(--focus);
-}
-.tb-group .tb-tab-active .tb-tab-icon {
-  color: var(--tb-group-ink);
+.tb-group-drop .tb-group-chip {
+  background: color-mix(in srgb, var(--tb-group) 32%, transparent);
 }
 /* Narrow tabs drop the folder hint, then the icon and the close button (⌘W, middle-click and the
    tab's menu still close it), keeping as much of the name as fits. */
-@container (max-width: 120px) {
+@container (max-width: 90px) {
   .tb-tab-hint {
     display: none;
   }
 }
-@container (max-width: 100px) {
+@container (max-width: 80px) {
   .tb-tab-icon,
   .tb-tab-close {
     display: none;
@@ -226,25 +219,27 @@
   align-self: center;
   max-width: 160px;
   height: 24px;
-  margin-top: 3px;
   padding: 0 8px 0 7px;
   display: inline-flex;
   align-items: center;
   gap: 7px;
   border: none;
   border-radius: var(--radius-sm);
-  background: transparent;
-  color: var(--tb-group-ink);
+  background: color-mix(in srgb, var(--tb-group) var(--wash), transparent);
+  color: color-mix(in srgb, var(--tb-group-ink) 70%, var(--text-0));
   font-size: var(--fs-sm);
   font-weight: 600;
   cursor: pointer;
   transition: background 0.1s var(--ease);
 }
 .tb-group-chip:hover {
-  background: color-mix(in srgb, var(--tb-group) 16%, transparent);
+  background: color-mix(in srgb, var(--tb-group) var(--wash-strong), transparent);
+}
+.tb-group-front .tb-group-chip {
+  background: color-mix(in srgb, var(--tb-group) var(--wash-strong), transparent);
 }
 .tb-group-chip:focus-visible {
-  outline: 2px solid var(--tb-group);
+  outline: 2px solid var(--focus);
   outline-offset: -2px;
 }
 /* The group's own terminal: a small button after its label; lit while that view is in front. */
@@ -253,7 +248,6 @@
   flex: none;
   align-self: center;
   height: 24px;
-  margin-top: 3px;
   padding: 0 6px;
   display: inline-flex;
   align-items: center;
@@ -261,20 +255,16 @@
   border: none;
   border-radius: var(--radius-sm);
   background: transparent;
-  color: var(--tb-group-ink);
-  opacity: 0.75;
+  color: var(--text-2);
 }
 .tb-group-term:hover {
-  opacity: 1;
-  background: color-mix(in srgb, var(--tb-group) 16%, transparent);
+  background: color-mix(in srgb, var(--text-0) var(--tint), transparent);
+  color: var(--text-0);
 }
 .tb-group-term-on,
 .tb-group-term-on:hover {
-  opacity: 1;
-  background: color-mix(in srgb, var(--tb-group) 26%, transparent);
-}
-.tb-group-front {
-  background: color-mix(in srgb, var(--tb-group) 16%, transparent);
+  background: var(--bg-4);
+  color: var(--text-0);
 }
 .tb-group-chip .tm-dot {
   margin-left: 1px;
@@ -285,25 +275,12 @@
   height: 8px;
   border-radius: 50%;
   background: var(--tb-group);
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--tb-group) 24%, transparent);
 }
 .tb-group-name {
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-.tb-group-count {
-  flex: none;
-  min-width: 18px;
-  height: 16px;
-  padding: 0 5px;
-  border-radius: 8px;
-  background: color-mix(in srgb, var(--tb-group) 20%, transparent);
-  font-family: var(--font-mono);
-  font-size: 10.5px;
-  line-height: 16px;
-  text-align: center;
 }
 .tb-group-dot {
   display: inline-block;
@@ -391,7 +368,7 @@
   width: 30px;
   height: 30px;
   border-radius: var(--radius);
-  box-shadow: inset 0 0 0 1px var(--border);
+  border: 1px solid var(--border);
 }
 .tb-colour-section {
   display: flex;
@@ -399,11 +376,11 @@
   gap: 7px;
 }
 .tb-colour-label {
-  font-size: 10.5px;
+  font-size: var(--fs-xs);
   font-weight: 600;
-  letter-spacing: 0.08em;
+  letter-spacing: var(--tracking-caps);
   text-transform: uppercase;
-  color: var(--text-3);
+  color: var(--text-2);
 }
 .tb-colour-themes {
   display: grid;
@@ -420,7 +397,7 @@
   border-radius: var(--radius);
   min-width: 0;
   background: var(--chrome);
-  box-shadow: inset 0 0 0 1px var(--border);
+  border: 1px solid var(--border);
   color: var(--text-1);
 }
 .tb-colour-cap {
@@ -445,11 +422,9 @@
   align-self: flex-start;
   min-width: 0;
   max-width: 100%;
-  height: 28px;
-  padding: 0 3px 0 2px;
-  border-radius: 9px 9px 0 0;
-  background: color-mix(in srgb, var(--tb-group) 9%, transparent);
-  box-shadow: inset 0 2px 0 var(--tb-group);
+  height: 32px;
+  padding: 0 4px;
+  box-shadow: inset 0 -2px var(--tb-group);
   box-sizing: border-box;
 }
 .tb-colour-chip {
@@ -459,11 +434,19 @@
   gap: 7px;
   min-width: 0;
   height: 22px;
-  margin-top: 2px;
   padding: 0 7px;
-  color: var(--tb-group-ink);
+  border-radius: var(--radius-sm);
+  background: color-mix(in srgb, var(--tb-group) var(--wash), transparent);
+  color: color-mix(in srgb, var(--tb-group-ink) 70%, var(--text-0));
   font-size: var(--fs-sm);
   font-weight: 600;
+}
+.tb-colour-chip-tab {
+  background: none;
+}
+.tb-colour-chip-tab .tb-colour-name {
+  color: var(--text-1);
+  font-weight: 500;
 }
 .tb-colour-name {
   min-width: 0;
@@ -478,7 +461,7 @@
   height: 24px;
   margin-bottom: -1px;
   padding: 0 9px;
-  border-radius: 7px 7px 0 0;
+  border-radius: var(--radius-sm) var(--radius-sm) 0 0;
   background: var(--bg-1);
   color: var(--text-0);
   font-size: var(--fs-xs);
@@ -495,7 +478,7 @@
   align-self: center;
   width: 26px;
   height: 26px;
-  margin: 2px 2px 0 6px;
+  margin: 4px 2px 0 6px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -515,7 +498,7 @@
   align-self: center;
   width: 28px;
   height: 26px;
-  margin: 2px 4px 0 0;
+  margin: 4px 4px 0 0;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -535,13 +518,13 @@
   flex: none;
   align-self: center;
   height: 20px;
-  margin: 2px 10px 0 4px;
+  margin: 4px 10px 0 4px;
   padding: 0 8px 0 6px;
   display: inline-flex;
   align-items: center;
   gap: 4px;
   border: 1px solid transparent;
-  border-radius: 999px;
+  border-radius: var(--radius-full);
   background: var(--accent-soft);
   color: var(--accent);
   font-size: var(--fs-xs);
@@ -554,7 +537,7 @@
   border-color: var(--accent);
 }
 .tb-update-pill:focus-visible {
-  outline: 2px solid var(--accent);
+  outline: 2px solid var(--focus);
   outline-offset: 1px;
 }
 
@@ -567,7 +550,8 @@
   grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
   align-items: center;
   gap: 12px;
-  padding: 0 10px;
+  /* The first control brings its own 8px. */
+  padding: 0 12px 0 calc(var(--bar-gutter) - 8px);
   background: var(--bg-2);
   -webkit-app-region: drag;
   container-type: inline-size;
@@ -604,11 +588,12 @@
   background: var(--bg-3);
 }
 .tb-dropdown-caption {
-  font-size: 10px;
+  font-size: var(--fs-xs);
   line-height: 12px;
-  color: var(--text-3);
-  letter-spacing: 0.08em;
+  color: var(--text-2);
+  letter-spacing: var(--tracking-caps);
   text-transform: uppercase;
+  font-weight: 600;
 }
 .tb-dropdown-value {
   display: flex;
@@ -624,14 +609,14 @@
   color: var(--text-2);
 }
 .tb-branch-dot {
-  --tb-branch: var(--accent);
+  --tb-branch: var(--ref-head);
   flex: none;
   width: 8px;
   height: 8px;
   margin: 0 4px 0 2px;
   border-radius: 50%;
   background: var(--tb-branch);
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--tb-branch) 24%, transparent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--tb-branch) var(--halo), transparent);
 }
 .tb-branch-dot-sm {
   width: 7px;
@@ -706,33 +691,24 @@
   white-space: nowrap;
 }
 /* Agents at work: a dot while an agent works; the count of quiet ones in sun. */
-.tb-badge-dot {
-  position: absolute;
-  top: -2px;
-  left: calc(100% - 3px);
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: var(--success);
-  box-shadow: 0 0 0 2px var(--bg-2);
-}
 .tb-badge {
   position: absolute;
-  top: -6px;
+  top: -7px;
   left: calc(100% - 4px);
   min-width: 16px;
-  height: 14px;
+  height: 16px;
   padding: 0 4px;
-  border-radius: 7px;
+  border: 1px solid var(--accent-edge);
+  border-radius: var(--radius-full);
   background: var(--accent-fill);
   color: var(--accent-text);
   font-family: var(--font-mono);
-  font-size: 9.5px;
+  font-size: var(--fs-xs);
   font-weight: 700;
   line-height: 14px;
   text-align: center;
   font-variant-numeric: tabular-nums;
-  box-shadow: 0 0 0 2px var(--bg-2), inset 0 0 0 1px var(--accent-edge);
+  box-shadow: 0 0 0 2px var(--bg-2);
 }
 .tb-tool-sep {
   width: 1px;
@@ -793,47 +769,22 @@
   background: var(--bg-3);
   color: var(--text-0);
 }
-.tb-util-active,
-.tb-util-active:hover {
+
+.tb-view {
+  margin-right: 4px;
+}
+.tb-below {
+  margin-right: 8px;
+}
+.tb-below[aria-pressed='true'] {
   color: var(--accent);
   background: var(--accent-soft);
 }
-
-/* Graph / Both / Terminal: what the tab shows. */
-.tb-view {
-  flex: none;
-  display: flex;
-  gap: 2px;
-  margin-right: 8px;
-  padding: 2px;
-  border-radius: var(--radius);
-  background: var(--bg-0);
-  border: 1px solid var(--border);
-}
-.tb-view-seg {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  height: 26px;
-  padding: 0 10px;
-  border: none;
-  border-radius: 6px;
-  background: transparent;
-  color: var(--text-2);
-  font-size: var(--fs-sm);
-  white-space: nowrap;
-}
-.tb-view-seg:hover {
-  color: var(--text-0);
-}
-.tb-view-on,
-.tb-view-on:hover {
-  background: var(--bg-4);
-  color: var(--text-0);
-  font-weight: 500;
-}
-.tb-view-on > svg {
-  color: var(--accent);
+.tb-view-unsaved {
+  width: 6px;
+  height: 6px;
+  border-radius: var(--radius-full);
+  background: var(--warning);
 }
 .tb-view-count {
   display: inline-flex;
@@ -841,10 +792,10 @@
   gap: 5px;
   height: 16px;
   padding: 0 6px;
-  border-radius: 8px;
+  border-radius: var(--radius-full);
   background: var(--bg-3);
   font-family: var(--font-mono);
-  font-size: 10.5px;
+  font-size: var(--fs-xs);
   font-weight: 400;
   color: var(--text-1);
 }
@@ -856,7 +807,7 @@
   .tb-view-label {
     display: none;
   }
-  .tb-view-seg {
+  .tb-view > button {
     padding: 0 8px;
   }
 }
@@ -931,9 +882,9 @@
   display: flex;
   align-items: flex-end;
   padding: 0 12px 4px;
-  font-size: 10px;
-  font-weight: 700;
-  letter-spacing: 0.05em;
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  letter-spacing: var(--tracking-caps);
   text-transform: uppercase;
   color: var(--text-2);
 }
@@ -947,6 +898,7 @@
   white-space: nowrap;
 }
 .tb-popover-item.tb-active {
+  --text-3: var(--text-2);
   background: var(--bg-4);
 }
 .tb-popover-icon {
@@ -957,7 +909,7 @@
   color: var(--text-2);
 }
 .tb-head-check {
-  color: var(--accent);
+  color: var(--ref-head);
 }
 .tb-popover-name {
   flex: 1;
@@ -999,14 +951,13 @@
 /* ── Status bar ────────────────────────────────────────────────────────── */
 
 .tb-statusbar {
-  order: 2; /* after the Git console drawer, see palette.css */
   flex: none;
   height: var(--statusbar-h);
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 12px;
-  padding: 0 12px;
+  padding: 0 var(--bar-gutter);
   background: var(--chrome);
   border-top: 1px solid var(--border);
   font-family: var(--font-mono);
@@ -1043,7 +994,7 @@
 }
 .tb-status-path {
   font-family: var(--font-mono);
-  font-size: 10.5px;
+  font-size: var(--fs-xs);
   /* Truncate from the left: the repository folder at the end is the useful part. */
   direction: rtl;
   text-align: left;
@@ -1076,7 +1027,7 @@
   height: 18px;
   padding: 0 5px;
   border: none;
-  border-radius: 3px;
+  border-radius: var(--radius-sm);
   background: transparent;
   color: inherit;
   font-size: inherit;
@@ -1102,7 +1053,7 @@
   color: var(--text-3);
 }
 .tb-status-ab-on {
-  color: var(--accent);
+  color: color-mix(in srgb, var(--ref-head) 70%, var(--text-0));
 }
 .tb-status-logo {
   flex: none;
@@ -1212,14 +1163,15 @@
 .wl-definition-kind {
   font-family: var(--font-mono);
   font-size: var(--fs-xs);
-  letter-spacing: 0.1em;
+  letter-spacing: var(--tracking-caps);
   text-transform: uppercase;
-  color: var(--text-3);
+  color: var(--text-2);
+  font-weight: 600;
 }
 .wl-tagline {
   margin: 4px 0 0;
   max-width: 400px;
-  font-size: 15px;
+  font-size: var(--fs-lg);
   line-height: 1.55;
   color: var(--text-1);
 }
@@ -1247,9 +1199,9 @@
   background: var(--bg-2);
 }
 .wl-action-primary {
-  border-color: var(--accent-fill);
+  border-color: var(--accent-edge);
   background: var(--accent-fill);
-  box-shadow: inset 0 0 0 1px var(--accent-edge), 0 10px 30px -16px var(--accent-fill);
+  box-shadow: 0 10px 30px -16px var(--accent-fill);
   color: var(--accent-text);
 }
 .wl-action-primary:hover {
@@ -1261,7 +1213,7 @@
 }
 .wl-action-primary .ui-kbd {
   border-color: transparent;
-  background: color-mix(in srgb, var(--accent-text) 10%, transparent);
+  background: color-mix(in srgb, var(--accent-text) var(--tint), transparent);
   color: inherit;
 }
 .wl-action-icon {
@@ -1271,12 +1223,12 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  border-radius: 10px;
+  border-radius: var(--radius);
   background: var(--bg-3);
   color: var(--text-1);
 }
 .wl-action-primary .wl-action-icon {
-  background: color-mix(in srgb, var(--accent-text) 10%, transparent);
+  background: color-mix(in srgb, var(--accent-text) var(--tint), transparent);
   color: inherit;
 }
 .wl-action-text {
@@ -1287,7 +1239,7 @@
   gap: 2px;
 }
 .wl-action-title {
-  font-size: 14px;
+  font-size: var(--fs-lg);
   font-weight: 600;
 }
 .wl-action-desc {
@@ -1328,8 +1280,8 @@
 .wl-section-title {
   margin: 0;
   font-size: var(--fs-xs);
-  font-weight: 700;
-  letter-spacing: 0.06em;
+  font-weight: 600;
+  letter-spacing: var(--tracking-caps);
   text-transform: uppercase;
   color: var(--text-2);
 }
@@ -1338,11 +1290,12 @@
   display: flex;
   align-items: center;
   gap: 6px;
-  padding: 3px 8px;
+  padding: 0 8px;
   border: 1px solid var(--border-strong);
   border-radius: var(--radius);
   background: var(--bg-input);
   color: var(--text-2);
+  height: var(--field-h);
 }
 .wl-filter:focus-within {
   border-color: var(--accent);
@@ -1378,7 +1331,8 @@
   background: var(--bg-3);
 }
 .wl-recent-item:focus-visible {
-  box-shadow: inset 0 0 0 2px var(--focus);
+  outline: 2px solid var(--focus);
+  outline-offset: -2px;
 }
 .wl-opening {
   opacity: 0.7;
@@ -1391,7 +1345,7 @@
   align-items: center;
   justify-content: center;
   border-radius: var(--radius);
-  background: color-mix(in srgb, var(--wl-tile, currentColor) 14%, transparent);
+  background: color-mix(in srgb, var(--wl-tile, currentColor) var(--wash), transparent);
   color: var(--accent);
 }
 .wl-recent-text {
@@ -1529,10 +1483,10 @@
   height: 16px;
   margin-left: 6px;
   padding: 0 5px;
-  border-radius: 4px;
-  font: 500 10px / 1 var(--font-mono);
+  border-radius: var(--radius-sm);
+  font: 500 var(--fs-xs) / 1 var(--font-mono);
   color: var(--lane-3-ink);
-  background: color-mix(in srgb, var(--lane-3) 14%, transparent);
+  background: color-mix(in srgb, var(--lane-3) var(--wash), transparent);
 }
 @container (max-width: 160px) {
   .tb-tab-worktree {

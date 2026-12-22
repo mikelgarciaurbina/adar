@@ -2,7 +2,9 @@
 // (column visibility, what the graph shows, reset widths).
 
 import { memo, useCallback, type Ref } from 'react'
-import { Spinner } from '@renderer/components/common/Button'
+import { Search } from 'lucide-react'
+import { isMac } from '@renderer/api/client'
+import { IconButton, Spinner } from '@renderer/components/common/Button'
 import { COLUMN_LIMITS, type ColumnId } from './columns'
 
 interface ColResizerProps {
@@ -73,6 +75,7 @@ export interface GraphHeaderProps {
   graphCellRef?: Ref<HTMLDivElement>
   onResize(id: ColumnId, width: number | null): void
   onContextMenu(e: React.MouseEvent): void
+  onFind?: () => void
 }
 
 function hiddenLanesTitle(n: number): string {
@@ -80,7 +83,8 @@ function hiddenLanesTitle(n: number): string {
 }
 
 export const GraphHeader = memo(function GraphHeader(props: GraphHeaderProps) {
-  const { widths, scrollbar, loading, hiddenLanes, onFitLanes, graphCellRef, onResize, onContextMenu } = props
+  const { widths, scrollbar, loading, hiddenLanes, onFitLanes, graphCellRef, onResize, onContextMenu, onFind } = props
+  const findTitle = `Find commit (${isMac ? '⌘F' : 'Ctrl+F'})`
   return (
     <div className="gr-header" role="row" style={{ paddingRight: scrollbar }} onContextMenu={onContextMenu}>
       <div className="gr-hcell gr-c-refs" role="columnheader">
@@ -108,6 +112,11 @@ export const GraphHeader = memo(function GraphHeader(props: GraphHeaderProps) {
       </div>
       <div className="gr-hcell gr-c-msg" role="columnheader">
         <span className="gr-hlabel">Commit message</span>
+        {onFind && (
+          <IconButton size="sm" className="gr-find" label={findTitle} onClick={onFind}>
+            <Search size={13} />
+          </IconButton>
+        )}
       </div>
       <div className="gr-hcell gr-c-author" role="columnheader">
         <ColResizer id="author" side="start" width={widths.author} onResize={onResize} />

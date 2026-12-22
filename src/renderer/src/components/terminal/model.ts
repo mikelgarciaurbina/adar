@@ -2,7 +2,7 @@
 // (the dot on a project's tab or a group's label) and the notifications for what an agent in one says.
 
 import type { AppSettings, TabGroup, WorkingStatus } from '@shared/types'
-import { isGroupOwner, topState, type AgentRunState, type TerminalInfo, type TerminalNotice } from '@shared/terminal'
+import { AGENT_KINDS, AGENT_NAMES, agentOfCommand, isGroupOwner, topState, wslDistroOf, type AgentKind, type AgentRunState, type TerminalInfo, type TerminalLauncher, type TerminalNotice } from '@shared/terminal'
 import { lostReminders } from '@shared/reminders'
 import { pluralize } from '@renderer/lib/format'
 import { groupOf } from '@renderer/lib/tabGroups'
@@ -18,7 +18,16 @@ export function terminalLabel(info: TerminalInfo | undefined): string {
 }
 
 /** What agents call their terminal before they have a task to name. */
-const AGENT_TITLES = new Set(['claude code', 'claude', 'codex', 'openai codex'])
+const AGENT_TITLES = new Set(['claude code', 'claude', 'codex', 'openai codex', 'gemini cli', 'grok', 'ready', 'working…', 'action required'])
+
+/** Gemini CLI: "✦  Fix the form (landing)". Grok: "⠋ - Thinking - Fix the form - grok", the activity only while it works. */
+function ownWords(info: TerminalInfo): string {
+  const agent = agentIn(info)
+  if (agent === 'gemini') return info.title.replace(/\s\([^()]*\)\s*$/, '')
+  if (agent !== 'grok') return info.title
+  const parts = info.title.split(' - ').filter((p) => p !== 'grok' && !/^⚠/u.test(p))
+  return (/^[\u2801-\u28ff]$/.test(parts[0] ?? '') ? parts.slice(2) : parts).join(' - ')
+}
 
 /**
  * An agent's own words for its task, from the title it gives its terminal ("✳ Fix the login form" → "Fix the login
@@ -28,7 +37,7 @@ const AGENT_TITLES = new Set(['claude code', 'claude', 'codex', 'openai codex'])
  */
 export function taskOf(info: TerminalInfo): string {
   const folders = new Set([info.cwd, info.owner].map((p) => (p.split(/[\\/]/).filter(Boolean).pop() ?? '').toLowerCase()))
-  const task = info.title
+  const task = ownWords(info)
     .replace(/^(?:[\p{S}\p{P}]\s+)+/u, '')
     .split(' | ')
     .map((part) => part.trim())
@@ -69,12 +78,17 @@ export function tabLabel(info: TerminalInfo | undefined, folder: string): TabLab
   return { text: placeOf(info.cwd, folder) || info.process || 'shell', detail: '' }
 }
 
-/** Each tab's label, in order: the user's own name for it, else `tabLabel`; those that would read the same are numbered. */
-export function tabLabels(tabs: ReadonlyArray<{ name: string; info: TerminalInfo | undefined }>, folder: string): TabLabel[] {
+/** A split tab names all its panes, so its words stay when the focus moves; how many they are is the count beside it. */
+function splitLabel(panes: ReadonlyArray<TerminalInfo | undefined>, folder: string): TabLabel {
+  return { text: [...new Set(panes.map((p) => tabLabel(p, folder).text))].join(' + '), detail: '' }
+}
+
+/** Each tab's label, in order: the user's own name for it, else its panes'; those that would read the same are numbered. */
+export function tabLabels(tabs: ReadonlyArray<{ name: string; panes: ReadonlyArray<TerminalInfo | undefined> }>, folder: string): TabLabel[] {
   const seen = new Map<string, number>()
   return tabs.map((t) => {
     if (t.name) return { text: t.name, detail: '' }
-    const label = tabLabel(t.info, folder)
+    const label = t.panes.length > 1 ? splitLabel(t.panes, folder) : tabLabel(t.panes[0], folder)
     const key = labelText(label)
     const n = (seen.get(key) ?? 0) + 1
     seen.set(key, n)
@@ -156,4 +170,16 @@ export function noticeFor(info: TerminalInfo, tabs: readonly TabLike[], groups: 
   if (info.state === 'needs-you') return { title: `${who} needs you`, subtitle, body: info.message || 'It asked something and waits for your answer.', open }
   if (info.state === 'finished') return { title: `${who} finished`, subtitle, body: changesText(tabs.find((t) => t.path === info.owner)?.status), open }
   return null
+}
+
+/** In a folder inside WSL the programs are the distribution's, which nobody asked: all launchers are offered. */
+export function offeredLaunchers(launchers: readonly TerminalLauncher[], missing: readonly string[] | null, cwd = ''): TerminalLauncher[] {
+  const wsl = !!wslDistroOf(cwd)
+  return launchers.filter((l) => wsl || !agentOfCommand(l.command) || (missing !== null && !missing.includes(l.id)))
+}
+
+export function agentIn(info: TerminalInfo | undefined): AgentKind | null {
+  if (!info?.busy) return null
+  const byName = AGENT_KINDS.find((k) => AGENT_NAMES[k] === info.name)
+  return byName ?? agentOfCommand(info.process) ?? agentOfCommand(info.command)
 }

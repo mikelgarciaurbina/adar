@@ -270,7 +270,7 @@ const jsonLd = JSON.stringify({
                   <span class="tmx__tab"><b class="st st--working"></b>api</span>
                   <span class="tmx__tab is-active"><b class="st st--needs"></b>landing</span>
                   <span class="tmx__tab"><b class="st st--done"></b>app</span>
-                  <span class="tmx__switch"><span>Graph</span><span>Both</span><span class="is-on">Terminal</span></span>
+                  <span class="tmx__switch"><span class="is-on">Terminal</span><span>Graph</span><span>Files</span></span>
                 </div>
                 <div class="tmx__panes">
                   <div class="tmx__pane">
@@ -343,7 +343,7 @@ const jsonLd = JSON.stringify({
                 <ul>
                   <li class="is-hot"><Icon name="layers" /><em>Rebase <b>feature/graph</b> onto…</em><span class="kbd">↩</span></li>
                   <li><Icon name="merge" />Merge into current branch…</li>
-                  <li><Icon name="terminal" />Open git console<span class="kbd">⌃`</span></li>
+                  <li><Icon name="terminal" />New terminal<span class="kbd">⌘T</span></li>
                 </ul>
               </div>
             </div>
@@ -591,7 +591,7 @@ $ adar ~/code/shop</code></pre>
           <h2 id="cli-title" set:html={t.roots.cli.title} />
           <p set:html={t.roots.cli.text} />
           <dl class="keys">
-            {[['⌘', 'P'], ['⇧⌘F', '⇧⌘↓', '⇧⌘↑'], ['⌘', 'Z'], ['N', 'P'], ['⌃', '`']].map((keys, i) => (
+            {[['⌘', 'P'], ['⇧⌘F', '⇧⌘↓', '⇧⌘↑'], ['⌘', 'Z'], ['N', 'P'], ['⌘', 'E']].map((keys, i) => (
               <div><dt>{t.roots.cli.keys[i]}</dt><dd>{keys.map((k) => <span class="kbd">{k}</span>)}</dd></div>
             ))}
           </dl>
@@ -609,7 +609,7 @@ $ adar ~/code/shop</code></pre>
         <Antlers releases={releases} latest={latest} lang={lang} label={t.dawn.antlersAria} />
         <div class="dl reveal">
           <div class="dl__main">
-            <div class="dl__icon" aria-hidden="true"><img src={url('assets/favicon.svg')} width="96" height="96" alt=""></div>
+            <div class="dl__icon" aria-hidden="true"><img src={url('assets/adar-tile.svg')} width="96" height="96" alt=""></div>
             <p class="eyebrow">{t.dawn.eyebrow}</p>
             {!builds.length && <a class="btn btn--primary" href={latestReleaseUrl}><Icon name="download" />{t.dawn.releasesLink}</a>}
             {builds.map((b) => <h3 data-os={b.os} set:html={t.dawn.card[b.os]} />)}

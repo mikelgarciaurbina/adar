@@ -33,7 +33,6 @@ function readOnlyContext(ctx: GitContext): GitContext {
 export function createReadOps(ctx: GitContext, services: SystemServices): ReadOps {
   const rctx = readOnlyContext(ctx)
   const ops: ReadOps = {
-    // App ops include the git console (runGit), which must behave like a normal git invocation.
     ...createAppOps(ctx, services),
     ...createRepoOps(rctx, services),
     ...createHistoryOps(rctx),

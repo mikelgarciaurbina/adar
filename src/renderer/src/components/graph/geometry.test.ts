@@ -115,9 +115,9 @@ describe('geometry', () => {
 
   it('renders lanes and neutral colours with theme variables', () => {
     expect(colorOf(-1)).toMatch(/^var\(--/)
-    expect(colorOf(0)).toBe('var(--lane-1)')
-    expect(colorOf(5)).toBe('var(--lane-6)')
-    expect(colorOf(6)).toBe('var(--lane-1)')
+    expect(colorOf(0)).toBe('var(--branch-1)')
+    expect(colorOf(5)).toBe('var(--branch-6)')
+    expect(colorOf(6)).toBe('var(--branch-1)')
   })
 })
 

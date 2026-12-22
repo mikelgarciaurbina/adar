@@ -145,9 +145,9 @@ export function EditorPane({ docKey, onClose, lead, autoFocus }: EditorPaneProps
             <span className="ed-bar-name">{doc.name}</span>
           </div>
         )}
-        {draft && <span className="ed-badge">Draft</span>}
-        {updated && <span className="ed-badge ed-badge-news">Updated</span>}
-        {doc.readOnly && <span className="ed-badge">Read only</span>}
+        {draft && <span className="ui-tag">Draft</span>}
+        {updated && <span className="ui-tag ui-tag-accent ed-badge-news">Updated</span>}
+        {doc.readOnly && <span className="ui-tag">Read only</span>}
         <span className="ed-bar-fill" />
         {ready && !draft && isMarkdownPath(docKey) && (
           <Button size="sm" variant="ghost" icon={<Eye size={14} />} title={doc.dirty ? 'Preview the document as it was last saved' : 'Preview: the document as it reads'} onClick={() => openMarkdown(docKey)}>

@@ -1,47 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { BlameLine, DiffTarget } from '@shared/types'
-import { followLogArgs, groupBlame, heatScale, isUncommittedSha, parseFollowLog } from './history'
+import { groupBlame, heatScale, isUncommittedSha } from './history'
 import { blameRev, contentSources, describeTarget, formatBytes, imageMime, modeChangeText, sameTarget, shortRev } from './targets'
-
-describe('parseFollowLog', () => {
-  it('maps commits to the file path and status, following renames', () => {
-    const sha1 = 'a'.repeat(40)
-    const sha2 = 'b'.repeat(40)
-    const sha3 = 'c'.repeat(40)
-    const sha4 = 'd'.repeat(40)
-    const out = [
-      '\x01' + sha1,
-      '',
-      'M\tsrc/new name.ts',
-      '\x01' + sha2,
-      '',
-      'R087\tsrc/old.ts\tsrc/new name.ts',
-      '\x01' + sha3,
-      '',
-      'A\tsrc/old.ts',
-      '\x01' + sha4,
-      ''
-    ].join('\n')
-    const map = parseFollowLog(out)
-    expect(map.get(sha1)).toEqual({ status: 'modified', path: 'src/new name.ts' })
-    expect(map.get(sha2)).toEqual({ status: 'renamed', oldPath: 'src/old.ts', path: 'src/new name.ts' })
-    expect(map.get(sha3)).toEqual({ status: 'added', path: 'src/old.ts' })
-    expect(map.has(sha4)).toBe(false) // merge commit without name-status
-  })
-
-  it('builds the git arguments', () => {
-    expect(followLogArgs('a b.txt', 10)).toEqual([
-      'log',
-      '--follow',
-      '-M',
-      '--name-status',
-      '--format=%x01%H',
-      '--max-count=10',
-      '--',
-      'a b.txt'
-    ])
-  })
-})
 
 const bl = (lineNo: number, sha: string, authorDate: number): BlameLine => ({
   lineNo,

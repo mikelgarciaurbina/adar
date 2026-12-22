@@ -229,8 +229,7 @@ export function CommitGraph({ tab }: { tab: RepoTab }) {
   const { results, index: resultIndex, query, mode, open: searchOpen } = tab.search
   const matchSet = useMemo(() => (results.length ? new Set(results) : null), [results])
   const currentMatch = results.length ? results[resultIndex] : undefined
-  const hlField: 'message' | 'author' | null = matchSet && query.trim() ? (mode === 'message' ? 'message' : mode === 'author' ? 'author' : null) : null
-  const hl = hlField ? query.trim() : ''
+  const hl = matchSet && mode === 'all' ? query.trim() : ''
 
   // ── Column widths (persistence) ─────────────────────────────────────────
   const firstWidths = useRef(true)
@@ -242,6 +241,7 @@ export function CommitGraph({ tab }: { tab: RepoTab }) {
     saveWidths(widths)
   }, [widths])
   const onResize = useCallback((id: ColumnId, w: number | null) => setWidths((prev) => setWidth(prev, id, w)), [])
+  const onFind = useCallback(() => useApp.getState().setSearch(path, { open: true }), [path])
   const onHeaderMenu = useCallback(
     (e: React.MouseEvent) => showContextMenu(e, headerMenu(path, () => setWidths({ ...DEFAULT_WIDTHS }))),
     [path]
@@ -611,11 +611,7 @@ export function CommitGraph({ tab }: { tab: RepoTab }) {
           )}
         </div>
       )}
-      {searchOpen && (
-        <div className="gr-search-wrap">
-          <GraphSearch tab={tab} onClose={focusGraph} />
-        </div>
-      )}
+      {searchOpen && <GraphSearch tab={tab} onClose={focusGraph} />}
       <GraphHeader
         widths={headerWidths}
         scrollbar={scrollbar}
@@ -625,6 +621,7 @@ export function CommitGraph({ tab }: { tab: RepoTab }) {
         graphCellRef={graphHeadRef}
         onResize={onResize}
         onContextMenu={onHeaderMenu}
+        onFind={searchOpen ? undefined : onFind}
       />
       <div className="gr-body">
         <div
@@ -670,7 +667,6 @@ export function CommitGraph({ tab }: { tab: RepoTab }) {
                   match={isMatch ? (sha === currentMatch ? 2 : 1) : 0}
                   dim={!!matchSet && !isMatch}
                   hl={isMatch ? hl : ''}
-                  hlField={isMatch ? hlField : null}
                   dateMode={settings.dateFormat}
                   now={now}
                   wip={row.kind === 'wip' ? wipInfo : undefined}

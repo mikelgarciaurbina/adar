@@ -32,7 +32,7 @@ describe('fuzzyMatch', () => {
   })
 
   it('prefers camelCase humps', () => {
-    expect(fuzzyMatch('gc', 'openGitConsole')!.indexes).toEqual([4, 7])
+    expect(fuzzyMatch('gc', 'openGitCommits')!.indexes).toEqual([4, 7])
   })
 
   it('prefers contiguous runs', () => {

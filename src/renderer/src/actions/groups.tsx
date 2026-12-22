@@ -145,6 +145,12 @@ export function setGroupColor(id: string, color: GroupColor): void {
   rememberColor(color)
 }
 
+export function setTabColor(path: string, color: GroupColor | null): void {
+  const { [path]: _old, ...rest } = store().settings.tabColors
+  void store().updateSettings({ tabColors: color ? { ...rest, [path]: color } : rest })
+  if (color) rememberColor(color)
+}
+
 function rememberColor(color: GroupColor): void {
   if (!isCustomGroupColor(color)) return
   void store().updateSettings({ recentGroupColors: rememberGroupColor(store().settings.recentGroupColors, color) })

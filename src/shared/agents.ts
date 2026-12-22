@@ -47,6 +47,7 @@ const AGENTS: Array<[RegExp, string]> = [
   [/\bcodex\b|\bchatgpt\b|\bopenai\b/i, 'Codex'],
   [/\bcursor\b/i, 'Cursor'],
   [/\bgemini\b|\bjules\b/i, 'Gemini'],
+  [/\bgrok\b/i, 'Grok'],
   [/\bdevin\b/i, 'Devin'],
   [/\baider\b/i, 'Aider'],
   [/\bamp\b/i, 'Amp']

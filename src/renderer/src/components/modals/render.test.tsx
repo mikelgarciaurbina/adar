@@ -6,6 +6,7 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { useApp, type AppState } from '@renderer/store/appStore'
 import { DEFAULT_SETTINGS, type RepoInfo } from '@shared/types'
+import { AccentPicker } from './SettingsModal'
 
 vi.mock('@renderer/components/common/Modal', () => ({
   Modal: ({ title, children, footer, className }: { title: ReactNode; children: ReactNode; footer?: ReactNode; className?: string }) => (
@@ -301,5 +302,18 @@ describe('CredentialDialog', () => {
     expect(html).toContain('>Yes<')
     expect(html).toContain('>No<')
     expect(html).toContain('1 more request waiting')
+  })
+})
+
+describe('AccentPicker', () => {
+  const chosen = (html: string) => [...html.matchAll(/aria-checked="true" aria-label="([^"]+)"/g)].map((m) => m[1])
+
+  it('marks the one in use, and opens the picker only for a colour of your own', () => {
+    const sea = renderToStaticMarkup(<AccentPicker value="sea" />)
+    expect(chosen(sea)).toEqual(['Sea'])
+    expect(sea).not.toContain('ui-colour-sv')
+    const own = renderToStaticMarkup(<AccentPicker value="#00b8c4" />)
+    expect(chosen(own)).toEqual(['Custom…'])
+    expect(own).toContain('ui-colour-sv')
   })
 })

@@ -13,9 +13,9 @@ const bez = (a: P, b: P, c: P, d: P, t: number): P => {
   const u = 1 - t;
   return [0, 1].map((k) => u * u * u * a[k] + 3 * u * u * t * b[k] + 3 * u * t * t * c[k] + t * t * t * d[k]) as P;
 };
-// The left beam of the Adar mark (two cubic segments); the right one is its mirror image.
-const SEG1: [P, P, P, P] = [[32, 45], [25, 42], [12, 38], [11, 24]];
-const SEG2: [P, P, P, P] = [[11, 24], [10.5, 17], [12, 12], [15.5, 7.5]];
+// The left beam of the Adar mark above its fork (two cubic segments); the right one is its mirror image.
+const SEG1: [P, P, P, P] = [[22.5, 40.7], [14.5, 36.7], [11.4, 31], [11, 23]];
+const SEG2: [P, P, P, P] = [[11, 23], [10.7, 17], [10, 13.5], [8.4, 10]];
 const beamAt = (u: number): P => (u < 0.5 ? bez(...SEG1, u * 2) : bez(...SEG2, (u - 0.5) * 2));
 const f = (n: number) => n.toFixed(1);
 
@@ -41,13 +41,13 @@ const sets = chrono.map((release, i) => ({ release, ...antlers(Math.min(i, 3)) }
       <li class:list={['shed', { 'is-latest': s.release === latest }]}>
         <svg viewBox="0 0 64 64" aria-hidden="true">
           <g fill="none" stroke="currentColor" stroke-width="4.6" stroke-linecap="round">
-            <path d="M32 55V45" />
-            <path d="M32 45C25 42 12 38 11 24C10.5 17 12 12 15.5 7.5" />
-            <path d="M32 45C39 42 52 38 53 24C53.5 17 52 12 48.5 7.5" />
+            <path d="M32 59.5V50.5" />
+            <path d="M32 50.5C32 44.5 27 43 22.5 40.7C14.5 36.7 11.4 31 11 23C10.7 17 10 13.5 8.4 10" />
+            <path d="M32 50.5C32 44.5 37 43 41.5 40.7C49.5 36.7 52.6 31 53 23C53.3 17 54 13.5 55.6 10" />
             {s.tines.map((d) => <path d={d} />)}
           </g>
           <g fill="currentColor">
-            <circle cx="15.5" cy="7.5" r="4.4" /><circle cx="48.5" cy="7.5" r="4.4" /><circle cx="32" cy="55.5" r="5.4" />
+            <circle cx="8.2" cy="9.3" r="4.6" /><circle cx="55.8" cy="9.3" r="4.6" />
             {s.tips.map(([x, y]) => <circle cx={f(x)} cy={f(y)} r="3.8" />)}
           </g>
         </svg>

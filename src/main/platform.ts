@@ -28,6 +28,7 @@ export interface PlatformAdapter {
   notifyAgent?(notice: AgentNotice): void
   /** A system notification about a terminal; a click sends an 'open-terminal' event. */
   notifyTerminal?(notice: TerminalNotice): void
+  launchersFound?(ids: string[]): void
   /** HTTP client for web APIs (Electron's net.fetch follows the system proxy). Default: the global fetch. */
   fetch?: (input: string, init?: RequestInit) => Promise<Response>
   /** Encryption with a key the operating system protects, for tokens kept on disk; absent when unsupported. */

@@ -5,7 +5,10 @@
 import * as git from '@renderer/actions/git'
 import { installCliCommand, uninstallCliCommand } from '@renderer/actions/cli'
 import { openMarkdownDialog, openMarkdownWithAdar } from '@renderer/actions/markdown'
-import { closeFiles, closeSheet, newDraft, openFileDialog, toggleFiles } from '@renderer/actions/editor'
+import { closeFiles, closeSheet, newDraft, openFileDialog } from '@renderer/actions/editor'
+import { showSection, toggleBelow, toggleFiles } from '@renderer/actions/view'
+import { offeredLaunchers } from '@renderer/components/terminal/model'
+import { useTerminals } from '@renderer/components/terminal/terminalStore'
 import { editorKey, useEditor } from '@renderer/components/editor/editorStore'
 import { closeMarkdown, useMarkdown } from '@renderer/components/markdown/markdownStore'
 import { openBranchCleanup, openKeptBranches } from '@renderer/actions/cleanup'
@@ -20,7 +23,6 @@ import {
   findInTerminal,
   focusPane,
   newTerminal,
-  setTerminalView,
   splitTerminal,
   stepTerminalTab,
   terminalHasKeyboard,
@@ -37,6 +39,7 @@ import { isElectron, platform } from '@renderer/api/client'
 import { FOCUS_FILTER_EVENT } from '@renderer/components/sidebar/LeftPanel'
 import { checkForUpdatesNow } from '@renderer/components/update/UpdateNotice'
 import { getActiveTab, useApp } from '@renderer/store/appStore'
+import { AGENT_KINDS, AGENT_NAMES } from '@shared/terminal'
 import type { MenuCommand } from '@shared/types'
 
 export interface Command {
@@ -126,7 +129,7 @@ export const COMMANDS: Command[] = [
     shortcut: 'Mod+F',
     when: hasRepo,
     run: withRepo((r) => {
-      useApp.getState().setCenter(r, { kind: 'graph' })
+      showSection(r, 'graph')
       useApp.getState().setSearch(r, { open: true })
     })
   },
@@ -213,7 +216,6 @@ export const COMMANDS: Command[] = [
     }
   },
   { id: 'show-files', label: 'Edit Files', group: 'View', shortcut: 'Mod+Shift+E', when: hasRepo, run: withRepo((r) => toggleFiles(r)) },
-  { id: 'show-graph', label: 'Show Graph', group: 'View', when: hasRepo, run: withRepo((r) => git.showGraph(r)) },
   { id: 'toggle-left-panel', label: 'Toggle Left Panel', group: 'View', shortcut: 'Mod+J', run: () => useApp.getState().toggleLeft() },
   { id: 'toggle-right-panel', label: 'Toggle Right Panel', group: 'View', shortcut: 'Mod+K', run: () => useApp.getState().toggleRight() },
   { id: 'zoom-in', label: 'Zoom In', group: 'View', shortcut: 'Mod+=', run: () => zoom(1) },
@@ -222,7 +224,6 @@ export const COMMANDS: Command[] = [
   { id: 'open-in-terminal', label: 'Open in External Terminal', group: 'Repository', shortcut: 'Mod+Alt+T', when: hasRepo, run: withRepo((r) => git.openInTerminal(r)) },
   { id: 'open-in-finder', label: 'Reveal in Finder', group: 'Repository', shortcut: 'Mod+Alt+R', when: hasRepo, run: withRepo((r) => git.showInFolder(r)) },
   { id: 'open-in-editor', label: 'Open in Editor', group: 'Repository', when: hasRepo, run: withRepo((r) => git.openInEditor(r)) },
-  { id: 'git-console', label: 'Git Console', group: 'Repository', shortcut: 'Ctrl+`', when: hasRepo, run: () => useApp.getState().setConsoleOpen(!useApp.getState().consoleOpen) },
   { id: 'identity', label: 'Set Author Identity…', group: 'Repository', when: hasRepo, run: withRepo((r) => useApp.getState().openModal({ kind: 'identity', repo: r })) },
   { id: 'abort-operation', label: 'Abort Merge/Rebase/Cherry-pick', group: 'Repository', when: () => (getActiveTab()?.info?.state ?? 'none') !== 'none', run: withRepo((r) => git.abortOperation(r)) },
   { id: 'continue-operation', label: 'Continue Merge/Rebase/Cherry-pick', group: 'Repository', when: () => (getActiveTab()?.info?.state ?? 'none') !== 'none', run: withRepo((r) => git.continueOperation(r)) },
@@ -233,15 +234,14 @@ export const COMMANDS: Command[] = [
 const isMacApp = platform === 'darwin'
 const hasTerminals = () => terminalsAvailable && hasRepo()
 const terminalShowing = () => !!terminalOwner()
-const launcher = (id: string) => useApp.getState().settings.terminalLaunchers.find((l) => l.id === id)
+const offered = (id: string) => offeredLaunchers(useApp.getState().settings.terminalLaunchers, useTerminals.getState().missing, terminalOwner() ?? useApp.getState().activePath ?? '').some((l) => l.id === id)
 COMMANDS.push(
   { id: 'toggle-terminal', label: 'Switch Between Graph and Terminal', group: 'View', shortcut: 'Mod+E', when: hasTerminals, run: () => toggleTerminal() },
-  { id: 'view-graph', label: 'Show the Graph Only', group: 'View', when: hasTerminals, run: withRepo((r) => setTerminalView(r, 'graph')) },
-  { id: 'view-both', label: 'Show the Graph and the Terminal', group: 'View', when: hasTerminals, run: withRepo((r) => setTerminalView(r, 'both')) },
-  { id: 'view-terminal', label: 'Show the Terminal Only', group: 'View', when: hasTerminals, run: withRepo((r) => setTerminalView(r, 'terminal')) },
+  { id: 'view-terminal', label: 'Show the Terminal', group: 'View', when: hasTerminals, run: withRepo((r) => showSection(r, 'terminal')) },
+  { id: 'view-graph', label: 'Show the Graph', group: 'View', when: hasRepo, run: withRepo((r) => showSection(r, 'graph')) },
+  { id: 'view-both', label: 'Terminal Below, On or Off', group: 'View', when: hasTerminals, run: withRepo((r) => toggleBelow(r)) },
   { id: 'terminal-new', label: 'New Terminal', group: 'Terminal', shortcut: isMacApp ? 'Mod+T' : 'Ctrl+Shift+T', when: hasTerminals, run: () => newTerminal() },
-  { id: 'terminal-claude', label: 'New Terminal: Claude Code', group: 'Terminal', when: () => hasTerminals() && !!launcher('claude'), run: () => newTerminal('claude') },
-  { id: 'terminal-codex', label: 'New Terminal: Codex', group: 'Terminal', when: () => hasTerminals() && !!launcher('codex'), run: () => newTerminal('codex') },
+  ...AGENT_KINDS.map((k): Command => ({ id: `terminal-${k}`, label: `New Terminal: ${AGENT_NAMES[k]}`, group: 'Terminal', when: () => hasTerminals() && offered(k), run: () => newTerminal(k) })),
   { id: 'terminal-split-right', label: 'Split Terminal Right', group: 'Terminal', shortcut: isMacApp ? 'Mod+D' : 'Ctrl+Shift+D', when: hasTerminals, run: () => splitTerminal('row') },
   { id: 'terminal-split-down', label: 'Split Terminal Down', group: 'Terminal', shortcut: isMacApp ? 'Mod+Shift+D' : undefined, when: hasTerminals, run: () => splitTerminal('column') },
   { id: 'terminal-zoom', label: 'Zoom Terminal Pane', group: 'Terminal', shortcut: isMacApp ? 'Mod+Shift+Enter' : 'Ctrl+Shift+Enter', when: terminalShowing, run: () => zoomTerminal() },
@@ -257,10 +257,10 @@ COMMANDS.push(
 
 /**
  * While a terminal has the keyboard, these shortcuts of the git side mean the terminal's own (as in any terminal
- * app): ⌘F finds in it, ⌘K clears it. macOS's menu takes those keys before the page sees them. ⌘W is the terminals'
- * too, and in more places than where one has the keyboard: see `runCommand`.
+ * app): ⌘K clears it. macOS's menu takes those keys before the page sees them. ⌘W and ⌘F are the terminals' too, and
+ * in more places than where one has the keyboard: see `runCommand`.
  */
-const IN_TERMINAL: Record<string, string> = { 'search-commits': 'terminal-find', 'toggle-right-panel': 'terminal-clear' }
+const IN_TERMINAL: Record<string, string> = { 'toggle-right-panel': 'terminal-clear' }
 
 const byId = new Map(COMMANDS.map((c) => [c.id, c]))
 
@@ -270,15 +270,16 @@ export function getCommand(id: string): Command | undefined {
 
 /**
  * While an editor has the keyboard, these shortcuts of the git and terminal sides mean the editor's own (as in any
- * editor): ⌘F finds in the file, ⌘D selects the next occurrence, ⌘] and ⌘[ indent. The editor takes those keys
+ * editor): ⌘D selects the next occurrence, ⌘] and ⌘[ indent. The editor takes those keys
  * itself when the page sees them first; this is for when the menu does.
  */
 const IN_EDITOR: Record<string, Parameters<typeof editorKey>[0]> = {
-  'search-commits': 'find',
   'terminal-split-right': 'next-occurrence',
   'terminal-next-pane': 'indent',
   'terminal-prev-pane': 'outdent'
 }
+
+const filesInFront = (): boolean => getActiveTab()?.center.kind === 'files' && !useApp.getState().groupView
 
 /**
  * Run a command as its key or its menu item asks for it. `named`: it was picked by its name (the palette), so Close
@@ -296,9 +297,17 @@ export function runCommand(id: MenuCommand | string, named = false): void {
     const tab = getActiveTab()
     if (tab?.center.kind === 'files' && !useApp.getState().groupView) return closeFiles(tab.path)
   }
+  if (id === 'search-commits' && !named) {
+    // ⌘F looks in what the tab shows, whatever has the keyboard; the commits are the graph's.
+    if (useEditor.getState().sheet) return void editorKey('find', true)
+    if (useMarkdown.getState().doc) return
+    if (editorKey('find')) return
+    if (closeIsTerminals()) return findInTerminal()
+    if (filesInFront() && editorKey('find', true)) return
+  }
   const inEditor = IN_EDITOR[id]
-  if (inEditor && editorKey(inEditor)) return
-  const cmd = byId.get(terminalHasKeyboard() ? (IN_TERMINAL[id] ?? id) : id)
+  if (!named && inEditor && editorKey(inEditor)) return
+  const cmd = byId.get(!named && terminalHasKeyboard() ? (IN_TERMINAL[id] ?? id) : id)
   if (!cmd) {
     console.warn('[adar] unknown command', id)
     return

@@ -1,7 +1,7 @@
 // Basoa design system page copy. Strings may contain trusted inline HTML (set:html).
 import type { Locale } from './config';
 
-type Section = 'principles' | 'logo' | 'color' | 'type' | 'space' | 'motion' | 'icons' | 'graph' | 'components' | 'voice' | 'story' | 'downloads';
+type Section = 'principles' | 'logo' | 'color' | 'type' | 'space' | 'motion' | 'icons' | 'graph' | 'components' | 'app' | 'voice' | 'story' | 'downloads';
 
 const en = {
   meta: {
@@ -17,8 +17,8 @@ const en = {
     turn: 'Rotate the logo',
   },
   toc: 'Contents', tocAria: 'On this page',
-  ids: { principles: 'principles', logo: 'logo', color: 'color', type: 'type', space: 'space', motion: 'motion', icons: 'icons', graph: 'graph', components: 'components', voice: 'voice', story: 'story', downloads: 'downloads' } as Record<Section, string>,
-  nav: { principles: 'Principles', logo: 'Logo', color: 'Colour', type: 'Typography', space: 'Space &amp; shape', motion: 'Motion', icons: 'Icons', graph: 'Graph language', components: 'Components', voice: 'Voice', story: 'Story', downloads: 'Downloads' } as Record<Section, string>,
+  ids: { principles: 'principles', logo: 'logo', color: 'color', type: 'type', space: 'space', motion: 'motion', icons: 'icons', graph: 'graph', components: 'components', app: 'app', voice: 'voice', story: 'story', downloads: 'downloads' } as Record<Section, string>,
+  nav: { principles: 'Principles', logo: 'Logo', color: 'Colour', type: 'Typography', space: 'Space &amp; shape', motion: 'Motion', icons: 'Icons', graph: 'Graph language', components: 'Components', app: 'App interface', voice: 'Voice', story: 'Story', downloads: 'Downloads' } as Record<Section, string>,
   principles: [
     ['Grown, not built.', 'Shapes branch and taper like living things. Curves are soft, ends are round, nothing is boxy for its own sake.'],
     ['The history is the hero.', 'The commit graph is the most important picture. Colour, glow and motion exist to make it readable.'],
@@ -26,13 +26,13 @@ const en = {
     ['Basque at heart, open to all.', 'Names and small details come from euskara; the website speaks English, Spanish and Basque, and the app will too.'],
   ],
   logo: {
-    text: 'A pair of antlers drawn with git lanes. A root commit, one fork, two beams and two tines — and a commit at every tip. Read it as a deer, a branching tree or <code>git log --graph</code>: all three are <i lang="eu">adar</i>.',
+    text: 'A pair of antlers drawn with git lanes. One trunk, one fork, two beams and two tines — and a commit at every tip. Read it as a deer, a branching tree or <code>git log --graph</code>: all three are <i lang="eu">adar</i>.',
     constructTitle: 'Construction of the Adar mark on a 64 unit grid',
-    labels: ['root commit', 'fork', 'beam · main', 'commit', 'tine · feature', 'stroke 4.6 / 64', 'node r 5.4 · tips 4.4'],
-    caption: 'Drawn on a 64-unit grid with a single 4.6-unit round stroke. Tips are 4.4-unit commits; the root is slightly larger. Everything is symmetric about the centre lane.',
+    labels: ['trunk', 'fork', 'beam · main', 'commit · r 5.8', 'tine · feature', 'stroke 6.2 / 64'],
+    caption: 'Drawn on a 64-unit grid with a single 6.2-unit round stroke and a 5.8-unit commit at each tip, symmetric about the centre lane. The name beside it is set in Geist Medium: it stands on the foot of the trunk and the d reaches the inner tines.',
     cards: [['Lockup · night', 'Adar lockup on night'], ['Lockup · day', 'Adar lockup on day'], ['Mark · on fern', 'Adar mark on fern'], ['Tile · favicon &amp; app', 'Adar app tile']],
     clear: ['Clear space', 'Keep one tip-node (¼ of the mark) free on every side.'],
-    min: ['Minimum size', 'Mark from 16 px, lockup from 24 px tall.'],
+    min: ['Minimum size', 'Mark from 16 px, lockup from 24 px tall. Icons of 32 px and below use a heavier drawing.'],
     dont: ['Don’t', 'Keep the mark upright, in proportion, in fern, ink or bone.', ['rotate', 'stretch', 'recolour', 'add effects']],
   },
   color: {
@@ -68,6 +68,30 @@ const en = {
     chip: 'New',
     copyCommand: 'Copy command',
     card: ['Eyebrow', 'A card <span class="serif accent">grows</span>', 'Surface, hairline border, a faint top light.'],
+  },
+  app: {
+    text: 'The website breathes; the app is a tool people look at all day. It shares the palette and the typefaces, and has a tighter scale of its own. These are its rules, with the values read from the app’s stylesheet.',
+    previewAria: 'Main parts of the app’s interface', night: 'Gaua · night', day: 'Eguna · day',
+    radius: 'Radius', radii: ['Marks, inline code', 'Controls in a bar, tags, menu items', 'Tabs, fields, buttons, cards', 'Dialogs, sheets', 'Counts, pills, switches'],
+    size: 'Text', sizes: ['Labels, counts, metadata', 'Lists, tabs, buttons', 'Body, commit messages', 'Titles'],
+    rules: 'Rules', head: ['Topic', 'Rule'],
+    rows: [
+      ['Nested radius', 'The inner radius is the outer one minus the gap between them: an option 3 px inside a segmented control of radius 8 has radius 5.'],
+      ['Text', 'Four sizes, and nothing under 11 px. Larger sizes are only for display.'],
+      ['Dim text', 'Always 4.5:1 or more. On a selected row, dim text moves up to the secondary text colour.'],
+      ['Edges', 'Anything rounded has a real border. Inset shadows are only for straight marks, since they bend at the corners.'],
+      ['Focus', 'A 2 px ring in the focus colour: inside in bars and lists, outside around a button on its own.'],
+      ['Selection', 'One grey fill for what is chosen in lists, menus, the palette and segmented controls. The accent is for the current branch, the main action and a toggle that is on.'],
+      ['Accent', 'Fern, until you choose another in Settings; a project or group with a colour of its own brings it to the whole window. Greys have no tint, so any accent sits on them, and danger is a red none of the eight uses. In a terminal, the accent line means one thing: this pane has the keyboard.'],
+      ['Tabs', 'Tabs and groups are 36 px tall and share one axis. The bar has a base line, and the active tab breaks it to run into the toolbar.'],
+      ['Tab colour', 'On the bar, colour marks and never fills. A group has it on its label and on a 2 px line under its tabs; a single tab, on its icon and the same line; and while the project is in front, the whole window takes it as its accent. A tab has no colour until you choose one.'],
+      ['Tags', 'A tag is a 20 px square box and is grey unless it tells of an exception, such as a reset. The 16 px pill is only for counts.'],
+      ['Controls', 'Small buttons are 24 px, or 20 px inside a row. Segmented options are 20 px, or 26 px in a main bar. Search fields are 28 px.'],
+      ['Section titles', 'Capitals at 11 px, weight 600, 0.08 em apart, in the secondary text colour. One style everywhere.'],
+      ['Shares of a colour', 'Five, by name: tint 8%, wash 14%, strong wash 22%, halo 24% and edge 40%.'],
+      ['Bars', 'In the toolbar, the terminal’s bars and the status bar, content starts 16 px from the edge.'],
+      ['Window', 'The system draws the frame and its corners. The app tells it the theme and gives it the tab bar’s colour, and never draws an outline of its own.'],
+    ],
   },
   voice: {
     text: 'Plain words, short sentences, and the real git name for things. Say what will happen before it happens.',
@@ -129,8 +153,8 @@ const es: DesignContent = {
     turn: 'Girar el logotipo',
   },
   toc: 'Contenido', tocAria: 'En esta página',
-  ids: { principles: 'principios', logo: 'logo', color: 'color', type: 'tipografia', space: 'espacio', motion: 'movimiento', icons: 'iconos', graph: 'grafo', components: 'componentes', voice: 'voz', story: 'historia', downloads: 'descargas' },
-  nav: { principles: 'Principios', logo: 'Logo', color: 'Color', type: 'Tipografía', space: 'Espacio y forma', motion: 'Movimiento', icons: 'Iconos', graph: 'Lenguaje del grafo', components: 'Componentes', voice: 'Voz', story: 'Historia', downloads: 'Descargas' },
+  ids: { principles: 'principios', logo: 'logo', color: 'color', type: 'tipografia', space: 'espacio', motion: 'movimiento', icons: 'iconos', graph: 'grafo', components: 'componentes', app: 'app', voice: 'voz', story: 'historia', downloads: 'descargas' },
+  nav: { principles: 'Principios', logo: 'Logo', color: 'Color', type: 'Tipografía', space: 'Espacio y forma', motion: 'Movimiento', icons: 'Iconos', graph: 'Lenguaje del grafo', components: 'Componentes', app: 'Interfaz de la app', voice: 'Voz', story: 'Historia', downloads: 'Descargas' },
   principles: [
     ['Crecido, no construido.', 'Las formas se ramifican y se afinan como algo vivo. Las curvas son suaves, los extremos redondos y nada es cuadrado porque sí.'],
     ['La historia es la protagonista.', 'El grafo de commits es la imagen más importante. El color, el brillo y el movimiento existen para que se lea mejor.'],
@@ -138,13 +162,13 @@ const es: DesignContent = {
     ['Vasco de corazón, abierto a todos.', 'Los nombres y los pequeños detalles vienen del euskera; la web habla inglés, castellano y euskera, y la app lo hará también.'],
   ],
   logo: {
-    text: 'Una cornamenta dibujada con carriles de git. Un commit raíz, una bifurcación, dos ramas y dos puntas, y un commit en cada extremo. Puedes leerlo como un ciervo, como un árbol que se ramifica o como <code>git log --graph</code>: las tres cosas son <i lang="eu">adar</i>.',
+    text: 'Una cornamenta dibujada con carriles de git. Un tronco, una bifurcación, dos ramas y dos puntas, y un commit en cada extremo. Puedes leerlo como un ciervo, como un árbol que se ramifica o como <code>git log --graph</code>: las tres cosas son <i lang="eu">adar</i>.',
     constructTitle: 'Construcción del símbolo de Adar sobre una retícula de 64 unidades',
-    labels: ['commit raíz', 'bifurcación', 'rama · main', 'commit', 'punta · feature', 'trazo 4,6 / 64', 'nodo r 5,4 · puntas 4,4'],
-    caption: 'Dibujado sobre una retícula de 64 unidades con un único trazo redondo de 4,6. Las puntas son commits de 4,4 unidades; la raíz es algo mayor. Todo es simétrico respecto al carril central.',
+    labels: ['tronco', 'bifurcación', 'rama · main', 'commit · r 5,8', 'punta · feature', 'trazo 6,2 / 64'],
+    caption: 'Dibujado sobre una retícula de 64 unidades con un único trazo redondo de 6,2 y un commit de 5,8 en cada punta, simétrico respecto al carril central. El nombre va en Geist Medium: se apoya donde acaba el tronco y la d llega a las puntas interiores.',
     cards: [['Logotipo · noche', 'Logotipo de Adar sobre fondo de noche'], ['Logotipo · día', 'Logotipo de Adar sobre fondo de día'], ['Símbolo · sobre helecho', 'Símbolo de Adar sobre helecho'], ['Icono · favicon y app', 'Icono de la app Adar']],
     clear: ['Espacio de respeto', 'Deja libre a cada lado el tamaño de un nodo de punta (¼ del símbolo).'],
-    min: ['Tamaño mínimo', 'El símbolo desde 16 px y el logotipo desde 24 px de alto.'],
+    min: ['Tamaño mínimo', 'El símbolo desde 16 px y el logotipo desde 24 px de alto. Los iconos de 32 px o menos usan un dibujo más grueso.'],
     dont: ['No hagas', 'Mantén el símbolo derecho, proporcionado y en helecho, tinta o hueso.', ['girarlo', 'estirarlo', 'recolorearlo', 'añadir efectos']],
   },
   color: {
@@ -180,6 +204,30 @@ const es: DesignContent = {
     chip: 'Nuevo',
     copyCommand: 'Copiar comando',
     card: ['Antetítulo', 'Una tarjeta <span class="serif accent">crece</span>', 'Superficie, borde fino y una luz suave arriba.'],
+  },
+  app: {
+    text: 'La web respira; la app es una herramienta que se mira todo el día. Comparte la paleta y las tipografías, y tiene una escala propia más ajustada. Estas son sus normas, con los valores leídos de la hoja de estilos de la app.',
+    previewAria: 'Piezas principales de la interfaz de la app', night: 'Gaua · noche', day: 'Eguna · día',
+    radius: 'Radio', radii: ['Marcas, código en línea', 'Controles de una barra, etiquetas, opciones de menú', 'Pestañas, campos, botones, tarjetas', 'Diálogos, hojas', 'Contadores, píldoras, interruptores'],
+    size: 'Texto', sizes: ['Etiquetas, contadores, metadatos', 'Listas, pestañas, botones', 'Texto, mensajes de commit', 'Títulos'],
+    rules: 'Normas', head: ['Tema', 'Norma'],
+    rows: [
+      ['Radio anidado', 'El radio interior es el exterior menos la separación: una opción a 3 px del borde de un control segmentado de radio 8 tiene radio 5.'],
+      ['Texto', 'Cuatro tamaños y nada por debajo de 11 px. Los mayores son solo para titulares.'],
+      ['Texto tenue', 'Siempre 4,5:1 o más. En una fila seleccionada, el texto tenue sube al color de texto secundario.'],
+      ['Bordes', 'Todo lo redondeado lleva un borde real. Las sombras interiores son solo para marcas rectas, porque se deforman en las esquinas.'],
+      ['Foco', 'Un anillo de 2 px en el color de foco: por dentro en barras y listas, por fuera en un botón suelto.'],
+      ['Selección', 'Un único relleno gris para lo elegido en listas, menús, la paleta y los controles segmentados. El acento es para la rama actual, la acción principal y un interruptor encendido.'],
+      ['Acento', 'Helecho, hasta que eliges otro en los ajustes; un proyecto o grupo con color propio lo lleva a toda la ventana. Los grises no tienen tinte, así que combinan con cualquier acento, y el peligro es un rojo que ninguno de los ocho usa. En un terminal, la línea de acento significa una sola cosa: este panel tiene el teclado.'],
+      ['Pestañas', 'Pestañas y grupos miden 36 px de alto y comparten eje. La barra tiene una línea de base y la pestaña activa la interrumpe para unirse a la barra de herramientas.'],
+      ['Color de pestaña', 'En la barra, el color marca y nunca rellena. Un grupo lo lleva en su etiqueta y en una línea de 2 px bajo sus pestañas; una pestaña suelta, en su icono y en la misma línea; y mientras el proyecto está delante, toda la ventana lo toma como acento. Una pestaña no tiene color hasta que lo eliges.'],
+      ['Etiquetas', 'Una etiqueta es una caja recta de 20 px, gris salvo que cuente una excepción, como un reset. La píldora de 16 px es solo para contadores.'],
+      ['Controles', 'Los botones pequeños miden 24 px, o 20 px dentro de una fila. Las opciones de un control segmentado, 20 px, o 26 px en una barra principal. Los campos de búsqueda, 28 px.'],
+      ['Títulos de sección', 'Mayúsculas de 11 px, peso 600, separadas 0,08 em, en el color de texto secundario. Un solo estilo en toda la app.'],
+      ['Proporciones de un color', 'Cinco, con nombre: tinte 8 %, baño 14 %, baño fuerte 22 %, halo 24 % y borde 40 %.'],
+      ['Barras', 'En la barra de herramientas, las del terminal y la de estado, el contenido empieza a 16 px del borde.'],
+      ['Ventana', 'El sistema dibuja el marco y sus esquinas. La app le indica el tema y le da el color de la barra de pestañas, y nunca dibuja un contorno propio.'],
+    ],
   },
   voice: {
     text: 'Palabras sencillas, frases cortas y el nombre real de las cosas en git. Di lo que va a pasar antes de que pase.',
@@ -239,8 +287,8 @@ const eu: DesignContent = {
     turn: 'Biratu logotipoa',
   },
   toc: 'Edukia', tocAria: 'Orri honetan',
-  ids: { principles: 'printzipioak', logo: 'logoa', color: 'kolorea', type: 'tipografia', space: 'espazioa', motion: 'mugimendua', icons: 'ikonoak', graph: 'grafoa', components: 'osagaiak', voice: 'ahotsa', story: 'istorioa', downloads: 'deskargak' },
-  nav: { principles: 'Printzipioak', logo: 'Logoa', color: 'Kolorea', type: 'Tipografia', space: 'Espazioa eta forma', motion: 'Mugimendua', icons: 'Ikonoak', graph: 'Grafoaren hizkera', components: 'Osagaiak', voice: 'Ahotsa', story: 'Istorioa', downloads: 'Deskargak' },
+  ids: { principles: 'printzipioak', logo: 'logoa', color: 'kolorea', type: 'tipografia', space: 'espazioa', motion: 'mugimendua', icons: 'ikonoak', graph: 'grafoa', components: 'osagaiak', app: 'aplikazioa', voice: 'ahotsa', story: 'istorioa', downloads: 'deskargak' },
+  nav: { principles: 'Printzipioak', logo: 'Logoa', color: 'Kolorea', type: 'Tipografia', space: 'Espazioa eta forma', motion: 'Mugimendua', icons: 'Ikonoak', graph: 'Grafoaren hizkera', components: 'Osagaiak', app: 'Aplikazioaren interfazea', voice: 'Ahotsa', story: 'Istorioa', downloads: 'Deskargak' },
   principles: [
     ['Hazia, ez eraikia.', 'Formak bizidunak bezala adarkatzen eta mehetzen dira. Kurbak leunak dira, muturrak biribilak, eta ezer ez da koadroa koadro izateagatik.'],
     ['Historia da protagonista.', 'Commit grafoa da irudirik garrantzitsuena. Kolorea, distira eta mugimendua hura hobeto irakurtzeko daude.'],
@@ -248,13 +296,13 @@ const eu: DesignContent = {
     ['Bihotzez euskalduna, guztientzat irekia.', 'Izenak eta xehetasun txikiak euskaratik datoz; webguneak ingelesez, gaztelaniaz eta euskaraz hitz egiten du, eta aplikazioak ere hala egingo du.'],
   ],
   logo: {
-    text: 'Git erreiekin marraztutako orein-adar pare bat. Erro-commit bat, adarkatze bat, bi adar nagusi eta bi punta, eta commit bat mutur bakoitzean. Orein gisa, adarkatzen den zuhaitz gisa edo <code>git log --graph</code> gisa irakur daiteke: hirurak dira <i lang="eu">adar</i>.',
+    text: 'Git erreiekin marraztutako orein-adar pare bat. Enbor bat, adarkatze bat, bi adar nagusi eta bi punta, eta commit bat mutur bakoitzean. Orein gisa, adarkatzen den zuhaitz gisa edo <code>git log --graph</code> gisa irakur daiteke: hirurak dira <i lang="eu">adar</i>.',
     constructTitle: 'Adarren ikurraren eraikuntza 64 unitateko sareta batean',
-    labels: ['erro-commita', 'adarkatzea', 'adar nagusia · main', 'commita', 'punta · feature', 'marra 4,6 / 64', 'nodoa r 5,4 · puntak 4,4'],
-    caption: '64 unitateko sareta batean marraztua, 4,6 unitateko marra biribil bakar batekin. Puntak 4,4 unitateko commitak dira; erroa apur bat handiagoa da. Dena da simetrikoa erdiko errearekiko.',
+    labels: ['enborra', 'adarkatzea', 'adar nagusia · main', 'commita · r 5,8', 'punta · feature', 'marra 6,2 / 64'],
+    caption: '64 unitateko sareta batean marraztua, 6,2 unitateko marra biribil bakar batekin eta punta bakoitzean 5,8 unitateko commit batekin; simetrikoa da erdiko errearekiko. Izena Geist Medium letraz doa: enborraren oinean bermatzen da, eta d-a barruko puntetaraino iristen da.',
     cards: [['Logotipoa · gaua', 'Adarren logotipoa gaueko hondoan'], ['Logotipoa · eguna', 'Adarren logotipoa eguneko hondoan'], ['Ikurra · iratze gainean', 'Adarren ikurra iratze-kolorearen gainean'], ['Ikonoa · favicon eta aplikazioa', 'Adar aplikazioaren ikonoa']],
     clear: ['Errespetu-tartea', 'Utzi alde bakoitzean punta-nodo baten tamaina (ikurraren ¼) hutsik.'],
-    min: ['Gutxieneko tamaina', 'Ikurra 16 px-tik aurrera, logotipoa 24 px-eko altueratik aurrera.'],
+    min: ['Gutxieneko tamaina', 'Ikurra 16 px-tik aurrera, logotipoa 24 px-eko altueratik aurrera. 32 px edo gutxiagoko ikonoek marrazki lodiagoa dute.'],
     dont: ['Ez egin', 'Eduki ikurra zuzen, proportzioan eta iratze-, tinta- edo hezur-kolorean.', ['biratu', 'luzatu', 'koloreztatu', 'efektuak gehitu']],
   },
   color: {
@@ -290,6 +338,30 @@ const eu: DesignContent = {
     chip: 'Berria',
     copyCommand: 'Kopiatu komandoa',
     card: ['Aurretitulua', 'Txartel bat <span class="serif accent">hazten da</span>', 'Gainazala, ertz fina eta goiko argi leun bat.'],
+  },
+  app: {
+    text: 'Webguneak arnasa hartzen du; aplikazioa egun osoan begiratzen den tresna da. Paleta eta tipografiak partekatzen ditu, eta eskala estuago bat du berea. Hauek dira haren arauak, balioak aplikazioaren estilo-orritik irakurrita.',
+    previewAria: 'Aplikazioaren interfazearen pieza nagusiak', night: 'Gaua', day: 'Eguna',
+    radius: 'Erradioa', radii: ['Markak, lerroko kodea', 'Barretako kontrolak, etiketak, menuko aukerak', 'Fitxak, eremuak, botoiak, txartelak', 'Elkarrizketa-koadroak, orriak', 'Kontagailuak, pilulak, etengailuak'],
+    size: 'Testua', sizes: ['Etiketak, kontagailuak, metadatuak', 'Zerrendak, fitxak, botoiak', 'Testua, commit mezuak', 'Izenburuak'],
+    rules: 'Arauak', head: ['Gaia', 'Araua'],
+    rows: [
+      ['Erradio habiaratua', 'Barruko erradioa kanpokoa ken bien arteko tartea da: 8ko erradioko kontrol segmentatu baten ertzetik 3 px-era dagoen aukerak 5eko erradioa du.'],
+      ['Testua', 'Lau tamaina, eta ezer ez 11 px-tik behera. Handiagoak izenburuetarako bakarrik dira.'],
+      ['Testu ahula', 'Beti 4,5:1 edo gehiago. Hautatutako errenkada batean, testu ahula bigarren mailako testuaren kolorera igotzen da.'],
+      ['Ertzak', 'Biribildutako guztiak benetako ertza du. Barruko itzalak marka zuzenetarako bakarrik dira, izkinetan okertu egiten baitira.'],
+      ['Fokua', '2 px-eko eraztuna foku-kolorean: barrutik barretan eta zerrendetan, kanpotik botoi solte batean.'],
+      ['Hautapena', 'Betegarri gris bakarra zerrendetan, menuetan, paletan eta kontrol segmentatuetan hautatutakoarentzat. Azentua uneko adarrarentzat, ekintza nagusiarentzat eta piztuta dagoen etengailuarentzat da.'],
+      ['Azentua', 'Iratzea, ezarpenetan beste bat aukeratu arte; kolore propioa duen proiektu edo talde batek leiho osora eramaten du. Grisek ez dute tindurik, edozein azenturekin bat etortzeko, eta arriskua zortzietako batek ere erabiltzen ez duen gorria da. Terminal batean, azentu-koloreko lerroak gauza bakarra esan nahi du: panel honek du teklatua.'],
+      ['Fitxak', 'Fitxek eta taldeek 36 px-eko altuera dute eta ardatz bera partekatzen dute. Barrak oinarri-lerro bat du, eta fitxa aktiboak eten egiten du tresna-barrarekin bat egiteko.'],
+      ['Fitxaren kolorea', 'Barran, koloreak markatu egiten du, ez du inoiz betetzen. Talde batek bere etiketan eta fitxen azpiko 2 px-eko lerro batean darama; fitxa solte batek, ikonoan eta lerro berean; eta proiektua aurrean dagoen bitartean, leiho osoak kolore hori hartzen du azentu gisa. Fitxa batek ez du kolorerik zuk aukeratu arte.'],
+      ['Etiketak', 'Etiketa 20 px-eko kutxa zuzena da, grisa, salbuespen bat adierazten ez badu, reset bat adibidez. 16 px-eko pilula kontagailuetarako bakarrik da.'],
+      ['Kontrolak', 'Botoi txikiek 24 px dituzte, edo 20 px errenkada baten barruan. Kontrol segmentatu baten aukerek 20 px, edo 26 px barra nagusi batean. Bilaketa-eremuek 28 px.'],
+      ['Atalen izenburuak', '11 px-eko maiuskulak, 600eko pisua, 0,08 em-ko tartea, bigarren mailako testuaren kolorean. Estilo bakarra aplikazio osoan.'],
+      ['Kolore baten proportzioak', 'Bost, izenarekin: tinta % 8, bainua % 14, bainu indartsua % 22, haloa % 24 eta ertza % 40.'],
+      ['Barrak', 'Tresna-barran, terminalaren barretan eta egoera-barran, edukia ertzetik 16 px-era hasten da.'],
+      ['Leihoa', 'Sistemak marrazten ditu markoa eta haren izkinak. Aplikazioak gaia adierazten dio eta fitxa-barraren kolorea ematen dio, eta ez du inoiz ingerada propiorik marrazten.'],
+    ],
   },
   voice: {
     text: 'Hitz arruntak, esaldi laburrak eta gauzen benetako izena git-en. Esan zer gertatuko den gertatu aurretik.',
@@ -336,4 +408,4 @@ const eu: DesignContent = {
 };
 
 export const design: Record<Locale, DesignContent> = { en, es, eu };
-export const SECTIONS: Section[] = ['principles', 'logo', 'color', 'type', 'space', 'motion', 'icons', 'graph', 'components', 'voice', 'story', 'downloads'];
+export const SECTIONS: Section[] = ['principles', 'logo', 'color', 'type', 'space', 'motion', 'icons', 'graph', 'components', 'app', 'voice', 'story', 'downloads'];

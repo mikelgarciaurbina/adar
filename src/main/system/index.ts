@@ -5,7 +5,7 @@ import { createHash } from 'node:crypto'
 import { promises as fs } from 'node:fs'
 import path from 'node:path'
 import type { AgentNotice } from '@shared/agents'
-import type { TerminalNotice } from '@shared/terminal'
+import type { TerminalLauncher, TerminalNotice } from '@shared/terminal'
 import type { AdarEvent } from '@shared/types'
 import type { GitContext } from '../git/context'
 import { parseStatusV2 } from '../git/parsers/status'
@@ -39,6 +39,8 @@ export interface SystemServices {
   /** The terminals Adar runs; null where there are none (the browser bridge). */
   terminals: TerminalManager | null
   notifyTerminal(notice: TerminalNotice): void
+  launchers(): Promise<readonly TerminalLauncher[]>
+  launchersFound(ids: string[]): void
   /** Open a file with its own app; refused where the host has none (the browser bridge). */
   openFile(path: string): Promise<void>
   askpass: AskpassService | null
@@ -159,6 +161,8 @@ export function createSystemServices(
     notifyAgent: (notice) => platform.notifyAgent?.(notice),
     terminals,
     notifyTerminal: (notice) => platform.notifyTerminal?.(notice),
+    launchers: async () => (await settings.getSettings()).terminalLaunchers,
+    launchersFound: (ids) => platform.launchersFound?.(ids),
     openFile: (p) => (platform.openFile ? platform.openFile(p) : Promise.reject(new Error('Files open from the desktop app only'))),
     askpass,
     gitVersion,

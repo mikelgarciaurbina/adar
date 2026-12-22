@@ -18,25 +18,27 @@
 .ui-btn:hover:not(:disabled) {
   background: var(--bg-4);
 }
+/* A button on its own takes its ring outside; everything in a bar or a list keeps it inside (base.css). */
+.ui-btn:focus-visible {
+  outline-offset: 1px;
+}
 .ui-btn:disabled {
   opacity: 0.5;
   cursor: default;
 }
 .ui-btn-sm {
-  height: 24px;
+  height: var(--control-h);
   padding: 0 8px;
   font-size: var(--fs-sm);
 }
 .ui-btn-primary {
   background: var(--accent-fill);
-  border-color: var(--accent-fill);
-  box-shadow: inset 0 0 0 1px var(--accent-edge);
+  border-color: var(--accent-edge);
   color: var(--accent-text);
   font-weight: 600;
 }
 .ui-btn-primary:hover:not(:disabled) {
   background: var(--accent-hover);
-  border-color: var(--accent-hover);
 }
 .ui-btn-danger {
   background: var(--danger);
@@ -69,8 +71,8 @@
   flex: none;
 }
 .ui-icon-btn-sm {
-  width: 22px;
-  height: 22px;
+  width: var(--control-h);
+  height: var(--control-h);
 }
 .ui-icon-btn:hover:not(:disabled) {
   background: var(--bg-3);
@@ -105,7 +107,7 @@
   background: var(--bg-3);
   border: 1px solid var(--border-strong);
   border-bottom-width: 2px;
-  border-radius: 4px;
+  border-radius: var(--radius-sm);
   padding: 0 5px;
   line-height: 16px;
   min-width: 18px;
@@ -154,8 +156,8 @@
   user-select: text;
 }
 .ui-input:focus {
-  border-color: var(--accent);
-  box-shadow: 0 0 0 3px var(--accent-soft);
+  border-color: var(--focus);
+  box-shadow: 0 0 0 1px var(--focus);
 }
 textarea.ui-input {
   resize: vertical;
@@ -166,7 +168,7 @@ select.ui-input {
 }
 .ui-mono {
   font-family: var(--font-mono);
-  font-size: 12px;
+  font-size: var(--fs-sm);
 }
 .ui-invalid {
   border-color: var(--danger) !important;
@@ -285,7 +287,7 @@ select.ui-input {
 }
 .ui-colour-hue {
   height: 12px;
-  border-radius: 999px;
+  border-radius: var(--radius-full);
   background: linear-gradient(to right, #f00, #ff0, #0f0, #0ff, #00f, #f0f, #f00);
   box-shadow: inset 0 0 0 1px var(--border);
   cursor: ew-resize;
@@ -313,12 +315,12 @@ select.ui-input {
   border: 1px solid var(--border-strong);
   border-radius: var(--radius);
   font-family: var(--font-mono);
-  font-size: 12px;
+  font-size: var(--fs-sm);
   color: var(--text-3);
 }
 .ui-colour-hex:focus-within {
-  border-color: var(--accent);
-  box-shadow: 0 0 0 3px var(--accent-soft);
+  border-color: var(--focus);
+  box-shadow: 0 0 0 1px var(--focus);
 }
 .ui-colour-hex.ui-invalid {
   border-color: var(--danger);
@@ -487,13 +489,14 @@ select.ui-input {
   gap: 8px;
   height: 28px;
   padding: 0 10px 0 6px;
+  border: 1px solid transparent;
   border-radius: var(--radius-sm);
   white-space: nowrap;
   color: var(--text-0);
 }
 .ui-menu-item.ui-active {
-  background: var(--accent-soft);
-  box-shadow: inset 0 0 0 1px var(--accent-line);
+  --text-3: var(--text-2);
+  background: var(--bg-4);
   color: var(--text-0);
 }
 .ui-menu-item.ui-danger {
@@ -501,7 +504,7 @@ select.ui-input {
 }
 .ui-menu-item.ui-danger.ui-active {
   background: var(--danger-soft);
-  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--danger) 45%, transparent);
+  border-color: color-mix(in srgb, var(--danger) var(--edge), transparent);
   color: var(--danger);
 }
 .ui-menu-item.ui-disabled {
@@ -538,7 +541,7 @@ select.ui-input {
   font-size: var(--fs-xs);
   font-weight: 600;
   text-transform: uppercase;
-  letter-spacing: 0.04em;
+  letter-spacing: var(--tracking-caps);
   color: var(--text-2);
   overflow: hidden;
   text-overflow: ellipsis;
@@ -742,16 +745,82 @@ select.ui-input {
   flex: none;
 }
 
-.ui-badge {
+/* One option out of a few: a dark well, the chosen one filled. The state is the ARIA one. */
+.ui-seg {
+  flex: none;
+  display: inline-flex;
+  gap: 2px;
+  padding: 2px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--bg-0);
+}
+.ui-seg > button {
   display: inline-flex;
   align-items: center;
-  justify-content: center;
-  min-width: 18px;
-  height: 16px;
-  padding: 0 5px;
-  border-radius: 8px;
-  font-size: 10px;
-  font-weight: 700;
+  gap: 5px;
+  height: var(--control-h-row);
+  padding: 0 9px;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text-2);
+  font-size: var(--fs-sm);
+  font-weight: 500;
+  white-space: nowrap;
+}
+.ui-seg-lg > button {
+  height: 26px;
+}
+.ui-seg > button:hover:not(:disabled) {
+  color: var(--text-0);
+}
+.ui-seg > button[aria-checked='true'],
+.ui-seg > button[aria-pressed='true'] {
+  --text-3: var(--text-2);
   background: var(--bg-4);
-  color: var(--text-1);
+  color: var(--text-0);
+}
+.ui-seg > button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.ui-seg-count {
+  font: 500 var(--fs-xs) var(--font-mono);
+  color: var(--text-3);
+}
+
+/* A name or a state in a few words; grey unless --tag and --tag-ink say otherwise. Opaque: it also sits on selected rows. */
+.ui-tag {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: var(--control-h-row);
+  padding: 0 7px;
+  border: 1px solid color-mix(in srgb, var(--tag, var(--text-3)) var(--edge), transparent);
+  border-radius: var(--radius-sm);
+  background: color-mix(in srgb, var(--tag, var(--text-3)) var(--wash), var(--bg-1));
+  color: color-mix(in srgb, var(--tag-ink, var(--text-2)) 70%, var(--text-0));
+  font-size: var(--fs-xs);
+  font-weight: 500;
+  white-space: nowrap;
+}
+.ui-tag-accent {
+  --tag: var(--accent);
+  --tag-ink: var(--accent);
+}
+
+.ui-badge {
+  flex: none;
+  min-width: 18px;
+  height: var(--count-h);
+  padding: 0 5px;
+  border-radius: var(--radius-full);
+  background: var(--chrome);
+  font-family: var(--font-mono);
+  font-size: var(--fs-xs);
+  font-weight: 500;
+  line-height: var(--count-h);
+  text-align: center;
 }

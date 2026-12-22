@@ -10,7 +10,7 @@ import { ASKPASS_TOKEN_HEADER, AskpassService, askpassShellScript, askpassWslScr
 import { ignoredPaths, parseGitVersion, worktreeSignature } from './index'
 import { createGitContext, ensurePrivateDir } from '../git/context'
 import type { AdarError } from '@shared/errors'
-import { MAX_RECENTS, SettingsStore, sanitizeSettings } from './settings'
+import { MAX_RECENTS, SettingsStore, sanitizeSettings, offerNewAgents } from './settings'
 import { extractMarkedPath, mergePathLists } from './shellEnv'
 import { WatcherManager, classifyGitDirPath, classifyWorktreePath, looseRefsSignature } from './watcher'
 
@@ -46,6 +46,27 @@ function scopesOf(events: AdarEvent[]): Set<string> {
   for (const e of events) if (e.type === 'repo-changed') e.scopes.forEach((s) => out.add(s))
   return out
 }
+
+describe('launchers saved before Adar knew an agent', () => {
+  const mine = { id: 'mine', name: 'Mine', command: 'mine' }
+  const claude = { id: 'claude', name: 'Claude Code', command: 'claude' }
+  const opened = (saved: Record<string, unknown>) => {
+    const settings = sanitizeSettings(DEFAULT_SETTINGS, saved)
+    offerNewAgents(settings, saved)
+    return settings
+  }
+
+  it('get the new agents once, and never one the user removed', () => {
+    const first = opened({ terminalLaunchers: [claude, mine] })
+    expect(first.terminalLaunchers.map((l) => l.id)).toEqual(['claude', 'mine', 'gemini', 'grok'])
+    expect(opened({ ...first, terminalLaunchers: [mine] }).terminalLaunchers).toEqual([mine])
+  })
+
+  it('keep the user’s own launcher for one of them', () => {
+    const own = { id: 'g', name: 'G', command: 'gemini --yolo' }
+    expect(opened({ terminalLaunchers: [own] }).terminalLaunchers.map((l) => l.id)).toEqual(['g', 'grok'])
+  })
+})
 
 describe('shell PATH merge', () => {
   it('keeps existing order first, dedupes and ensures extra dirs', () => {
@@ -221,9 +242,6 @@ describe('askpass', () => {
         (e: AdarError) => e
       )
       expect(cancelled?.code).toBe('CANCELLED')
-      // The git console keeps git's own output instead.
-      const raw = await ctx.gitNetwork(null, ['ls-remote', url], { cwd, allowFailure: true, cancelAsError: false })
-      expect(raw.code).not.toBe(0)
     } finally {
       await service.dispose()
       await new Promise<void>((r) => server.close(() => r()))
@@ -317,6 +335,10 @@ describe('settings', () => {
     // Custom colours are kept as lower-case #rrggbb; anything else falls back to mist.
     expect(kept.tabGroups.map((g) => g.color)).toEqual(['ember', 'heather', 'mist', '#e8559a', '#ee5599', 'mist'])
     expect(kept.recentGroupColors).toEqual(['#00b8c4', '#112233'])
+    expect(sanitizeSettings(DEFAULT_SETTINGS, { tabColors: { '/w/a': 'sea', '/w/b': '#E8559A', 'relative': 'sea', '/w/c': 'plum', '/w/d': 7 } }).tabColors).toEqual({ '/w/a': 'sea', '/w/b': '#e8559a' })
+    expect(sanitizeSettings(DEFAULT_SETTINGS, { tabColors: ['sea'] }).tabColors).toEqual({})
+    expect(sanitizeSettings(DEFAULT_SETTINGS, { accentColor: '#E8559A' }).accentColor).toBe('#e8559a')
+    expect(sanitizeSettings(DEFAULT_SETTINGS, { accentColor: 'plum' }).accentColor).toBe('fern')
     expect(sanitizeSettings(DEFAULT_SETTINGS, { recentGroupColors: 'x' }).recentGroupColors).toEqual([])
     expect(s.groupSuggestionsDismissed).toEqual([]) // not all strings: ignored
     expect(sanitizeSettings(DEFAULT_SETTINGS, { tabGroups: 'x' }).tabGroups).toEqual([])

@@ -52,7 +52,7 @@ body.mb-body #root {
   gap: 10px;
   height: 44px;
   padding: 0 10px 0 6px;
-  border-radius: 10px;
+  border-radius: var(--radius);
   color: var(--text-0);
   text-align: left;
 }
@@ -77,7 +77,7 @@ body.mb-body #root {
   flex-direction: column;
 }
 .mb-project-name {
-  font-size: 14px;
+  font-size: var(--fs-lg);
   font-weight: 600;
   overflow: hidden;
   white-space: nowrap;
@@ -153,7 +153,7 @@ body.mb-body #root {
   padding: 0 12px;
   border-radius: var(--radius);
   background: var(--bg-2);
-  box-shadow: inset 0 0 0 1px var(--border-strong);
+  border: 1px solid var(--border-strong);
   color: var(--text-1);
   font-weight: 500;
   white-space: nowrap;
@@ -165,11 +165,11 @@ body.mb-body #root {
 .mb-btn-ghost {
   padding: 0 10px;
   background: transparent;
-  box-shadow: none;
+  border-color: transparent;
 }
 .mb-btn-primary {
   background: var(--accent-fill);
-  box-shadow: inset 0 0 0 1px var(--accent-edge);
+  border-color: var(--accent-edge);
   color: var(--accent-text);
   font-weight: 600;
 }
@@ -191,17 +191,17 @@ body.mb-body #root {
   gap: 8px;
   margin: 0 10px 8px;
   padding: 8px 8px 8px 12px;
-  border-radius: 10px;
+  border-radius: var(--radius);
   background: var(--bg-2);
-  box-shadow: inset 0 0 0 1px var(--border);
+  border: 1px solid var(--border);
 }
 .mb-branch-dot {
   flex: none;
   width: 8px;
   height: 8px;
   border-radius: 50%;
-  background: var(--mb-lane, var(--lane-1));
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--mb-lane, var(--lane-1)) 24%, transparent);
+  background: var(--mb-lane, var(--branch-1));
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--mb-lane, var(--branch-1)) 24%, transparent);
 }
 .mb-branch-text {
   flex: 1;
@@ -218,7 +218,7 @@ body.mb-body #root {
 }
 .mb-branch-up {
   font-family: var(--font-mono);
-  font-size: 11.5px;
+  font-size: var(--fs-sm);
   color: var(--text-3);
   overflow: hidden;
   white-space: nowrap;
@@ -228,7 +228,7 @@ body.mb-body #root {
   color: var(--info);
 }
 .mb-ahead {
-  color: var(--accent);
+  color: color-mix(in srgb, var(--ref-head) 70%, var(--text-0));
 }
 .mb-changes {
   color: var(--warning);
@@ -276,7 +276,7 @@ body.mb-body #root {
   padding-right: 12px;
 }
 .mb-row-incoming {
-  background: color-mix(in srgb, var(--info) 7%, transparent);
+  background: color-mix(in srgb, var(--info) var(--tint), transparent);
   box-shadow: inset 2px 0 0 var(--info);
 }
 .mb-row-graph {
@@ -315,7 +315,7 @@ body.mb-body #root {
   align-items: center;
   gap: 3px;
   max-width: 150px;
-  height: 18px;
+  height: var(--control-h-row);
   padding: 0 6px;
   border-radius: var(--radius-sm);
   font-size: var(--fs-xs);
@@ -327,7 +327,7 @@ body.mb-body #root {
   flex: none;
 }
 .mb-age {
-  font-size: 11.5px;
+  font-size: var(--fs-sm);
   color: var(--text-3);
   text-align: right;
   white-space: nowrap;
@@ -359,7 +359,7 @@ body.mb-body #root {
   flex: 1;
   min-width: 0;
   font-family: var(--font-mono);
-  font-size: 11.5px;
+  font-size: var(--fs-sm);
   color: var(--text-3);
   overflow: hidden;
   white-space: nowrap;
@@ -376,12 +376,12 @@ body.mb-body #root {
   display: flex;
   align-items: center;
   gap: 8px;
-  height: 30px;
+  height: var(--field-h);
   margin: 0 10px 8px;
   padding: 0 10px;
   border-radius: var(--radius);
-  background: var(--bg-2);
-  box-shadow: inset 0 0 0 1px var(--accent-line);
+  background: var(--bg-input);
+  border: 1px solid var(--border-strong);
   color: var(--text-3);
 }
 .mb-search input {
@@ -411,6 +411,7 @@ body.mb-body #root {
   height: 34px;
   flex: none;
   padding: 0 10px;
+  border: 1px solid transparent;
   border-radius: var(--radius);
   color: var(--text-1);
   text-align: left;
@@ -421,8 +422,8 @@ body.mb-body #root {
 }
 .mb-option-selected,
 .mb-option-selected[data-active='true'] {
-  background: var(--accent-soft);
-  box-shadow: inset 0 0 0 1px var(--accent-line);
+  --text-3: var(--text-2);
+  background: var(--bg-4);
   color: var(--text-0);
   font-weight: 500;
 }
@@ -446,7 +447,7 @@ body.mb-body #root {
 .mb-badge {
   flex: none;
   font-family: var(--font-mono);
-  font-size: 11.5px;
+  font-size: var(--fs-sm);
   font-weight: 600;
 }
 .mb-badge-conflict {
@@ -469,7 +470,7 @@ body.mb-body #root {
   padding: 0 10px;
   font-size: var(--fs-xs);
   font-weight: 600;
-  letter-spacing: 0.08em;
+  letter-spacing: var(--tracking-caps);
   text-transform: uppercase;
   color: var(--text-2);
 }
