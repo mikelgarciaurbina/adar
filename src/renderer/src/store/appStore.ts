@@ -180,6 +180,8 @@ export interface AppState {
   groupView: string | null
   leftCollapsed: boolean
   rightCollapsed: boolean
+  /** Focus mode: which panels were hidden before it, to put them back as they were. */
+  focus: { left: boolean; right: boolean } | null
   modal: ModalState | null
   paletteOpen: boolean
   /** Long-running operations in flight: key → label (e.g. "push:/repo" → "Pushing…"). */
@@ -245,6 +247,7 @@ export interface AppState {
   setPaletteOpen(open: boolean): void
   toggleLeft(): void
   toggleRight(): void
+  toggleFocus(): void
   setBusy(key: string, label: string | null): void
   setProgress(opId: string, progress: ProgressState | null): void
   pushCredentialRequest(req: CredentialRequest): void
@@ -407,6 +410,7 @@ export const useApp = create<AppState>()((set, get) => {
     groupView: null,
     leftCollapsed: false,
     rightCollapsed: false,
+    focus: null,
     modal: null,
     paletteOpen: false,
     busy: {},
@@ -842,10 +846,17 @@ export const useApp = create<AppState>()((set, get) => {
       set({ paletteOpen: open })
     },
     toggleLeft() {
-      set((s) => ({ leftCollapsed: !s.leftCollapsed }))
+      set((s) => ({ leftCollapsed: !s.leftCollapsed, focus: null }))
     },
     toggleRight() {
-      set((s) => ({ rightCollapsed: !s.rightCollapsed }))
+      set((s) => ({ rightCollapsed: !s.rightCollapsed, focus: null }))
+    },
+    toggleFocus() {
+      set((s) =>
+        s.focus || (s.leftCollapsed && s.rightCollapsed)
+          ? { leftCollapsed: s.focus?.left ?? false, rightCollapsed: s.focus?.right ?? false, focus: null }
+          : { leftCollapsed: true, rightCollapsed: true, focus: { left: s.leftCollapsed, right: s.rightCollapsed } }
+      )
     },
     setBusy(key, label) {
       set((s) => {

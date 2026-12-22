@@ -991,6 +991,7 @@ export const MENU_COMMANDS = [
   'refresh',
   'toggle-left-panel',
   'toggle-right-panel',
+  'toggle-focus',
   'zoom-in',
   'zoom-out',
   'zoom-reset',

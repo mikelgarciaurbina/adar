@@ -93,6 +93,7 @@ const BINDINGS: Binding[] = [
   { key: 'b', mod: true, command: 'create-branch', browserOnly: true },
   { key: 'j', mod: true, command: 'toggle-left-panel', browserOnly: true },
   { key: 'k', mod: true, command: 'toggle-right-panel', browserOnly: true },
+  { key: '.', mod: true, command: 'toggle-focus', inInputs: true, browserOnly: true },
   { key: 's', mod: true, shift: true, command: 'stash', browserOnly: true },
   { key: 's', mod: true, alt: true, command: 'pop-stash', browserOnly: true },
   { key: 'a', mod: true, shift: true, command: 'stage-all', browserOnly: true },

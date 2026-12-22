@@ -215,6 +215,7 @@ export const COMMANDS: Command[] = [
   { id: 'show-files', label: 'Edit Files', group: 'View', shortcut: 'Mod+Shift+E', when: hasRepo, run: withRepo((r) => toggleFiles(r)) },
   { id: 'toggle-left-panel', label: 'Toggle Left Panel', group: 'View', shortcut: 'Mod+J', run: () => useApp.getState().toggleLeft() },
   { id: 'toggle-right-panel', label: 'Toggle Right Panel', group: 'View', shortcut: 'Mod+K', run: () => useApp.getState().toggleRight() },
+  { id: 'toggle-focus', label: 'Focus Mode', group: 'View', shortcut: 'Mod+.', run: () => useApp.getState().toggleFocus() },
   { id: 'zoom-in', label: 'Zoom In', group: 'View', shortcut: 'Mod+=', run: () => zoom(1) },
   { id: 'zoom-out', label: 'Zoom Out', group: 'View', shortcut: 'Mod+-', run: () => zoom(-1) },
   { id: 'zoom-reset', label: 'Actual Size', group: 'View', shortcut: 'Mod+0', run: () => zoom(0) },
