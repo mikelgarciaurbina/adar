@@ -79,7 +79,10 @@ export function ContextMenuHost() {
       if (!(e.target as HTMLElement).closest?.('.ui-menu')) hide()
     }
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') hide()
+      if (e.key !== 'Escape') return
+      // Not also for the view behind, which leaves on Escape.
+      e.preventDefault()
+      hide()
     }
     const onBlur = () => hide()
     window.addEventListener('mousedown', onDown, true)

@@ -172,6 +172,8 @@ export function addCloseGuard(guard: CloseGuard): void {
   closeGuards.push(guard)
 }
 
+export const AGENTS_VIEW = 'agents'
+
 export interface AppState {
   ready: boolean
   appInfo: AppInfo | null
@@ -179,7 +181,7 @@ export interface AppState {
   recent: RecentRepo[]
   tabs: RepoTab[]
   activePath: string | null
-  /** A tab group's own view (its terminals) is in front instead of a repository's tab: `group:<id>`. */
+  /** What is in front instead of a repository's tab: a tab group's own view (`group:<id>`) or every agent (AGENTS_VIEW). */
   groupView: string | null
   leftCollapsed: boolean
   rightCollapsed: boolean

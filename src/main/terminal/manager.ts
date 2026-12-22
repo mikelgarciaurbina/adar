@@ -890,6 +890,7 @@ export class TerminalManager {
   }
 
   private change(s: Session, patch: Partial<TerminalInfo>): void {
+    if (patch.state && patch.state !== s.info.state) patch = { ...patch, since: Date.now() }
     Object.assign(s.info, patch)
     this.deps.emit({ type: 'terminal-info', info: { ...s.info } })
   }

@@ -25,7 +25,7 @@ import {
   useTerminals,
   workspaceOf
 } from '@renderer/components/terminal/terminalStore'
-import { useApp } from '@renderer/store/appStore'
+import { AGENTS_VIEW, useApp } from '@renderer/store/appStore'
 
 /** Terminals exist in the desktop app only (a shell behind the browser bridge would be a remote shell). */
 export const terminalsAvailable = isElectron
@@ -61,6 +61,7 @@ export function focusTerminalSoon(owner: string): void {
  */
 export function terminalOwner(): string | null {
   const s = useApp.getState()
+  if (s.groupView === AGENTS_VIEW) return null
   if (s.groupView) return s.groupView
   const path = s.activePath
   return path && viewOf(path) !== 'graph' ? path : null

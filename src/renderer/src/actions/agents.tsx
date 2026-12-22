@@ -4,7 +4,8 @@
 import type { AgentOpen } from '@shared/agents'
 import { goToCommit } from '@renderer/components/details/CommitPanel'
 import { revealWorkingTree } from '@renderer/components/diff/nav'
-import { useApp } from '@renderer/store/appStore'
+import { AGENTS_VIEW, useApp } from '@renderer/store/appStore'
+import { runLauncher } from '@renderer/components/terminal/terminalStore'
 import { setTerminalView, viewOf } from './terminal'
 import { openWorktree } from './worktrees'
 
@@ -27,6 +28,19 @@ export async function showWorktree(path: string, repo: string, view: 'changes' |
   if (view === 'changes') revealWorkingTree(path)
   else if (view === 'commit' && sha) goToCommit(path, sha)
   else store().setCenter(path, { kind: 'graph' })
+}
+
+export function toggleAgents(): void {
+  store().setGroupView(store().groupView === AGENTS_VIEW ? null : AGENTS_VIEW)
+}
+
+/** Start an agent in a project, with its terminal in front. */
+export function startAgent(path: string, launcher: string): void {
+  if (!store().tabs.some((t) => t.path === path)) return
+  store().setActive(path)
+  // Before the view shows: a view with no terminal starts a shell of its own.
+  void runLauncher(path, path, launcher)
+  setTerminalView(path, 'terminal')
 }
 
 /** A commit or push notification was clicked. */

@@ -66,6 +66,8 @@ export interface TerminalInfo {
   /** Its agent is in a conversation Adar can take it back to when it opens again (Claude Code, Codex). */
   resumes?: boolean
   startedAt: number
+  /** When it began to work, asked or finished: the state above, or the last one it had. */
+  since?: number
 }
 
 export interface TerminalOpen {

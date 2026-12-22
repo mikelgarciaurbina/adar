@@ -12,6 +12,7 @@ import { getCommand } from '@renderer/commands'
 import { useUpdates } from '@renderer/components/update/updateStore'
 import { focusTerminalSoon, terminalsAvailable } from '@renderer/actions/terminal'
 import { ownerState } from '@renderer/components/terminal/model'
+import { AgentsButton } from '@renderer/components/agents/AgentsButton'
 import { StateDot } from '@renderer/components/terminal/parts'
 import { useTerminals } from '@renderer/components/terminal/terminalStore'
 import { groupOwner, topState } from '@shared/terminal'
@@ -619,6 +620,7 @@ export function TabBar() {
           <ChevronDown size={15} />
         </button>
       )}
+      {terminalsAvailable && <AgentsButton />}
       {updateVersion && (
         <button
           className="tb-update-pill"

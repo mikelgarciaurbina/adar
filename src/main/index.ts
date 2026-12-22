@@ -591,6 +591,7 @@ function buildMenu(): void {
         item('Filter Branches', 'focus-branch-filter', 'CmdOrCtrl+Alt+F'),
         item('Toggle Right Panel', 'toggle-right-panel', 'CmdOrCtrl+K'),
         item('Focus Mode', 'toggle-focus', 'CmdOrCtrl+.'),
+        item('Agents', 'show-agents'),
         { type: 'separator' },
         item('Zoom In', 'zoom-in', 'CmdOrCtrl+='),
         item('Zoom Out', 'zoom-out', 'CmdOrCtrl+-'),

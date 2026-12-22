@@ -12,6 +12,7 @@ import { useTerminals } from '@renderer/components/terminal/terminalStore'
 import { editorKey, useEditor } from '@renderer/components/editor/editorStore'
 import { closeMarkdown, useMarkdown } from '@renderer/components/markdown/markdownStore'
 import { openBranchCleanup, openKeptBranches } from '@renderer/actions/cleanup'
+import { toggleAgents } from '@renderer/actions/agents'
 import { openReflog } from '@renderer/actions/reflog'
 import { openWorkReview } from '@renderer/actions/workReview'
 import { newWorktree } from '@renderer/actions/worktrees'
@@ -38,7 +39,7 @@ import { currentBranch } from '@renderer/lib/refs'
 import { isElectron, platform } from '@renderer/api/client'
 import { FOCUS_FILTER_EVENT } from '@renderer/components/sidebar/LeftPanel'
 import { checkForUpdatesNow } from '@renderer/components/update/UpdateNotice'
-import { getActiveTab, useApp } from '@renderer/store/appStore'
+import { AGENTS_VIEW, getActiveTab, useApp } from '@renderer/store/appStore'
 import { AGENT_KINDS, AGENT_NAMES } from '@shared/terminal'
 import type { MenuCommand } from '@shared/types'
 
@@ -216,6 +217,7 @@ export const COMMANDS: Command[] = [
   { id: 'toggle-left-panel', label: 'Toggle Left Panel', group: 'View', shortcut: 'Mod+J', run: () => useApp.getState().toggleLeft() },
   { id: 'toggle-right-panel', label: 'Toggle Right Panel', group: 'View', shortcut: 'Mod+K', run: () => useApp.getState().toggleRight() },
   { id: 'toggle-focus', label: 'Focus Mode', group: 'View', shortcut: 'Mod+.', run: () => useApp.getState().toggleFocus() },
+  { id: 'show-agents', label: 'Agents in Every Project', group: 'View', when: () => terminalsAvailable, run: () => toggleAgents() },
   { id: 'zoom-in', label: 'Zoom In', group: 'View', shortcut: 'Mod+=', run: () => zoom(1) },
   { id: 'zoom-out', label: 'Zoom Out', group: 'View', shortcut: 'Mod+-', run: () => zoom(-1) },
   { id: 'zoom-reset', label: 'Actual Size', group: 'View', shortcut: 'Mod+0', run: () => zoom(0) },
@@ -277,6 +279,9 @@ const IN_EDITOR: Record<string, Parameters<typeof editorKey>[0]> = {
   'terminal-prev-pane': 'outdent'
 }
 
+const agentsInFront = (): boolean => useApp.getState().groupView === AGENTS_VIEW
+const BESIDE_AGENTS = new Set(['show-agents', 'zoom-in', 'zoom-out', 'zoom-reset'])
+
 const filesInFront = (): boolean => getActiveTab()?.center.kind === 'files' && !useApp.getState().groupView
 
 /**
@@ -288,6 +293,7 @@ export function runCommand(id: MenuCommand | string, named = false): void {
     // What is over the window is what ⌘W closes: a file being edited there, a Markdown document.
     if (useEditor.getState().sheet) return void closeSheet()
     if (useMarkdown.getState().doc) return closeMarkdown()
+    if (agentsInFront() && !named) return useApp.getState().setGroupView(null)
     // Among terminals it is theirs: the pane in front and, with none left, their view. Never the project's tab,
     // which ⌘W closes from where its graph shows.
     if (named ? terminalHasKeyboard() : closeIsTerminals()) return void closeFocusedTerminal()
@@ -311,5 +317,7 @@ export function runCommand(id: MenuCommand | string, named = false): void {
     return
   }
   if (cmd.when && !cmd.when()) return
+  // What acts on the repository behind the agents is done with it in sight.
+  if (agentsInFront() && cmd.group !== 'App' && !BESIDE_AGENTS.has(cmd.id)) useApp.getState().setGroupView(null)
   void cmd.run()
 }

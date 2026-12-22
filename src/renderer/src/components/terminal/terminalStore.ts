@@ -800,7 +800,7 @@ useApp.subscribe((state, prev) => {
   for (const owner of Object.keys(useTerminals.getState().workspaces)) {
     if (isGroupOwner(owner) && !alive.has(owner)) for (const id of workspaceOf(owner).tabs.flatMap((t) => panesOf(t.tree))) void closeTerminal(id, { ask: false })
   }
-  if (state.groupView && !alive.has(state.groupView)) state.setGroupView(null)
+  if (state.groupView && isGroupOwner(state.groupView) && !alive.has(state.groupView)) state.setGroupView(null)
 })
 
 export function selectTermTab(owner: string, tabId: string): void {

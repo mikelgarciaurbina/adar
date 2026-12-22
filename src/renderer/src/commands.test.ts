@@ -55,7 +55,7 @@ vi.stubGlobal('document', {
 const editorKey = vi.hoisted(() => vi.fn((_what: string, _anywhere?: boolean) => false))
 vi.mock('@renderer/components/editor/editorStore', async (original) => ({ ...(await original<typeof import('@renderer/components/editor/editorStore')>()), editorKey }))
 const { useEditor } = await import('@renderer/components/editor/editorStore')
-const { useApp } = await import('@renderer/store/appStore')
+const { AGENTS_VIEW, useApp } = await import('@renderer/store/appStore')
 const { pane, splitPane } = await import('@renderer/components/terminal/layout')
 const { useTerminals, workspaceOf } = await import('@renderer/components/terminal/terminalStore')
 const { runCommand } = await import('./commands')
@@ -177,6 +177,19 @@ describe('⌘W among terminals', () => {
     await settled()
     expect(useApp.getState().groupView).toBeNull()
     expect(open()).toEqual([REPO, OTHER])
+  })
+
+  it('leaves the agents, and shows the repository a command acts on', async () => {
+    useApp.setState({ settings: { ...DEFAULT_SETTINGS }, groupView: AGENTS_VIEW })
+    runCommand('close-tab')
+    expect(useApp.getState().groupView).toBeNull()
+    expect(open()).toEqual([REPO, OTHER])
+
+    useApp.setState({ groupView: AGENTS_VIEW })
+    runCommand('zoom-reset')
+    expect(useApp.getState().groupView).toBe(AGENTS_VIEW)
+    runCommand('view-graph')
+    expect(useApp.getState().groupView).toBeNull()
   })
 
   it('is the tab’s when Close Tab is picked by its name', async () => {

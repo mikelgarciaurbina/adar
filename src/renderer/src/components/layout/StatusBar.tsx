@@ -4,7 +4,8 @@
 import { CloudDownload, TriangleAlert } from 'lucide-react'
 import { runCommand } from '@renderer/commands'
 import { relativeTime } from '@renderer/lib/format'
-import { useActiveTab, useApp } from '@renderer/store/appStore'
+import { AgentsCount } from '@renderer/components/agents/AgentsButton'
+import { AGENTS_VIEW, useActiveTab, useApp } from '@renderer/store/appStore'
 import { busyLabelsFor, formatGitVersion, pickProgress, tildify } from './chrome'
 import { useNow } from './hooks'
 import { TerminalAttention } from '@renderer/components/terminal/parts'
@@ -28,6 +29,7 @@ export function StatusBar() {
   const zoom = useApp((s) => s.settings.zoom || 1)
   const appInfo = useApp((s) => s.appInfo)
   const now = useNow(30_000)
+  const agents = useApp((s) => s.groupView === AGENTS_VIEW)
 
   const prog = pickProgress(progress, activePath)
   const busyLabels = busyLabelsFor(busy, activePath)
@@ -60,6 +62,8 @@ export function StatusBar() {
         <span className="tb-status-text">{busyLabels.join(' · ')}</span>
       </span>
     )
+  } else if (agents) {
+    left = <span className="tb-status-text">Agents</span>
   } else if (tab) {
     left = (
       <span className="tb-status-text tb-status-path" title={tab.path}>
@@ -73,7 +77,7 @@ export function StatusBar() {
   return (
     <div className="tb-statusbar" role="status" aria-live="polite">
       <div className="tb-status-left">
-        {state !== 'none' && (
+        {state !== 'none' && !agents && (
           <span className="tb-status-state" title={`A ${state} is in progress`}>
             <TriangleAlert size={11} />
             {STATE_LABEL[state] ?? state.toUpperCase()}
@@ -82,8 +86,8 @@ export function StatusBar() {
         {left}
       </div>
       <div className="tb-status-right">
-        <TerminalAttention />
-        {tab && (
+        {agents ? <AgentsCount /> : <TerminalAttention />}
+        {tab && !agents && (
           <span className="tb-status-item" title={tab.lastFetch ? new Date(tab.lastFetch).toLocaleString() : 'Not fetched in this session'}>
             <CloudDownload size={11} />
             {tab.lastFetch ? `fetched ${relativeTime(Math.floor(tab.lastFetch / 1000), now)}` : 'not fetched yet'}

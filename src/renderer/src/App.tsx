@@ -2,6 +2,7 @@ import { useEffect } from 'react'
 import { ContextMenuHost } from '@renderer/components/common/ContextMenu'
 import { DialogHost } from '@renderer/components/common/dialogs'
 import { ErrorBoundary } from '@renderer/components/common/ErrorBoundary'
+import { AgentsView } from '@renderer/components/agents/AgentsView'
 import { Resizer, RowResizer } from '@renderer/components/common/Resizer'
 import { ToastHost } from '@renderer/components/common/toast'
 import { Spinner } from '@renderer/components/common/Button'
@@ -42,7 +43,7 @@ import { useLanes } from '@renderer/store/laneStore'
 import { useStarPrompt } from '@renderer/actions/star'
 import { showTerminal, terminalsAvailable } from '@renderer/actions/terminal'
 import { useAutoFetch, useBackendEvents, useGlobalShortcuts, useOpenRequests, useRefreshOnFocus, useTheme } from '@renderer/hooks/useAppEffects'
-import { useActiveTab, useApp, type RepoTab } from '@renderer/store/appStore'
+import { AGENTS_VIEW, useActiveTab, useApp, type RepoTab } from '@renderer/store/appStore'
 import type { TabGroup } from '@shared/types'
 
 function CenterPanel({ tab }: { tab: RepoTab }) {
@@ -160,6 +161,7 @@ export function App() {
   const ready = useApp((s) => s.ready)
   const tab = useActiveTab()
   // A tab group's own view (its terminals) may be in front instead of a repository's tab.
+  const agents = useApp((s) => s.groupView === AGENTS_VIEW)
   const group = useApp((s) => (s.groupView ? (s.settings.tabGroups.find((g) => `group:${g.id}` === s.groupView) ?? null) : null))
 
   useEffect(() => {
@@ -187,6 +189,8 @@ export function App() {
         <div className="app-loading">
           <Spinner size="lg" />
         </div>
+      ) : agents ? (
+        <AgentsView />
       ) : group ? (
         <GroupWorkspace key={group.id} group={group} />
       ) : tab ? (
