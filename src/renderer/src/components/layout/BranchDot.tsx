@@ -4,11 +4,11 @@
 import { branchColor } from '@renderer/lib/colors'
 import { useLanes } from '@renderer/store/laneStore'
 
-export function BranchDot({ repo, sha, size = 'md' }: { repo: string; sha: string | null; size?: 'sm' | 'md' }) {
+export function BranchDot({ repo, sha }: { repo: string; sha: string | null }) {
   const lane = useLanes((s) => (sha ? s.tips[repo]?.get(sha) : undefined))
   return (
     <span
-      className={`tb-branch-dot tb-branch-dot-${size}`}
+      className="tb-branch-dot"
       style={lane === undefined ? undefined : ({ '--tb-branch': branchColor(lane) } as React.CSSProperties)}
       aria-hidden="true"
     />

@@ -607,12 +607,6 @@
   background: var(--tb-branch);
   box-shadow: 0 0 0 3px color-mix(in srgb, var(--tb-branch) var(--halo), transparent);
 }
-.tb-branch-dot-sm {
-  width: 7px;
-  height: 7px;
-  margin: 0 1px;
-  box-shadow: none;
-}
 .tb-dropdown-text {
   min-width: 0;
   overflow: hidden;
@@ -981,28 +975,6 @@
   background: var(--bg-3);
   color: var(--text-0);
 }
-.tb-status-zoomed {
-  color: var(--accent);
-}
-.tb-status-branch {
-  max-width: 180px;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  color: var(--text-1);
-}
-.tb-status-ab {
-  display: inline-flex;
-  align-items: center;
-  font-variant-numeric: tabular-nums;
-  color: var(--text-3);
-}
-.tb-status-ab-on {
-  color: color-mix(in srgb, var(--ref-head) 70%, var(--text-0));
-}
-.tb-status-logo {
-  flex: none;
-  margin-right: 1px;
-}
 .tb-status-state {
   flex: none;
   display: inline-flex;
@@ -1012,12 +984,6 @@
   letter-spacing: 0.04em;
   color: var(--warning);
 }
-@media (max-width: 760px) {
-  .tb-status-version {
-    display: none;
-  }
-}
-
 /* ── Welcome ───────────────────────────────────────────────────────────── */
 
 .wl-root {

@@ -213,7 +213,7 @@ describe('contrast', () => {
     for (const color of TAB_GROUP_COLORS) expect(token('danger'), color).not.toBe(token(`group-${color}`))
     for (const color of TAB_GROUP_COLORS) expect(ratio(token('on-lane'), token(name === 'light' ? `group-${color}-ink` : `group-${color}`)), `the current branch in ${color}`).toBeGreaterThanOrEqual(4.5)
 
-    for (const [where, surface] of [['layout.css .tb-status-ab-on', 'chrome'], ['sidebar.css .sb-row.sb-head .sb-ab', 'bg-4'], ['menubar.css .mb-ahead', 'bg-3']]) {
+    for (const [where, surface] of [['sidebar.css .sb-row.sb-head .sb-ab', 'bg-4'], ['menubar.css .mb-ahead', 'bg-3']]) {
       const kept = Number(/--ref-head\) (\d+)%, var\(--text-0\)\)$/.exec(rules.find((r) => r.where === where)!.values.find((v) => v.name === 'color')!.value)![1]) / 100
       for (const color of TAB_GROUP_COLORS) expect(ratio(mix(token(`group-${color}-ink`), token('text-0'), kept), token(surface)), `${color} on ${where}`).toBeGreaterThanOrEqual(4.5)
     }

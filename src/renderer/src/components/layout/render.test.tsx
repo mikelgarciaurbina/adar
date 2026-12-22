@@ -236,15 +236,16 @@ describe('chrome render smoke tests', () => {
     expect(pushing).not.toContain('Pop stash')
   })
 
-  it('renders the status bar with progress, branch, zoom and versions', () => {
+  it('keeps the status bar to progress, the operation, the last fetch and a zoom that is not 100%', () => {
     const html = renderToStaticMarkup(<StatusBar />)
     expect(html).toContain('Writing objects')
     expect(html).toContain('40%')
     expect(html).toContain('110%')
-    expect(html).toContain('git 2.47.1')
     expect(html).toContain('fetched')
     expect(html).toContain('MERGING')
-    expect(html).toContain('tb-status-logo')
+    expect(html).not.toMatch(/git 2\.47|Adar 0|>main</)
+    seed({ settings: { ...DEFAULT_SETTINGS, zoom: 1 } })
+    expect(renderToStaticMarkup(<StatusBar />)).not.toContain('100%')
   })
 
   it('shows the git of a repository inside WSL, not Adar’s own', () => {
@@ -255,8 +256,7 @@ describe('chrome render smoke tests', () => {
       appInfo: { version: '0.1.0', platform: 'win32', gitVersion: 'git version 2.45.2.windows.1', homeDir: 'C:\\Users\\me', isElectron: true, pressAndHold: false }
     })
     const html = renderToStaticMarkup(<StatusBar />)
-    expect(html).toContain('git 2.43.0 (WSL)')
-    expect(html).toContain('git 2.43.0 in WSL (Ubuntu)')
+    expect(html).toContain('WSL Ubuntu · git 2.43.0')
     expect(html).not.toContain('2.45.2.windows.1')
   })
 
