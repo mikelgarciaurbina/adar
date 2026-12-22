@@ -899,8 +899,13 @@
   overflow-y: auto;
   font-size: var(--fs-md);
 }
+.det-commit-row {
+  display: flex;
+  gap: 6px;
+}
 .det-commit-btn {
-  width: 100%;
+  flex: 1 1 auto;
+  min-width: 0;
   height: 36px;
   border-radius: var(--radius);
 }
@@ -919,6 +924,8 @@
   text-overflow: ellipsis;
 }
 .det-stage-commit-btn {
+  flex: none;
+  width: 100%;
   height: 26px;
   font-size: var(--fs-sm);
 }

@@ -4,7 +4,7 @@
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
 import type { RepoTab } from '@renderer/store/appStore'
-import type { Commit, CommitDetails, RefsResult, WorkingStatus } from '@shared/types'
+import type { Ref, Commit, CommitDetails, RefsResult, WorkingStatus } from '@shared/types'
 import { loadCached } from './cache'
 import { commitDetailsKey } from './CommitPanel'
 import { RightPanel } from './RightPanel'
@@ -93,7 +93,7 @@ describe('RightPanel smoke', () => {
     expect(html).toContain('3 file changes on')
     expect(html).toContain('Unstaged Files')
     expect(html).toContain('Staged Files')
-    expect(html).toContain('Commit changes to 1 file')
+    expect(html).toContain('Commit 1 file')
     expect(html).toContain('data-commit-summary')
   })
 
@@ -110,7 +110,7 @@ describe('RightPanel smoke', () => {
         center: { kind: 'diff', target: { kind: 'unstaged', path: 'src/app.ts' } }
       })
     )
-    expect(html).toContain('Amend previous commit with 1 file')
+    expect(html).toContain('Amend with 1 file')
     expect(html).toContain('det-warn')
     const merge = render(makeTab({ selection: { kind: 'wip' }, info: { ...makeTab({}).info!, state: 'merge' } }))
     expect(merge).toContain('Commit merge')
@@ -135,15 +135,26 @@ describe('RightPanel smoke', () => {
     expect(html.match(/Unstage all changes/g)).toHaveLength(1)
   })
 
-  it('shows "Stage all & commit" when nothing is staged', () => {
+  it('commits everything when nothing is staged', () => {
     const html = render(makeTab({ selection: { kind: 'wip' }, status: { ...status, staged: [] } }))
-    expect(html).toContain('Stage all &amp; commit (3 files)')
+    expect(html).toContain('Commit all 3 files')
     expect(html).toContain('Enter a commit summary, or stage files')
-    expect(html).not.toContain('Commit changes')
+    expect(html).not.toContain('title="Commit ')
     // Amending without staged files keeps the amend button primary and offers staging as well.
     const amend = render(makeTab({ selection: { kind: 'wip' }, status: { ...status, staged: [] }, draft: { summary: 's', description: '', amend: true } }))
-    expect(amend).toContain('Amend previous commit</span>')
+    expect(amend).toContain('title="Amend (')
     expect(amend).toContain('Stage all &amp; amend')
+  })
+
+  it('offers to commit and push, unless that could only end in a force push', () => {
+    const at = (branch: Partial<Ref>, amend = false) => {
+      const info = { ...makeTab({}).info!, remotes: [{ name: 'origin', fetchUrl: 'x', pushUrl: 'x' }] }
+      return render(makeTab({ selection: { kind: 'wip' }, info, refs: { ...refs, branches: [{ ...refs.branches[0], ...branch }] }, draft: { summary: 's', description: '', amend } }))
+    }
+    expect(at({ upstream: 'origin/main' })).toMatch(/<button[^>]*title="Commit, then push main \(/)
+    expect(at({ upstream: 'origin/main', behind: 2 })).toMatch(/<button[^>]*disabled=""[^>]*title="Pull first: origin\/main has 2 commits/)
+    expect(at({ upstream: 'origin/main' }, true)).not.toContain('Commit and push')
+    expect(render(makeTab({ selection: { kind: 'wip' } }))).not.toContain('Commit and push')
   })
 
   it('replaces the stale WIP lists with the repository error and disables committing', () => {
@@ -161,7 +172,7 @@ describe('RightPanel smoke', () => {
       expect(html).not.toContain('Reading working tree')
       // The draft is kept (and editable) but the commit button is disabled with an explanation.
       expect(html).toContain('value="Keep my draft"')
-      expect(html).toMatch(/<button[^>]*disabled=""[^>]*title="Commit changes/)
+      expect(html).toMatch(/<button[^>]*disabled=""[^>]*title="Commit (1 file )?\(/)
       expect(html).toContain('The repository is unavailable: committing is disabled')
     }
     // Stale operation info does not leak into the composer either.
@@ -171,8 +182,8 @@ describe('RightPanel smoke', () => {
     const ok = render(makeTab({ selection: { kind: 'wip' }, draft }))
     expect(ok).toContain('Unstaged Files')
     expect(ok).not.toContain('Repository unavailable')
-    expect(ok).toMatch(/<button[^>]*title="Commit changes to 1 file/)
-    expect(ok).not.toMatch(/<button[^>]*disabled=""[^>]*title="Commit changes/)
+    expect(ok).toMatch(/<button[^>]*title="Commit 1 file/)
+    expect(ok).not.toMatch(/<button[^>]*disabled=""[^>]*title="Commit (1 file )?\(/)
   })
 
   it('keeps the merge composer reachable when the resolved merge has no file changes', () => {
@@ -197,7 +208,7 @@ describe('RightPanel smoke', () => {
     const html = render(makeTab({ selection: { kind: 'wip' }, info, status: conflicted, draft: { summary: 'Merge', description: '', amend: true } }))
     expect(html).toMatch(/<input type="checkbox" disabled=""/)
     expect(html).not.toMatch(/<input type="checkbox"[^>]*checked=""/)
-    expect(html).not.toContain('Amend previous commit with')
+    expect(html).not.toContain('Amend with')
     expect(html).toContain('Resolve 1 conflicted file before committing')
   })
 

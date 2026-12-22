@@ -1127,6 +1127,7 @@ export async function push(
   store().setBusy(`push:${repo}`, 'Pushing…')
   try {
     await doPush()
+    withdrawUndo(repo)
     if (force) toast.success(`Force pushed ${branchName}`)
     else {
       const msg = `Pushed ${branchName}${remote ? ` to ${remote}` : branch?.upstream ? ` to ${branch.upstream}` : ''}`
