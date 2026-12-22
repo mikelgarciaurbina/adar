@@ -28,9 +28,9 @@ import type {
   DiffTarget,
   FileContent,
   FileDiff,
+  FilePaths,
   ForcePushMode,
   FoundRepo,
-  GitCommandResult,
   Identity,
   LogOptions,
   LostCommits,
@@ -237,6 +237,7 @@ export interface AdarApi {
   getCompareFiles(repo: string, from: string, to: string): Promise<CommitDetails['files']>
   /** History of one file, following renames. */
   getFileHistory(repo: string, path: string, opts?: { maxCount?: number }): Promise<Commit[]>
+  getFilePaths(repo: string, path: string, opts?: { maxCount?: number }): Promise<FilePaths>
   getBlame(repo: string, path: string, rev?: string): Promise<BlameLine[]>
   getFileContent(repo: string, path: string, rev: ContentRev): Promise<FileContent>
 
@@ -476,10 +477,6 @@ export interface AdarApi {
   preparePullReview(repo: string, number: number, opts: { head: string; baseRef: string; baseSha?: string | null; since?: string | null }): Promise<ReviewRange>
   /** A system notification about a pull request; clicking it opens the pull request in Adar (an 'open-pull' event). */
   notifyPullRequest(repo: string, notice: PullNotice): Promise<void>
-
-  // ── Escape hatch ────────────────────────────────────────────────────────
-  /** Run an arbitrary git command (used by the Git console). args exclude the leading "git". */
-  runGit(repo: string, args: string[]): Promise<GitCommandResult>
 }
 
 export type AdarApiMethod = keyof AdarApi
@@ -548,6 +545,7 @@ export const API_METHODS = [
   'getCommitDetails',
   'getCompareFiles',
   'getFileHistory',
+  'getFilePaths',
   'getBlame',
   'getFileContent',
   'getStatus',
@@ -636,8 +634,7 @@ export const API_METHODS = [
   'getPullReview',
   'pullReviewAction',
   'preparePullReview',
-  'notifyPullRequest',
-  'runGit'
+  'notifyPullRequest'
 ] as const satisfies readonly AdarApiMethod[]
 
 // Compile-time check that API_METHODS lists every AdarApi method.

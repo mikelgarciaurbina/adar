@@ -347,6 +347,13 @@ describe('commit details, file history and blame', () => {
     expect(history.map((c) => c.subject)).toEqual(['rename and extend', 'root'])
     expect(await backend.getFileHistory(repo, 'b.txt', { maxCount: 1 })).toHaveLength(1)
     expect(await backend.getFileHistory(initTestRepo(), 'x.txt')).toEqual([])
+    const [renamed, first] = history.map((c) => c.sha)
+    expect(await backend.getFilePaths(repo, 'b.txt')).toEqual({
+      [renamed]: { status: 'renamed', oldPath: 'a.txt', path: 'b.txt' },
+      [first]: { status: 'added', path: 'a.txt' }
+    })
+    expect(await backend.getFilePaths(initTestRepo(), 'x.txt')).toEqual({})
+    await expect(backend.getFilePaths(repo, '../x.txt')).rejects.toMatchObject({ code: 'INVALID_ARGUMENT' })
   })
 
   it('blames lines to the commits that introduced them', async () => {

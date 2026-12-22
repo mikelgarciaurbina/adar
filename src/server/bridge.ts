@@ -1,7 +1,7 @@
 // HTTP request handling of the browser dev bridge (see devServer.ts), separated from the
 // process entry point so it can be unit-tested with a fake backend.
 //
-// Security model (the bridge can run arbitrary git commands through runGit):
+// Security model (the bridge can read and change every repository the user can):
 //  - listen on 127.0.0.1 only;
 //  - every request must carry the random token (constant-time compare). It authenticates the real
 //    client: `npm run web` hands it out of band (the URL it prints, http://127.0.0.1:5898/#t=<token>;

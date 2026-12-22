@@ -222,7 +222,6 @@ export const COMMANDS: Command[] = [
   { id: 'open-in-terminal', label: 'Open in External Terminal', group: 'Repository', shortcut: 'Mod+Alt+T', when: hasRepo, run: withRepo((r) => git.openInTerminal(r)) },
   { id: 'open-in-finder', label: 'Reveal in Finder', group: 'Repository', shortcut: 'Mod+Alt+R', when: hasRepo, run: withRepo((r) => git.showInFolder(r)) },
   { id: 'open-in-editor', label: 'Open in Editor', group: 'Repository', when: hasRepo, run: withRepo((r) => git.openInEditor(r)) },
-  { id: 'git-console', label: 'Git Console', group: 'Repository', shortcut: 'Ctrl+`', when: hasRepo, run: () => useApp.getState().setConsoleOpen(!useApp.getState().consoleOpen) },
   { id: 'identity', label: 'Set Author Identity…', group: 'Repository', when: hasRepo, run: withRepo((r) => useApp.getState().openModal({ kind: 'identity', repo: r })) },
   { id: 'abort-operation', label: 'Abort Merge/Rebase/Cherry-pick', group: 'Repository', when: () => (getActiveTab()?.info?.state ?? 'none') !== 'none', run: withRepo((r) => git.abortOperation(r)) },
   { id: 'continue-operation', label: 'Continue Merge/Rebase/Cherry-pick', group: 'Repository', when: () => (getActiveTab()?.info?.state ?? 'none') !== 'none', run: withRepo((r) => git.continueOperation(r)) },

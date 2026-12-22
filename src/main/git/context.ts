@@ -29,8 +29,6 @@ export interface GitContext {
     opts?: Omit<GitRunOptions, 'onProgress'> & {
       opId?: string
       cwd?: string
-      /** Reject with CANCELLED when the user dismissed a credential prompt (default true; the git console passes false). */
-      cancelAsError?: boolean
     }
   ): Promise<GitResult>
   /** Serialise mutating operations per repository (prevents index.lock races). */
@@ -121,7 +119,7 @@ export function createGitContext(platform: PlatformAdapter, emit: (e: AdarEvent)
     },
 
     async gitNetwork(repo, args, opts = {}) {
-      const { opId, cwd, cancelAsError = true, ...rest } = opts
+      const { opId, cwd, ...rest } = opts
       const op = randomUUID()
       const cancelled = () =>
         new AdarError({ message: 'Authentication cancelled', code: 'CANCELLED', command: commandDisplay(args) })
@@ -136,10 +134,10 @@ export function createGitContext(platform: PlatformAdapter, emit: (e: AdarEvent)
             : undefined
         })
         // allowFailure callers still get an exception when the user dismissed the credential prompt.
-        if (res.code !== 0 && cancelAsError && credentialProbe?.takeCancelled(op)) throw cancelled()
+        if (res.code !== 0 && credentialProbe?.takeCancelled(op)) throw cancelled()
         return res
       } catch (err) {
-        if (err instanceof AdarError && err.code !== 'CANCELLED' && cancelAsError && credentialProbe?.takeCancelled(op)) throw cancelled()
+        if (err instanceof AdarError && err.code !== 'CANCELLED' && credentialProbe?.takeCancelled(op)) throw cancelled()
         throw err
       } finally {
         credentialProbe?.takeCancelled(op)

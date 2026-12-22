@@ -342,7 +342,7 @@ private hosts). Clean-room implementation: never copy GitKraken code, assets or 
   - `components/` — `common` (Modal, Button, dialogs, ContextMenu, toast, Avatar, Resizer, ErrorBoundary), `layout`
     (tabs, toolbar, status bar, welcome, logo), `graph`, `sidebar`, `details` (commit details, staging, composer),
     `diff` (diff, blame, history; changed images in `ImageDiff.tsx`: side by side, swipe, onion skin and difference, with
-    the changed pixels and areas found in `imageCompare.ts`), `conflicts`, `rebase`, `modals`, `palette` (palette + git console), `update`.
+    the changed pixels and areas found in `imageCompare.ts`), `conflicts`, `rebase`, `modals`, `palette`, `update`.
   - `lib/` — lane colours, formatting, ref helpers, drag & drop, keyboard helpers; `providerAvatars.ts` batches the
     provider pictures `Avatar` asks for when Gravatar has none (`settings.providerAvatars`, only while pull requests are
     on for the active repository).
@@ -384,7 +384,7 @@ private hosts). Clean-room implementation: never copy GitKraken code, assets or 
 ## Conventions
 - CSS class prefixes per module: `app-` shell, `ui-` common, `tb-`/`wl-` toolbar, tabs, status bar, welcome, `sb-` left
   panel, `gr-` graph, `det-` right panel, `diff-` diff/blame/history, `cf-` conflicts, `rb-` rebase, `md-` modals,
-  `pal-` palette/console, `up-` updates, `mb-` menu bar panel, `pr-` pull requests, `rl-` reflog, `rv-` review, `ib-` pull
+  `pal-` palette, `up-` updates, `mb-` menu bar panel, `pr-` pull requests, `rl-` reflog, `rv-` review, `ib-` pull
   request inbox, `tm-` terminals, `doc-` Markdown documents, `ed-` the file editor and its tree. Each module imports
   its own `.css` file.
 - Interface rules (documented for people in the *App interface* chapter of the Basoa page, whose values are read from

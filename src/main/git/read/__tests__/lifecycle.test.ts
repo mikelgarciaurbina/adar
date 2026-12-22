@@ -1,4 +1,4 @@
-// Integration tests for repository lifecycle, settings, watchers, identity and the git console.
+// Integration tests for repository lifecycle, settings, watchers and identity.
 import { cleanupTempDirs, commitAll, git, initTestRepo, isolateGitConfig, tempDir, waitFor, write } from './helpers'
 import { makeBackend } from './backend'
 
@@ -153,8 +153,7 @@ describe('openRepo / getRepoInfo', () => {
       ['abortOperation', () => backend.abortOperation(repo)],
       ['skipOperation', () => backend.skipOperation(repo)],
       ['addToGitignore', () => backend.addToGitignore(repo, 'dist/')],
-      ['getMergeMessage', () => backend.getMergeMessage(repo)],
-      ['runGit', () => backend.runGit(repo, ['status'])]
+      ['getMergeMessage', () => backend.getMergeMessage(repo)]
     ]
     for (const [name, call] of calls) {
       const err = await call().then(
@@ -262,20 +261,6 @@ describe('getIdentity', () => {
     } finally {
       writeFileSync(globalConfig, '')
     }
-  })
-})
-
-describe('runGit', () => {
-  it('runs console commands without throwing on failure', async () => {
-    const repo = initTestRepo()
-    commitAll(repo, 'one')
-    const ok = await backend.runGit(repo, ['git', 'log', '--format=%s'])
-    expect(ok).toEqual({ stdout: 'one\n', stderr: '', code: 0 })
-    const bad = await backend.runGit(repo, ['checkout', 'no-such-branch'])
-    expect(bad.code).not.toBe(0)
-    expect(bad.stderr).toMatch(/no-such-branch/)
-    await expect(backend.runGit(repo, [])).rejects.toMatchObject({ code: 'INVALID_ARGUMENT' })
-    await expect(backend.runGit(tempDir(), ['status'])).rejects.toMatchObject({ code: 'NOT_A_REPO' })
   })
 })
 

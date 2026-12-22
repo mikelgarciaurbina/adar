@@ -32,7 +32,7 @@ import { shortcutLabel } from '@renderer/lib/keys'
 import { getActiveTab, useApp } from '@renderer/store/appStore'
 import type { DiffTarget } from '@shared/types'
 import { fuzzyFilter, highlightSegments, type FuzzyResult } from './fuzzy'
-import { loadStringList, writeJson } from './history'
+import { loadStringList, writeJson } from './storage'
 import './palette.css'
 
 const MAX_RESULTS = 50

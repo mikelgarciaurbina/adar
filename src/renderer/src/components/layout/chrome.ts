@@ -132,12 +132,6 @@ export function headLabel(head: { branch: string | null; detached: boolean; sha:
   return 'no branch'
 }
 
-/** Clamp the Git console height to sensible bounds for the window. */
-export function clampConsoleHeight(h: number, windowHeight: number): number {
-  const max = Math.max(160, Math.floor(windowHeight * 0.8))
-  return Math.round(Math.max(120, Math.min(max, h)))
-}
-
 /** Number shown in a badge: "99+" above 99, '' for 0/undefined. */
 export function badgeCount(n: number | undefined | null): string {
   if (!n || n <= 0) return ''

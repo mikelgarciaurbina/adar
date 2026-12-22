@@ -6,6 +6,7 @@ import type { Commit, CommitDetails, CommitPage, FileChange, LogOptions } from '
 import type { GitContext } from '../context'
 import type { ReadOps } from '../ops'
 import { parseBlamePorcelain } from '../parsers/blame'
+import { parseFollowLog } from '../parsers/follow'
 import { parseNumstatZ, parseRawNumstatZ, totals } from '../parsers/files'
 import { LOG_FORMAT, RECORD_SEPARATOR, parseLog } from '../parsers/log'
 import { gitAtLeast } from '../write/util'
@@ -29,7 +30,7 @@ const MAX_PAGE = 1_000_000
 
 type HistoryOps = Pick<
   ReadOps,
-  'getLog' | 'getCommitDetails' | 'getCompareFiles' | 'getFileHistory' | 'getBlame' | 'getHeadMessage' | 'getMergeMessage' | 'getStashDetails'
+  'getLog' | 'getCommitDetails' | 'getCompareFiles' | 'getFileHistory' | 'getFilePaths' | 'getBlame' | 'getHeadMessage' | 'getMergeMessage' | 'getStashDetails'
 >
 
 /** Build `git log` arguments for getLog (exported for tests). */
@@ -195,6 +196,19 @@ export function createHistoryOps(ctx: GitContext): HistoryOps {
         failed(args, res)
       }
       return parseLog(res.stdout)
+    },
+
+    async getFilePaths(repo, p, opts = {}) {
+      await assertRepo(ctx, repo)
+      const rel = validateRelPath(p)
+      const maxCount = clampInt(opts.maxCount, 500, 1, MAX_PAGE)
+      const args = ['log', '--follow', '-M', '--no-show-signature', '--no-color', '--name-status', '--format=%x01%H', '-n', String(maxCount), '--', rel]
+      const res = await ctx.git(repo, args, { allowFailure: true, env: LITERAL_PATHSPECS })
+      if (res.code !== 0) {
+        if (await isUnborn(ctx, repo)) return {}
+        failed(args, res)
+      }
+      return parseFollowLog(res.stdout)
     },
 
     async getBlame(repo, p, rev) {

@@ -14,10 +14,9 @@ import { isEditableTarget } from '@renderer/lib/keys'
 import { absoluteTime, formatDate, shortSha } from '@renderer/lib/format'
 import type { RepoTab } from '@renderer/store/appStore'
 import { describeError } from '@shared/errors'
-import type { Commit, DiffTarget, FileDiff } from '@shared/types'
+import type { Commit, DiffTarget, FileDiff, FilePaths } from '@shared/types'
 import { DiffBody } from './DiffBody'
 import type { DiffRendererHandle } from './DiffRenderer'
-import { followLogArgs, parseFollowLog, type HistoryPathEntry } from './history'
 import { revealCommit } from './nav'
 import { ChangeStats, DiffMoreButton, FullFileToggle, PathLabel, StatusBadge, ViewModeSwitch } from './parts'
 import { setFullFile, toggleFullFile, useDiffPrefs } from './prefs'
@@ -40,7 +39,7 @@ export function FileHistoryView({ tab, path }: { tab: RepoTab; path: string }) {
   const repo = tab.path
   const { dateFormat } = useDiffPrefs()
   const [commits, setCommits] = useState<Commit[] | null>(null)
-  const [paths, setPaths] = useState<Map<string, HistoryPathEntry>>(() => new Map())
+  const [paths, setPaths] = useState<FilePaths>({})
   const [error, setError] = useState<string | null>(null)
   const [selectedSha, setSelectedSha] = useState<string | null>(null)
   const [listWidth, setListWidth] = useState(readListWidth)
@@ -63,8 +62,8 @@ export function FileHistoryView({ tab, path }: { tab: RepoTab; path: string }) {
       (err) => alive && setError(describeError(err))
     )
     // Per-commit path / status of the file (renames): best effort.
-    api.runGit(repo, followLogArgs(path, MAX_COMMITS)).then(
-      (res) => alive && res.code === 0 && setPaths(parseFollowLog(res.stdout)),
+    api.getFilePaths(repo, path, { maxCount: MAX_COMMITS }).then(
+      (found) => alive && setPaths(found),
       () => undefined
     )
     return () => {
@@ -74,7 +73,7 @@ export function FileHistoryView({ tab, path }: { tab: RepoTab; path: string }) {
 
   const index = useMemo(() => (commits && selectedSha ? commits.findIndex((c) => c.sha === selectedSha) : -1), [commits, selectedSha])
   const selected = index >= 0 ? commits![index] : null
-  const entry = selected ? paths.get(selected.sha) : undefined
+  const entry = selected ? paths[selected.sha] : undefined
   const target: DiffTarget | null = selected
     ? { kind: 'commit', sha: selected.sha, path: entry?.path ?? path, ...(entry?.oldPath ? { oldPath: entry.oldPath } : {}) }
     : null
@@ -143,7 +142,7 @@ export function FileHistoryView({ tab, path }: { tab: RepoTab; path: string }) {
   }, [repo])
 
   const commitMenu = (e: React.MouseEvent, c: Commit) => {
-    const p = paths.get(c.sha)
+    const p = paths[c.sha]
     showContextMenu(e, [
       { label: 'Show commit in graph', icon: <GitCommitHorizontal size={14} />, onClick: () => revealCommit(repo, c.sha) },
       {
@@ -217,7 +216,7 @@ export function FileHistoryView({ tab, path }: { tab: RepoTab; path: string }) {
               <div style={{ height: virtualizer.getTotalSize(), position: 'relative' }}>
                 {virtualizer.getVirtualItems().map((v) => {
                   const c = commits[v.index]
-                  const p = paths.get(c.sha)
+                  const p = paths[c.sha]
                   const active = c.sha === selectedSha
                   return (
                     <div
@@ -293,7 +292,7 @@ function CommitFileDiff({
   repo: string
   commit: Commit
   target: DiffTarget & { kind: 'commit' }
-  entry?: HistoryPathEntry
+  entry?: FilePaths[string]
 }) {
   const { mode, fullFile, ignoreWhitespace, context, contextLines, dateFormat } = useDiffPrefs()
   const key = JSON.stringify(target)

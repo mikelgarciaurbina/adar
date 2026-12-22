@@ -797,11 +797,13 @@ export interface AppInfo {
 
 export type NodeJSPlatform = 'darwin' | 'win32' | 'linux' | string
 
-export interface GitCommandResult {
-  stdout: string
-  stderr: string
-  code: number
+export interface HistoryPathEntry {
+  status: FileStatusCode
+  path: string
+  oldPath?: string
 }
+
+export type FilePaths = Record<string, HistoryPathEntry>
 
 /** Serialised error crossing the IPC / HTTP boundary. */
 export interface AdarErrorPayload {
@@ -968,7 +970,6 @@ export const MENU_COMMANDS = [
   'zoom-reset',
   'open-in-terminal',
   'open-in-finder',
-  'git-console',
   'check-for-updates',
   'install-cli',
   'uninstall-cli',

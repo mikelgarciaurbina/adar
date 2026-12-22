@@ -23,7 +23,6 @@ import {
   Search,
   Settings,
   SquareTerminal,
-  Terminal,
   Undo2,
   UserRound
 } from 'lucide-react'
@@ -195,9 +194,9 @@ function ViewSwitch({ repo }: { repo: string }) {
   )
 }
 
-function UtilityButton({ icon, title, onClick, active }: { icon: ReactNode; title: string; onClick: () => void; active?: boolean }) {
+function UtilityButton({ icon, title, onClick }: { icon: ReactNode; title: string; onClick: () => void }) {
   return (
-    <button className={`tb-util${active ? ' tb-util-active' : ''}`} onClick={onClick} title={title} aria-label={title} aria-pressed={active}>
+    <button className="tb-util" onClick={onClick} title={title} aria-label={title}>
       {icon}
     </button>
   )
@@ -207,7 +206,6 @@ export function Toolbar({ tab }: { tab: RepoTab }) {
   const repo = tab.path
   const busy = useApp((s) => s.busy)
   const defaultPullMode = useApp((s) => s.settings.defaultPullMode)
-  const consoleOpen = useApp((s) => s.consoleOpen)
   const [branchAnchor, setBranchAnchor] = useState<HTMLElement | null>(null)
 
   const head = tab.refs?.head ?? tab.info?.head ?? null
@@ -388,13 +386,6 @@ export function Toolbar({ tab }: { tab: RepoTab }) {
 
       <div className="tb-toolbar-right">
         <ViewSwitch repo={repo} />
-        <UtilityButton icon={<Search size={16} />} title={withShortcut('Find commit', 'search-commits')} onClick={() => runCommand('search-commits')} />
-        <UtilityButton
-          icon={<Terminal size={16} />}
-          title={withShortcut(consoleOpen ? 'Hide Git console' : 'Show Git console', 'git-console')}
-          active={consoleOpen}
-          onClick={() => useApp.getState().setConsoleOpen(!consoleOpen)}
-        />
         <UtilityButton icon={<Settings size={16} />} title={withShortcut('Settings', 'settings')} onClick={() => useApp.getState().openModal({ kind: 'settings' })} />
       </div>
     </div>

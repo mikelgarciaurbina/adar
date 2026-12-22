@@ -18,7 +18,7 @@ self-contained.
 Commit graph with lanes, avatars, ref labels, WIP and stash nodes · drag & drop merge/rebase/fast-forward/push ·
 branches, remotes, tags, stashes and submodules panel · staging by file, hunk and line · commit/amend · unified and
 split diffs, hunks or full file · file history and blame · merge-conflict tool · visual interactive rebase ·
-fetch/pull/push with upstream handling · undo/redo of git actions · command palette and git console · tabs ·
+fetch/pull/push with upstream handling · undo/redo of git actions · command palette · tabs ·
 dark/light themes · credential prompts for HTTPS tokens and SSH passphrases · in-app updates from GitHub Releases ·
 `adar` command-line tool (open the current repository from a terminal) · edit the message of existing commits in place ·
 tab groups (a project's repositories together, reopened in one click) · the Basoa look of adargit.com in the app (night
@@ -152,7 +152,6 @@ Less pressing now that agents make most commits, merges and stashes themselves.
 - [ ] **Git LFS**: file status, lock/unlock, pointer-file awareness in diffs.
 - [ ] Submodules: init/update per submodule, open a submodule in its own tab, show its diff as a commit range.
 - [ ] Patch workflow: export (`format-patch`), apply (`am`), copy a diff as a patch.
-- [ ] Streaming output and cancel for long commands in the git console.
 - [ ] Multiple identities: per-folder profiles (`includeIf`), SSH key helper.
 
 ### Scale and performance
@@ -192,7 +191,6 @@ Less pressing now that agents make most commits, merges and stashes themselves.
 - The interface is English-only (see *Localization*).
 - Conflict resolution works per conflict chunk, not per line; there is no base pane.
 - Line staging is mouse-only; untracked, added, deleted and binary files can only be staged whole.
-- The git console waits for a command to finish (no streaming, no cancel); interactive commands are not supported.
 - File history shows up to 2000 commits and older paths across renames are resolved best-effort.
 - Clones cannot be cancelled once started.
 - When macOS file events are unavailable, Adar falls back to polling: changes show up after 1–2 s instead of instantly.

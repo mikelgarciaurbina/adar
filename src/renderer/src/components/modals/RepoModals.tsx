@@ -7,7 +7,7 @@ import * as git from '@renderer/actions/git'
 import { Button } from '@renderer/components/common/Button'
 import { Modal } from '@renderer/components/common/Modal'
 import { validateRefName } from '@renderer/components/common/dialogs'
-import { readJson, writeJson } from '@renderer/components/palette/history'
+import { readJson, writeJson } from '@renderer/components/palette/storage'
 import { distinctParents, tildify } from '@renderer/components/layout/chrome'
 import { useApp } from '@renderer/store/appStore'
 import {

@@ -1,21 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import {
-  badgeCount,
-  busyLabelsFor,
-  clampConsoleHeight,
-  distinctParents,
-  tabHints,
-  formatGitVersion,
-  headLabel,
-  isBusyFor,
-  isFullscreenWindow,
-  latestProgressWithPrefix,
-  pendingUpdateVersion,
-  pickProgress,
-  reorderIndex,
-  tildify,
-  toUnixSeconds
-} from './chrome'
+import { badgeCount, busyLabelsFor, distinctParents, formatGitVersion, headLabel, isBusyFor, isFullscreenWindow, latestProgressWithPrefix, pendingUpdateVersion, pickProgress, reorderIndex, tabHints, tildify, toUnixSeconds } from './chrome'
 import type { UpdateStatus } from '@shared/update'
 
 function move<T>(arr: T[], from: number, to: number): T[] {
@@ -103,10 +87,7 @@ describe('formatting', () => {
     expect(headLabel(null)).toBe('…')
   })
 
-  it('clamps console height and formats badges', () => {
-    expect(clampConsoleHeight(50, 900)).toBe(120)
-    expect(clampConsoleHeight(5000, 900)).toBe(720)
-    expect(clampConsoleHeight(240, 900)).toBe(240)
+  it('formats badges', () => {
     expect(badgeCount(0)).toBe('')
     expect(badgeCount(undefined)).toBe('')
     expect(badgeCount(7)).toBe('7')

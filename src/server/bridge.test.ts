@@ -12,9 +12,8 @@ const backend = {
     calls.push(['getAppInfo'])
     return { version: 'test' }
   },
-  async runGit(...args: unknown[]) {
-    calls.push(['runGit', ...args])
-    return { stdout: '', stderr: '', code: 0 }
+  async discardAll(...args: unknown[]) {
+    calls.push(['discardAll', ...args])
   }
 } as unknown as Backend
 
@@ -55,7 +54,7 @@ function statusOf(pathname: string, headers: Record<string, string> = {}, method
   })
 }
 
-const invoke = JSON.stringify({ method: 'runGit', args: ['/repo', ['-c', 'alias.x=!touch /tmp/pwned', 'x']] })
+const invoke = JSON.stringify({ method: 'discardAll', args: ['/repo'] })
 const json = { 'content-type': 'application/json', 'x-adar-token': TOKEN }
 
 describe('dev bridge', () => {

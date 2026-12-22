@@ -19,7 +19,6 @@ import { Welcome } from '@renderer/components/layout/Welcome'
 import { CredentialDialog } from '@renderer/components/modals/CredentialDialog'
 import { ModalHost } from '@renderer/components/modals/ModalHost'
 import { CommandPalette } from '@renderer/components/palette/CommandPalette'
-import { GitConsole } from '@renderer/components/palette/GitConsole'
 import { RebaseView } from '@renderer/components/rebase/RebaseView'
 import { UpdateNotice } from '@renderer/components/update/UpdateNotice'
 import { showWhatsNewAfterUpdate } from '@renderer/components/update/WhatsNew'
@@ -179,7 +178,6 @@ export function App() {
         <Welcome />
       )}
       <StatusBar />
-      <GitConsole />
       <ModalHost />
       <CommandPalette />
       <CredentialDialog />

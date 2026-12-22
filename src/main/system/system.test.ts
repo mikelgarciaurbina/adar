@@ -221,9 +221,6 @@ describe('askpass', () => {
         (e: AdarError) => e
       )
       expect(cancelled?.code).toBe('CANCELLED')
-      // The git console keeps git's own output instead.
-      const raw = await ctx.gitNetwork(null, ['ls-remote', url], { cwd, allowFailure: true, cancelAsError: false })
-      expect(raw.code).not.toBe(0)
     } finally {
       await service.dispose()
       await new Promise<void>((r) => server.close(() => r()))

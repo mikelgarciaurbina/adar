@@ -616,8 +616,7 @@ function buildMenu(): void {
         item('Review Pull Request', 'review-pull-request'),
         { type: 'separator' },
         item('Open in External Terminal', 'open-in-terminal', 'CmdOrCtrl+Alt+T'),
-        item(isMac ? 'Reveal in Finder' : 'Show in Folder', 'open-in-finder', 'CmdOrCtrl+Alt+R'),
-        item('Git Console', 'git-console', 'Ctrl+`')
+        item(isMac ? 'Reveal in Finder' : 'Show in Folder', 'open-in-finder', 'CmdOrCtrl+Alt+R')
       ]
     },
     {

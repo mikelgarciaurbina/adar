@@ -74,7 +74,7 @@ branding and is not affiliated with GitKraken or Axosoft. [Compare Adar and GitK
 - **Menu bar icon** (macOS): the antlers light up while Adar fetches and show a dot when new commits arrive; click them
   for the active project's branch and latest commits on their lanes, with Pull and Push and a project switcher. Optional
   notifications when a fetch brings new commits to the checked-out branch.
-- **Command palette** (⌘P), built-in **git console** (⌃\`), tabs for several repositories, dark and light themes,
+- **Command palette** (⌘P), tabs for several repositories, dark and light themes,
   keyboard shortcuts.
 - **In-app updates** from GitHub Releases (*Adar → Check for Updates…*).
 - **Safe by default**: destructive actions ask first and can be undone, and repositories whose configuration would make
@@ -154,7 +154,7 @@ already running the repository opens in a new tab. You can also drop a folder on
 | Toggle left / right panel | ⌘J / ⌘K |
 | Next / previous change in a diff | N / P or ⌥↓ / ⌥↑ |
 | Next / previous file in a diff | ] / [ |
-| Git console | ⌃\` |
+| Graph ↔ terminal | ⌘E |
 
 ## Development
 

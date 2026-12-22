@@ -183,7 +183,6 @@ export interface AppState {
   rightCollapsed: boolean
   modal: ModalState | null
   paletteOpen: boolean
-  consoleOpen: boolean
   /** Long-running operations in flight: key → label (e.g. "push:/repo" → "Pushing…"). */
   busy: Record<string, string>
   /** Latest progress line per opId. */
@@ -245,7 +244,6 @@ export interface AppState {
   openModal(modal: ModalState): void
   closeModal(): void
   setPaletteOpen(open: boolean): void
-  setConsoleOpen(open: boolean): void
   toggleLeft(): void
   toggleRight(): void
   setBusy(key: string, label: string | null): void
@@ -394,7 +392,6 @@ export const useApp = create<AppState>()((set, get) => {
     rightCollapsed: false,
     modal: null,
     paletteOpen: false,
-    consoleOpen: false,
     busy: {},
     progress: {},
     credentialQueue: [],
@@ -827,9 +824,6 @@ export const useApp = create<AppState>()((set, get) => {
     },
     setPaletteOpen(open) {
       set({ paletteOpen: open })
-    },
-    setConsoleOpen(open) {
-      set({ consoleOpen: open })
     },
     toggleLeft() {
       set((s) => ({ leftCollapsed: !s.leftCollapsed }))
