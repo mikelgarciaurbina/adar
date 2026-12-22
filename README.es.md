@@ -36,21 +36,31 @@ No contiene código, recursos ni marca de GitKraken y no tiene relación con Git
 ## Funcionalidades
 
 - **Grafo de commits** con carriles de colores, avatares, etiquetas de ramas, tags y remotos, tus cambios sin commit y stashes;
-  búsqueda por mensaje, autor, SHA, contenido o ruta; scroll fluido en repos de decenas de miles de commits.
+  una sola búsqueda para mensajes, autores, SHA, ramas y tags, y otras para archivos y código cambiado; scroll fluido en
+  repos de decenas de miles de commits.
+- **Desde que preguntaste** (*Since you asked*): mientras un agente trabaja, una tarjeta pequeña sobre su terminal dice
+  qué cambia en el proyecto — archivos, una rama nueva, commits, un push, otro worktree —, y también se ve en su fila de
+  la vista de agentes.
+- **Desde tu última visita**: al volver tras unas horas, una línea sobre el grafo dice qué hay de nuevo, cuánto hizo un
+  agente y qué pull requests te esperan.
 - **Arrastrar y soltar** una rama sobre otra para hacer merge, rebase, fast-forward o push.
 - **Revisión de pull requests** en GitHub, GitLab, Bitbucket y Azure DevOps. Sigue los hilos, marca archivos como
   vistos y consulta las revisiones pendientes de todos tus repositorios abiertos en una bandeja.
 - **Panel izquierdo**: ramas locales y remotas agrupadas en carpetas, tags, stashes y submódulos, con filtro,
   contadores ahead/behind y ocultar o aislar ramas en el grafo.
 - **Staging** por archivo, por hunk o por líneas sueltas; descartar cambios; ignorar archivos.
-- **Commits**: resumen + descripción, amend, “stage all & commit”, mensaje de merge pre-rellenado y **editar el mensaje
+- **Commits**: resumen + descripción, amend, “stage all & commit”, commit y push en un clic, mensaje de merge pre-rellenado y **editar el mensaje
   de cualquier commit de tu rama** desde el propio panel (con aviso y atajo de force push si ya estaba pusheado).
 - **Diffs** unificados o lado a lado, solo los cambios o el archivo completo, con resaltado de sintaxis y cambios dentro
-  de la línea; diff de imágenes; historial de un archivo y *blame*.
+  de la línea; diff de imágenes; historial de un archivo y *blame*. Los archivos de un commit se leen uno tras otro.
 - **Vista previa de Markdown**: lee un `.md` como se va a ver — el plan que acaba de escribir tu agente, un README —
   con su índice, tablas, listas de tareas y código resaltado, siguiendo el archivo mientras se escribe. Ábrelo desde el
   Finder (*Abrir con → Adar*), con `adar notas.md`, con ⌘-clic sobre su ruta en el terminal de Adar o con *Preview* en
   el diff de un archivo cambiado.
+- **Todos los agentes en un sitio**: quién espera tu respuesta, quién trabaja y quién ha terminado, en todos tus
+  proyectos, con lo que ha cambiado cada uno.
+- **Terminales que vuelven**: cierra Adar o actualízalo y sus terminales se abren otra vez donde estaban, con cada Claude
+  Code y cada Codex en su propia conversación (macOS y Linux).
 - **Editar archivos en Adar**: un arreglo rápido, un `.env` que tu agente no quiere tocar, una línea que has visto al
   revisar — sin abrir otro editor. La vista *Files* tiene el árbol del repositorio a la izquierda (con los archivos
   ignorados), el archivo en el centro y el panel de cambios a la derecha: editas, guardas, lo ves entre los cambios y
@@ -63,14 +73,16 @@ No contiene código, recursos ni marca de GitKraken y no tiene relación con Git
 - **Rebase interactivo visual**: pick, reword, edit, squash, fixup, drop y reordenar arrastrando.
 - **Remotos**: fetch (también en segundo plano), pull (ff-only / merge / rebase), push con upstream, force-push con lease,
   gestión de remotos y clonado con progreso.
-- **Deshacer / rehacer** acciones git (checkout, commits, ramas, tags, resets, stashes…).
+- **Deshacer / rehacer** acciones git (checkout, commits, merges, rebases, pulls, ramas, tags, resets, stashes…).
+- **Qué hacer ahora**: un botón principal que cambia con el repositorio — push, pull, crear un pull request — y, con todo
+  en commits, los pasos que tienen sentido desde ahí.
 - **Grupos de pestañas**: mantén juntos los repositorios de un proyecto (por ejemplo api, app y landing) bajo una
   etiqueta con nombre y color; pliégalos y vuelve a abrir el grupo entero con un clic desde la pantalla de inicio, el
   menú **+** o la paleta.
 - **Icono en la barra de menús** (macOS): la cornamenta se ilumina mientras Adar hace fetch y muestra un punto cuando
   llegan commits nuevos; al pulsarla, la rama y los últimos commits del proyecto activo en sus carriles, con Pull, Push
   y un selector de proyecto. Notificaciones opcionales cuando un fetch trae commits nuevos a la rama actual.
-- **Paleta de comandos** (⌘P), **consola git** integrada (⌃\`), pestañas para varios repos, temas oscuro y claro, atajos.
+- **Paleta de comandos** (⌘P), pestañas para varios repos, temas oscuro y claro, atajos.
 - **Actualizaciones** desde GitHub Releases (*Adar → Check for Updates…*).
 - **Seguro por defecto**: las acciones destructivas piden confirmación y se pueden deshacer, y los repositorios cuya
   configuración haría que git ejecute comandos (hooks, `core.fsmonitor`, helpers de credenciales…) solo se abren si

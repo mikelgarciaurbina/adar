@@ -83,7 +83,11 @@ terminal or quitting loses it · drafts: a note or a file with no place yet, sta
 repository (never among the changes, still there when Adar is opened again) until it is saved into the project or
 discarded · new files and folders made from the file tree, their name typed where they go · terminals that come back
 when Adar opens again, as after an update: the same tabs and splits in their folders, with each Claude Code and Codex
-in the conversation it was in.
+in the conversation it was in · every agent running in Adar's terminals in one view, by what it needs from you, with what
+each has changed since you asked · what changed while an agent works, on a card over its terminal · what is new since
+your last visit, above the graph · one main button that changes with the repository, and the next steps once everything
+is committed · commit and push in one click · undo for merges, rebases, pulls, cherry-picks and reverts · all the files
+of a commit read one after another, generated and long ones folded · a search in the settings · Focus Mode.
 
 ---
 
@@ -92,8 +96,6 @@ in the conversation it was in.
 ### Supervise AI agents and the team
 Code and commits are more and more written by AI agents. Adar is where people see what the agents did, review it,
 and keep up with their colleagues' branches and pull requests.
-- [ ] **Diffs for large changes**: a file tree with the lines added and removed, lockfiles and generated files folded
-      away, whitespace changes hidden on demand, and keyboard navigation through files and changes.
 - [ ] **AI-authored commits**: recognise `Co-Authored-By` trailers (Claude, Copilot, Codex, Cursor…) and show a badge in
       the graph and the commit details, with a human / AI filter.
 - [ ] **Review a conflict resolution**: for a merge commit, show only what the resolution changed compared with git's

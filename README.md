@@ -52,7 +52,7 @@ branding and is not affiliated with GitKraken or Axosoft. [Compare Adar and GitK
 - **Left panel**: local and remote branches grouped in folders, tags, stashes and submodules, with filtering,
   ahead/behind counters and hide/solo branches in the graph.
 - **Staging** by file, hunk or individual lines; discard changes; ignore files.
-- **Commits**: summary + description, amend, "stage all & commit", pre-filled merge messages, and **edit the message of
+- **Commits**: summary + description, amend, "stage all & commit", commit and push in one click, pre-filled merge messages, and **edit the message of
   any commit on your branch** in place (with a warning and a force-push shortcut when it was already pushed).
 - **Diffs** unified or side by side, changed hunks or the full file, syntax highlighting and intra-line changes;
   image diffs; file history and blame. A commit's files read one after another.
@@ -76,7 +76,9 @@ branding and is not affiliated with GitKraken or Axosoft. [Compare Adar and GitK
 - **Visual interactive rebase**: pick, reword, edit, squash, fixup, drop and drag to reorder.
 - **Remotes**: fetch (also in the background), pull (ff-only / merge / rebase), push with upstream, force-push with lease,
   remote management, clone with progress.
-- **Undo / redo** for git actions (checkout, commits, branches, tags, resets, stashes…).
+- **Undo / redo** for git actions (checkout, commits, merges, rebases, pulls, branches, tags, resets, stashes…).
+- **What to do next**: one main button that changes with the repository — push, pull, create a pull request — and, with
+  everything committed, the steps that make sense from there.
 - **Tab groups**: keep a project's repositories (say api, app and landing) together under a named, coloured chip;
   collapse them, and reopen the whole group in one click from the welcome screen, the **+** menu or the palette.
 - **Menu bar icon** (macOS): the antlers light up while Adar fetches and show a dot when new commits arrive; click them

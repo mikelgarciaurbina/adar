@@ -581,13 +581,15 @@ private hosts). Clean-room implementation: never copy GitKraken code, assets or 
   `node scripts/make-big-repo.mjs <dir> [commits] [branches]` (performance).
 - Website: `cd site && npm install && npm run dev` (http://localhost:4321/), or `npm run build && npm run preview`
   to check the static output. Add `?capture` to a URL to keep WebGL frames readable by screenshot tools.
-- The website's screenshots of the app (`site/src/assets`, 1440 x 880) are the real app in a scripted run on a demo
-  repository: run `scripts/e2e.sh` with `HOME=<workdir>/home` and the repository at `<workdir>/home/Projects/<name>`,
-  so the status bar says `~/Projects/<name>` (a terminal's header shortens only `/Users/…` and `/home/…`: tidy its
-  text in a step), `ADAR_VERSION_OVERRIDE=<version>` for the version it shows and a `.zshrc` there for a short
-  prompt. Agents in them are stand-ins: `terminalLaunchers` in the seeded settings pointing at scripts named
+- The website's screenshots of the app (`site/src/assets`, 1440 x 880 at double resolution; `docs/screenshot.png` is
+  the same file as `screenshot.png`) are the real app in a scripted run on a demo repository: run `scripts/e2e.sh`
+  with `HOME=<workdir>/home` and the repository at `<workdir>/home/Projects/<name>`, so the status bar says
+  `~/Projects/<name>` (a terminal's header shortens only `/Users/…` and `/home/…`: tidy its text in a step), a
+  `.zshrc` there for a short prompt and `E2E_OPEN=--force-device-scale-factor=2`, so they are 2880 x 1760 on any
+  screen. Agents in them are stand-ins: `terminalLaunchers` in the seeded settings pointing at scripts named
   `claude` and `codex` that print a session, set the terminal's title and append `"$ADAR_TERMINAL" working` or
-  `asks <text>` to `"$ADAR_SIGNALS"`, then wait (`exec cat`). Never the real programs.
+  `asks <text>` to `"$ADAR_SIGNALS"`, then wait (`exec cat`). Never the real programs. The notes over them (`NOTES`
+  in `Terminal.astro` and `Agents.astro`, `--x`/`--y` in `Home.astro`) are placed by hand: look at them after.
 - Pull requests without touching GitHub, GitLab, Bitbucket or Azure DevOps: unpackaged builds send API calls to
   `ADAR_GITHUB_API=http://127.0.0.1:<port>` / `ADAR_BITBUCKET_API=http://127.0.0.1:<port>` / `ADAR_GITLAB_URL=http://127.0.0.1:<port>`
   (gitlab.com's stand-in; its API under `/api/v4`) / `ADAR_AZURE_URL=http://127.0.0.1:<port>` (dev.azure.com's stand-in;
