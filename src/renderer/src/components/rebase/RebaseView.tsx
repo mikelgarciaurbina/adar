@@ -7,7 +7,7 @@
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { AlertTriangle, ChevronDown, CornerDownRight, GripVertical, ListOrdered, Play, RefreshCw, RotateCcw, X } from 'lucide-react'
 import { api, isMac } from '@renderer/api/client'
-import { handleOperationResult, showGraph } from '@renderer/actions/git'
+import { handleOperationResult, record, showGraph, type Note } from '@renderer/actions/git'
 import { Avatar } from '@renderer/components/common/Avatar'
 import { Button, EmptyState, IconButton, Kbd, Spinner } from '@renderer/components/common/Button'
 import { showMenuBelow, type MenuItem } from '@renderer/components/common/ContextMenu'
@@ -474,10 +474,11 @@ export function RebaseEditor({ tab, base, commits, mergeCount = 0 }: RebaseEdito
     } finally {
       useApp.getState().setBusy(busyKey, null)
     }
-    const ok = handleOperationResult(repo, res, 'Rebase completed')
+    const note: Note = {}
+    const ok = handleOperationResult(repo, res, 'Rebase completed', note)
     await useApp.getState().refresh(repo)
     if (ok) {
-      pushUndo(repo, before)
+      pushUndo(repo, before, note)
       showGraph(repo)
     } else if (res && res.state !== 'none') {
       // Stopped on conflicts or at an "edit" commit: the operation banner takes over.
@@ -629,13 +630,13 @@ export function RebaseEditor({ tab, base, commits, mergeCount = 0 }: RebaseEdito
 }
 
 /** Undo = move the branch back to where it was before the rebase (redo = forward again). */
-function pushUndo(repo: string, before: string | null): void {
+function pushUndo(repo: string, before: string | null, note: Note): void {
   const after = tabOf(repo)?.info?.head.sha ?? null
   if (!before || !after || before === after) return
   const ensureClean = () => {
     if (isDirty(tabOf(repo))) throw new Error('Commit or stash your changes before undoing or redoing the rebase.')
   }
-  useApp.getState().pushHistory(repo, {
+  record(repo, {
     label: 'Interactive rebase',
     undo: async () => {
       ensureClean()
@@ -647,7 +648,7 @@ function pushUndo(repo: string, before: string | null): void {
       await api.reset(repo, after, 'hard')
       await useApp.getState().refresh(repo)
     }
-  })
+  }, note)
 }
 
 // ── Row ────────────────────────────────────────────────────────────────────

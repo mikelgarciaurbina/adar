@@ -175,8 +175,9 @@ export async function removeWorktree(repo: string, wt: Worktree): Promise<void> 
     return
   }
   const branch = wt.branch
+  const note = { id: toast.success(`Removed worktree ${wt.name}`) }
   if (branch) {
-    store().pushHistory(main, {
+    git.record(main, {
       label: `Remove worktree ${wt.name}`,
       undo: async () => {
         await api.addWorktree(main, { path: wt.path, branch })
@@ -188,9 +189,8 @@ export async function removeWorktree(repo: string, wt: Worktree): Promise<void> 
         reloadAll(main)
         await git.refresh(main, ['refs'])
       }
-    })
+    }, note, `${branch} stays`)
   }
-  toast.success(`Removed worktree ${wt.name}`, { detail: branch ? `${branch} stays` : undefined, actions: branch ? [{ label: 'Undo', onClick: () => void git.undo(main) }] : undefined })
   reloadAll(main)
   void git.refresh(main, ['refs'])
 }
@@ -266,8 +266,9 @@ export async function finishWorktree(
       await git.pull(main)
       done.push(`${pr.baseRef} pulled`)
     }
+    const note = { id: toast.success(`Removed worktree ${wt.name}`, { detail: done.join(' · ') || undefined }) }
     if (branch) {
-      store().pushHistory(main, {
+      git.record(main, {
         label: `Remove worktree ${wt.name}`,
         undo: async () => {
           await api.createBranch(main, branch, sha, { checkout: false }).catch(() => undefined)
@@ -281,9 +282,8 @@ export async function finishWorktree(
           reloadAll(main)
           await git.refresh(main)
         }
-      })
+      }, note)
     }
-    toast.success(`Removed worktree ${wt.name}`, { detail: done.join(' · ') || undefined, actions: branch ? [{ label: 'Undo', onClick: () => void git.undo(main) }] : undefined })
     return true
   } catch (err) {
     toast.error(`Could not finish removing the worktree: ${describeError(err)}`)

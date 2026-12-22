@@ -216,8 +216,14 @@ export async function cleanUpBranches(repo: string, plan: CleanupPlan, chosen: C
     store().setBusy(`cleanup:${repo}`, null)
   }
 
+  const summary = cleanupSummary(deleted.length, deletedRemote.length, plan.remoteName)
+  const note = {
+    id: failed.length
+      ? toast.warning(`${summary}. ${failed.length === 1 ? 'One' : failed.length} could not be deleted.`, { detail: failed.join('\n') })
+      : toast.success(summary, { detail: deleted.length && deletedRemote.length ? `Undo brings back the ${deleted.length} local ones` : deleted.map((b) => b.name).join(', ') })
+  }
   if (deleted.length) {
-    store().pushHistory(repo, {
+    git.record(repo, {
       label: deleted.length === 1 ? `Delete branch ${deleted[0].name}` : `Delete ${deleted.length} branches`,
       undo: async () => {
         for (const b of deleted) {
@@ -230,12 +236,8 @@ export async function cleanUpBranches(repo: string, plan: CleanupPlan, chosen: C
         for (const b of deleted) await api.deleteBranch(repo, b.name, { force: true })
         await git.refresh(repo)
       }
-    })
+    }, note)
   }
-  const summary = cleanupSummary(deleted.length, deletedRemote.length, plan.remoteName)
-  const undo = deleted.length ? [{ label: 'Undo', onClick: () => void git.undo(repo) }] : undefined
-  if (failed.length) toast.warning(`${summary}. ${failed.length === 1 ? 'One' : failed.length} could not be deleted.`, { detail: failed.join('\n'), actions: undo })
-  else toast.success(summary, { detail: deleted.length && deletedRemote.length ? `Undo brings back the ${deleted.length} local ones` : deleted.map((b) => b.name).join(', '), actions: undo })
 
   useSafeToDelete.getState().setSafe(
     repo,

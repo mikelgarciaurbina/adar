@@ -201,6 +201,8 @@ export interface Ref {
   target?: string
   /** Tags */
   annotated?: boolean
+  /** Annotated tags: the tag object itself, to bring a deleted one back whole. */
+  object?: string
   tagMessage?: string
 }
 

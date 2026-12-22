@@ -260,7 +260,7 @@ describe('refs parsers', () => {
       { name: 'team/a/dev', fullName: 'refs/remotes/team/a/dev', type: 'remote', sha: SHA_B, remote: 'team/a' }
     ])
     expect(refs.tags).toEqual([
-      { name: 'v1.0.0', fullName: 'refs/tags/v1.0.0', type: 'tag', sha: SHA_B, annotated: true, tagMessage: 'Release 1.0\n\nNotes line 1\nNotes line 2' },
+      { name: 'v1.0.0', fullName: 'refs/tags/v1.0.0', type: 'tag', sha: SHA_B, annotated: true, object: 'd'.repeat(40), tagMessage: 'Release 1.0\n\nNotes line 1\nNotes line 2' },
       { name: 'light', fullName: 'refs/tags/light', type: 'tag', sha: SHA_C, annotated: false }
     ])
   })

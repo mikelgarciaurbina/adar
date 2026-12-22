@@ -9,7 +9,7 @@ import { hostingOn, pullIndexOf, repoHosting, usePulls, type RepoHosting } from 
 import { localBranchFor, providerName, pullNoun, pullRef, pushPlan } from '@renderer/lib/pulls'
 import { currentBranch } from '@renderer/lib/refs'
 import { pluralize } from '@renderer/lib/format'
-import { useApp, type RepoTab } from '@renderer/store/appStore'
+import { useApp, type RepoTab, type HistoryEntry } from '@renderer/store/appStore'
 import { describeError } from '@shared/errors'
 import { sameCommit, type CreatePullOptions, type HostingProvider, type MergeMethod, type PullRequest, type RepoPullRequests } from '@shared/hosting'
 import * as git from './git'
@@ -308,12 +308,13 @@ export async function cleanUpAfterMerge(repo: string, pr: PullRequest, data: Rep
       if (currentBranch(tabOf(repo)?.refs ?? null)?.upstream) await git.pull(repo)
       refs = tabOf(repo)?.refs ?? null
     }
+    let deleted: HistoryEntry | null = null
     const branch = local ? refs?.branches.find((b) => b.name === local.name) : undefined
     if (branch) {
       if (sameCommit(branch.sha, pr.headSha)) {
         // Exactly what the provider merged (a squash or rebase merge leaves it "unmerged" for git): safe to delete.
         await api.deleteBranch(repo, branch.name, { force: true })
-        store().pushHistory(repo, {
+        deleted = {
           label: `Delete branch ${branch.name}`,
           undo: async () => {
             await api.createBranch(repo, branch.name, branch.sha, { checkout: false })
@@ -323,14 +324,15 @@ export async function cleanUpAfterMerge(repo: string, pr: PullRequest, data: Rep
             await api.deleteBranch(repo, branch.name, { force: true })
             await git.refresh(repo)
           }
-        })
+        }
       } else await git.deleteBranch(repo, branch)
     }
     const remoteRef = refs?.remotes.find((r) => r.name === `${remote}/${pr.headRef}`)
     if (!pr.headFork && remoteRef && !data.deleteBranchOnMerge) {
       await api.deleteRemoteBranch(repo, remote, pr.headRef).catch(() => undefined)
     }
-    toast.success(`Cleaned up after ${pullRef(pr)}`)
+    const note = { id: toast.success(`Cleaned up after ${pullRef(pr)}`) }
+    if (deleted) git.record(repo, deleted, note, `Undo brings ${deleted.label.replace('Delete branch ', '')} back here`)
   } catch (err) {
     toast.error(`Could not finish cleaning up: ${describeError(err)}`)
   } finally {
