@@ -136,12 +136,22 @@ describe('shared pieces', () => {
   })
 })
 describe('tabs', () => {
-  it('keep their icon and close button at the width the shortest name gets', () => {
+  it('keep their close button at the width the shortest name gets', () => {
     const least = Number(/clamp\((\d+)px/.exec(readFileSync(join(root, 'components/layout/chrome.ts'), 'utf8'))![1])
     const css = strip(Object.entries(sheets).find(([f]) => f.endsWith('layout.css'))![1])
-    const hides = Number(/@container \(max-width: (\d+)px\) \{\s*\.tb-tab-icon/.exec(css)![1])
+    const hides = Number(/@container \(max-width: (\d+)px\) \{\s*\.tb-tab-close/.exec(css)![1])
+    const worktree = Number(/@container \(max-width: (\d+)px\) \{\s*\.tb-tab-worktree/.exec(css)![1])
+    const room = Number(/mainWorktree \? (\d+)/.exec(readFileSync(join(root, 'components/layout/chrome.ts'), 'utf8'))![1])
+    expect(room + 25 - 17).toBeGreaterThanOrEqual(worktree)
     // 11px and 4px of padding, 1px of border on each side.
     expect(least - 17).toBeGreaterThan(hides)
+  })
+})
+describe('the active tab', () => {
+  it('has its name in the accent and no line between it and the toolbar', () => {
+    expect(rules.some((r) => r.where === 'layout.css .tb-tab-coloured:not(.tb-tab-active)')).toBe(true)
+    expect(rules.some((r) => r.where === 'layout.css .tb-tab-coloured')).toBe(false)
+    expect(rules.find((r) => r.where === 'layout.css .tb-tab-active .tb-tab-name')?.values).toMatchObject([{ name: 'color', value: 'var(--accent)' }])
   })
 })
 describe('the current branch', () => {

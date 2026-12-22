@@ -230,18 +230,18 @@ describe('tabHints', () => {
 
 describe('tab widths', () => {
   it('follow the name, within limits', () => {
-    expect(tabWidth({ name: 'alf' })).toBe('clamp(112px, 2.76ch + 76px, 240px)')
-    expect(tabWidth({ name: 'landing', mainWorktree: '/p/basoa' }, 'work')).toBe('clamp(112px, 11.36ch + 152px, 240px)')
+    expect(tabWidth({ name: 'alf' })).toBe('clamp(92px, 2.76ch + 56px, 240px)')
+    expect(tabWidth({ name: 'landing', mainWorktree: '/p/basoa' }, 'work')).toBe('clamp(92px, 11.36ch + 132px, 240px)')
   })
 
   it('give wide letters the room of two', () => {
-    expect(tabWidth({ name: '日本語' })).toBe('clamp(112px, 5.52ch + 76px, 240px)')
-    expect(tabWidth({ name: 'WWW' })).toBe('clamp(112px, 3.73ch + 76px, 240px)')
+    expect(tabWidth({ name: '日本語' })).toBe('clamp(92px, 5.52ch + 56px, 240px)')
+    expect(tabWidth({ name: 'WWW' })).toBe('clamp(92px, 3.73ch + 56px, 240px)')
   })
 
   it('add up in a group, and leave a folded one to its label', () => {
-    expect(groupWidth('mirai', ['112px', '120px'], false)).toBe('calc(min(160px, 4.92ch + 47px) + 32px + 112px + 2px + 120px + 2px)')
-    expect(groupWidth('mirai', ['112px'], true)).toContain('4.92ch + 72px')
+    expect(groupWidth('mirai', ['112px', '120px'], false)).toBe('calc(min(160px, 4.92ch + 52px) + 32px + 112px + 2px + 120px + 2px)')
+    expect(groupWidth('mirai', ['112px'], true)).toContain('4.92ch + 77px')
     expect(groupWidth('mirai', [], true)).toBe('auto')
   })
 })

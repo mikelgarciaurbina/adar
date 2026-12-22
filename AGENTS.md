@@ -245,7 +245,7 @@ private hosts). Clean-room implementation: never copy GitKraken code, assets or 
     A tab is as wide as its name (`tabWidth` in `components/layout/chrome.ts`) and shrinks only when they do not
     all fit; `.tb-tabbar-grip` always leaves room to take the window by. A tab in no group can have a colour of its own (`setTabColor`, `settings.tabColors` by path, kept while it is closed
     or in a group, whose colour is the one drawn). On the bar, colour only marks: a group's label and the line under its tabs, a
-    single tab's icon and line; and it is the whole window's accent while that tab or group is in front (`accentTokens`
+    single tab's line while it is not in front (a tab has no icon, since every one is a repository: the folder is a group's), the name of the tab in front; and it is the whole window's accent while that tab or group is in front (`accentTokens`
     in `lib/colors.ts`, else `settings.accentColor`), which the current branch takes everywhere (the lane that had that colour takes the current branch's; draw a branch with `branchColor`, never
     `laneColor`). New groups take theirs from `NEW_GROUP_COLORS`.
   - `actions/pulls.tsx` — pull request actions (turn on, create after pushing, check out, merge, clean up, bring the base

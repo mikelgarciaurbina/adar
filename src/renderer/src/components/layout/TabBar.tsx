@@ -3,7 +3,7 @@
 
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
-import { ArrowLeft, ArrowRight, ChevronDown, CircleArrowUp, Copy, Download, FolderGit2, FolderInput, FolderOpen, FolderPlus, GitBranch, Layers, Palette, Plus, RefreshCw, SquareTerminal, Terminal, X } from 'lucide-react'
+import { ArrowLeft, ArrowRight, ChevronDown, CircleArrowUp, Copy, Download, Folder, FolderInput, FolderOpen, FolderPlus, GitBranch, Layers, Palette, Plus, RefreshCw, SquareTerminal, Terminal, X } from 'lucide-react'
 import { isElectron, isMac, platform } from '@renderer/api/client'
 import * as git from '@renderer/actions/git'
 import { closeGroup, fetchGroup, forgetGroup, newGroup, openGroup, renameGroup, setGroupColor, setTabColor } from '@renderer/actions/groups'
@@ -356,7 +356,6 @@ export function TabBar() {
 
   const tabItem = (t: TabLite): MenuItem => ({
     label: hints.has(t.path) ? `${t.name} — ${hints.get(t.path)}` : t.name,
-    icon: <FolderGit2 size={14} />,
     checked: t.path === activePath,
     onClick: () => useApp.getState().setActive(t.path)
   })
@@ -456,7 +455,7 @@ export function TabBar() {
           if (el) tabEls.current.set(tab.path, el)
           else tabEls.current.delete(tab.path)
         }}
-        className={`tb-tab${active ? ' tb-tab-active' : ''}${group ? ' tb-tab-grouped' : ''}${color ? ' tb-tab-coloured' : ''}${indicator}`}
+        className={`tb-tab${active ? ' tb-tab-active' : ''}${isBusy ? ' tb-tab-busy' : ''}${group ? ' tb-tab-grouped' : ''}${color ? ' tb-tab-coloured' : ''}${indicator}`}
         style={{ ...(color ? groupStyle(color) : {}), flexBasis: tabWidth(tab, hints.get(tab.path)) }}
         role="tab"
         aria-selected={active}
@@ -510,7 +509,6 @@ export function TabBar() {
           }
         }}
       >
-        <span className="tb-tab-icon">{isBusy ? <span className="ui-spinner ui-spinner-sm" /> : <FolderGit2 size={13} />}</span>
         <span className="tb-tab-name">
           {tab.name}
           {hints.has(tab.path) && <span className="tb-tab-hint">{hints.get(tab.path)}</span>}
@@ -534,6 +532,7 @@ export function TabBar() {
           }}
         >
           <X size={12} />
+          {isBusy && <span className="ui-spinner ui-spinner-sm" />}
         </button>
       </div>
     )
@@ -595,7 +594,7 @@ export function TabBar() {
                 onDragLeave={() => setChipDrop((d) => (d === group.id ? null : d))}
                 onDrop={(e) => onChipDrop(e, group)}
               >
-                <span className="tb-group-mark" aria-hidden="true" />
+                {group.collapsed ? <Folder className="tb-group-mark" size={13} /> : <FolderOpen className="tb-group-mark" size={13} />}
                 <span className="tb-group-name">{label}</span>
                 {group.collapsed && seg.tabs.length > 1 && <span className="ui-badge">{seg.tabs.length}</span>}
                 {group.collapsed && <GroupTabsDot paths={seg.tabs.map((x) => x.tab.path)} />}
