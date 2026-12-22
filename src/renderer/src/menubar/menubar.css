@@ -200,8 +200,8 @@ body.mb-body #root {
   width: 8px;
   height: 8px;
   border-radius: 50%;
-  background: var(--mb-lane, var(--lane-1));
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--mb-lane, var(--lane-1)) 24%, transparent);
+  background: var(--mb-lane, var(--branch-1));
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--mb-lane, var(--branch-1)) 24%, transparent);
 }
 .mb-branch-text {
   flex: 1;
@@ -228,7 +228,7 @@ body.mb-body #root {
   color: var(--info);
 }
 .mb-ahead {
-  color: var(--accent);
+  color: color-mix(in srgb, var(--ref-head) 70%, var(--text-0));
 }
 .mb-changes {
   color: var(--warning);

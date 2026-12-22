@@ -202,7 +202,7 @@ export function buildDisplayRows(input: DisplayInput): DisplayModel {
  * them touches (node, lines, curve ends) + 1; 0 for an empty range.
  */
 /**
- * Colour index of the commit each branch (local or remote) points at, for the branches whose tip is in
+ * Colour index of the commit HEAD and each branch (local or remote) point at, for those whose tip is in
  * the graph: the left panel draws its branch dots in these colours.
  */
 export function branchTipColors(rows: readonly DisplayRow[], refs: RefsResult | null): Map<string, number> {
@@ -211,6 +211,7 @@ export function branchTipColors(rows: readonly DisplayRow[], refs: RefsResult | 
   const tips = new Set<string>()
   for (const r of refs.branches) tips.add(r.sha)
   for (const r of refs.remotes) tips.add(r.sha)
+  if (refs.head.sha) tips.add(refs.head.sha)
   for (const row of rows) if (row.kind === 'commit' && tips.has(row.commit.sha)) out.set(row.commit.sha, row.color)
   return out
 }

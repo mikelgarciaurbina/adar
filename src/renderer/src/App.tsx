@@ -35,6 +35,9 @@ import { TerminalLinkLayer } from '@renderer/components/terminal/LinkLayer'
 import { MarkdownReader } from '@renderer/components/markdown/MarkdownReader'
 import { FilesView } from '@renderer/components/editor/FilesView'
 import { FileSheet } from '@renderer/components/editor/FileSheet'
+import { useBranchTokens } from '@renderer/lib/colors'
+import { projectColor } from '@renderer/lib/tabGroups'
+import { useLanes } from '@renderer/store/laneStore'
 import { useStarPrompt } from '@renderer/actions/star'
 import { showTerminal, terminalsAvailable } from '@renderer/actions/terminal'
 import { useAutoFetch, useBackendEvents, useGlobalShortcuts, useOpenRequests, useRefreshOnFocus, useTheme } from '@renderer/hooks/useAppEffects'
@@ -142,6 +145,13 @@ function RepoWorkspace({ tab }: { tab: RepoTab }) {
   )
 }
 
+function useProjectColor(): void {
+  const color = useApp((s) => (s.activePath ? projectColor(s.settings, s.activePath) : null))
+  const sha = useApp((s) => s.tabs.find((t) => t.path === s.activePath)?.refs?.head.sha)
+  const lane = useLanes((s) => (sha ? s.tips[useApp.getState().activePath ?? '']?.get(sha) : undefined))
+  useBranchTokens(color, lane)
+}
+
 export function App() {
   const ready = useApp((s) => s.ready)
   const tab = useActiveTab()
@@ -163,6 +173,7 @@ export function App() {
   usePullRequestSync()
   useAgentSync()
   useStarPrompt(ready)
+  useProjectColor()
   useTerminalSync(showTerminal)
 
   return (

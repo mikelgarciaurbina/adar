@@ -227,7 +227,7 @@
   box-shadow: 0 0 0 3px color-mix(in srgb, var(--sb-lane) var(--halo), transparent);
 }
 .sb-lane-head.sb-lane-none {
-  --sb-lane: var(--accent);
+  --sb-lane: var(--ref-head);
 }
 .sb-host {
   flex: none;
@@ -250,7 +250,7 @@ mark.sb-match {
   border-radius: 2px;
 }
 .sb-row.sb-head mark.sb-match {
-  color: var(--accent);
+  color: var(--ref-head);
 }
 
 /* ── Section headers ───────────────────────────────────────────────────── */
@@ -336,7 +336,7 @@ mark.sb-match {
   font-variant-numeric: tabular-nums;
 }
 .sb-row.sb-head .sb-ab {
-  color: var(--accent);
+  color: color-mix(in srgb, var(--ref-head) 70%, var(--text-0));
 }
 
 .sb-warn {

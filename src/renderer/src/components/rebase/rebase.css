@@ -88,8 +88,8 @@
 }
 .rb-ref {
   color: var(--text-0);
-  background: color-mix(in srgb, var(--ref-local) var(--wash-strong), transparent);
-  border: 1px solid color-mix(in srgb, var(--ref-local) var(--edge), transparent);
+  background: color-mix(in srgb, var(--ref-head) var(--wash-strong), transparent);
+  border: 1px solid color-mix(in srgb, var(--ref-head) var(--edge), transparent);
 }
 .rb-base {
   color: var(--text-1);

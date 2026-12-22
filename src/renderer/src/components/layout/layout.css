@@ -609,7 +609,7 @@
   color: var(--text-2);
 }
 .tb-branch-dot {
-  --tb-branch: var(--accent);
+  --tb-branch: var(--ref-head);
   flex: none;
   width: 8px;
   height: 8px;
@@ -909,7 +909,7 @@
   color: var(--text-2);
 }
 .tb-head-check {
-  color: var(--accent);
+  color: var(--ref-head);
 }
 .tb-popover-name {
   flex: 1;
@@ -1053,7 +1053,7 @@
   color: var(--text-3);
 }
 .tb-status-ab-on {
-  color: var(--accent);
+  color: color-mix(in srgb, var(--ref-head) 70%, var(--text-0));
 }
 .tb-status-logo {
   flex: none;

@@ -270,6 +270,19 @@
 :root,
 [data-theme='dark'],
 [data-theme='light'] {
+  /* The graph's lines and branch dots; a project's colour takes the current branch's (lib/colors branchTokens). */
+  --branch-1: var(--lane-1);
+  --branch-1-ink: var(--lane-1-ink);
+  --branch-2: var(--lane-2);
+  --branch-2-ink: var(--lane-2-ink);
+  --branch-3: var(--lane-3);
+  --branch-3-ink: var(--lane-3-ink);
+  --branch-4: var(--lane-4);
+  --branch-4-ink: var(--lane-4-ink);
+  --branch-5: var(--lane-5);
+  --branch-5-ink: var(--lane-5-ink);
+  --branch-6: var(--lane-6);
+  --branch-6-ink: var(--lane-6-ink);
   --group-fern: var(--lane-1);
   --group-moss: var(--lane-2);
   --group-sea: var(--lane-3);

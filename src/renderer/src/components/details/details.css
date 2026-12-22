@@ -89,7 +89,7 @@
   font-weight: 500;
 }
 .det-branch {
-  color: var(--ref-local);
+  color: var(--ref-head);
   font-weight: 600;
 }
 .det-branch-detached {
@@ -280,6 +280,7 @@
   white-space: nowrap;
 }
 .det-ref-head {
+  --det-ref-c: var(--det-lane, var(--ref-head));
   font-weight: 600;
 }
 .det-ref-remote {

@@ -127,6 +127,14 @@ describe('tabs', () => {
     expect(least - 17).toBeGreaterThan(hides)
   })
 })
+describe('the current branch', () => {
+  it.each(['details.css .det-branch', 'details.css .det-ref-head', 'rebase.css .rb-ref'])('has its own colour in %s', (where) => {
+    const { values } = rules.find((r) => r.where === where)!
+    expect(values.map((v) => v.value).join(' ')).toContain('var(--ref-head)')
+    expect(values.map((v) => v.value).join(' ')).not.toContain('var(--ref-local)')
+  })
+})
+
 describe('tags', () => {
   it('colours only the reflog moves that rewrite or leave commits behind', () => {
     const coloured = rules.filter((r) => r.values.some((v) => v.name === '--tag' && v.value.startsWith('var(--lane-'))).flatMap((r) => r.where.match(/rl-act-\w+/g) ?? [])
@@ -179,6 +187,13 @@ describe('contrast', () => {
           ratio(mix(token(`group-${color}-ink`), token('text-0'), ink), mix(token(`group-${color}`), token('chrome'), share(where, 'background'))),
           `${color} on ${where}`
         ).toBeGreaterThanOrEqual(4.5)
+
+    for (const color of TAB_GROUP_COLORS) expect(ratio(token('on-lane'), token(name === 'light' ? `group-${color}-ink` : `group-${color}`)), `the current branch in ${color}`).toBeGreaterThanOrEqual(4.5)
+
+    for (const [where, surface] of [['layout.css .tb-status-ab-on', 'chrome'], ['sidebar.css .sb-row.sb-head .sb-ab', 'bg-4'], ['menubar.css .mb-ahead', 'bg-3']]) {
+      const kept = Number(/--ref-head\) (\d+)%, var\(--text-0\)\)$/.exec(rules.find((r) => r.where === where)!.values.find((v) => v.name === 'color')!.value)![1]) / 100
+      for (const color of TAB_GROUP_COLORS) expect(ratio(mix(token(`group-${color}-ink`), token('text-0'), kept), token(surface)), `${color} on ${where}`).toBeGreaterThanOrEqual(4.5)
+    }
 
     const tag = Object.fromEntries(rules.find((r) => r.where === 'common.css .ui-tag')!.values.map((v) => [v.name, v.value]))
     const [, washed] = / var\((--[\w-]+)\), var\(--bg-1\)\)$/.exec(tag.background)!

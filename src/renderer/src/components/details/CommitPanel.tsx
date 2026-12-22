@@ -13,7 +13,7 @@ import { isAncestor } from '@renderer/components/graph/model'
 import { LostCommitNote } from '@renderer/components/reflog/LostCommitNote'
 import { useApp, type RepoTab } from '@renderer/store/appStore'
 import { useCommitLane } from '@renderer/store/laneStore'
-import { laneColor } from '@renderer/lib/colors'
+import { branchColor } from '@renderer/lib/colors'
 import type { Commit, CommitDetails } from '@shared/types'
 import { useCached } from './cache'
 import { ChangesFileList } from './ChangesFileList'
@@ -24,7 +24,7 @@ import { CopyButton, DateText, ErrorBlock, LinkifiedText, LoadingBlock, RefChips
 /** Select a commit and page it into the graph if needed. */
 /** The commit as a ring in its graph lane's colour (neutral until the graph knows it). */
 function CommitRing({ lane }: { lane: number | undefined }) {
-  return <span className="det-commit-ring" style={lane === undefined ? undefined : ({ '--det-lane': laneColor(lane) } as React.CSSProperties)} aria-hidden="true" />
+  return <span className="det-commit-ring" style={lane === undefined ? undefined : ({ '--det-lane': branchColor(lane) } as React.CSSProperties)} aria-hidden="true" />
 }
 
 export function goToCommit(repo: string, sha: string): void {

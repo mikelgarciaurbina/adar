@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import type { Commit, Ref, RefsResult, Stash, WorkingStatus } from '@shared/types'
 import { computeGraph, type Edge } from './layout'
 import {
+  branchTipColors,
   buildDisplayRows,
   buildPillMap,
   findSelectionIndex,
@@ -476,4 +477,11 @@ describe('highlightRanges', () => {
       [2, 4]
     ])
   })
+})
+
+it('knows the lane of a detached HEAD, which is no branch tip', () => {
+  const commits = [commit('T', 'B'), commit('X', 'A'), commit('B', 'A'), commit('A')]
+  const { rows } = buildDisplayRows({ commits, layout: computeGraph(commits), headSha: 'X', showWip: false, stashes: [] })
+  const refs = { branches: [{ sha: 'T' }], remotes: [], tags: [], head: { sha: 'X', detached: true } } as unknown as RefsResult
+  expect([...branchTipColors(rows, refs)]).toEqual([['T', 0], ['X', 1]])
 })

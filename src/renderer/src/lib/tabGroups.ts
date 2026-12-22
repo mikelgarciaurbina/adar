@@ -2,7 +2,7 @@
 // project's api, app and landing. Groups are saved in settings.tabGroups and outlive their tabs, so a
 // whole project can be reopened at once. Pure helpers (no store or DOM) so they can be unit-tested.
 
-import { type TabGroup, type TabGroupColor } from '@shared/types'
+import { type AppSettings, type GroupColor, type TabGroup, type TabGroupColor } from '@shared/types'
 
 export interface PathLike {
   path: string
@@ -10,6 +10,10 @@ export interface PathLike {
 
 export function groupOf(groups: readonly TabGroup[], path: string): TabGroup | undefined {
   return groups.find((g) => g.repos.includes(path))
+}
+
+export function projectColor(settings: Pick<AppSettings, 'tabGroups' | 'tabColors'>, path: string): GroupColor | null {
+  return groupOf(settings.tabGroups, path)?.color ?? settings.tabColors[path] ?? null
 }
 
 /**

@@ -1,6 +1,6 @@
 // Pixel geometry of the graph column and SVG path builders (pure).
 
-import { laneColor, laneInk } from '@renderer/lib/colors'
+import { branchColor, branchInk } from '@renderer/lib/colors'
 import type { Edge } from './layout'
 
 /** Horizontal distance between lane centres. */
@@ -117,12 +117,12 @@ export function autoGraphWidth(lanes: number, opts: AutoWidthOptions = {}): numb
 
 /** CSS colour for a colour index; negative indexes are neutral (stash connectors). */
 export function colorOf(index: number): string {
-  return index < 0 ? 'var(--text-3)' : laneColor(index)
+  return index < 0 ? 'var(--text-3)' : branchColor(index)
 }
 
 /** CSS colour for text on the wash of a colour index (ref pills). */
 export function inkOf(index: number): string {
-  return index < 0 ? 'var(--text-2)' : laneInk(index)
+  return index < 0 ? 'var(--text-2)' : branchInk(index)
 }
 
 /** SVG path for one edge inside a row of height h. Lane changes use rounded corners meeting the node horizontally. */

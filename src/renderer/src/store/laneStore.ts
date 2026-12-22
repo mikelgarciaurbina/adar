@@ -9,7 +9,7 @@ export interface LaneOf {
 }
 
 interface LaneState {
-  /** repo path → (commit sha → colour index of its lane, see lib/colors laneColor). */
+  /** repo path → (commit sha → colour index of its lane, see lib/colors branchColor). */
   tips: Record<string, ReadonlyMap<string, number>>
   /** repo path → the selected commit and its lane colour (the commit details header uses it). */
   selected: Record<string, LaneOf | null>

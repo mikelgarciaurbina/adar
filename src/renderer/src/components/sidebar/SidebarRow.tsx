@@ -6,7 +6,7 @@ import { Archive, Box, BrushCleaning, Check, ChevronRight, Cloud, Crosshair, Ext
 import { ChecksGlyph, PullStateIcon } from '@renderer/components/pulls/PullChip'
 import { NewsChip } from '@renderer/components/pulls/PullNews'
 import { pullTitle } from '@renderer/lib/pulls'
-import { laneColor } from '@renderer/lib/colors'
+import { branchColor } from '@renderer/lib/colors'
 import { relativeTime, shortSha } from '@renderer/lib/format'
 import { localForRemote } from '@renderer/lib/refs'
 import type { Ref, RefsResult } from '@shared/types'
@@ -372,7 +372,7 @@ export const RowView = memo(function RowView(props: RowViewProps) {
       ) : (
         <span
           className={`sb-lane${isHead ? ' sb-lane-head' : ''}${props.lane === undefined ? ' sb-lane-none' : ''}`}
-          style={props.lane === undefined ? undefined : ({ '--sb-lane': laneColor(props.lane) } as React.CSSProperties)}
+          style={props.lane === undefined ? undefined : ({ '--sb-lane': branchColor(props.lane) } as React.CSSProperties)}
           aria-hidden
         />
       )

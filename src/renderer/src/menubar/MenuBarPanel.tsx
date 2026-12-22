@@ -8,7 +8,8 @@ import { ArrowDownToLine, ArrowUpFromLine, ArrowUpRight, Check, ChevronDown, Che
 import { describeError, toErrorPayload } from '@shared/errors'
 import { DEFAULT_SETTINGS, type AppSettings, type Commit, type PullMode, type RecentRepo, type RefsResult, type WorkingStatus } from '@shared/types'
 import { api, menuBar, onAdarEvent } from '@renderer/api/client'
-import { badgeColorsFor, laneColor, laneForString, laneInk } from '@renderer/lib/colors'
+import { projectColor } from '@renderer/lib/tabGroups'
+import { badgeColorsFor, branchInk, laneColor, laneForString, useBranchTokens } from '@renderer/lib/colors'
 import { basename, dirname, pluralize } from '@renderer/lib/format'
 import { groupInk, groupLine } from '@renderer/lib/groupColors'
 import { computeGraph } from '@renderer/components/graph/layout'
@@ -169,6 +170,7 @@ export function MenuBarPanel() {
   }
 
   const model = useMemo(() => (project ? graphModel(project) : null), [project])
+  useBranchTokens(settings && project ? projectColor(settings, project.repo) : null, model?.headColor)
   const head = project?.refs.branches.find((b) => b.isHead) ?? null
   const upstream = head?.upstream && !head.upstreamGone ? (project?.refs.remotes.find((r) => r.name === head.upstream) ?? null) : null
   const behind = upstream ? (head?.behind ?? 0) : 0
@@ -375,11 +377,11 @@ function BranchBar({ project, color, upstreamName, behind, ahead, busy, onPull, 
 // ── Graph ──────────────────────────────────────────────────────────────────
 
 /** The project's commits on their lanes (with the WIP row when there are changes) and HEAD's lane colour. */
-function graphModel({ refs, status, commits }: Project): { display: DisplayModel; headColor: number } {
+function graphModel({ refs, status, commits }: Project): { display: DisplayModel; headColor?: number } {
   const headSha = refs.head.sha
   const display = buildDisplayRows({ commits, layout: computeGraph(commits), headSha, showWip: hasWorkingChanges(status), stashes: [] })
   const headRow = display.rows.find((r) => r.kind === 'commit' && r.commit.sha === headSha)
-  return { display, headColor: headRow?.color ?? 0 }
+  return { display, headColor: headRow?.color }
 }
 
 interface MiniGraphProps {
@@ -440,7 +442,7 @@ function MiniGraph({ project, model, upstreamSha, upstreamName, now }: MiniGraph
             </span>
             {row.kind === 'wip' ? (
               <span className="mb-row-text">
-                <span className="mb-wip" style={{ color: laneInk(row.color) }}>
+                <span className="mb-wip" style={{ color: branchInk(row.color) }}>
                   // WIP
                 </span>
                 <span className="mb-wip-count">{pluralize(changes, 'change')}</span>
@@ -463,7 +465,7 @@ function MiniGraph({ project, model, upstreamSha, upstreamName, now }: MiniGraph
 
 function pillStyle(lane: number) {
   const c = colorOf(lane)
-  return { color: laneInk(lane), background: `color-mix(in srgb, ${c} 12%, transparent)`, border: `1px solid color-mix(in srgb, ${c} 40%, transparent)` }
+  return { color: branchInk(lane), background: `color-mix(in srgb, ${c} 12%, transparent)`, border: `1px solid color-mix(in srgb, ${c} 40%, transparent)` }
 }
 
 function EmptyState({ repo, error, onOpen }: { repo: string | null; error: string | null; onOpen(): void }) {
