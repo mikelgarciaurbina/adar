@@ -83,7 +83,7 @@ private hosts). Clean-room implementation: never copy GitKraken code, assets or 
     started there: `titleState`; Codex also tells its state with OSC 7501, which is what the dot follows; its bell then counts
     for nothing; a launcher's tab keeps the program's name while the login shell starts it); a terminal's environment never carries an agent session Adar itself was started from), `shell.ts` (what Adar adds to zsh: `$ZDOTDIR` points at start-up files of
     Adar's own that run the user's first and give `$ZDOTDIR` back, then report the folder with OSC 7 and the command
-    the shell runs (`OSC 7717;adar;command;…`: shown without the variables set in front of it, and never a line that
+    the shell runs (`OSC 7717;adar;command;…`, and `prompt;<status>` when it ended: shown without the variables set in front of it, and never a line that
     starts with a space), complete file and folder names in any case and start `claude` and `codex` typed by hand the way a launcher does (functions of the user's
     own win, and the `command claude` in them finds Adar's first on the PATH, `agentShims`: without its hooks an agent never says anything); history, key
     bindings and prompt stay the user's), `files.ts` (the files a terminal links to: a picture read to show it,
@@ -342,7 +342,9 @@ private hosts). Clean-room implementation: never copy GitKraken code, assets or 
     web in the browser; Adar takes that ⌘-click from the program, which keeps plain clicks; a letter held offers its accents as
     the Mac does in its text fields — `accents.ts`, pure: the Mac's lists and what each key does meanwhile; the letter
     typed first gives way to the one chosen — while the Mac's own press and hold is on, `AppInfo.pressAndHold`, and
-    `settings.terminalPressAndHold` too), `GroupView.tsx` (a tab group's own view: its terminals in the folder its
+    `settings.terminalPressAndHold` too), `commandMarks.ts` (the commands zsh ran, by the `OSC 7717` its start-up files print around each one, with how it
+    ended: ⌘↑ and ⌘↓ go from one to another — `stepCommand` —, marked over the terminal with its time and Copy output),
+    `GroupView.tsx` (a tab group's own view: its terminals in the folder its
     repositories share — `groupFolder`, or `TabGroup.folder` — with the group's repositories on the left) and
     `parts.tsx` (`StateDot`, in the accent or, on the tab bar, in each project's colour, whose shape says the state — a ring that turns at work, a dot
     when it has finished, one with a halo when it needs the user — and `ReminderMark`: the clock on a terminal's tab and in its pane's

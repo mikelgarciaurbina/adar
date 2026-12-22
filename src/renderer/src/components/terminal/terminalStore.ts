@@ -15,7 +15,7 @@ import { WebLinksAddon } from '@xterm/addon-web-links'
 import { WebglAddon } from '@xterm/addon-webgl'
 import '@xterm/xterm/css/xterm.css'
 import type { AppSettings } from '@shared/types'
-import { isGroupOwner, SHELL_LAUNCHER, typedPaths, wslDistroOf, type AgentRunState, type PathStyle, type TerminalInfo } from '@shared/terminal'
+import { isGroupOwner, SHELL_LAUNCHER, typedOf, typedPaths, wslDistroOf, type AgentRunState, type PathStyle, type TerminalInfo } from '@shared/terminal'
 import { api, filePath, isElectron, isMac, onAdarEvent, platform, terminalWindow } from '@renderer/api/client'
 import { confirm } from '@renderer/components/common/dialogs'
 import { returnKeyboardTo } from '@renderer/components/common/modalFocus'
@@ -41,6 +41,7 @@ import {
   type PaneTree,
   type SplitPath
 } from './layout'
+import { CommandMarks, type Command } from './commandMarks'
 import { accentStep, type AccentMenu } from './accents'
 import { findPaths, linkTarget, type LinkTarget } from './links'
 import { openMarkdown } from '@renderer/components/markdown/markdownStore'
@@ -82,9 +83,11 @@ interface TerminalsState {
   link: { id: string; target: LinkTarget; x: number; y: number } | null
   /** A picture a terminal links to, shown large (⌘-click on its link). */
   viewer: { id: string; path: string } | null
+  /** The command of a terminal the user went to with its keys. */
+  command: { id: string; at: Command } | null
 }
 
-export const useTerminals = create<TerminalsState>()(() => ({ infos: {}, told: [], workspaces: {}, focus: null, starting: {}, missing: null, ready: false, accents: null, link: null, viewer: null }))
+export const useTerminals = create<TerminalsState>()(() => ({ infos: {}, told: [], workspaces: {}, focus: null, starting: {}, missing: null, ready: false, accents: null, link: null, viewer: null, command: null }))
 
 const EMPTY: Workspace = { tabs: [], active: '' }
 
@@ -188,6 +191,7 @@ interface Entry {
   queue: string[]
   /** Output drawn and not yet reported to the main process. */
   drawn: number
+  marks: CommandMarks
 }
 
 const entries = new Map<string, Entry>()
@@ -402,11 +406,15 @@ function createEntry(id: string): Entry {
 
   const host = document.createElement('div')
   host.className = 'tm-host'
-  const entry: Entry = { term, fit, search, webgl: null, host, opened: false, mounted: false, ready: false, queue: [], drawn: 0 }
+  const entry: Entry = { term, fit, search, webgl: null, host, opened: false, mounted: false, ready: false, queue: [], drawn: 0, marks: new CommandMarks(term) }
   claimLinkClicks(id, host)
+  host.addEventListener('mousedown', () => leaveCommand(id), true)
   entries.set(id, entry)
 
-  term.onData((data) => send(id, data))
+  term.onData((data) => {
+    if (typedOf(data)) leaveCommand(id)
+    send(id, data)
+  })
   term.onBinary((data) => send(id, data))
   term.onResize(({ cols, rows }) => void api.terminalResize(id, cols, rows).catch(() => undefined))
   term.onSelectionChange(() => {
@@ -419,7 +427,7 @@ function createEntry(id: string): Entry {
   void api.terminalAttach(id).then(
     ({ info, replay }) => {
       useTerminals.setState((st) => ({ infos: { ...st.infos, [id]: info } }))
-      if (replay) term.write(replay)
+      term.write(replay, () => (entry.marks.live = true))
       entry.ready = true
       for (const data of entry.queue.splice(0)) write(id, entry, data)
     },
@@ -498,6 +506,7 @@ export function fitTerminal(id: string): void {
 
 function forget(id: string): void {
   closeAccents(id)
+  leaveCommand(id)
   leaveLink(id)
   const entry = entries.get(id)
   if (entry) {
@@ -630,6 +639,11 @@ export function cursorCell(id: string, box: Element): { left: number; top: numbe
   const col = Math.max(0, buf.cursorX - 1)
   const row = Math.min(entry.term.rows - 1, Math.max(0, buf.cursorY + buf.baseY - buf.viewportY))
   return { left: s.left - b.left + col * width, top: s.top - b.top + row * height, width, height }
+}
+
+export function screenTop(id: string, box: Element): number | null {
+  const screen = entries.get(id)?.host.querySelector('.xterm-screen')
+  return screen ? screen.getBoundingClientRect().top - box.getBoundingClientRect().top : null
 }
 
 /** Is this terminal on screen right now, in a window the user is looking at? (Then it needs no notification.) */
@@ -931,6 +945,43 @@ export function typeInto(id: string, text: string): void {
   entries.get(id)?.term.paste(text)
 }
 
+// ── The commands a shell ran ───────────────────────────────────────────────
+
+export function leaveCommand(id: string): void {
+  if (useTerminals.getState().command?.id === id) useTerminals.setState({ command: null })
+}
+
+export function linesInSight(id: string, at: Command): [number, number] | null {
+  const entry = entries.get(id)
+  const buf = entry?.term.buffer.active
+  if (!entry || !buf || buf.type !== 'normal' || at.from.isDisposed) return null
+  const from = Math.max(0, at.from.line - buf.viewportY)
+  const to = Math.min(entry.term.rows, entry.marks.endOf(at) - buf.viewportY)
+  return to > from ? [from, to] : null
+}
+
+function commandInSight(id: string): boolean {
+  const now = useTerminals.getState().command
+  return now?.id === id && !!linesInSight(id, now.at)
+}
+
+export const marksOf = (id: string): CommandMarks | null => entries.get(id)?.marks ?? null
+
+export function stepCommand(id: string, dir: 1 | -1): boolean {
+  const entry = entries.get(id)
+  if (!entry || entry.term.buffer.active.type !== 'normal' || !entry.marks.list().length) return false
+  const { term, marks } = entry
+  const now = useTerminals.getState().command
+  const at = marks.step(now?.id === id ? now.at : null, dir)
+  useTerminals.setState({ command: at && { id, at } })
+  if (!at) term.scrollToBottom()
+  else {
+    const top = term.buffer.active.viewportY
+    if (at.from.line < top || Math.min(marks.endOf(at), at.from.line + term.rows - 1) > top + term.rows) term.scrollToLine(Math.max(0, at.from.line - 1))
+  }
+  return true
+}
+
 /**
  * Files dropped on a terminal: their paths are typed there for the user to go on from, as other terminals do (an
  * agent takes a screenshot that way). `folder` is the one the owner's terminals start in: inside WSL, so is its shell.
@@ -982,7 +1033,9 @@ export function handleKey(id: string, ev: KeyboardEvent): boolean {
     if (key === '=') return equalizeSplits(owner), done()
     return false
   }
+  if (key === 'Escape' && !ev.metaKey && !ev.ctrlKey && !ev.altKey && commandInSight(id)) return leaveCommand(id), done()
   if (!mod) return false
+  if ((key === 'ArrowUp' || key === 'ArrowDown') && !ev.altKey && (!isMac || !ev.shiftKey)) return stepCommand(id, key === 'ArrowUp' ? -1 : 1) && done()
   // macOS line editing, as other terminals map it: to the start or end of the line, delete to its start.
   if (isMac && !ev.altKey && !ev.shiftKey) {
     if (ev.key === 'ArrowLeft') return send(id, '\x01'), done()

@@ -29,6 +29,7 @@ import {
   newTerminal,
   showTerminal,
   splitTerminal,
+  stepFocusedCommand,
   stepTerminalTab,
   terminalHasKeyboard,
   terminalOwner,
@@ -276,6 +277,8 @@ COMMANDS.push(
   { id: 'terminal-prev-pane', label: 'Previous Terminal Pane', group: 'Terminal', shortcut: isMacApp ? 'Mod+[' : undefined, when: terminalShowing, run: () => focusPane(-1) },
   { id: 'terminal-next-tab', label: 'Next Terminal Tab', group: 'Terminal', shortcut: isMacApp ? 'Mod+Shift+]' : undefined, when: terminalShowing, run: () => stepTerminalTab(1) },
   { id: 'terminal-prev-tab', label: 'Previous Terminal Tab', group: 'Terminal', shortcut: isMacApp ? 'Mod+Shift+[' : undefined, when: terminalShowing, run: () => stepTerminalTab(-1) },
+  { id: 'terminal-prev-command', label: 'Previous Command in the Terminal', group: 'Terminal', shortcut: isMacApp ? 'Mod+Up' : 'Ctrl+Shift+Up', when: terminalShowing, run: () => stepFocusedCommand(-1) },
+  { id: 'terminal-next-command', label: 'Next Command in the Terminal', group: 'Terminal', shortcut: isMacApp ? 'Mod+Down' : 'Ctrl+Shift+Down', when: terminalShowing, run: () => stepFocusedCommand(1) },
   { id: 'terminal-find', label: 'Find in Terminal…', group: 'Terminal', when: terminalShowing, run: () => findInTerminal() },
   { id: 'terminal-clear', label: 'Clear Terminal', group: 'Terminal', when: terminalShowing, run: () => clearFocusedTerminal() },
   { id: 'terminal-close', label: 'Close Terminal Pane', group: 'Terminal', when: terminalShowing, run: () => closeFocusedTerminal() }

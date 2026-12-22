@@ -16,6 +16,7 @@ import { AgentIcon, LauncherIcon } from './LauncherIcon'
 import { agentIn, labelText, markSays, offeredLaunchers, shortFolder, tabLabel, tabLabels, terminalLabel, type TabLabel } from './model'
 import { ActivityCard, ActivityPill, useLeaving } from '@renderer/components/agents/Activity'
 import type { AccentMenu } from './accents'
+import { failed, tookText } from './commandMarks'
 import { ReminderMark, StateDot } from './parts'
 import {
   clearTerminal,
@@ -38,7 +39,11 @@ import {
   openTerminal,
   pasteInto,
   renameTermTab,
+  leaveCommand,
+  linesInSight,
+  marksOf,
   runLauncher,
+  screenTop,
   searchOf,
   selectTermTab,
   setOwnerFolder,
@@ -678,6 +683,7 @@ function Pane({ owner, cwd, tab, id, only }: { owner: string; cwd: string; tab: 
       <div className="tm-pane-body" ref={body} />
       <ActivityCard id={id} />
       {accents && <Accents id={id} menu={accents} />}
+      <CommandMark id={id} />
       {side && <div className={`tm-pane-drop tm-pane-drop-${side}`} aria-hidden="true" />}
       {files && (
         <div className="tm-pane-drop tm-pane-drop-files" aria-hidden="true">
@@ -723,6 +729,62 @@ function Accents({ id, menu }: { id: string; menu: AccentMenu }) {
           <span className="tm-accent-key">{i + 1}</span>
         </button>
       ))}
+    </div>
+  )
+}
+
+function CommandMark({ id }: { id: string }) {
+  const at = useTerminals((s) => (s.command?.id === id ? s.command.at : null))
+  const area = useRef<HTMLDivElement>(null)
+  const [, draw] = useState(0)
+  const [copied, setCopied] = useState(false)
+  useLayoutEffect(() => {
+    const term = termOf(id)
+    if (!at || !term) return
+    setCopied(false)
+    let frame = 0
+    const again = () => {
+      cancelAnimationFrame(frame)
+      frame = requestAnimationFrame(() => (at.from.isDisposed ? leaveCommand(id) : draw((n) => n + 1)))
+    }
+    const offs = [term.onRender(again), term.onScroll(again), term.onResize(again)]
+    draw((n) => n + 1)
+    return () => {
+      cancelAnimationFrame(frame)
+      offs.forEach((off) => off.dispose())
+    }
+  }, [id, at])
+  const term = termOf(id)
+  const marks = marksOf(id)
+  if (!at || !term || !marks) return null
+  const box = area.current?.offsetParent
+  const cell = box && cursorCell(id, box)
+  const screen = box ? screenTop(id, box) : null
+  const lines = linesInSight(id, at)
+  const wrong = failed(at)
+  return (
+    <div ref={area} className="tm-command-area">
+      {lines && cell && screen !== null && (
+        <div
+          className={`tm-command${wrong ? ' tm-command-failed' : ''}`}
+          style={{ top: screen + lines[0] * cell.height, height: (lines[1] - lines[0]) * cell.height }}
+          onMouseDown={(e) => e.preventDefault()}
+        >
+          <div className="tm-command-end" role="status" aria-label={`${at.text || 'Command'}${wrong ? `, failed with ${at.status}` : ''}`}>
+            {at.ms !== null && at.ms >= 100 && <span data-tip={wrong ? `It ended with ${at.status}` : undefined}>{tookText(at.ms)}</span>}
+            <button
+              onClick={() =>
+                void navigator.clipboard.writeText(marks.outputOf(at)).then(
+                  () => setCopied(true),
+                  () => undefined
+                )
+              }
+            >
+              {copied ? 'Copied' : 'Copy output'}
+            </button>
+          </div>
+        </div>
+      )}
     </div>
   )
 }

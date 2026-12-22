@@ -556,6 +556,55 @@
   outline: 2px solid var(--focus);
   outline-offset: -2px;
 }
+.tm-command-area {
+  position: absolute;
+  z-index: 4;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+.tm-command {
+  --mark: var(--text-2);
+  position: absolute;
+  left: 0;
+  right: 0;
+  background: color-mix(in srgb, var(--mark) var(--tint), transparent);
+  box-shadow: inset 2px 0 var(--mark);
+}
+.tm-command-failed {
+  --mark: var(--danger);
+}
+.tm-command-end {
+  position: absolute;
+  top: 0;
+  right: 12px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-left: 8px;
+  background: var(--bg-2);
+  border-radius: 0 0 var(--radius-sm) var(--radius-sm);
+  color: var(--text-1);
+  font-size: var(--fs-sm);
+  font-variant-numeric: tabular-nums;
+}
+.tm-command-end > button {
+  pointer-events: auto;
+  height: 22px;
+  padding: 0 8px;
+  border: none;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text-0);
+  font: inherit;
+  font-weight: 500;
+}
+.tm-command-end > button:hover {
+  background: var(--bg-4);
+}
+.tm-command-end > span {
+  pointer-events: auto;
+}
 /* The accents of a held letter, over it, numbered as on the Mac. */
 .tm-accents {
   position: absolute;

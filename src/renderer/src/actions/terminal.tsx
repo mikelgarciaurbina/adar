@@ -5,6 +5,7 @@
 import type { TerminalViewMode } from '@shared/terminal'
 import { isGroupOwner, terminalViewOf } from '@shared/terminal'
 import { isElectron } from '@renderer/api/client'
+import { toast } from '@renderer/components/common/toast'
 import type { Direction } from '@renderer/components/terminal/layout'
 import {
   clearTerminal,
@@ -20,6 +21,7 @@ import {
   openTerminal,
   resizeSplit,
   splitFocused,
+  stepCommand,
   stepTermTab,
   toggleZoom,
   useTerminals,
@@ -124,6 +126,13 @@ export function leaveTerminals(owner: string): void {
 export function clearFocusedTerminal(): void {
   const id = currentTerminal(terminalOwner())
   if (id) clearTerminal(id)
+}
+
+export function stepFocusedCommand(dir: 1 | -1): void {
+  const id = currentTerminal(terminalOwner())
+  if (!id) return
+  focusTerminal(id)
+  if (!stepCommand(id, dir)) toast.info('Adar knows where each command starts in zsh, once one has run')
 }
 
 export function findInTerminal(): void {

@@ -21,6 +21,7 @@ vi.mock('@xterm/xterm', () => ({
   Terminal: class {
     unicode = { activeVersion: '' }
     loadAddon(): void {}
+    parser = { registerOscHandler() {}, registerCsiHandler() {}, registerEscHandler() {} }
     registerLinkProvider(): void {}
     onData(): void {}
     onBinary(): void {}

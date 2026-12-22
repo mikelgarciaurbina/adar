@@ -59,4 +59,12 @@ describe.skipIf(!zsh)('an agent typed in a zsh of Adar’s', () => {
     await fs.rm(path.join(dir, 'bin', 'codex'))
     expect(await run(`PATH=${path.join(dir, 'bin')}:/usr/bin:/bin`, 'whence -p codex || echo RAN none')).toEqual(['RAN none'])
   })
+
+  it('says how each command ended, past the hooks of the user’s own', async () => {
+    const rc = 'mine() { true; }\nprecmd_functions=(mine)'
+    await fs.writeFile(path.join(dir, 'home', '.zshrc'), rc)
+    const env = { HOME: path.join(dir, 'home'), PATH: process.env.PATH, TERM: 'xterm', ...adar }
+    const out = execFileSync(zsh!, ['-i'], { env, input: 'true\n(exit 7)\nfalse\nexit 0\n', encoding: 'utf8', stdio: ['pipe', 'pipe', 'pipe'] })
+    expect([...out.matchAll(/7717;adar;prompt;(\d+)/g)].map((m) => Number(m[1])).slice(-3)).toEqual([0, 7, 1])
+  })
 })
