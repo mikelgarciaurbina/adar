@@ -219,7 +219,8 @@ private hosts). Clean-room implementation: never copy GitKraken code, assets or 
     forgetting one — `forgetGroup`: its own terminals end with it, so it asks first as closing a tab does);
     groups are saved in `settings.tabGroups`, pure helpers in `lib/tabGroups.ts`
     (dragging a group's label, or Move Group Left/Right on its menu, moves the whole group: `moveGroupTabs`).
-    A tab in no group can have a colour of its own (`setTabColor`, `settings.tabColors` by path, kept while it is closed
+    A tab is as wide as its name (`tabWidth` in `components/layout/chrome.ts`) and shrinks only when they do not
+    all fit; `.tb-tabbar-grip` always leaves room to take the window by. A tab in no group can have a colour of its own (`setTabColor`, `settings.tabColors` by path, kept while it is closed
     or in a group, whose colour is the one drawn). Colour only marks: a group's label and the line under its tabs, a
     single tab's icon and line. New groups take theirs from `NEW_GROUP_COLORS`.
   - `actions/pulls.tsx` — pull request actions (turn on, create after pushing, check out, merge, clean up, bring the base

@@ -168,6 +168,16 @@ describe('chrome render smoke tests', () => {
     expect(html).toContain('--tb-group:light-dark(#e75499, #ff73b1);--tb-group-ink:light-dark(#ab1167, #ff73b1)')
   })
 
+  it('counts the tabs of a folded group from two on', () => {
+    const [a, b] = [makeTab('/w/a', 'a'), makeTab('/w/b', 'b')]
+    const folded = (repos: string[]) => {
+      seed({ tabs: [a, b], activePath: b.path, settings: { ...DEFAULT_SETTINGS, tabGroups: [{ id: 'g', name: 'P', color: 'sea', repos, collapsed: true }] } })
+      return renderToStaticMarkup(<TabBar />)
+    }
+    expect(folded([a.path])).not.toContain('ui-badge')
+    expect(folded([a.path, b.path])).toContain('ui-badge">2<')
+  })
+
   it("draws a single tab in its own colour, and in its group's inside a group", () => {
     const api = makeTab('/w/api', 'api')
     const other = makeTab('/w/other', 'other')
@@ -175,7 +185,7 @@ describe('chrome render smoke tests', () => {
     seed({ tabs: [api, other], activePath: other.path, settings: { ...DEFAULT_SETTINGS, tabColors } })
     let html = renderToStaticMarkup(<TabBar />)
     expect(html.match(/tb-tab-coloured/g)).toHaveLength(1)
-    expect(html).toContain('style="--tb-group:var(--group-ember);--tb-group-ink:var(--group-ember-ink)"')
+    expect(html).toContain('style="--tb-group:var(--group-ember);--tb-group-ink:var(--group-ember-ink);flex-basis:')
     seed({ settings: { ...DEFAULT_SETTINGS, tabColors, tabGroups: [{ id: 'g', name: 'P', color: 'sea', repos: [api.path], collapsed: false }] } })
     html = renderToStaticMarkup(<TabBar />)
     expect(html).not.toContain('tb-tab-coloured')

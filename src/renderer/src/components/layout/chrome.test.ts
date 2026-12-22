@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { badgeCount, busyLabelsFor, distinctParents, formatGitVersion, headLabel, isBusyFor, isFullscreenWindow, latestProgressWithPrefix, pendingUpdateVersion, pickProgress, reorderIndex, tabHints, tildify, toUnixSeconds } from './chrome'
+import { badgeCount, busyLabelsFor, distinctParents, formatGitVersion, groupWidth, headLabel, isBusyFor, isFullscreenWindow, latestProgressWithPrefix, pendingUpdateVersion, pickProgress, reorderIndex, tabHints, tabWidth, tildify, toUnixSeconds } from './chrome'
 import type { UpdateStatus } from '@shared/update'
 
 function move<T>(arr: T[], from: number, to: number): T[] {
@@ -225,5 +225,22 @@ describe('tabHints', () => {
     )
     expect(same.get('/p/one/demo')).toBe('one')
     expect(same.get('/p/two/demo')).toBe('two')
+  })
+})
+
+describe('tab widths', () => {
+  it('follow the name, within limits', () => {
+    expect(tabWidth({ name: 'alf' })).toBe('clamp(112px, 2.76ch + 76px, 240px)')
+    expect(tabWidth({ name: 'landing', mainWorktree: '/p/basoa' }, 'work')).toBe('clamp(112px, 11.04ch + 152px, 240px)')
+  })
+
+  it('give wide letters the room of two', () => {
+    expect(tabWidth({ name: '日本語' })).toBe('clamp(112px, 5.52ch + 76px, 240px)')
+  })
+
+  it('add up in a group, and leave a folded one to its label', () => {
+    expect(groupWidth('mirai', ['112px', '120px'], false)).toBe('calc(min(160px, 4.6ch + 47px) + 32px + 112px + 2px + 120px + 2px)')
+    expect(groupWidth('mirai', ['112px'], true)).toContain('4.6ch + 72px')
+    expect(groupWidth('mirai', [], true)).toBe('auto')
   })
 })

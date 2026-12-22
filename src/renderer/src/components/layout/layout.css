@@ -40,21 +40,21 @@
 .tb-tabs::-webkit-scrollbar {
   display: none;
 }
-.tb-tabs-fill {
-  flex: 1;
-  min-width: 24px;
-  align-self: stretch;
+/* Always there to take the window by, however many tabs are open. */
+.tb-tabbar-grip {
+  /* Its own: a tab scrolled out of the strip lies over it and would take it away. */
+  -webkit-app-region: drag;
+  flex: none;
+  width: 64px;
 }
 
 .tb-tab {
   -webkit-app-region: no-drag;
   position: relative;
-  /* Tabs share the bar: they grow up to 220px and shrink down to a few letters of their name (every
-     tab has the same icon, so the name is what tells them apart); the active one keeps more room.
+  /* As wide as its name (`tabWidth`), and narrower when they do not all fit; the active one keeps more room.
      Only when even that does not fit does the strip scroll, and a list of all tabs appears. */
-  flex: 1 1 200px;
+  flex: 0 1 auto;
   min-width: 64px;
-  max-width: 220px;
   container-type: inline-size;
   /* Tab labels line up with the macOS traffic lights (see trafficLightPosition). */
   height: var(--tab-h);
@@ -97,7 +97,7 @@
 .tb-tab-active,
 .tb-tab-active:hover {
   z-index: 1;
-  min-width: 120px;
+  min-width: 112px;
   border-color: var(--border-strong);
   background: var(--bg-2);
   color: var(--text-0);
@@ -170,7 +170,9 @@
 
 .tb-group {
   position: relative;
-  /* flex and max-width come inline: the group takes the room its tabs would. */
+  /* Its flex-basis is inline (`groupWidth`). */
+  flex: 0 1 auto;
+  font-size: var(--fs-sm);
   display: flex;
   align-items: flex-end;
   gap: 2px;
@@ -190,10 +192,6 @@
 .tb-group .tb-tab-active .tb-tab-icon {
   color: var(--tb-group-ink);
 }
-.tb-group .tb-tab {
-  flex: 1 1 0;
-  max-width: none;
-}
 /* A group being dragged by its label fades where it was. */
 .tb-group-dragging {
   opacity: 0.45;
@@ -203,12 +201,12 @@
 }
 /* Narrow tabs drop the folder hint, then the icon and the close button (⌘W, middle-click and the
    tab's menu still close it), keeping as much of the name as fits. */
-@container (max-width: 120px) {
+@container (max-width: 90px) {
   .tb-tab-hint {
     display: none;
   }
 }
-@container (max-width: 100px) {
+@container (max-width: 80px) {
   .tb-tab-icon,
   .tb-tab-close {
     display: none;

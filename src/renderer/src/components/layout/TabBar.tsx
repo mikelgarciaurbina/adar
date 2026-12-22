@@ -20,7 +20,7 @@ import { isMod, shortcutLabel } from '@renderer/lib/keys'
 import { dropPlacement, groupOf, tabSegments } from '@renderer/lib/tabGroups'
 import { useApp } from '@renderer/store/appStore'
 import { TAB_GROUP_COLORS, type GroupColor, type TabGroup } from '@shared/types'
-import { pendingUpdateVersion, tabHints } from './chrome'
+import { groupWidth, pendingUpdateVersion, tabHints, tabWidth } from './chrome'
 import { GroupColourPopover } from './GroupColourPopover'
 import { groupStyle } from './GroupTray'
 import { useWindowFullscreen } from './hooks'
@@ -29,12 +29,6 @@ import './layout.css'
 const TAB_MIME = 'application/x-adar-tab'
 /** A group dragged by its label: it moves with all its tabs. */
 const GROUP_MIME = 'application/x-adar-tab-group'
-/** Tabs share the bar: they start at this width, grow to TAB_MAX_W and shrink down to an icon. */
-const TAB_BASIS_W = 200
-const TAB_MAX_W = 220
-/** Room for a group's label (and its tray padding) when it shares the bar with its tabs. */
-const CHIP_BASIS_W = 96
-const CHIP_MAX_W = 176
 
 function shortcutOf(id: string): string | undefined {
   const spec = getCommand(id)?.shortcut
@@ -462,7 +456,7 @@ export function TabBar() {
           else tabEls.current.delete(tab.path)
         }}
         className={`tb-tab${active ? ' tb-tab-active' : ''}${group ? ' tb-tab-grouped' : ''}${color ? ' tb-tab-coloured' : ''}${indicator}`}
-        style={color ? groupStyle(color) : undefined}
+        style={{ ...(color ? groupStyle(color) : {}), flexBasis: tabWidth(tab, hints.get(tab.path)) }}
         role="tab"
         aria-selected={active}
         tabIndex={active ? 0 : -1}
@@ -566,9 +560,7 @@ export function TabBar() {
               className={`tb-group${group.collapsed ? ' tb-group-collapsed' : ''}${groupView === groupOwner(group.id) ? ' tb-group-front' : ''}${chipDrop === group.id ? ' tb-group-drop' : ''}${drop?.chip === group.id || (groupDrop?.key === `group:${group.id}` && !groupDrop.after) ? ' tb-drop-before' : ''}${groupDrop?.key === `group:${group.id}` && groupDrop.after ? ' tb-drop-after' : ''}${groupDrag === group.id ? ' tb-group-dragging' : ''}`}
               style={{
                 ...groupStyle(colourPreview?.id === group.id ? colourPreview.color : group.color),
-                // The tray shares the bar like its tabs would on their own (its tabs split the tray).
-                flex: shown.length ? `${shown.length} 1 ${shown.length * TAB_BASIS_W + CHIP_BASIS_W}px` : 'none',
-                maxWidth: shown.length ? shown.length * TAB_MAX_W + CHIP_MAX_W : undefined
+                flexBasis: groupWidth(label, shown.map((x) => tabWidth(x.tab, hints.get(x.tab.path))), group.collapsed && seg.tabs.length > 1)
               }}
               onDragOver={(e) => isGroupDrag(e) && onGroupOver(e, `group:${group.id}`)}
               onDragLeave={(e) => {
@@ -604,7 +596,7 @@ export function TabBar() {
               >
                 <span className="tb-group-mark" aria-hidden="true" />
                 <span className="tb-group-name">{label}</span>
-                {group.collapsed && <span className="ui-badge">{seg.tabs.length}</span>}
+                {group.collapsed && seg.tabs.length > 1 && <span className="ui-badge">{seg.tabs.length}</span>}
                 {group.collapsed && <GroupTabsDot paths={seg.tabs.map((x) => x.tab.path)} />}
               </button>
               {terminalsAvailable && <GroupTerminalButton group={group} label={label} front={groupView === groupOwner(group.id)} />}
@@ -620,8 +612,8 @@ export function TabBar() {
         >
           <Plus size={15} />
         </button>
-        <div className="tb-tabs-fill" />
       </div>
+      {reserveTrafficLights && <div className="tb-tabbar-grip" />}
       {overflow && (
         <button className="tb-tab-list" title="All open repositories" aria-label="All open repositories" onClick={(e) => showMenuBelow(e.currentTarget, tabListItems())}>
           <ChevronDown size={15} />

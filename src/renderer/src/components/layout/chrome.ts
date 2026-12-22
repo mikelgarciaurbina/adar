@@ -173,3 +173,16 @@ export function pendingUpdateVersion(status: UpdateStatus | null | undefined): s
   if (!status?.info) return null
   return status.state === 'available' || status.state === 'downloaded' ? status.info.latestVersion : null
 }
+
+const WIDE = /[\u1100-\u115f\u2e80-\u9fff\uac00-\ud7a3\uf900-\ufaff\uff00-\uff60]|\p{Emoji_Presentation}/u
+const chars = (text: string): string => `${Math.round([...text].reduce((n, c) => n + (WIDE.test(c) ? 2 : 1), 0) * 92) / 100}ch`
+
+/** Room for the whole name, in the strip's own letters; icon, state dot and close button have a fixed one. */
+export function tabWidth(tab: { name: string; mainWorktree?: string | null }, hint = ''): string {
+  return `clamp(112px, ${chars(hint ? `${tab.name} ${hint}` : tab.name)} + ${tab.mainWorktree ? 152 : 76}px, 240px)`
+}
+
+/** 160px: the most `.tb-group-chip` takes. */
+export function groupWidth(label: string, tabs: string[], counted: boolean): string {
+  return tabs.length ? `calc(${[`min(160px, ${chars(label)} + ${counted ? 72 : 47}px) + 32px`, ...tabs.map((w) => `${w} + 2px`)].join(' + ')})` : 'auto'
+}

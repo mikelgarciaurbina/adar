@@ -118,6 +118,15 @@ describe('shared pieces', () => {
       expect(values(rules.find((r) => r.where === where)!), where).toMatchObject({ height: 'var(--field-h)', border: '1px solid var(--border-strong)', background: 'var(--bg-input)' })
   })
 })
+describe('tabs', () => {
+  it('keep their icon and close button at the width the shortest name gets', () => {
+    const least = Number(/clamp\((\d+)px/.exec(readFileSync(join(root, 'components/layout/chrome.ts'), 'utf8'))![1])
+    const css = strip(Object.entries(sheets).find(([f]) => f.endsWith('layout.css'))![1])
+    const hides = Number(/@container \(max-width: (\d+)px\) \{\s*\.tb-tab-icon/.exec(css)![1])
+    // 11px and 4px of padding, 1px of border on each side.
+    expect(least - 17).toBeGreaterThan(hides)
+  })
+})
 describe('tags', () => {
   it('colours only the reflog moves that rewrite or leave commits behind', () => {
     const coloured = rules.filter((r) => r.values.some((v) => v.name === '--tag' && v.value.startsWith('var(--lane-'))).flatMap((r) => r.where.match(/rl-act-\w+/g) ?? [])
