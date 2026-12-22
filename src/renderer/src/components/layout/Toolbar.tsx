@@ -96,6 +96,7 @@ function ToolButton({ icon, title, onClick, onContextMenu, disabled, busy, badge
 const PRIMARY_ICON: Record<PrimaryAction['kind'], ReactNode> = {
   pull: <ArrowDownToLine size={15} />,
   push: <ArrowUpFromLine size={15} />,
+  'force-push': <ArrowUpFromLine size={15} />,
   'create-pull': <GitPullRequest size={15} />,
   fetch: <RefreshCw size={14} />,
   'add-remote': <Plus size={15} />
@@ -257,6 +258,13 @@ export function Toolbar({ tab }: { tab: RepoTab }) {
     push: {
       label: 'Push',
       title: withShortcut('Push', 'push') + (act.count ? ` — ${commits(ahead)} ahead of ${cur?.upstream}` : ` — ${cur?.name} is not on the remote yet`),
+      busy: pushing,
+      run: () => void git.push(repo)
+    },
+    // Push itself asks before it replaces what is on the remote.
+    'force-push': {
+      label: 'Force push',
+      title: withShortcut('Force push', 'push') + ` — ${cur?.name} was rewritten after it was pushed`,
       busy: pushing,
       run: () => void git.push(repo)
     },

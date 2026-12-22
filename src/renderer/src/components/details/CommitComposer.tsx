@@ -99,10 +99,12 @@ export function CommitComposer({ tab, staged, unstaged, conflicted, unavailable 
   const stageAllLabel = amend ? 'Stage all & amend' : `Commit all ${unstaged === 1 ? '1 file' : `${unstaged} files`}`
   const canPrimary = stageAllPrimary ? canStageAll : canCommit
   const branch = currentBranch(tab.refs)
-  // Amending, or a branch its remote has moved past, would need a force push: that is never one gesture.
+  // Amending what was pushed needs a force push, which the toolbar then offers: never in the same gesture.
   const offerPush = !!branch && !!tab.info?.remotes.length && !amend && !unavailable
   const behind = !mergeMode && branch?.upstream && !branch.upstreamGone ? (branch.behind ?? 0) : 0
-  const pushBlocked = behind > 0 ? `Pull first: ${branch!.upstream} has ${pluralize(behind, 'commit')} you do not have` : null
+  // Rewritten here: what the remote has is its old commits, and pushing asks before it replaces them.
+  const forces = behind > 0 && !!branch?.rewritten
+  const pushBlocked = behind > 0 && !forces ? `Pull first: ${branch!.upstream} has ${pluralize(behind, 'commit')} you do not have` : null
 
   let hint: { text: string; tone: 'muted' | 'warn' } | null = null
   if (unavailable) hint = { text: unavailable, tone: 'warn' }
@@ -321,7 +323,7 @@ export function CommitComposer({ tab, staged, unstaged, conflicted, unavailable 
             className="det-commit-btn"
             icon={<ArrowUp size={14} />}
             disabled={!canPrimary || !!pushBlocked}
-            title={pushBlocked ?? `Commit, then push ${branch.name} (${shortcutLabel('Mod+Alt+Enter')})`}
+            title={pushBlocked ?? `Commit, then ${forces ? 'force push' : 'push'} ${branch.name} (${shortcutLabel('Mod+Alt+Enter')})`}
             onClick={() => void commitAndPush()}
           >
             Commit and push

@@ -193,6 +193,11 @@ export interface Ref {
   /** Local branches: commits ahead of / behind upstream. */
   ahead?: number
   behind?: number
+  /**
+   * The checked-out branch, behind its upstream: everything it lacks was in it once, so it was rewritten here (an
+   * amend, a rebase, a reset) and nobody else pushed. What it needs is a force push, not a pull.
+   */
+  rewritten?: boolean
   /** Remote branches: remote name ("origin"). */
   remote?: string
   /** Remote branches: true for "origin/HEAD" style symbolic refs. */

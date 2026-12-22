@@ -110,3 +110,26 @@ describe('getBranchOwnCommits', () => {
     await expect(own('nope')).rejects.toThrow(/Could not count/)
   })
 })
+
+describe('a branch that is behind its upstream', () => {
+  it('is told apart: rewritten here, or with commits of someone else’s', async () => {
+    const { repo } = cloneSetup()
+    const ops = createRefsOps(testContext())
+    const current = async () => (await ops.getRefs(repo)).branches.find((b) => b.isHead)!
+    git(repo, ['checkout', '-q', '-b', 'fix'])
+    commitFile(repo, 'a.txt', 'a\n', 'one')
+    git(repo, ['push', '-q', '-u', 'origin', 'fix'])
+    expect((await current()).rewritten).toBeUndefined()
+
+    git(repo, ['commit', '-q', '--amend', '-m', 'one, reworded'])
+    expect(await current()).toMatchObject({ ahead: 1, behind: 1, rewritten: true })
+
+    // Someone else pushes on top of what was there: a force push would lose that.
+    const theirs = git(repo, ['commit-tree', '-p', 'origin/fix', '-m', 'theirs', 'origin/fix^{tree}']).trim()
+    git(repo, ['push', '-q', 'origin', `${theirs}:refs/heads/fix`])
+    git(repo, ['fetch', '-q'])
+    const now = await current()
+    expect(now).toMatchObject({ ahead: 1, behind: 2 })
+    expect(now.rewritten).toBeUndefined()
+  })
+})

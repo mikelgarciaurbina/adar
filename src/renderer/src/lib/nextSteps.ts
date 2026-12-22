@@ -2,7 +2,7 @@ import { pluralize } from './format'
 
 /** What the repository in front looks like, as far as "what now?" needs to know. */
 export interface Situation {
-  branch: { name: string; upstream?: string; upstreamGone?: boolean; ahead?: number; behind?: number } | null
+  branch: { name: string; upstream?: string; upstreamGone?: boolean; ahead?: number; behind?: number; rewritten?: boolean } | null
   hasCommits: boolean
   hasRemotes: boolean
   canCreatePull: boolean
@@ -37,7 +37,8 @@ export function nextSteps(s: Situation): Step[] {
   else if (s.staged) add('commit', `Commit ${pluralize(s.staged, 'staged file')}`, b ? `On ${b.name}` : 'On a detached HEAD')
   else if (s.unstaged) add('commit', `Commit ${pluralize(s.unstaged, 'changed file')}`, 'Nothing is staged yet')
   if (b && s.hasRemotes && !s.inOperation && !b.upstreamGone) {
-    if (tracked && b.behind) add('pull', `Pull ${pluralize(b.behind, 'commit')}`, b.ahead ? `${b.upstream} and ${b.name} have both moved on` : `From ${b.upstream}`)
+    if (tracked && b.behind && b.ahead && b.rewritten) add('push', `Force push ${b.name}`, `${b.upstream} has the commits from before`)
+    else if (tracked && b.behind) add('pull', `Pull ${pluralize(b.behind, 'commit')}`, b.ahead ? `${b.upstream} and ${b.name} have both moved on` : `From ${b.upstream}`)
     else if (tracked && b.ahead) add('push', `Push ${pluralize(b.ahead, 'commit')}`, `To ${b.upstream}`)
     else if (!tracked && s.hasCommits) add('push', `Push ${b.name}`, 'It is only on this computer')
     else if (s.canCreatePull) add('create-pull', `Create a ${s.noun}`, `From ${b.name}`)
@@ -54,6 +55,7 @@ export function standing(s: Pick<Situation, 'branch' | 'hasRemotes' | 'hasCommit
   if (!b) return 'HEAD is not on a branch'
   if (b.upstreamGone) return `${b.upstream} is no longer on the remote`
   if (!s.hasRemotes || !b.upstream) return `${b.name} is only on this computer`
+  if (b.ahead && b.behind && b.rewritten) return `${b.name} was rewritten after it was pushed`
   if (b.ahead && b.behind) return `${b.name} and ${b.upstream} have both moved on`
   if (b.behind) return `${b.upstream} has ${pluralize(b.behind, 'commit')} to pull`
   if (b.ahead) return `${b.name} has ${pluralize(b.ahead, 'commit')} to push`

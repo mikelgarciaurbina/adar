@@ -24,7 +24,7 @@ import {
   type ParsedRefs,
   type TrackInfo
 } from '../parsers/refs'
-import { chunkedPathspecs, gitAtLeast } from '../write/util'
+import { branchHasContained, chunkedPathspecs, gitAtLeast } from '../write/util'
 import { assertRepo, failed, invalidArgument, notFound, readHead } from './common'
 import { otherWorktreeBranches, otherWorktrees, type OtherWorktrees } from './worktrees'
 
@@ -217,6 +217,12 @@ export function createRefsOps(ctx: GitContext): Pick<ReadOps, 'getRefs' | 'getBr
       for (const b of parsed.branches) {
         const at = elsewhere.branches.get(b.name)
         if (at) b.worktree = at
+      }
+      const cur = parsed.branches.find((b) => b.isHead)
+      if (cur?.behind) {
+        const upstream = parsed.upstreamOf.get(cur.fullName)
+        const tip = [...parsed.remotes, ...parsed.branches].find((r) => r.fullName === upstream)?.sha
+        if (tip && (await branchHasContained(ctx, repo, cur.name, tip).catch(() => false))) cur.rewritten = true
       }
       return {
         head,

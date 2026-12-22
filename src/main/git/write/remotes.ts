@@ -7,6 +7,7 @@ import type { WriteOps } from '../ops'
 import { clearInteractiveRebaseMarker } from './interactive'
 import {
   arg,
+  branchHasContained,
   branchUpstream,
   currentBranch,
   FAMILY,
@@ -37,17 +38,6 @@ function urlArg(url: unknown): string {
 function leaseRefused(remote: string, remoteBranch: string, branch: string, err?: AdarError): AdarError {
   const message = `Force push refused: ${remote}/${remoteBranch} has commits your local ${branch} has never contained (someone else pushed). Pull or review them first.`
   return err ? withCode(err, err.code, message) : new AdarError({ code: 'GIT_FAILED', message })
-}
-
-/** True when `sha` is reachable from the branch's tip or from any commit its reflog recorded. */
-async function branchHasContained(ctx: GitContext, repo: string, branch: string, sha: string): Promise<boolean> {
-  const ref = `refs/heads/${branch}`
-  const reflog = await ctx.git(repo, ['log', '-g', '--no-show-signature', '--format=%H', ref, '--'], { allowFailure: true })
-  const shas = reflog.code === 0 ? reflog.stdout.split('\n').filter((l) => /^[0-9a-f]{40,64}$/.test(l)) : []
-  const tips = new Set([...shas, ref])
-  // (--not does not apply to --stdin, hence the ^ on every line.)
-  const res = await ctx.git(repo, ['rev-list', '--count', sha, '--stdin'], { input: [...tips].map((t) => `^${t}\n`).join('') })
-  return res.stdout.trim() === '0'
 }
 
 export function createRemoteOps(ctx: GitContext): RemoteOps {

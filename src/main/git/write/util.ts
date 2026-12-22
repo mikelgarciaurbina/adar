@@ -485,3 +485,14 @@ export function shellPath(p: string, cwd?: string): string {
   if (isWslPath(cwd)) return gitPath(cwd, p)
   return process.platform === 'win32' ? p.replace(/\\/g, '/') : p
 }
+
+/** True when `sha` is reachable from the branch's tip or from any commit its reflog recorded. */
+export async function branchHasContained(ctx: GitContext, repo: string, branch: string, sha: string): Promise<boolean> {
+  const ref = `refs/heads/${branch}`
+  const reflog = await ctx.git(repo, ['log', '-g', '--no-show-signature', '--format=%H', ref, '--'], { allowFailure: true })
+  const shas = reflog.code === 0 ? reflog.stdout.split('\n').filter((l) => /^[0-9a-f]{40,64}$/.test(l)) : []
+  const tips = new Set([...shas, ref])
+  // (--not does not apply to --stdin, hence the ^ on every line.)
+  const res = await ctx.git(repo, ['rev-list', '--count', sha, '--stdin'], { input: [...tips].map((t) => `^${t}\n`).join('') })
+  return res.stdout.trim() === '0'
+}

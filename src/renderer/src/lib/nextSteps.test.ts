@@ -38,6 +38,12 @@ describe('nextSteps', () => {
     expect(standing({ ...quiet, branch })).toBe('main and origin/main have both moved on')
   })
 
+  it('force pushes a branch rewritten here instead of bringing its old commits back', () => {
+    const branch = { name: 'fix', upstream: 'origin/fix', ahead: 1, behind: 1, rewritten: true }
+    expect(labels({ branch })).toEqual(['Force push fix'])
+    expect(standing({ ...quiet, branch })).toBe('fix was rewritten after it was pushed')
+  })
+
   it('knows a branch that is only here, and one with nowhere to go', () => {
     expect(labels({ branch: { name: 'x', upstream: 'origin/x', upstreamGone: true } })).toEqual([])
     expect(labels({ branch: { name: 'x' } })).toEqual(['Push x'])

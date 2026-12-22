@@ -159,13 +159,16 @@ describe('RightPanel smoke', () => {
     expect(amend).toContain('Stage all &amp; amend')
   })
 
-  it('offers to commit and push, unless that could only end in a force push', () => {
+  it('offers to commit and push, unless the remote has commits of someone else’s', () => {
     const at = (branch: Partial<Ref>, amend = false) => {
       const info = { ...makeTab({}).info!, remotes: [{ name: 'origin', fetchUrl: 'x', pushUrl: 'x' }] }
       return render(makeTab({ selection: { kind: 'wip' }, info, refs: { ...refs, branches: [{ ...refs.branches[0], ...branch }] }, draft: { summary: 's', description: '', amend } }))
     }
     expect(at({ upstream: 'origin/main' })).toMatch(/<button[^>]*title="Commit, then push main \(/)
     expect(at({ upstream: 'origin/main', behind: 2 })).toMatch(/<button[^>]*disabled=""[^>]*title="Pull first: origin\/main has 2 commits/)
+    const rewritten = at({ upstream: 'origin/main', ahead: 1, behind: 2, rewritten: true })
+    expect(rewritten).toMatch(/<button[^>]*title="Commit, then force push main \(/)
+    expect(rewritten).not.toContain('Pull first')
     expect(at({ upstream: 'origin/main' }, true)).not.toContain('Commit and push')
     expect(render(makeTab({ selection: { kind: 'wip' } }))).not.toContain('Commit and push')
   })

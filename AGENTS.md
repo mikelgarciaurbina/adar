@@ -225,7 +225,11 @@ private hosts). Clean-room implementation: never copy GitKraken code, assets or 
   - `actions/nextSteps.tsx` — what a repository could do next (push, make a pull request, bring the base in…): `stepsFor`,
     shown when everything is committed (`components/details/AllClear.tsx`) and first in the empty palette, above what was
     used last (`components/palette/idle.ts`). The toolbar's one main button is pure in `components/layout/primaryAction.ts`
-    (never a push of a branch whose upstream is gone, and nothing that moves HEAD during a merge or a rebase).
+    (never a push of a branch whose upstream is gone, and nothing that moves HEAD during a merge or a rebase). A branch
+    behind its upstream is one of two things, told apart by `Ref.rewritten` (`getRefs`, for the branch checked out: what
+    it lacks was in its own reflog, `branchHasContained`, the check a force push with lease makes): rewritten here by an
+    amend, a rebase or a reset, and then the button is Force push, which asks first; or with commits of someone else's,
+    and then it is Pull.
   - Undo: a git operation that moves HEAD says from where to where (`OperationResult.moved`), and its undo asks
     `api.reset` to `expect` that commit still there (`HEAD_MOVED` otherwise), so what happened outside Adar is never
     undone with it; amending and resetting ask the same of the HEAD the user saw. The toast of what was just done has Undo, and the toolbar shows it only with something to undo.

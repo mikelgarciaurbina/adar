@@ -10,6 +10,12 @@ describe('the toolbar’s main button', () => {
     expect(at({ upstream: 'origin/main', behind: 3 })).toEqual({ kind: 'pull', count: '3', main: true })
   })
 
+  it('force pushes a branch rewritten here, which is behind only its own old commits', () => {
+    expect(at({ upstream: 'origin/x', ahead: 1, behind: 2, rewritten: true })).toEqual({ kind: 'force-push', count: '1', main: true })
+    expect(at({ upstream: 'origin/x', behind: 2, rewritten: true }).kind).toBe('pull')
+    expect(at({ upstream: 'origin/x', ahead: 1, behind: 2, rewritten: true }, { inOperation: true }).kind).toBe('fetch')
+  })
+
   it('publishes a branch without an upstream once it has commits, and does not bring back one deleted on the remote', () => {
     expect(at({})).toEqual({ kind: 'push', count: '', main: true })
     expect(at({ upstream: 'origin/x', upstreamGone: true, ahead: 2 }).kind).toBe('fetch')
