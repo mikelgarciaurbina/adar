@@ -443,8 +443,8 @@
 }
 .pr-option-on {
   --text-3: var(--text-2);
-  background: var(--accent-soft);
-  border-color: var(--accent-line);
+  background: var(--bg-4);
+  border-color: var(--border-strong);
 }
 .pr-option-off {
   cursor: default;

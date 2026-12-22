@@ -271,8 +271,7 @@
 .rv-f-sel,
 .rv-f-sel:hover {
   --text-3: var(--text-2);
-  background: var(--accent-soft);
-  box-shadow: inset 2px 0 0 var(--accent);
+  background: var(--bg-4);
   color: var(--text-0);
 }
 .rv-f-dim {
@@ -946,7 +945,7 @@
 }
 .rv-vo-on {
   --text-3: var(--text-2);
-  background: var(--accent-soft);
+  background: var(--bg-4);
   color: var(--text-0);
 }
 .rv-vo-off {

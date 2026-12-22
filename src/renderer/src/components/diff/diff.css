@@ -1477,11 +1477,10 @@
 .diff-hl-item.diff-hl-active {
   --text-3: var(--text-2);
   background: var(--bg-4);
-  box-shadow: inset 3px 0 0 var(--accent);
 }
 
-.diff-hl-scroll:focus .diff-hl-active {
-  background: linear-gradient(var(--accent-soft), var(--accent-soft)), var(--bg-4);
+.diff-hl-scroll:focus-visible .diff-hl-active {
+  box-shadow: inset 0 0 0 2px var(--focus);
 }
 
 .diff-hl-text {

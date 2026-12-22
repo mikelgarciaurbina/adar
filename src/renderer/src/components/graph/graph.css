@@ -247,34 +247,15 @@
   outline-offset: -1px;
   background: var(--accent-soft);
 }
-/* Multi-selection: one uniform band (lane tints would stripe the range). */
-.gr-row.gr-multi {
-  --text-3: var(--text-2);
-  background: color-mix(in srgb, var(--accent) 13%, transparent);
-  box-shadow: inset 2px 0 0 color-mix(in srgb, var(--accent) 70%, transparent);
-}
-.gr-row.gr-multi:hover {
-  background: color-mix(in srgb, var(--accent) 18%, transparent);
-}
-/* The selected commit: the accent wash with a line above and below (its node keeps a halo in
-   its lane's colour). */
-.gr-row.gr-selected {
-  --text-3: var(--text-2);
-  background: var(--accent-soft);
-  box-shadow:
-    inset 0 1px 0 var(--accent-line),
-    inset 0 -1px 0 var(--accent-line);
-}
+.gr-row.gr-multi,
+.gr-row.gr-multi:hover,
+.gr-row.gr-selected,
 .gr-row.gr-selected:hover {
-  background: color-mix(in srgb, var(--accent) 12%, transparent);
+  --text-3: var(--text-2);
+  background: var(--bg-4);
 }
-.gr-scroll:focus .gr-row.gr-selected {
-  background: color-mix(in srgb, var(--accent) 13%, transparent);
-}
-.gr-row.gr-multi.gr-selected,
-.gr-scroll:focus .gr-row.gr-multi.gr-selected {
-  background: color-mix(in srgb, var(--accent) 22%, transparent);
-  box-shadow: inset 3px 0 0 var(--accent);
+.gr-scroll:focus-visible .gr-row.gr-selected {
+  box-shadow: inset 0 0 0 2px var(--focus);
 }
 /* Dim non-matching rows' text and nodes, but keep the lane lines continuous:
    while searching every line is drawn at one uniform, softer opacity. */

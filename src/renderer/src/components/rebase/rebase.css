@@ -234,7 +234,7 @@
   padding: 4px 0 16px;
 }
 .rb-list:focus-visible {
-  /* The selected row shows the focus (accent tint below). */
+  /* The selected row shows the ring. */
   outline: none;
 }
 .rb-item {
@@ -266,10 +266,12 @@
 }
 .rb-selected .rb-row,
 .rb-selected:hover .rb-row {
-  background: var(--bg-3);
+  --text-3: var(--text-2);
+  background: var(--bg-4);
 }
-.rb-list:focus .rb-selected .rb-row {
-  background: color-mix(in srgb, var(--accent) 15%, var(--bg-0));
+.rb-list:focus-visible .rb-selected .rb-row {
+  outline: 2px solid var(--focus);
+  outline-offset: -2px;
 }
 .rb-list-dragging .rb-item:hover .rb-row {
   background: transparent;

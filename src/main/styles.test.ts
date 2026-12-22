@@ -53,6 +53,38 @@ describe('borders', () => {
     ).toEqual([])
   })
 })
+describe('selection', () => {
+  const chosen = [
+    'graph.css .gr-row.gr-selected',
+    'graph.css .gr-row.gr-multi',
+    'details.css .det-row-selected',
+    'details.css .det-row-active',
+    'sidebar.css .sb-row.sb-selected',
+    'editor.css .ed-row-current',
+    'reflog.css .rl-row.rl-row-sel',
+    'rebase.css .rb-selected .rb-row',
+    'review.css .rv-f-sel',
+    'review.css .rv-vo-on',
+    'diff.css .diff-hl-item.diff-hl-active',
+    'pulls.css .pr-option-on',
+    'modals.css .md-settings-nav-item.md-active',
+    'palette.css .pal-item.pal-active',
+    'common.css .ui-menu-item.ui-active',
+    'layout.css .tb-popover-item.tb-active',
+    'menubar.css .mb-option-selected'
+  ]
+
+  it.each(chosen)('fills %s with --bg-4 and nothing else', (where) => {
+    const [file, ...rest] = where.split(' ')
+    const selector = rest.join(' ')
+    const own = rules.filter((r) => r.where.startsWith(`${file} `) && r.where.slice(file.length + 1).split(', ').includes(selector))
+    const values = own.flatMap((r) => r.values)
+    const fill = values.filter((v) => v.name === 'background').map((v) => v.value)
+    expect(fill.map((v) => (v === 'var(--det-row-bg)' ? values.find((x) => x.name === '--det-row-bg')!.value : v))).toEqual(['var(--bg-4)'])
+    expect(values.filter((v) => v.name === 'box-shadow')).toEqual([])
+    expect(values).toContainEqual({ name: '--text-3', value: 'var(--text-2)' })
+  })
+})
 describe('focus', () => {
   it('is always a 2px ring in --focus', () => {
     const rings = rules.filter((r) => /:focus-visible$/.test(r.where)).flatMap((r) => r.values.filter((v) => v.name === 'outline' && !/^(none|0)$/.test(v.value)).map((v) => v.value))

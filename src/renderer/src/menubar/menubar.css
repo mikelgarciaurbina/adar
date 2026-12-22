@@ -423,8 +423,7 @@ body.mb-body #root {
 .mb-option-selected,
 .mb-option-selected[data-active='true'] {
   --text-3: var(--text-2);
-  background: var(--accent-soft);
-  border-color: var(--accent-line);
+  background: var(--bg-4);
   color: var(--text-0);
   font-weight: 500;
 }
