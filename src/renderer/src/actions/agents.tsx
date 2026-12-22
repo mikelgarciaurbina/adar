@@ -36,11 +36,11 @@ export async function showActivity(turn: Turn, item: Item): Promise<void> {
   const { repo, away } = turn
   if (item.kind === 'commit') return showWorktree(repo, repo, 'commit', item.sha)
   if (item.kind === 'away') return showWorktree(away?.path ?? repo, repo, 'changes')
-  if (item.kind !== 'file' && item.kind !== 'files') return showWorktree(repo, repo)
+  if (item.kind !== 'file') return showWorktree(repo, repo)
   if (item.committed) return showWorktree(repo, repo, 'commit', item.committed)
   if (item.away) return showWorktree(away?.path ?? repo, repo, 'changes')
   await showWorktree(repo, repo, 'changes')
-  if (item.kind === 'files' || item.status === 'conflicted') return
+  if (item.status === 'conflicted') return
   const unstaged = store().tabs.find((t) => t.path === repo)?.status?.unstaged
   openDiff(repo, { kind: unstaged?.some((f) => f.path === item.path) ? 'unstaged' : 'staged', path: item.path })
 }

@@ -37,7 +37,7 @@
   height: 100%;
 }
 .tm-bar > .tm-tabs,
-.tm-bar > .ag-pill-at {
+.tm-bar > .ag-pill {
   -webkit-app-region: no-drag;
 }
 .tm-bar .tm-add {
@@ -50,10 +50,6 @@
 }
 .tm-bar .tm-tool-narrow {
   width: 20px;
-}
-.tb-toolbar:has(.tm-bar .ag-card) {
-  position: relative;
-  z-index: 5;
 }
 .tm-tabs {
   flex: 1;
@@ -299,18 +295,9 @@
   flex-shrink: 20;
   min-width: 72px;
 }
-.tm-bar .ag-pill-file {
-  display: none;
-}
-.tm-bar > .ag-pill-at {
+.tm-bar > .ag-pill {
   flex: 0 10 auto;
   min-width: 62px;
-}
-.tm-bar .ag-pill,
-.tm-bar .ag-pill > span {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
 }
 @container tb-toolbar (max-width: 1100px) {
   .tb-toolbar-left:has(> .tm-bar) .tb-primary-label {

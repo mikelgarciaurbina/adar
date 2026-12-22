@@ -1302,7 +1302,7 @@ export async function ignorePath(repo: string, pattern: string): Promise<void> {
 }
 
 /** Create a commit (or amend). Returns the new sha, or null on failure. */
-export async function commit(repo: string, message: string, opts: { amend?: boolean; noVerify?: boolean } = {}): Promise<string | null> {
+export async function commit(repo: string, message: string, opts: { amend?: boolean; noVerify?: boolean; paths?: string[] } = {}): Promise<string | null> {
   const msg = message.trim()
   if (!msg) {
     toast.error('Commit message is required')
@@ -1316,7 +1316,7 @@ export async function commit(repo: string, message: string, opts: { amend?: bool
   const sha = await run(
     repo,
     { busy: 'commit', busyLabel: 'Committing…', note, success: (s: string) => `${opts.amend ? 'Amended' : 'Committed'} ${s.slice(0, 7)}` },
-    () => api.commit(repo, { message: msg, amend: opts.amend, noVerify: opts.noVerify, ...(opts.amend && { expect: seen }) })
+    () => api.commit(repo, { message: msg, amend: opts.amend, noVerify: opts.noVerify, paths: opts.paths, ...(opts.amend && { expect: seen }) })
   )
   if (!sha) return null
   if (before && (opts.amend || hadParent)) {
@@ -1326,11 +1326,13 @@ export async function commit(repo: string, message: string, opts: { amend?: bool
       undo: async (at) => {
         // Soft reset keeps the committed changes staged.
         await api.reset(repo, opts.amend ? before : `${sha}~1`, 'soft', at)
-        useApp.getState().updateDraft(repo, { summary: msg.split('\n')[0], description: msg.split('\n').slice(2).join('\n') })
+        if (!opts.paths) useApp.getState().updateDraft(repo, { summary: msg.split('\n')[0], description: msg.split('\n').slice(2).join('\n') })
         await refresh(repo)
       },
       redo: async (at) => {
-        await api.commit(repo, { message: msg, amend: opts.amend, noVerify: opts.noVerify, expect: at })
+        // Those files may have been written again since.
+        if (opts.paths) await api.reset(repo, sha, 'soft', at)
+        else await api.commit(repo, { message: msg, amend: opts.amend, noVerify: opts.noVerify, expect: at })
         await refresh(repo)
       }
     }, note)

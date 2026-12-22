@@ -14,7 +14,7 @@ import { type AgentRunState, type TerminalInfo, type TerminalLauncher } from '@s
 import { hasPane, neighbour, panesOf, sideAt, type Direction, type PaneTree, type SplitPath } from './layout'
 import { AgentIcon, LauncherIcon } from './LauncherIcon'
 import { agentIn, labelText, markSays, offeredLaunchers, shortFolder, tabLabel, tabLabels, terminalLabel, type TabLabel } from './model'
-import { ActivityCard, ActivityPill } from '@renderer/components/agents/Activity'
+import { ActivityCard, ActivityPill, useLeaving } from '@renderer/components/agents/Activity'
 import type { AccentMenu } from './accents'
 import { ReminderMark, StateDot } from './parts'
 import {
@@ -245,7 +245,7 @@ function TerminalStrip({ owner, cwd }: { owner: string; cwd: string }) {
       <StripTabs owner={owner} cwd={cwd}>
         <NewButton owner={owner} cwd={cwd} launchers={launchers} />
       </StripTabs>
-      {tab && <ActivityPill id={tab.focused} />}
+      {tab && (tab.zoomed || tab.tree.kind === 'pane') && <ActivityPill id={tab.focused} />}
       <LauncherButtons owner={owner} cwd={cwd} front={tab && infos[tab.focused]} />
       <div className="tm-tools">
         <button className="tm-tool" title="More" aria-label="More terminal actions" disabled={!tab} onClick={(e) => more(e.currentTarget)}>
@@ -277,7 +277,7 @@ export function TerminalBar({ owner, cwd }: { owner: string; cwd: string }) {
         </button>
       </div>
       <LauncherButtons owner={owner} cwd={cwd} front={tab && infos[tab.focused]} />
-      {tab && <ActivityPill id={tab.focused} />}
+      {tab && (tab.zoomed || tab.tree.kind === 'pane') && <ActivityPill id={tab.focused} />}
     </div>
   )
 }
@@ -587,6 +587,7 @@ function Pane({ owner, cwd, tab, id, only }: { owner: string; cwd: string; tab: 
   }, [side, files])
 
   useMounted(id, body)
+  useLeaving(id)
 
   const menu = (e: React.MouseEvent) => {
     focusTerminal(id)
@@ -614,7 +615,7 @@ function Pane({ owner, cwd, tab, id, only }: { owner: string; cwd: string; tab: 
     <section
       className={`tm-pane${focused ? ' tm-pane-focused' : ''}${!focused && !only ? ' tm-pane-dim' : ''}${moving ? ' tm-pane-moving' : ''}`}
       aria-label={`Terminal: ${terminalLabel(info)}`}
-      onMouseDownCapture={() => !hasKeyboard && focusTerminal(id)}
+      onMouseDownCapture={(e) => !hasKeyboard && !(e.target as Element).closest('.ag-card') && focusTerminal(id)}
       onContextMenu={menu}
       onDragOver={(e) => {
         if (carriesFiles(e)) {
@@ -668,6 +669,7 @@ function Pane({ owner, cwd, tab, id, only }: { owner: string; cwd: string; tab: 
           </span>
           {info && <ReminderMark reminders={info.reminders} who={info.name} words />}
           {state && state !== 'working' && <StateDot state={state} title={info?.message || undefined} />}
+          <ActivityPill id={id} />
           <button className="tm-pane-close" title={`Close pane (${termShortcut('W')})`} aria-label="Close pane" onMouseDown={(e) => e.stopPropagation()} onClick={() => void closeTerminal(id)}>
             <X size={12} />
           </button>

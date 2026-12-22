@@ -298,9 +298,11 @@ private hosts). Clean-room implementation: never copy GitKraken code, assets or 
     by their time on disk, `getFileTimes`, so what was changed before is told apart —, the branch, commits and push of
     its repository, and a worktree made meanwhile), kept by `activityStore.ts` from the terminals' states and the tabs'
     refreshes. Adar sees what changes, not who changes it, so its words are "Since you asked", never "by Claude". It
-    shows in the agents view and in the terminal (`Activity.tsx`, `settings.terminalActivity`): a card over the corner
-    while no text is there (`textInCorner`), else a line on the strip, never over text; a finished one goes when the
-    user types. It is no notification.
+    shows in the terminal (`Activity.tsx`, `settings.terminalActivity`): "2 files" in the pane's header, or beside the
+    tabs when it is alone, which opens a card over the pane's corner: each file with its diff under it, Review, and
+    Commit, whose message is written there. It commits the turn's own files and nothing else that is staged
+    (`toCommit`, `paths` of `api.commit` → `git commit --only`); where a file is partly staged or a merge is under way the
+    user chooses in the graph's changes instead. A finished turn goes when the user types. It is no notification.
   - `components/since/` — the line above the graph after some hours away (`AWAY_MS`): the commits no branch had at the
     last visit (git says which: `getCommitsSince`; `newCommits` leaves the user's own out, except an agent's) and the pull requests that wait. A visit is
     what the user does in front of the repository, never a fetch (`useVisits`), and counts for its worktrees too; where its branches were is kept in

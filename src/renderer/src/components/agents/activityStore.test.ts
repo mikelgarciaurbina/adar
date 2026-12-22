@@ -16,7 +16,7 @@ vi.mock('@renderer/actions/worktrees', () => ({ useWorktrees: { getState: () => 
 vi.mock('@renderer/components/terminal/terminalStore', () => ({ useTerminals: { getState: () => ({ infos: h.infos, ready: true }) } }))
 vi.mock('@renderer/store/appStore', () => ({ useApp: { getState: () => ({ tabs: h.tabs }) } }))
 
-import { followAgents, useActivity } from './activityStore'
+import { followAgents, leaveTurn, openActivity, useActivity, writeMessage } from './activityStore'
 
 const says = (state: AgentRunState | null, since: number) => {
   h.infos = { t: { id: 't', owner: '/p', cwd: '/p', launcher: 'claude', name: 'Claude Code', process: 'claude', title: '', command: '', busy: true, state, since } as unknown as TerminalInfo }
@@ -61,4 +61,18 @@ it('reads a new worktree once more before the turn ends', async () => {
   says('finished', 20)
   await vi.advanceTimersByTimeAsync(2000)
   expect([turn().state, turn().away?.files.map((f) => f.path)]).toEqual(['finished', ['late.ts']])
+})
+
+it('closes its card when the turn is left or another begins, and keeps the message', async () => {
+  says('working', 10)
+  openActivity('t')
+  writeMessage('t', 'Half a mess')
+  says('finished', 20)
+  await vi.advanceTimersByTimeAsync(2000)
+  expect(useActivity.getState().open).toBe('t')
+  leaveTurn('t')
+  expect(useActivity.getState().open).toBeNull()
+  openActivity('t')
+  says('working', 50)
+  expect(useActivity.getState()).toMatchObject({ open: null, messages: { t: 'Half a mess' } })
 })

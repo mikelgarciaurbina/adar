@@ -319,4 +319,18 @@ describe('undo in the toast', () => {
     expect(apiMock.reset).toHaveBeenCalledWith(REPO, 'e'.repeat(40), 'mixed', seen)
     expect(entries[1].head).toEqual({ sha: 'e'.repeat(40), branch: 'next' })
   })
+
+  it('undoes and redoes a commit of some files without the composer or the files as they are now', async () => {
+    const tab = useApp.getState().tabs[0]
+    useApp.setState({ tabs: [{ ...tab, draft: { summary: 'Mine', description: '' }, commits: [{ sha: 'a'.repeat(40), parents: ['b'] }] } as unknown as RepoTab] })
+    await commit(REPO, 'Theirs', { paths: ['a.ts'] })
+    const at = { sha: 'd'.repeat(40), branch: 'next' }
+    const entry = entries.at(-1)!
+    await entry.undo(at)
+    expect(useApp.getState().tabs[0].draft.summary).toBe('Mine')
+    apiMock.commit.mockClear()
+    await entry.redo(at)
+    expect(apiMock.commit).not.toHaveBeenCalled()
+    expect(apiMock.reset).toHaveBeenLastCalledWith(REPO, 'd'.repeat(40), 'soft', at)
+  })
 })

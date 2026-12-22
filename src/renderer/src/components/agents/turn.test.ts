@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import type { Commit, FileChange } from '@shared/types'
-import { itemsOf, readTurn, reviewOf, startTurn, summaryOf, turnWords, type Look, type Turn } from './turn'
+import type { Commit, FileChange, WorkingStatus } from '@shared/types'
+import { itemsOf, readTurn, reviewOf, startTurn, toCommit, turnWords, type Look, type Turn } from './turn'
 
 const START = 1_000_000
 const file = (path: string, status: FileChange['status'] = 'modified'): FileChange => ({ path, status })
@@ -96,6 +96,11 @@ describe('a turn', () => {
   })
 })
 
+it('takes in a file renamed, which keeps its date', () => {
+  const t = readTurn(begin(), { ...base, files: [file('mine.ts'), { ...file('new.ts', 'renamed'), oldPath: 'old.ts' }] }, { 'mine.ts': START - 1, 'new.ts': START - 1 }, START + 2)
+  expect(t.files.map((f) => f.path)).toEqual(['new.ts'])
+})
+
 describe('its words', () => {
   const full: Turn = {
     ...begin(),
@@ -108,13 +113,9 @@ describe('its words', () => {
     expect(kinds(full)).toEqual(['push', 'commit', 'file', 'file', 'branch'])
     expect(kinds({ ...full, away: { path: '/w', name: 'w', branch: 'x', files: [] } })[0]).toBe('away')
   })
-  it('make one of its files when it ends', () => {
-    expect(summaryOf(itemsOf(full))).toMatchObject([{ kind: 'push' }, { kind: 'commit' }, { kind: 'files', count: 2, folder: 'src/auth' }, { kind: 'branch' }])
-  })
   it('keep each place apart, and review the work where it is', () => {
     const files = full.files.map((f) => ({ ...f, committed: 'c1' }))
     const there = { ...full, files, away: { path: '/w', name: 'w', branch: 'x', files: full.files } }
-    expect(summaryOf(itemsOf(there)).filter((i) => i.kind === 'files')).toMatchObject([{ away: true, committed: null }, { away: false, committed: 'c1' }])
     expect(reviewOf(there)).toEqual({ path: '/w', commits: [] })
     expect(reviewOf(full)).toMatchObject({ path: '/p/adar', commits: [{ sha: 'c1' }] })
     expect(reviewOf({ ...full, commits: [] })).toEqual({ path: '/p/adar', commits: [] })
@@ -125,5 +126,21 @@ describe('its words', () => {
     expect(turnWords({ ...full, push: null })).toBe('2 files · 1 commit')
     expect(turnWords({ ...full, files: [], push: null, commits: [] })).toBe('New branch')
     expect(turnWords(begin())).toBe('No changes yet')
+  })
+})
+
+describe('what its Commit takes', () => {
+  const t: Turn = { ...begin(), files: ['a.ts', 'new.ts', 'done.ts'].map((path) => ({ path, status: 'modified' as const, at: START, committed: path === 'done.ts' ? 'c1' : null })) }
+  const status = (staged: FileChange[], unstaged: FileChange[]) => ({ staged, unstaged, conflicted: [] }) as unknown as WorkingStatus
+
+  it('is its own files, with the old name of a renamed one', () => {
+    expect(toCommit(t, status([file('theirs.ts'), { ...file('new.ts', 'renamed'), oldPath: 'old.ts' }], [file('a.ts'), file('mine.ts')]), 'none')).toEqual(['new.ts', 'a.ts', 'old.ts'])
+    expect(toCommit(t, status([], [file('mine.ts')]), 'none')).toBeNull()
+    expect(toCommit({ ...t, files: [] }, status([], [file('a.ts')]), 'none')).toBeNull()
+  })
+
+  it('is left to the user when part of a file is staged, or something is under way', () => {
+    expect(toCommit(t, status([file('a.ts')], [file('a.ts')]), 'none')).toBe('choose')
+    expect(toCommit(t, status([], [file('a.ts')]), 'merge')).toBe('choose')
   })
 })

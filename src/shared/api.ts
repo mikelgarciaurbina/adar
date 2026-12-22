@@ -265,10 +265,10 @@ export interface AdarApi {
   discardAll(repo: string): Promise<void>
   /** git apply [--cached] [--reverse] with the given unified-diff patch (stdin). */
   applyPatch(repo: string, patch: string, opts?: { cached?: boolean; reverse?: boolean }): Promise<void>
-  /** Returns the new commit sha. */
+  /** Returns the new commit sha. `paths`: these files as they are on disk and nothing else, whatever is staged. */
   commit(
     repo: string,
-    opts: { message: string; amend?: boolean; allowEmpty?: boolean; noVerify?: boolean; signoff?: boolean; expect?: HeadSnapshot }
+    opts: { message: string; amend?: boolean; allowEmpty?: boolean; noVerify?: boolean; signoff?: boolean; expect?: HeadSnapshot; paths?: string[] }
   ): Promise<string>
   /** Full message of HEAD (for amend prefill); '' on unborn branch. */
   getHeadMessage(repo: string): Promise<string>
