@@ -294,6 +294,14 @@ export function shouldOfferPullRequest(repo: string, branch: string): boolean {
   return !pr || (pr.state !== 'open' && pr.state !== 'draft')
 }
 
+/** Whether the toolbar offers a pull request for a branch that is on the remote: it never had one, and has commits of its own. */
+export function canCreatePull(repo: string, branch: Pick<Ref, 'name' | 'sha'>): boolean {
+  const refs = tabAt(repo)?.refs ?? null
+  const data = usePulls.getState().repos[repo]?.data
+  if (!data || !shouldOfferPullRequest(repo, branch.name) || pullIndexOf(data, refs).byLocal.has(branch.name)) return false
+  return !refs?.remotes.some((r) => r.name === `${data.remote}/${data.defaultBranch}` && r.sha === branch.sha)
+}
+
 /** A pull request for dropping branch `source` on `target`: head and base on the hosting's remote, or null. */
 export function pullRequestForDrop(repo: string, source: Pick<Ref, 'name' | 'type'>, target: Pick<Ref, 'name' | 'type'>): { head: string; base: string } | null {
   const tab = tabAt(repo)

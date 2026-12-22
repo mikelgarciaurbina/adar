@@ -547,7 +547,7 @@
   flex: none;
   height: var(--toolbar-h);
   display: grid;
-  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
   gap: 12px;
   /* The first control brings its own 8px. */
@@ -570,13 +570,10 @@
 .tb-dropdown {
   min-width: 0;
   max-width: 240px;
-  height: 42px;
+  height: 32px;
   display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  justify-content: center;
-  gap: 1px;
-  padding: 2px 8px;
+  align-items: center;
+  padding: 0 8px;
   border: none;
   border-radius: var(--radius);
   background: transparent;
@@ -586,14 +583,6 @@
 .tb-dropdown:hover,
 .tb-dropdown-open {
   background: var(--bg-3);
-}
-.tb-dropdown-caption {
-  font-size: var(--fs-xs);
-  line-height: 12px;
-  color: var(--text-2);
-  letter-spacing: var(--tracking-caps);
-  text-transform: uppercase;
-  font-weight: 600;
 }
 .tb-dropdown-value {
   display: flex;
@@ -635,66 +624,59 @@
 }
 .tb-dropdown-sep {
   color: var(--text-3);
-  font-size: 16px;
-  padding-top: 12px;
+  font-size: var(--fs-lg);
 }
 
-.tb-toolbar-center {
+.tb-primary {
+  flex: none;
   display: flex;
-  align-items: center;
-  gap: 2px;
-}
-.tb-tool {
-  min-width: 50px;
-  height: 44px;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 4px;
-  padding: 0 8px;
-  border: none;
+  height: 30px;
+  margin: 0 8px;
+  overflow: hidden;
+  border: 1px solid var(--border-strong);
   border-radius: var(--radius);
-  background: transparent;
-  color: var(--text-1);
-  transition: background 0.12s var(--ease), color 0.12s var(--ease);
-}
-.tb-tool:hover:not(:disabled) {
   background: var(--bg-3);
   color: var(--text-0);
 }
-.tb-tool:active:not(:disabled) {
-  background: var(--bg-4);
+.tb-primary-main {
+  border-color: var(--accent-edge);
+  background: var(--accent-fill);
+  color: var(--accent-text);
 }
-.tb-tool.tb-tool-on {
-  background: var(--bg-4);
-  color: var(--text-0);
-}
-.tb-tool:disabled,
-.tb-tool.tb-tool-dim {
-  opacity: 0.38;
-  cursor: default;
-}
-.tb-tool.tb-tool-dim:hover {
-  opacity: 0.6;
-}
-.tb-tool-icon {
-  position: relative;
-  height: 20px;
+.tb-primary > button {
+  height: 100%;
   display: inline-flex;
   align-items: center;
-  justify-content: center;
+  gap: 7px;
+  border: none;
+  background: transparent;
+  color: inherit;
 }
-.tb-tool-label {
-  font-size: var(--fs-xs);
-  line-height: 1;
+.tb-primary-btn {
+  padding: 0 11px;
+  font-size: var(--fs-md);
+  font-weight: 600;
   white-space: nowrap;
 }
-/* Agents at work: a dot while an agent works; the count of quiet ones in sun. */
+.tb-primary-count {
+  font-variant-numeric: tabular-nums;
+}
+.tb-primary > .tb-primary-caret {
+  width: 25px;
+  justify-content: center;
+  padding: 0;
+  border-left: 1px solid color-mix(in srgb, currentColor var(--edge), transparent);
+}
+.tb-primary > button:hover {
+  background: color-mix(in srgb, currentColor var(--tint), transparent);
+}
+.tb-primary-main > button:focus-visible {
+  outline-color: var(--accent-text);
+}
 .tb-badge {
   position: absolute;
-  top: -7px;
-  left: calc(100% - 4px);
+  top: -2px;
+  left: calc(100% - 13px);
   min-width: 16px;
   height: 16px;
   padding: 0 4px;
@@ -710,43 +692,6 @@
   font-variant-numeric: tabular-nums;
   box-shadow: 0 0 0 2px var(--bg-2);
 }
-.tb-tool-sep {
-  width: 1px;
-  height: 26px;
-  margin: 0 6px;
-  background: var(--border);
-}
-.tb-split {
-  display: flex;
-  align-items: stretch;
-  border-radius: var(--radius);
-}
-.tb-split .tb-tool {
-  padding-right: 4px;
-  border-top-right-radius: 0;
-  border-bottom-right-radius: 0;
-}
-.tb-split-caret {
-  width: 16px;
-  height: 44px;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  padding: 0;
-  border: none;
-  border-radius: 0 var(--radius) var(--radius) 0;
-  background: transparent;
-  color: var(--text-2);
-}
-.tb-split:hover .tb-tool:not(:disabled),
-.tb-split:hover .tb-split-caret {
-  background: var(--bg-3);
-}
-.tb-split .tb-tool:hover:not(:disabled),
-.tb-split-caret:hover {
-  background: var(--bg-4) !important;
-  color: var(--text-0);
-}
 
 .tb-toolbar-right {
   display: flex;
@@ -755,6 +700,8 @@
   gap: 2px;
 }
 .tb-util {
+  position: relative;
+  flex: none;
   width: 32px;
   height: 32px;
   display: inline-flex;
@@ -765,9 +712,17 @@
   background: transparent;
   color: var(--text-1);
 }
-.tb-util:hover {
+.tb-util:hover:not(:disabled) {
   background: var(--bg-3);
   color: var(--text-0);
+}
+.tb-util.tb-util-on {
+  background: var(--bg-4);
+  color: var(--text-0);
+}
+.tb-util:disabled {
+  opacity: 0.38;
+  cursor: default;
 }
 
 .tb-view {
@@ -803,7 +758,7 @@
   width: 6px;
   height: 6px;
 }
-@container tb-toolbar (max-width: 1240px) {
+@container tb-toolbar (max-width: 1000px) {
   .tb-view-label {
     display: none;
   }
@@ -813,23 +768,12 @@
 }
 
 @container tb-toolbar (max-width: 900px) {
-  .tb-tool-label {
-    display: none;
-  }
-  .tb-tool {
-    min-width: 36px;
-    height: 36px;
-  }
-  .tb-split-caret {
-    height: 36px;
-  }
   .tb-dropdown {
     max-width: 170px;
   }
 }
 @container tb-toolbar (max-width: 660px) {
-  .tb-dropdown-caption,
-  .tb-tool-sep,
+  .tb-primary-label,
   .tb-dropdown-sep {
     display: none;
   }

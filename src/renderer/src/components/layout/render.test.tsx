@@ -219,16 +219,21 @@ describe('chrome render smoke tests', () => {
     expect(find('Custom Colour…')).toBeTruthy()
   })
 
-  it('renders the toolbar with badges, busy state and labels', () => {
+  it('shows one main button for what the branch needs, and only the tools that can do something', () => {
     const tab = useApp.getState().tabs[0]
     const html = renderToStaticMarkup(<Toolbar tab={tab} />)
-    expect(html).toContain('repository')
     expect(html).toContain('>main<')
-    expect(html).toContain('tb-badge">3<') // behind on Pull
-    expect(html).not.toContain('tb-badge">2<') // Push is busy: spinner replaces the ahead badge
-    expect(html).toContain('ui-spinner')
+    expect(html).toContain('tb-primary-label">Pull</span><span class="tb-primary-count">3<')
     expect(html).toContain('Undo: Commit')
-    expect(html).not.toContain('disabled="" title="Nothing to undo"')
+    expect(html).toContain('Pop stash@{0}')
+    expect(html).not.toContain('Redo')
+
+    const ahead = { ...refs, branches: [{ ...refs.branches[0], behind: 0 }, refs.branches[1]], stashes: [] }
+    const pushing = renderToStaticMarkup(<Toolbar tab={{ ...tab, refs: ahead, undoStack: [] }} />)
+    expect(pushing).toContain('tb-primary-label">Push<')
+    expect(pushing).toContain('ui-spinner')
+    expect(pushing).not.toContain('Undo')
+    expect(pushing).not.toContain('Pop stash')
   })
 
   it('renders the status bar with progress, branch, zoom and versions', () => {

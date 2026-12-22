@@ -89,7 +89,6 @@ export function GroupWorkspace({ group }: { group: TabGroup }) {
       <div className="tb-toolbar tm-group-bar" style={groupStyle(group.color)}>
         <div className="tb-toolbar-left">
           <button className="tb-dropdown" title="Rename the group" onClick={() => void renameGroup(group.id)}>
-            <span className="tb-dropdown-caption">group</span>
             <span className="tb-dropdown-value">
               <span className="tb-group-mark" aria-hidden="true" />
               <span className="tb-dropdown-text">{label}</span>
@@ -99,14 +98,12 @@ export function GroupWorkspace({ group }: { group: TabGroup }) {
             /
           </span>
           <button className="tb-dropdown" title={`${folder}${group.folder ? '' : `\nThe folder its repositories share (${commonFolder(group.repos)})`}`} onClick={(e) => folderMenu(e.currentTarget)}>
-            <span className="tb-dropdown-caption">folder</span>
             <span className="tb-dropdown-value">
               <span className="tb-dropdown-text tm-group-folder">{shortFolder(folder)}</span>
               <ChevronDown size={13} />
             </span>
           </button>
         </div>
-        <div className="tb-toolbar-center" />
         <div className="tb-toolbar-right">
           <button className="tb-util" title="Settings" aria-label="Settings" onClick={() => useApp.getState().openModal({ kind: 'settings', section: 'terminal' })}>
             <Settings size={16} />
