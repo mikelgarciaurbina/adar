@@ -33,8 +33,11 @@
 }
 .tm-bar > .tm-tabs {
   flex: 0 1 auto;
-  min-width: 120px;
+  min-width: min-content;
   height: 100%;
+}
+.tm-bar > .tm-tabs:has(> .tm-tab + .tm-tab) {
+  min-width: 120px;
 }
 .tm-bar > .tm-tabs,
 .tm-bar > .ag-pill {
@@ -310,6 +313,9 @@
   }
 }
 @container tb-toolbar (max-width: 1000px) {
+  .tm-bar .tm-tab-name {
+    max-width: 96px;
+  }
   .tm-bar .tm-launcher-name {
     max-width: 64px;
   }

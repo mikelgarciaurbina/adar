@@ -51,6 +51,11 @@ it('gives the terminals translucent colours in the only form xterm reads', () =>
   for (const v of values) expect(v).toMatch(/^rgba\(\d+, \d+, \d+, 0\.\d+\)$/)
 })
 
+it('leaves no room after a terminal tab on its own in the toolbar', () => {
+  const tabs = rules.find((r) => r.where === 'terminal.css .tm-bar > .tm-tabs')
+  expect(tabs?.values).toContainEqual({ name: 'min-width', value: 'min-content' })
+})
+
 describe('scale', () => {
   it('takes every radius from the tokens (hairline marks of 1 or 2px and circles aside)', () => {
     const ok = /^(var\(--radius(-\w+)?\)|0|1px|2px|50%|inherit)$/
