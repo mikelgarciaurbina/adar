@@ -92,7 +92,9 @@ private hosts). Clean-room implementation: never copy GitKraken code, assets or 
     `run` types a launcher's command, from the settings, at an open terminal's prompt, only once its shell said
     it is there (`OSC 7717;adar;prompt`, zsh with Adar's start-up files) and nothing was typed since (what was typed ahead to a
     program that has ended is dropped): a shell's own
-    `read` looks idle too. Any other terminal, bash and fish included, is left alone and a new tab opens. A new agent goes in `AGENT_NAMES` and `DEFAULT_TERMINAL_LAUNCHERS` (`src/shared/terminal.ts`), the menu
+    `read` looks idle too. A shell that never says it (bash, fish, PowerShell) is typed nothing: while nobody typed into
+    it either, `run` answers `unused` and a terminal of the launcher's takes its pane; any other terminal is left alone
+    and a new tab opens. A new agent goes in `AGENT_NAMES` and `DEFAULT_TERMINAL_LAUNCHERS` (`src/shared/terminal.ts`), the menu
     commands and `LauncherIcon.tsx`; saved launchers get it once (`offerNewAgents`).
     Terminals outlive the window: they end when closed, when their shell exits or when Adar quits.
   - `menuBar.ts` — macOS menu bar extra: the tray icon (template images in `resources/tray`, drawn by
@@ -267,7 +269,8 @@ private hosts). Clean-room implementation: never copy GitKraken code, assets or 
     terminals opened with none starts the login shell — `ensureTerminal`, only then: when its last terminal closes or
     its shell ends, the view goes, `leaveTerminals` —, and so do ⌘T and a split (`splitFocused`: a split in the folder
     of the pane beside it). The launchers are buttons on the strip: `runLauncher` turns the focused terminal into the
-    launcher's, or opens a tab when something runs or is half typed there; `offeredLaunchers` in `model.ts` says which
+    launcher's (or puts one in its place, `into`, when its shell does not say it is at its prompt and nobody used it),
+    or opens a tab when something runs or is half typed there; `offeredLaunchers` in `model.ts` says which
     are shown, by what `lookUpLaunchers` found on this computer; their marks are in `LauncherIcon.tsx`. A pane has a
     header only beside another one, since its tab says the rest; links — the web, hyperlinks a
     program prints (OSC 8) and the paths of pictures, web pages and PDFs in the text, `links.ts`, pure — show a picture

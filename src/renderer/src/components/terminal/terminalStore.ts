@@ -33,6 +33,7 @@ import {
   parseTree,
   removePane,
   setRatio,
+  replacePane,
   splitPane,
   stepPane,
   type Direction,
@@ -649,6 +650,8 @@ export interface OpenOptions {
   launcher?: string
   /** Share the place of this pane (row: to its right, column: below it), in the folder it is in; a new tab when absent. */
   beside?: { pane: string; dir: 'row' | 'column' }
+  /** Take the place of this pane, whose shell nobody used and which is closed, in the folder it is in. */
+  into?: string
   /** Leave the keyboard where it is, unless it was asked for meanwhile (`keyboardWhenOpen`). */
   quiet?: boolean
 }
@@ -663,8 +666,9 @@ const count = (owner: string, by: 1 | -1) =>
   useTerminals.setState((s) => ({ starting: { ...s.starting, [owner]: Math.max(0, (s.starting[owner] ?? 0) + by) } }))
 
 export async function openTerminal(owner: string, cwd: string, opts: OpenOptions = {}): Promise<string | null> {
-  const { beside } = opts
-  const folder = (beside && useTerminals.getState().infos[beside.pane]?.cwd) || cwd
+  const { beside, into } = opts
+  const from = beside?.pane ?? into
+  const folder = (from && useTerminals.getState().infos[from]?.cwd) || cwd
   let info: TerminalInfo
   count(owner, 1)
   try {
@@ -681,10 +685,15 @@ export async function openTerminal(owner: string, cwd: string, opts: OpenOptions
     if (beside && target) {
       return { ...cur, tabs: cur.tabs.map((t) => (t.id === target.id ? { ...t, tree: splitPane(t.tree, beside.pane, info.id, beside.dir), focused: info.id, zoomed: false } : t)) }
     }
+    const place = into && cur.tabs.find((t) => hasPane(t.tree, into))
+    if (into && place) {
+      return { ...cur, tabs: cur.tabs.map((t) => (t.id === place.id ? { ...t, tree: replacePane(t.tree, into, info.id), focused: t.focused === into ? info.id : t.focused } : t)) }
+    }
     const added: TermTab = { id: newTabId(), tree: pane(info.id), focused: info.id, zoomed: false, name: '' }
     return { tabs: [...cur.tabs, added], active: added.id }
   })
   count(owner, -1)
+  if (into) void api.terminalClose(into).catch(() => undefined)
   if (!opts.quiet || keyboardFor === owner) giveKeyboard(info.id)
   if (keyboardFor === owner) keyboardFor = null
   return info.id
@@ -702,13 +711,17 @@ export async function splitFocused(owner: string, cwd: string, dir: 'row' | 'col
 }
 
 const launching = new Set<string>()
-/** Turn the owner's focused terminal into a launcher's; a new tab when that one is not free (it runs or is typed in). */
+/**
+ * Turn the owner's focused terminal into a launcher's: at its prompt, or in its place when its shell does not say when
+ * it is there (bash, fish, PowerShell) and nobody used it yet; a new tab when that one is not free.
+ */
 export async function runLauncher(owner: string, cwd: string, launcher: string, id = activeTab(workspaceOf(owner))?.focused): Promise<void> {
   if (launching.has(owner)) return
   launching.add(owner)
   try {
-    if (id && (await api.terminalRun(id, launcher).catch(() => false))) return focusTerminal(id)
-    await openTerminal(owner, cwd, { launcher })
+    const found = id ? await api.terminalRun(id, launcher).catch(() => 'taken' as const) : 'taken'
+    if (id && found === 'runs') return focusTerminal(id)
+    await openTerminal(owner, cwd, { launcher, into: found === 'unused' ? id : undefined })
   } finally {
     launching.delete(owner)
   }

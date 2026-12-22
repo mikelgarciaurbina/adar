@@ -13,6 +13,7 @@ import {
   removePane,
   setRatio,
   sideAt,
+  replacePane,
   splitPane,
   stepPane,
   type PaneTree
@@ -35,6 +36,12 @@ describe('pane tree', () => {
     expect(panesOf(three())).toEqual(['a', 'b', 'c'])
     // A pane that is not there splits nothing.
     expect(splitPane(pane('a'), 'x', 'b', 'row')).toEqual(pane('a'))
+  })
+
+  it('gives a pane’s place to another terminal', () => {
+    const tree = three()
+    expect(panesOf(replacePane(tree, 'b', 'n'))).toEqual(panesOf(tree).map((id) => (id === 'b' ? 'n' : id)))
+    expect(replacePane(tree, 'x', 'n')).toBe(tree)
   })
 
   it('gives a closed pane’s room to its neighbour', () => {

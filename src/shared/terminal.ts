@@ -19,6 +19,13 @@ export interface TerminalLauncher {
 
 /** The launcher id of a plain shell. */
 export const SHELL_LAUNCHER = 'shell'
+
+/**
+ * What a launcher asked for in an open terminal found there: it runs there now; a shell nobody has used yet, which
+ * does not say when it is at its prompt (nothing was typed: a terminal of the launcher's may take its place); or a
+ * terminal in use.
+ */
+export type TerminalRun = 'runs' | 'unused' | 'taken'
 export const DEFAULT_TERMINAL_LAUNCHERS: TerminalLauncher[] = [
   { id: 'claude', name: 'Claude Code', command: 'claude' },
   { id: 'codex', name: 'Codex', command: 'codex' },

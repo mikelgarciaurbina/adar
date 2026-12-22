@@ -11,7 +11,7 @@
 //  - `opId` (optional) lets the renderer correlate 'progress' events.
 
 import type { AgentNotice } from './agents'
-import type { TerminalAttach, TerminalImage, TerminalInfo, TerminalNotice, TerminalOpen } from './terminal'
+import type { TerminalAttach, TerminalImage, TerminalInfo, TerminalNotice, TerminalOpen, TerminalRun } from './terminal'
 import type {
   AppInfo,
   AppSettings,
@@ -212,8 +212,8 @@ export interface AdarApi {
   terminalAttach(id: string): Promise<TerminalAttach>
   /** What the user typed or pasted. */
   terminalWrite(id: string, data: string): Promise<void>
-  /** Start a launcher at an open terminal's prompt; false, with nothing typed, when it is not free. */
-  terminalRun(id: string, launcher: string): Promise<boolean>
+  /** Start a launcher at an open terminal's prompt; nothing is typed there unless it says 'runs'. */
+  terminalRun(id: string, launcher: string): Promise<TerminalRun>
   /** The ids of the agents' launchers whose program is not on this computer. */
   terminalMissing(): Promise<string[]>
   terminalResize(id: string, cols: number, rows: number): Promise<void>

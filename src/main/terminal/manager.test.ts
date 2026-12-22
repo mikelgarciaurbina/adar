@@ -414,23 +414,23 @@ describe.skipIf(process.platform === 'win32')('TerminalManager', () => {
     manager.attach(info.id)
     await expect(manager.run(info.id, 'rm -rf')).rejects.toThrow(/Unknown launcher/)
     // Asked while the shell starts: it waits for the first prompt. The second press finds it taken.
-    expect(await Promise.all([manager.run(info.id, 'wait'), manager.run(info.id, 'wait')])).toEqual([true, false])
+    expect(await Promise.all([manager.run(info.id, 'wait'), manager.run(info.id, 'wait')])).toEqual(['runs', 'taken'])
     await vi.waitFor(() => expect(manager.list()[0]).toMatchObject({ busy: true, name: 'Wait', process: 'cat' }), { timeout: 8000 })
-    expect(await manager.run(info.id, 'wait')).toBe(false)
+    expect(await manager.run(info.id, 'wait')).toBe('taken')
     manager.write(info.id, '\x03')
     await vi.waitFor(() => expect(manager.list()[0]).toMatchObject({ busy: false, name: '' }), { timeout: 8000 })
     manager.write(info.id, 'echo half')
-    expect(await manager.run(info.id, 'wait')).toBe(false)
+    expect(await manager.run(info.id, 'wait')).toBe('taken')
     // A line kept out of the history whose builtin asks something: the shell itself is in front, not at its prompt.
     manager.write(info.id, '\x15 read "X?Name? "\r')
     await vi.waitFor(() => expect(output(info.id)).toMatch(/Name\? $/), { timeout: 8000 })
-    expect(await manager.run(info.id, 'wait')).toBe(false)
+    expect(await manager.run(info.id, 'wait')).toBe('taken')
     manager.write(info.id, 'me\r')
     await vi.waitFor(async () => {
       // What the terminal answers by itself, and clearing it, is not typing.
       manager.write(info.id, '\x1b[?1;2c')
       manager.write(info.id, '\x0c')
-      expect(await manager.run(info.id, 'wait')).toBe(true)
+      expect(await manager.run(info.id, 'wait')).toBe('runs')
     }, { timeout: 8000 })
   })
 
@@ -443,7 +443,7 @@ describe.skipIf(process.platform === 'win32')('TerminalManager', () => {
     await vi.waitFor(() => expect(output(info.id)).toContain('Update? '), { timeout: 8000 })
     const asked = manager.run(info.id, 'wait')
     manager.write(info.id, 'no\r')
-    expect(await asked).toBe(false)
+    expect(await asked).toBe('taken')
     await vi.waitFor(() => expect(output(info.id)).toContain('got:no'), { timeout: 8000 })
   })
 
@@ -453,7 +453,7 @@ describe.skipIf(process.platform === 'win32')('TerminalManager', () => {
     fs.writeFileSync(path.join(dir, '.zshrc'), 'sleep 0.5\n')
     const info = await manager.open({ owner: dir, cwd: dir, cols: 80, rows: 24 })
     manager.write(info.id, 'echo half')
-    expect(await manager.run(info.id, 'wait')).toBe(false)
+    expect(await manager.run(info.id, 'wait')).toBe('taken')
     expect(manager.list()[0].name).toBe('')
   })
 
@@ -462,9 +462,9 @@ describe.skipIf(process.platform === 'win32')('TerminalManager', () => {
     process.env.ZDOTDIR = dir
     fs.writeFileSync(path.join(dir, '.zshrc'), 'exec /bin/bash --norc\n')
     const info = await manager.open({ owner: dir, cwd: dir, cols: 80, rows: 24 })
-    expect(await manager.run(info.id, 'wait')).toBe(false)
+    expect(await manager.run(info.id, 'wait')).toBe('taken')
     const again = Date.now()
-    expect(await manager.run(info.id, 'wait')).toBe(false)
+    expect(await manager.run(info.id, 'wait')).toBe('taken')
     expect(Date.now() - again).toBeLessThan(1000)
   })
 
@@ -475,7 +475,22 @@ describe.skipIf(process.platform === 'win32')('TerminalManager', () => {
     manager.attach(info.id)
     manager.write(info.id, `echo re''ady\r`)
     await vi.waitFor(() => expect(output(info.id)).toContain('ready'), { timeout: 8000 })
-    expect(await manager.run(info.id, 'wait')).toBe(false)
+    expect(await manager.run(info.id, 'wait')).toBe('taken')
+  })
+
+  it.skipIf(!fs.existsSync('/bin/bash'))('says when nobody used such a shell yet, once its start-up files are over', async () => {
+    const { manager, dir, output } = start([{ id: 'wait', name: 'Wait', command: 'cat -u' }], '/bin/bash')
+    process.env.HOME = dir
+    fs.writeFileSync(path.join(dir, '.bash_profile'), 'echo star""ting\n/bin/sleep 1\nPS1="at prompt> "\n')
+    const info = await manager.open({ owner: dir, cwd: dir, cols: 80, rows: 24 })
+    manager.attach(info.id)
+    await vi.waitFor(() => expect(output(info.id)).toContain('starting'), { timeout: 8000 })
+    expect(await manager.run(info.id, 'wait')).toBe('unused')
+    // It waited for them, and typed nothing.
+    await vi.waitFor(() => expect(output(info.id)).toMatch(/at prompt> $/), { timeout: 8000 })
+    // What a launcher runs in is never given away, even untouched.
+    const launched = await manager.open({ owner: dir, cwd: dir, cols: 80, rows: 24, launcher: 'wait' })
+    expect(await manager.run(launched.id, 'wait')).toBe('taken')
   })
 
   it.skipIf(!fs.existsSync('/bin/zsh'))('waits for zsh to be back at its prompt, and leaves no name behind a program that is not there', async () => {
@@ -488,9 +503,9 @@ describe.skipIf(process.platform === 'win32')('TerminalManager', () => {
     await vi.waitFor(() => expect(manager.list()[0].command).toBe(''), { timeout: 8000 })
     manager.write(info.id, 'echo "\r')
     await vi.waitFor(() => expect(output(info.id)).toContain('dquote'), { timeout: 8000 })
-    expect(await manager.run(info.id, 'none')).toBe(false)
+    expect(await manager.run(info.id, 'none')).toBe('taken')
     manager.write(info.id, '"\r')
-    await vi.waitFor(async () => expect(await manager.run(info.id, 'none')).toBe(true), { timeout: 8000 })
+    await vi.waitFor(async () => expect(await manager.run(info.id, 'none')).toBe('runs'), { timeout: 8000 })
     await vi.waitFor(() => expect(output(info.id)).toContain('command not found: not-there-at-all'), { timeout: 8000 })
     await vi.waitFor(() => expect(manager.list()[0]).toMatchObject({ busy: false, name: '', command: '' }), { timeout: 8000 })
   })
@@ -573,6 +588,20 @@ describe.skipIf(process.platform === 'win32')('TerminalManager, with a stand-in 
     prints('\x1b]7717;adar;idle\x07')
     proc.process = 'sh'
     expect(now()).toMatchObject({ process: 'sh', busy: false, state: null })
+  })
+
+  it('knows on Windows an unused shell by what was typed: the program in front is not known there', async () => {
+    const { m, proc, info } = await open()
+    proc.process = 'xterm-256color'
+    const real = process.platform
+    try {
+      Object.defineProperty(process, 'platform', { value: 'win32' })
+      expect(await m.run(info.id, 'codex')).toBe('unused')
+      m.write(info.id, 'npm start')
+      expect(await m.run(info.id, 'codex')).toBe('taken')
+    } finally {
+      Object.defineProperty(process, 'platform', { value: real })
+    }
   })
 
   it('follows the state an agent puts in its title, and nobody else’s', async () => {

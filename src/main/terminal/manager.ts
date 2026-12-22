@@ -33,7 +33,8 @@ import {
   type TerminalInfo,
   type TerminalLauncher,
   type TerminalOpen,
-  type TerminalSignal
+  type TerminalSignal,
+  type TerminalRun
 } from '@shared/terminal'
 import { parseReminders, type ReminderSeen } from '@shared/reminders'
 import type { AdarEvent, AppSettings } from '@shared/types'
@@ -522,24 +523,38 @@ export class TerminalManager {
     this.setRun(s, afterInput(s.run, data))
   }
 
-  /** False, with nothing typed, unless its shell said it waits for a command: only zsh does, and a shell's own `read` looks idle too. */
-  async run(id: unknown, launcherId: unknown): Promise<boolean> {
+  /** Types nothing unless its shell said it waits for a command: only zsh does, and a shell's own `read` looks idle too. */
+  async run(id: unknown, launcherId: unknown): Promise<TerminalRun> {
     const s = this.get(id)
     const typed = s.lastInput
     const launcher = (await this.deps.settings()).terminalLaunchers.find((l) => l.id === launcherId)
     if (!launcher) throw invalid('Unknown launcher')
     // Counted from its start: a start-up file that hands over to another shell never gets to a prompt of zsh's.
     const until = s.info.startedAt + (this.deps.firstPromptMs ?? FIRST_PROMPT_MS)
-    while (s.integrated && !s.prompted && !s.ended && s.lastInput === typed && Date.now() < until) await new Promise((done) => setTimeout(done, 50))
+    if (!s.integrated) return (await this.unused(s, until)) ? 'unused' : 'taken'
+    while (!s.prompted && !s.ended && s.lastInput === typed && Date.now() < until) await new Promise((done) => setTimeout(done, 50))
     this.readProcess(s)
-    if (s.ended || s.starting || s.info.busy || !s.atPrompt) return false
+    if (s.ended || s.starting || s.info.busy || !s.atPrompt) return 'taken'
     s.atPrompt = false
     s.running = launcher.name
     s.launcherName = ''
     s.lastInput = Date.now()
     // Ctrl-U first: what was typed ahead while the last program ran would otherwise be part of the command.
     s.pty.write(`\x15${launcher.command}\r`)
-    return true
+    return 'runs'
+  }
+
+  /** A plain shell with nothing typed into it, once what its start-up files run is over (until `until` at most). */
+  private async unused(s: Session, until: number): Promise<boolean> {
+    const untouched = () => !s.ended && s.info.launcher === SHELL_LAUNCHER && !s.lastInput
+    // Which program is in front is not known on Windows.
+    if (process.platform === 'win32') return untouched()
+    this.readProcess(s)
+    while (untouched() && s.info.busy && Date.now() < until) {
+      await new Promise((done) => setTimeout(done, 50))
+      this.readProcess(s)
+    }
+    return untouched() && !s.info.busy
   }
 
   resize(id: unknown, cols: unknown, rows: unknown): void {

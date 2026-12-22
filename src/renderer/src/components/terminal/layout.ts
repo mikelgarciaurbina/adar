@@ -23,6 +23,14 @@ export function hasPane(tree: PaneTree, id: string): boolean {
   return tree.kind === 'pane' ? tree.id === id : hasPane(tree.a, id) || hasPane(tree.b, id)
 }
 
+/** `id` gives its place to `by`; the same tree when `id` is not in it. */
+export function replacePane(tree: PaneTree, id: string, by: string): PaneTree {
+  if (tree.kind === 'pane') return tree.id === id ? pane(by) : tree
+  const a = replacePane(tree.a, id, by)
+  const b = replacePane(tree.b, id, by)
+  return a === tree.a && b === tree.b ? tree : { ...tree, a, b }
+}
+
 /** `target` shares its place with a new pane: to its right (row) or below it (column). */
 export function splitPane(tree: PaneTree, target: string, added: string, dir: 'row' | 'column'): PaneTree {
   if (tree.kind === 'pane') return tree.id === target ? { kind: 'split', dir, ratio: 0.5, a: tree, b: pane(added) } : tree
