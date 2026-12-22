@@ -1,4 +1,4 @@
-// Renders build/icon.svg to transparent PNGs and the macOS .icns (keeps the alpha channel;
+// Renders build/icon.svg (and icon-small.svg, drawn heavier, up to 32 px) to transparent PNGs and the macOS .icns (keeps the alpha channel;
 // Quick Look's qlmanage paints transparent corners white, so it must not be used for icons).
 // Every iconset size is rasterised from the SVG, so the small ones stay crisp.
 //   ./node_modules/.bin/electron scripts/render-icon.cjs
@@ -9,7 +9,11 @@ const { execFileSync } = require('node:child_process')
 const os = require('node:os')
 
 const root = path.resolve(__dirname, '..')
-const svg = fs.readFileSync(path.join(root, 'build/icon.svg'), 'utf8')
+const read = (file) => fs.readFileSync(path.join(root, file), 'utf8').replace(/<svg /, '<svg style="display:block" ')
+const full = read('build/icon.svg')
+const small = read('build/icon-small.svg')
+// Windows and Linux leave no margin around an icon the way macOS does: the same drawing, closer in.
+const closer = full.replace('viewBox="0 0 1024 1024"', 'viewBox="41 41 942 942"')
 
 app.dock?.hide()
 app.whenReady().then(async () => {
@@ -23,14 +27,10 @@ app.whenReady().then(async () => {
     webPreferences: { offscreen: true }
   })
   win.webContents.setFrameRate(30)
-  const html = `<!doctype html><html><body style="margin:0;background:transparent;overflow:hidden">${svg.replace(
-    /<svg /,
-    '<svg id="icon" style="display:block;width:1024px;height:1024px" '
-  )}</body></html>`
-  await win.loadURL('data:text/html;base64,' + Buffer.from(html).toString('base64'))
-
-  const render = async (size) => {
-    await win.webContents.executeJavaScript(`document.getElementById('icon').style.width = document.getElementById('icon').style.height = '${size}px'`)
+  const render = async (size, svg = size <= 32 ? small : full) => {
+    const sized = svg.replace('width="1024" height="1024"', `width="${size}" height="${size}"`)
+    const html = `<!doctype html><html><body style="margin:0;background:transparent;overflow:hidden">${sized}</body></html>`
+    await win.loadURL('data:text/html;base64,' + Buffer.from(html).toString('base64'))
     await new Promise((r) => setTimeout(r, 400))
     const image = await win.webContents.capturePage({ x: 0, y: 0, width: size, height: size })
     return image.resize({ width: size, height: size, quality: 'best' }).toPNG()
@@ -44,8 +44,9 @@ app.whenReady().then(async () => {
     if (size <= 512 && size !== 64) fs.writeFileSync(`${set}/icon_${size}x${size}.png`, png)
     if (size >= 32) fs.writeFileSync(`${set}/icon_${size / 2}x${size / 2}@2x.png`, png)
     if (size === 1024) {
-      fs.writeFileSync(path.join(root, 'build/icon.png'), png)
-      fs.writeFileSync(path.join(root, 'resources/icon.png'), png)
+      const other = await render(size, closer)
+      fs.writeFileSync(path.join(root, 'build/icon.png'), other)
+      fs.writeFileSync(path.join(root, 'resources/icon.png'), other)
     }
   }
   execFileSync('iconutil', ['-c', 'icns', set, '-o', path.join(root, 'build/icon.icns')])

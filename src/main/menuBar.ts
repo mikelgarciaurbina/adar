@@ -59,7 +59,7 @@ export function newCommitsText(moved: readonly NewCommits[]): string {
   return `New commits on ${names}${more}.`
 }
 
-/** Fetch animation: the commits light up from the root to the tips, hold, and start again. */
+/** Fetch animation: the commits light up from the trunk to the tips, hold, and start again. */
 const FETCH_FRAMES = [1, 2, 3, 4, 4, 4] as const
 const FRAME_MS = 170
 /** A click on the icon right after the panel hid on blur (that same click) must not reopen it. */

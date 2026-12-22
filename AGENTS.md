@@ -96,7 +96,7 @@ private hosts). Clean-room implementation: never copy GitKraken code, assets or 
     commands and `LauncherIcon.tsx`; saved launchers get it once (`offerNewAgents`).
     Terminals outlive the window: they end when closed, when their shell exits or when Adar quits.
   - `menuBar.ts` — macOS menu bar extra: the tray icon (template images in `resources/tray`, drawn by
-    `scripts/render-tray-icons.cjs`: at rest, a dot for new commits, four fetch-animation frames), the panel window
+    `scripts/render-tray-icons.cjs`, with the logo's small drawing: at rest, a dot for new commits, four fetch-animation frames), the panel window
     (`src/renderer/menubar.html`) and new-commit notifications after a fetch (every platform). The panel's window may
     only call `MENUBAR_METHODS` and `PANEL_API_METHODS` (`src/shared/menubar.ts`), and only on repositories Adar opened
     (`openRepo` and its trust check, or the panel's `menuBarUseRepo`).
@@ -362,6 +362,9 @@ private hosts). Clean-room implementation: never copy GitKraken code, assets or 
     (tabs, toolbar, status bar, welcome, logo), `graph`, `sidebar`, `details` (commit details, staging, composer),
     `diff` (diff, blame, history; changed images in `ImageDiff.tsx`: side by side, swipe, onion skin and difference, with
     the changed pixels and areas found in `imageCompare.ts`), `conflicts`, `rebase`, `modals`, `palette`, `update`.
+  - The logo is `components/layout/Logo.tsx`, repeated as files: `build/icon.svg` (the macOS icon, 824 px in 1024;
+    `scripts/render-icon.cjs` makes every PNG and the .icns), the tray icons and `site/public/assets`. At 32 px and below
+    it is a heavier drawing (`build/icon-small.svg`, the favicon, the tray). `src/main/logo.test.ts` checks that the SVGs and the drawings in the code agree; run the scripts after changing them.
   - `lib/` — lane colours, formatting, ref helpers, drag & drop, keyboard helpers; `providerAvatars.ts` batches the
     provider pictures `Avatar` asks for when Gravatar has none (`settings.providerAvatars`, only while pull requests are
     on for the active repository).

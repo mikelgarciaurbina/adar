@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#121714"/><stop offset="1" stop-color="#0A0D0C"/></linearGradient>
+    <radialGradient id="glow" cx="0.5" cy="0.4" r="0.55"><stop offset="0" stop-color="#C5F56A" stop-opacity="0.11"/><stop offset="1" stop-color="#C5F56A" stop-opacity="0"/></radialGradient>
+  </defs>
+  <rect x="100" y="100" width="824" height="824" rx="185.4" fill="url(#bg)"/>
+  <rect x="100" y="100" width="824" height="824" rx="185.4" fill="url(#glow)"/>
+  <rect x="102" y="102" width="820" height="820" rx="183.4" fill="none" stroke="#ffffff" stroke-opacity="0.08" stroke-width="4"/>
+  <g transform="translate(205.9 203.0) scale(9.566)" color="#C5F56A">
+    <g fill="none" stroke="currentColor" stroke-width="7" stroke-linecap="round">
+    <path d="M32 59V50"/>
+    <path d="M32 50C32 44 26 42.5 22 40.5C14 36.5 10 31 9.5 11"/>
+    <path d="M32 50C32 44 38 42.5 42 40.5C50 36.5 54 31 54.5 11"/>
+    <path d="M24.5 41.8C21.5 38 21.4 33 21.6 26"/>
+    <path d="M39.5 41.8C42.5 38 42.6 33 42.4 26"/>
+    </g>
+    <g fill="currentColor">
+    <circle cx="9.5" cy="9.5" r="6"/>
+    <circle cx="54.5" cy="9.5" r="6"/>
+    <circle cx="21.6" cy="24.5" r="5.6"/>
+    <circle cx="42.4" cy="24.5" r="5.6"/>
+    </g>
+  </g>
+</svg>

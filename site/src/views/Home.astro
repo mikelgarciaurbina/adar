@@ -609,7 +609,7 @@ $ adar ~/code/shop</code></pre>
         <Antlers releases={releases} latest={latest} lang={lang} label={t.dawn.antlersAria} />
         <div class="dl reveal">
           <div class="dl__main">
-            <div class="dl__icon" aria-hidden="true"><img src={url('assets/favicon.svg')} width="96" height="96" alt=""></div>
+            <div class="dl__icon" aria-hidden="true"><img src={url('assets/adar-tile.svg')} width="96" height="96" alt=""></div>
             <p class="eyebrow">{t.dawn.eyebrow}</p>
             {!builds.length && <a class="btn btn--primary" href={latestReleaseUrl}><Icon name="download" />{t.dawn.releasesLink}</a>}
             {builds.map((b) => <h3 data-os={b.os} set:html={t.dawn.card[b.os]} />)}

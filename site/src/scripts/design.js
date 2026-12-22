@@ -5,7 +5,7 @@ const $ = (s) => document.querySelector(s);
 const $$ = (s) => [...document.querySelectorAll(s)];
 
 // ── Extruded mark ───────────────────────────────────────────
-const MARK = `<g fill="none" stroke="currentColor" stroke-width="4.6" stroke-linecap="round"><path d="M32 55V45"/><path d="M32 45C25 42 12 38 11 24C10.5 17 12 12 15.5 7.5"/><path d="M32 45C39 42 52 38 53 24C53.5 17 52 12 48.5 7.5"/><path d="M11.6 31C18 29.5 23 26 24.5 19.5"/><path d="M52.4 31C46 29.5 41 26 39.5 19.5"/></g><g fill="currentColor"><circle cx="15.5" cy="7.5" r="4.4"/><circle cx="48.5" cy="7.5" r="4.4"/><circle cx="24.6" cy="19" r="4.4"/><circle cx="39.4" cy="19" r="4.4"/><circle cx="32" cy="55.5" r="5.4"/></g>`;
+const MARK = `<g fill="none" stroke="currentColor" stroke-width="6.2" stroke-linecap="round"><path d="M32 59.5V50.5"/><path d="M32 50.5C32 44.5 27 43 22.5 40.7C14.5 36.7 11.4 31 11 23C10.7 17 10 13.5 8.4 10"/><path d="M32 50.5C32 44.5 37 43 41.5 40.7C49.5 36.7 52.6 31 53 23C53.3 17 54 13.5 55.6 10"/><path d="M23.2 41C20 37.5 20.4 31 21.8 23"/><path d="M40.8 41C44 37.5 43.6 31 42.2 23"/></g><g fill="currentColor"><circle cx="8.2" cy="9.3" r="5.8"/><circle cx="55.8" cy="9.3" r="5.8"/><circle cx="22" cy="22.2" r="5.8"/><circle cx="42" cy="22.2" r="5.8"/></g>`;
 const fig = $('[data-mark3d]');
 const stage = $('[data-stage]');
 if (stage) {
@@ -14,7 +14,7 @@ if (stage) {
   stage.innerHTML = Array.from({ length: LAYERS }, (_, i) => {
     const t = i / (LAYERS - 1);
     const c = i === LAYERS - 1 ? front : back.map((b, k) => Math.round(b + (front[k] * 0.78 - b) * Math.pow(t, 1.3)));
-    return `<svg viewBox="0 0 64 64" class="mark3d__layer${i === LAYERS - 1 ? ' is-front' : ''}" style="--z:${(i - LAYERS / 2) * 2.1}px;color:rgb(${c.join(' ')})">${MARK}</svg>`;
+    return `<svg viewBox="0 1 64 64" class="mark3d__layer${i === LAYERS - 1 ? ' is-front' : ''}" style="--z:${(i - LAYERS / 2) * 2.1}px;color:rgb(${c.join(' ')})">${MARK}</svg>`;
   }).join('');
 
   const s = { ry: -32, rx: 12, vy: 0, drag: null, t: 0, px: 0, py: 0 };
