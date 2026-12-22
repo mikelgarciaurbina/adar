@@ -28,7 +28,7 @@ import {
 } from '@shared/types'
 import { arrangeTabs, moveGroupTabs, newGroupId, nextGroupColor, syncGroupOrder, withMembership } from '@renderer/lib/tabGroups'
 import type { HostingProvider } from '@shared/hosting'
-import { panelPlace, rightShown } from './panels'
+import { hasLeft, leftHidden, panelPlace, rightShown } from './panels'
 import { terminalViewOf } from '@shared/terminal'
 
 // ── Types ──────────────────────────────────────────────────────────────────
@@ -187,6 +187,9 @@ export interface AppState {
   /** What is in front instead of a repository's tab: a tab group's own view (`group:<id>`) or every agent (AGENTS_VIEW). */
   groupView: string | null
   leftCollapsed: boolean
+  narrow: boolean
+  /** The user opened the left panel in a narrow window. */
+  leftOverNarrow: boolean
   rightCollapsed: boolean
   asidePanel: boolean
   /** Focus mode: which panels were hidden before it, to put them back as they were. */
@@ -258,6 +261,7 @@ export interface AppState {
   toggleRight(): void
   showRight(): void
   toggleFocus(): void
+  setNarrow(narrow: boolean): void
   setBusy(key: string, label: string | null): void
   setProgress(opId: string, progress: ProgressState | null): void
   pushCredentialRequest(req: CredentialRequest): void
@@ -377,6 +381,10 @@ const loadMoreInFlight = new Map<string, Promise<void>>()
 
 // ── Store ──────────────────────────────────────────────────────────────────
 
+function frontKind(s: AppState): CenterView['kind'] | undefined {
+  return s.groupView ? undefined : s.tabs.find((t) => t.path === s.activePath)?.center.kind
+}
+
 export const useApp = create<AppState>()((set, get) => {
   const updateTab = (path: string, fn: (tab: RepoTab) => Partial<RepoTab>) => {
     set((s) => ({ tabs: s.tabs.map((t) => (t.path === path ? { ...t, ...fn(t) } : t)) }))
@@ -453,6 +461,8 @@ export const useApp = create<AppState>()((set, get) => {
     activePath: null,
     groupView: null,
     leftCollapsed: false,
+    narrow: false,
+    leftOverNarrow: false,
     rightCollapsed: false,
     asidePanel: false,
     focus: null,
@@ -891,7 +901,11 @@ export const useApp = create<AppState>()((set, get) => {
       set({ paletteOpen: open })
     },
     toggleLeft() {
-      set((s) => ({ leftCollapsed: !s.leftCollapsed, focus: null }))
+      set((s) => {
+        const open = leftHidden(s, frontKind(s))
+        if (s.narrow && hasLeft(frontKind(s))) return { leftCollapsed: false, leftOverNarrow: open, focus: null }
+        return { leftCollapsed: !open, focus: null }
+      })
     },
     toggleRight() {
       const s = get()
@@ -909,9 +923,12 @@ export const useApp = create<AppState>()((set, get) => {
       if (panelPlace(kind) === 'main') set({ rightCollapsed: false, focus: null })
       else if (!rightShown(s, kind)) s.toggleRight()
     },
+    setNarrow(narrow) {
+      if (get().narrow !== narrow) set({ narrow, leftOverNarrow: false })
+    },
     toggleFocus() {
       set((s) =>
-        s.focus || (s.leftCollapsed && s.rightCollapsed)
+        s.focus || (leftHidden(s, frontKind(s)) && s.rightCollapsed)
           ? { leftCollapsed: s.focus?.left ?? false, rightCollapsed: s.focus?.right ?? false, focus: null }
           : { leftCollapsed: true, rightCollapsed: true, focus: { left: s.leftCollapsed, right: s.rightCollapsed } }
       )

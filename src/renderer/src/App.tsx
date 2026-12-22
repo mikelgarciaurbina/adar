@@ -47,7 +47,7 @@ import { useStarPrompt } from '@renderer/actions/star'
 import { showTerminal, terminalsAvailable } from '@renderer/actions/terminal'
 import { useAutoFetch, useBackendEvents, useFolderWatch, useGlobalShortcuts, useOpenRequests, useRefreshOnFocus, useTheme } from '@renderer/hooks/useAppEffects'
 import { AGENTS_VIEW, useActiveTab, useApp, type RepoTab } from '@renderer/store/appStore'
-import { rightShown } from '@renderer/store/panels'
+import { leftShown, NARROW_PX, rightShown } from '@renderer/store/panels'
 import type { TabGroup } from '@shared/types'
 import { terminalViewOf } from '@shared/terminal'
 
@@ -82,15 +82,13 @@ function CenterPanel({ tab }: { tab: RepoTab }) {
 }
 
 function RepoWorkspace({ tab }: { tab: RepoTab }) {
-  const leftCollapsed = useApp((s) => s.leftCollapsed)
   const plain = !!tab.info?.plain
   const right = useApp((s) => !plain && rightShown(s, tab.center.kind))
   const leftWidth = useApp((s) => s.settings.leftPanelWidth)
   const rightWidth = useApp((s) => s.settings.rightPanelWidth)
   const updateSettings = useApp((s) => s.updateSettings)
   // A review has its own file list on the left, and so has the Files view (its tree); the inbox spans the window.
-  const wide = tab.center.kind === 'inbox'
-  const left = !leftCollapsed && tab.center.kind !== 'review' && tab.center.kind !== 'work-review' && tab.center.kind !== 'files' && !wide
+  const left = useApp((s) => leftShown(s, tab.center.kind))
   // What the tab shows: the graph, the terminal, or the graph with the terminal docked under it.
   const view = useApp((s) => (terminalsAvailable ? terminalViewOf(s.settings.terminalViews, tab.path) : 'graph'))
   const dock = useApp((s) => s.settings.terminalDockHeight)
@@ -156,6 +154,16 @@ function RepoWorkspace({ tab }: { tab: RepoTab }) {
   )
 }
 
+function useNarrow(): void {
+  useEffect(() => {
+    const query = window.matchMedia(`(max-width: ${NARROW_PX - 1}px)`)
+    const follow = () => useApp.getState().setNarrow(query.matches)
+    follow()
+    query.addEventListener('change', follow)
+    return () => query.removeEventListener('change', follow)
+  }, [])
+}
+
 function useAccent(group: TabGroup | null): void {
   const color = useApp((s) => group?.color ?? (s.activePath ? projectColor(s.settings, s.activePath) : null) ?? s.settings.accentColor)
   const sha = useApp((s) => s.tabs.find((t) => t.path === s.activePath)?.refs?.head.sha)
@@ -190,6 +198,7 @@ export function App() {
   useVisits()
   useStarPrompt(ready)
   useAccent(group)
+  useNarrow()
   useTerminalSync(showTerminal)
 
   return (

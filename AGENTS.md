@@ -209,6 +209,7 @@ private hosts). Clean-room implementation: never copy GitKraken code, assets or 
   - `store/appStore.ts` — zustand `useApp`: tabs (`RepoTab`), selection, centre view, settings, undo/redo stacks.
     `store/panels.ts` (pure): whether the right panel shows. It is one switch for the graph and what opens over it, folded
     of its own in a file's history, a blame and the reflog (`asidePanel`), and another one in the Files view (`settings.filesPanel`).
+    The left panel folds of its own in a window narrower than `NARROW_PX` until the user opens it (`leftHidden`); the tree of Files stays.
   - `actions/git.tsx` — user-level git actions (confirmations, toasts, busy state, refresh, undo entries). UI code calls
     these instead of `api` for anything that mutates a repository. Deleting one branch (`deleteBranch`) lets git say
     first; "not fully merged" from git only means the branch is not in its upstream or, with none left, in HEAD, so

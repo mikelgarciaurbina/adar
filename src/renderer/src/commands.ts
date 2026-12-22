@@ -45,6 +45,7 @@ import { isElectron, platform } from '@renderer/api/client'
 import { FOCUS_FILTER_EVENT } from '@renderer/components/sidebar/LeftPanel'
 import { checkForUpdatesNow } from '@renderer/components/update/UpdateNotice'
 import { AGENTS_VIEW, getActiveTab, useApp } from '@renderer/store/appStore'
+import { leftHidden } from '@renderer/store/panels'
 import { AGENT_KINDS, AGENT_NAMES } from '@shared/terminal'
 import type { MenuCommand } from '@shared/types'
 
@@ -222,7 +223,9 @@ export const COMMANDS: Command[] = [
     when: hasRepo,
     run: withRepo((r) => {
       if (viewOf(r) === 'terminal') showSection(r, 'graph')
-      if (useApp.getState().leftCollapsed) useApp.getState().toggleLeft()
+      useApp.getState().setGroupView(null)
+      const s = useApp.getState()
+      if (leftHidden(s, s.tabs.find((t) => t.path === r)?.center.kind)) useApp.getState().toggleLeft()
       setTimeout(() => window.dispatchEvent(new Event(FOCUS_FILTER_EVENT)), 0)
     })
   },
