@@ -1,18 +1,20 @@
 import { useEffect, useRef, useState } from 'react'
-import { ArrowUp, FolderGit2, GitBranch, GitCommitHorizontal } from 'lucide-react'
+import { ArrowUp, FolderGit2, GitBranch, GitCommitHorizontal, X } from 'lucide-react'
 import { showActivity, showWorktree } from '@renderer/actions/agents'
 import { commit } from '@renderer/actions/git'
 import { reviewTurn } from '@renderer/actions/workReview'
 import { api } from '@renderer/api/client'
 import { LineCounts } from '@renderer/components/common/LineCounts'
+import { toast } from '@renderer/components/common/toast'
 import { StatusIcon } from '@renderer/components/details/FileList'
 import { fileBaseName, fileDirName } from '@renderer/components/details/fileTree'
 import { nothingToShow } from '@renderer/components/diff/changesModel'
-import { focusTerminal, termOf } from '@renderer/components/terminal/terminalStore'
+import { focusTerminal, termOf, useTerminals } from '@renderer/components/terminal/terminalStore'
 import { useApp } from '@renderer/store/appStore'
 import { describeError } from '@shared/errors'
 import { typedOf } from '@shared/terminal'
 import type { DiffTarget, FileDiff } from '@shared/types'
+import { agentName, askAgent, forgetQuestion, MAX_QUESTION, takes, useAsk, whereOf, type Place } from './ask'
 import { itemsOf, reviewOf, toCommit, turnWords, type Item, type Turn } from './turn'
 import { leaveTurn, openActivity, useActivity, writeMessage } from './activityStore'
 import './agents.css'
@@ -42,25 +44,43 @@ function Mark({ item }: { item: Exclude<Item, FileItem> }) {
 
 const keyOf = (item: Item): string => `${item.kind}:${item.kind === 'file' ? `${item.away}:${item.path}` : item.kind === 'commit' ? item.sha : item.kind === 'branch' ? item.branch : ''}`
 
-function Lines({ diff }: { diff: FileDiff }) {
+interface About {
+  place: Place
+  content: string
+}
+type Choose = ((about: About) => void) | null
+
+function Lines({ diff, repo, path, about, choose }: { diff: FileDiff; repo: string; path: string; about: About | null; choose: Choose }) {
   const nothing = diff.isImage ? 'A picture' : nothingToShow(diff, false)
   if (nothing) return <p className="ag-diff-none">{nothing}</p>
   const lines = diff.hunks.flatMap((h, n) => h.lines.map((l, i) => ({ ...l, starts: n > 0 && i === 0 })))
   return (
     <div className="ag-diff selectable" tabIndex={0} aria-label={`Changes in ${diff.path}`}>
       <div>
-        {lines.slice(0, MAX_LINES).map((l, i) => (
-          <div key={i} className={`ag-diff-line ag-diff-${l.type}${l.starts ? ' ag-diff-starts' : ''}`}>
-            {l.type === 'add' ? '+' : l.type === 'del' ? '−' : ' '} {l.content}
-          </div>
-        ))}
+        {lines.slice(0, MAX_LINES).map((l, i) => {
+          const removed = l.type === 'del'
+          const line = removed ? l.oldLine : l.newLine
+          const at = about?.place
+          const asked = at?.repo === repo && at.path === path && at.line === line && at.removed === removed && about?.content === l.content
+          return (
+            <div
+              key={i}
+              className={`ag-diff-line ag-diff-${l.type}${l.starts ? ' ag-diff-starts' : ''}${choose ? ' ag-diff-ask' : ''}${asked ? ' ag-diff-asked' : ''}`}
+              onClick={choose && line ? () => getSelection()?.isCollapsed !== false && choose({ place: { repo, path, line, removed }, content: l.content }) : undefined}
+            >
+              <span>
+                {l.type === 'add' ? '+' : removed ? '−' : ' '} {l.content}
+              </span>
+            </div>
+          )
+        })}
         {lines.length > MAX_LINES && <div className="ag-diff-line">… {lines.length - MAX_LINES} more lines</div>}
       </div>
     </div>
   )
 }
 
-function FileRow({ turn, item, counted }: { turn: Turn; item: FileItem; counted: boolean }) {
+function FileRow({ turn, item, counted, about, choose }: { turn: Turn; item: FileItem; counted: boolean; about: About | null; choose: Choose }) {
   const [open, setOpen] = useState(false)
   const [diff, setDiff] = useState<FileDiff | string | null>(null)
   const repo = item.away ? (turn.away?.path ?? turn.repo) : turn.repo
@@ -91,7 +111,7 @@ function FileRow({ turn, item, counted }: { turn: Turn; item: FileItem; counted:
         </span>
         {counts && <LineCounts additions={counts.additions} deletions={counts.deletions} />}
       </button>
-      {open && (typeof diff === 'string' ? <p className="ag-diff-none">{diff}</p> : diff && <Lines diff={diff} />)}
+      {open && (typeof diff === 'string' ? <p className="ag-diff-none">{diff}</p> : diff && <Lines diff={diff} repo={repo} path={item.path} about={about} choose={choose} />)}
     </li>
   )
 }
@@ -132,7 +152,19 @@ function Card({ id, turn }: { id: string; turn: Turn }) {
   const [busy, setBusy] = useState(false)
   const at = useRef<HTMLDivElement>(null)
   const paths = toCommit(turn, tab?.status, tab?.info?.state ?? 'none')
-  const asks = writing && Array.isArray(paths)
+  const writes = writing && Array.isArray(paths)
+  const [about, setAbout] = useState<About | null>(null)
+  const [question, setQuestion] = useState('')
+  const info = useTerminals((s) => s.infos[id])
+  const waiting = useAsk((s) => s.waiting[id])
+  const choose = takes(info) === 'no' ? null : setAbout
+  const ask = () => {
+    if (!about || !question.trim()) return
+    if (!askAgent(id, about.place, question)) return void toast.info('The agent is not running any more')
+    setAbout(null)
+    setQuestion('')
+    focusTerminal(id)
+  }
 
   useEffect(() => {
     const away = (e: PointerEvent) => {
@@ -146,7 +178,8 @@ function Card({ id, turn }: { id: string; turn: Turn }) {
       // In the terminal it would stop the agent.
       e.preventDefault()
       e.stopPropagation()
-      if (asks) setWriting(false)
+      if (about) setAbout(null)
+      else if (writes) setWriting(false)
       else openActivity(null)
       focusTerminal(id)
     }
@@ -156,7 +189,7 @@ function Card({ id, turn }: { id: string; turn: Turn }) {
       window.removeEventListener('pointerdown', away, true)
       window.removeEventListener('keydown', escape, true)
     }
-  }, [id, asks])
+  }, [id, writes, about])
 
   const save = async () => {
     if (busy || !message.trim() || !Array.isArray(paths)) return
@@ -182,7 +215,7 @@ function Card({ id, turn }: { id: string; turn: Turn }) {
       <ul className="ag-activity">
         {itemsOf(turn).map((item, n) =>
           item.kind === 'file' ? (
-            <FileRow key={keyOf(item)} turn={turn} item={item} counted={n < COUNTED} />
+            <FileRow key={keyOf(item)} turn={turn} item={item} counted={n < COUNTED} about={about} choose={choose} />
           ) : (
             <li key={keyOf(item)}>
               <button data-tip={item.kind === 'commit' ? item.subject : undefined} onClick={() => go(() => showActivity(turn, item))}>
@@ -195,7 +228,36 @@ function Card({ id, turn }: { id: string; turn: Turn }) {
           )
         )}
       </ul>
-      {asks ? (
+      {waiting?.map((q, i) => (
+        <div key={i} className="ag-wait">
+          <span data-tip={`${q}\nIt will be in the prompt when ${agentName(info)} stops`}>Waits: {q}</span>
+          <button aria-label="Forget this question" onClick={() => forgetQuestion(id, i)}>
+            <X size={12} />
+          </button>
+        </div>
+      ))}
+      {about ? (
+        <form
+          className="ag-card-end"
+          onSubmit={(e) => {
+            e.preventDefault()
+            ask()
+          }}
+        >
+          <input
+            key={whereOf(about.place)}
+            autoFocus
+            value={question}
+            maxLength={MAX_QUESTION}
+            placeholder={`Ask about line ${about.place.line}`}
+            aria-label={`Ask about ${whereOf(about.place)}`}
+            onChange={(e) => setQuestion(e.target.value)}
+          />
+          <button className="ag-card-main" disabled={!question.trim()}>
+            Ask
+          </button>
+        </form>
+      ) : writes ? (
         <form
           className="ag-card-end"
           onSubmit={(e) => {

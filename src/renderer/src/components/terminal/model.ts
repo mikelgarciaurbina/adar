@@ -2,7 +2,7 @@
 // (the dot on a project's tab or a group's label) and the notifications for what an agent in one says.
 
 import type { AppSettings, TabGroup, WorkingStatus } from '@shared/types'
-import { AGENT_KINDS, AGENT_NAMES, agentOfCommand, isGroupOwner, topState, wslDistroOf, type AgentKind, type AgentRunState, type TerminalInfo, type TerminalLauncher, type TerminalNotice } from '@shared/terminal'
+import { AGENT_NAMES, agentIn, agentOfCommand, isGroupOwner, topState, wslDistroOf, type AgentKind, type AgentRunState, type TerminalInfo, type TerminalLauncher, type TerminalNotice } from '@shared/terminal'
 import { lostReminders } from '@shared/reminders'
 import { pluralize } from '@renderer/lib/format'
 import { groupOf } from '@renderer/lib/tabGroups'
@@ -186,9 +186,4 @@ export function markSays(launcher: TerminalLauncher): boolean {
   return !!agent && AGENT_NAMES[agent] === launcher.name
 }
 
-export function agentIn(info: TerminalInfo | undefined): AgentKind | null {
-  if (!info?.busy) return null
-  const byName = AGENT_KINDS.find((k) => AGENT_NAMES[k] === info.name)
-  return byName ?? agentOfCommand(info.process) ?? agentOfCommand(info.command)
-}
-
+export { agentIn }

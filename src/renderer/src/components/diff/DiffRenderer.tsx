@@ -93,6 +93,7 @@ export interface DiffRendererProps {
   autoFocus?: boolean
   /** Told which change block the view is at whenever it changes (null when unmounted). */
   onChangeNav?: (nav: ChangeNav | null) => void
+  onLineMenu?: (e: React.MouseEvent, line: DiffLine) => void
 }
 
 type Row = UnifiedRow | SplitRow
@@ -104,7 +105,16 @@ const LEAD_ROWS = 3
 /** How long a change reached with next / previous stays highlighted. */
 const FLASH_MS = 900
 
-export function DiffRenderer({ diff, mode, fullFile = false, path, staging, handle, resetKey, autoFocus, onChangeNav }: DiffRendererProps) {
+export function lineUnder(el: Element, diff: FileDiff, rows: readonly Row[]): DiffLine | null {
+  const cell = el.closest('.diff-line, .diff-s-cell')
+  const row = rows[Number(cell?.querySelector<HTMLElement>('[data-row]')?.dataset.row ?? -1)]
+  if (!cell || !row || row.kind === 'hunk') return null
+  const right = cell.previousElementSibling?.classList.contains('diff-s-cell')
+  const at = row.kind === 'line' ? row.lineIndex : right ? row.right : row.left
+  return at === null ? null : diff.hunks[row.hunkIndex].lines[at]
+}
+
+export function DiffRenderer({ diff, mode, fullFile = false, path, staging, handle, resetKey, autoFocus, onChangeNav, onLineMenu }: DiffRendererProps) {
   const split = mode === 'split'
   // A lone hunk that is the whole file (full-file mode, added / deleted files) needs no header.
   const wholeFile = fullFile || (diff.hunks.length === 1 && WHOLE_FILE_STATUS.has(diff.status))
@@ -531,6 +541,10 @@ export function DiffRenderer({ diff, mode, fullFile = false, path, staging, hand
         style={rootStyle}
         tabIndex={0}
         onMouseDown={onMouseDown}
+        onContextMenu={onLineMenu && ((e) => {
+          const line = lineUnder(e.target as Element, diff, rows)
+          if (line) onLineMenu(e, line)
+        })}
         onMouseMove={onMouseMove}
         onMouseLeave={selectable ? () => (blockActions ? trackHover(-1) : setHoverHunk(-1)) : undefined}
       >

@@ -12,12 +12,13 @@ const api = vi.hoisted(() => ({
   terminalAttach: vi.fn(),
   terminalList: vi.fn(async () => []),
   terminalWrite: vi.fn(async () => undefined),
+  terminalPut: vi.fn(async () => 'put'),
   terminalAck: vi.fn(async () => undefined),
   terminalSeen: vi.fn(async () => undefined),
   terminalResize: vi.fn(async () => undefined)
 }))
 vi.mock('@renderer/api/client', async (original) => ({ ...(await original<typeof import('@renderer/api/client')>()), api, isMac: true }))
-const { handleKey, openTerminal, stepCommand, termOf, useTerminals } = await import('./terminalStore')
+const { handleKey, openTerminal, putInto, stepCommand, termOf, useTerminals } = await import('./terminalStore')
 
 const OSC = (s: string) => `\x1b]7717;adar;${s}\x07`
 const RUN = (c: string) => `$ ${c}\r\n${OSC(`command;${c}`)}out ${c}\r\n${OSC('prompt;0')}`
@@ -58,4 +59,11 @@ it('leaves the command once something is typed', () => {
   expect(chosen()).toBe('b')
   termOf('t1')!.input('l')
   expect(chosen()).toBeUndefined()
+})
+
+it('says to the terminal whether its program takes a paste', async () => {
+  await putInto('t1', 'x')
+  await say('\x1b[?2004h')
+  await putInto('t1', 'x')
+  expect(api.terminalPut.mock.calls).toEqual([['t1', 'x', false], ['t1', 'x', true]])
 })

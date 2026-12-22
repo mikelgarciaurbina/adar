@@ -15,7 +15,7 @@ import { WebLinksAddon } from '@xterm/addon-web-links'
 import { WebglAddon } from '@xterm/addon-webgl'
 import '@xterm/xterm/css/xterm.css'
 import type { AppSettings } from '@shared/types'
-import { isGroupOwner, SHELL_LAUNCHER, typedOf, typedPaths, wslDistroOf, type AgentRunState, type PathStyle, type TerminalInfo } from '@shared/terminal'
+import { isGroupOwner, SHELL_LAUNCHER, typedOf, typedPaths, wslDistroOf, type AgentRunState, type PathStyle, type TerminalInfo, type TerminalPut } from '@shared/terminal'
 import { api, filePath, isElectron, isMac, onAdarEvent, platform, terminalWindow } from '@renderer/api/client'
 import { confirm } from '@renderer/components/common/dialogs'
 import { returnKeyboardTo } from '@renderer/components/common/modalFocus'
@@ -944,6 +944,9 @@ export async function pasteInto(id: string): Promise<void> {
 export function typeInto(id: string, text: string): void {
   entries.get(id)?.term.paste(text)
 }
+
+export const putInto = (id: string, text: string): Promise<TerminalPut> =>
+  api.terminalPut(id, text, !!entries.get(id)?.term.modes.bracketedPasteMode).catch(() => 'gone' as const)
 
 // ── The commands a shell ran ───────────────────────────────────────────────
 

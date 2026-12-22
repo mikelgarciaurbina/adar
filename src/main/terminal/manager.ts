@@ -17,6 +17,7 @@ import {
   afterSeen,
   afterSignal,
   afterTitle,
+  agentIn,
   agentOfCommand,
   cleanText,
   titleState,
@@ -34,6 +35,7 @@ import {
   type TerminalLauncher,
   type TerminalOpen,
   type TerminalSignal,
+  type TerminalPut,
   type TerminalRun
 } from '@shared/terminal'
 import { parseReminders, type ReminderSeen } from '@shared/reminders'
@@ -101,6 +103,8 @@ interface Session {
   launcherName: string
   /** A launcher's program has not been seen in front yet: the login shell that starts it is no program of its own. */
   starting: boolean
+  /** The launcher's program has ended: a shell took over. */
+  over: boolean
   /** Its shell says when it is at its prompt (Adar's start-up files). */
   integrated: boolean
   agent: AgentKind | null
@@ -517,6 +521,7 @@ export class TerminalManager {
       shell: plan.shell,
       launcherName: launcher?.name ?? '',
       starting: !!launcher && process.platform !== 'win32',
+      over: false,
       integrated,
       agent: launcher ? agentOfCommand(launcher.command) : null,
       atPrompt: false,
@@ -670,6 +675,17 @@ export class TerminalManager {
     if (typedOf(data) !== '\x0c') s.atPrompt = false
     if (!s.prompted) s.typedAhead = !/[\r\x03\x15]$/.test(typedOf(data))
     this.setRun(s, afterInput(s.run, data))
+  }
+
+  /** On Windows the system does not say what runs in a terminal, so nothing is put there. */
+  put(id: unknown, text: unknown, paste: boolean): TerminalPut {
+    const s = this.get(id)
+    if (typeof text !== 'string' || text.length > MAX_WRITE || /\p{Cc}/u.test(text)) throw invalid('Invalid input')
+    this.readProcess(s)
+    if (process.platform === 'win32' || s.ended || !agentIn(s.info)) return 'gone'
+    if (s.starting || s.run.state === 'working' || s.run.state === 'needs-you') return 'busy'
+    this.write(id, paste ? `\x1b[200~${text}\x1b[201~` : text)
+    return 'put'
   }
 
   /** Types nothing unless its shell said it waits for a command: only zsh does, and a shell's own `read` looks idle too. */
@@ -831,7 +847,11 @@ export class TerminalManager {
       if (sig.kind === 'attention' && !sig.message && Date.now() - s.lastInput < (this.deps.typingBellMs ?? TYPING_BELL_MS)) return
       if (sig.kind === 'agent') {
         // A launcher's program said its last word (Adar's own line after it): the shell is in front from now on.
-        if (sig.what === 'idle') s.starting = false
+        if (sig.what === 'idle') {
+          s.starting = false
+          s.over = true
+          this.readProcess(s)
+        }
         // An agent that says which it is goes by its name in a shell it was typed into.
         const agent = sig.app && sig.what !== 'idle' && !s.info.name ? agentOfCommand(sig.app) : null
         if (agent) s.info.name = AGENT_NAMES[agent]
@@ -916,12 +936,13 @@ export class TerminalManager {
     }
     if (!name) return
     // The login shell a launcher's program starts in: the tab keeps the program's name until it is there.
+    const started = s.starting
     if (s.starting) {
       if (name === s.shell) return
       s.starting = false
     }
     const busy = name !== s.shell
-    if (name !== s.info.process || busy !== s.info.busy) {
+    if (started || name !== s.info.process || busy !== s.info.busy) {
       // Back at the shell: whatever ran there said its last word, and what it had set for later went with it.
       if (!busy && s.run !== IDLE_RUN && s.run.by === 'agent') s.run = IDLE_RUN
       if (!busy) {
@@ -929,7 +950,10 @@ export class TerminalManager {
         s.by = ''
         this.setConversation(s, null)
       }
-      const named = busy && s.running ? { name: s.running } : {}
+      // A shell that says nothing of its commands: what runs after its launcher's program is not that program.
+      const other = busy && !s.info.busy && s.over && !s.integrated
+      if (other) s.launcherName = ''
+      const named = busy && s.running ? { name: s.running } : other ? { name: '' } : {}
       if (busy) s.running = ''
       const gone = busy ? named : { name: s.launcherName, ...(s.info.reminders.length ? { reminders: [] } : {}) }
       this.change(s, { process: name, busy, state: s.run.state, message: s.run.message, ...gone })

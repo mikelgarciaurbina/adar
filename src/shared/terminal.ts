@@ -26,6 +26,8 @@ export const SHELL_LAUNCHER = 'shell'
  * terminal in use.
  */
 export type TerminalRun = 'runs' | 'unused' | 'taken'
+/** What came of putting a text in an agent's prompt: 'busy' while it works or shows a choice, 'gone' when none runs there. */
+export type TerminalPut = 'put' | 'busy' | 'gone'
 export const DEFAULT_TERMINAL_LAUNCHERS: TerminalLauncher[] = [
   { id: 'claude', name: 'Claude Code', command: 'claude' },
   { id: 'codex', name: 'Codex', command: 'codex' },
@@ -146,6 +148,12 @@ export function agentOfCommand(command: string): AgentKind | null {
   const first = command.trim().split(/\s+/)[0] ?? ''
   const base = first.split(/[\\/]/).pop() ?? ''
   return AGENT_KINDS.find((k) => k === base) ?? null
+}
+
+export function agentIn(info: TerminalInfo | undefined): AgentKind | null {
+  if (!info?.busy) return null
+  const byName = AGENT_KINDS.find((k) => AGENT_NAMES[k] === info.name)
+  return byName ?? agentOfCommand(info.process) ?? agentOfCommand(info.command)
 }
 
 // ── Files dropped on a terminal ────────────────────────────────────────────

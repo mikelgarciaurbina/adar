@@ -102,6 +102,7 @@ const NON_REPO_METHODS: ReadonlySet<string> = new Set([
   'terminalOpen',
   'terminalAttach',
   'terminalWrite',
+  'terminalPut',
   'terminalRun',
   'terminalMissing',
   'terminalResize',

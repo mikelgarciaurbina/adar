@@ -304,6 +304,9 @@ private hosts). Clean-room implementation: never copy GitKraken code, assets or 
     Commit, whose message is written there. It commits the turn's own files and nothing else that is staged
     (`toCommit`, `paths` of `api.commit` → `git commit --only`); where a file is partly staged or a merge is under way the
     user chooses in the graph's changes instead. A finished turn goes when the user types. It is no notification.
+    A line of that diff can be asked about (`ask.ts`; also a line of any diff, from its context menu, and the cursor's in Files, from the ⋯: `actions/askAgent.ts`): `path:line`
+    and the question go into the agent's prompt, never sent, once it is neither at work nor showing a choice (until then they wait in the card).
+    The main process looks again at what runs there before typing it (`terminalPut`); not on Windows, which does not say.
   - `components/since/` — the line above the graph after some hours away (`AWAY_MS`): the commits no branch had at the
     last visit (git says which: `getCommitsSince`; `newCommits` leaves the user's own out, except an agent's) and the pull requests that wait. A visit is
     what the user does in front of the repository, never a fetch (`useVisits`), and counts for its worktrees too; where its branches were is kept in
@@ -557,7 +560,9 @@ private hosts). Clean-room implementation: never copy GitKraken code, assets or 
   Adar opens again, and only as a strict UUID (`isConversationId`, checked when it is heard and when it is read back);
   what was asked in it never leaves the hook. Of what an agent set for later Adar keeps when and
   whether it repeats: what the reminder will ask, and the agent's last message beside it in the hook's input, never
-  leave the hook. Files the user drops on a terminal type their
+  leave the hook. A question about a line types that file's path in an agent's prompt (`askText`): only while an agent
+  runs there, never in a shell, on one line with no control characters, never starting with what an agent reads as a
+  command, and never with a line end: the user sends it. Files the user drops on a terminal type their
   paths and nothing else: quoted for its shell, never a line end, and not at all when a path has control characters.
   A link in a terminal only ever shows a picture, opens a web page, a PDF or a picture with its app, shows a Markdown
   document's preview, opens a file of text in Adar's editor, or shows a file in its folder (`terminal/files.ts`):

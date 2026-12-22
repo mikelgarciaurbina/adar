@@ -574,6 +574,7 @@ describe.skipIf(process.platform === 'win32')('TerminalManager, with a stand-in 
     process.env.SHELL = '/bin/sh'
     dir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'adar-pty-')))
     let output: (data: string) => void = () => undefined
+    const events: AdarEvent[] = []
     const written: string[] = []
     const proc = {
       process: 'sh',
@@ -586,7 +587,7 @@ describe.skipIf(process.platform === 'win32')('TerminalManager, with a stand-in 
       resume: () => undefined
     }
     const m = new TerminalManager({
-      emit: () => undefined,
+      emit: (e) => void events.push(e),
       settings: async () => ({
         terminalLaunchers: [
           { id: 'codex', name: 'Codex', command: 'codex' },
@@ -602,7 +603,7 @@ describe.skipIf(process.platform === 'win32')('TerminalManager, with a stand-in 
     manager = m
     const info = await m.open({ owner: dir, cwd: dir, cols: 80, rows: 24, launcher })
     const now = () => m.list().find((t) => t.id === info.id)!
-    return { m, proc, info, now, prints: (data: string) => output(data), written }
+    return { m, proc, info, now, prints: (data: string) => output(data), written, events }
   }
 
   it('keeps a launcher’s name while its login shell starts it, and follows what Codex says', async () => {
@@ -622,6 +623,39 @@ describe.skipIf(process.platform === 'win32')('TerminalManager, with a stand-in 
     prints('\x1b]7717;adar;idle\x07')
     proc.process = 'sh'
     expect(now()).toMatchObject({ process: 'sh', busy: false, state: null })
+  })
+
+  it.skipIf(process.platform === 'win32')('puts a text in the prompt of an agent only, and never sends it', async () => {
+    const { m, proc, info, now, prints, written, events } = await open('codex')
+    expect(m.put(info.id, 'a.ts:1 why?', false)).toBe('busy')
+    events.length = 0
+    proc.process = 'codex'
+    now()
+    expect(events.map((e) => e.type)).toEqual(['terminal-info'])
+    proc.process = 'sh'
+    now()
+    proc.process = 'node'
+    expect(now().name).toBe('Codex')
+    prints('\x1b]7501;state=working:app=codex\x07')
+    expect(m.put(info.id, 'a.ts:1 why?', false)).toBe('busy')
+    expect(written).toEqual([])
+    prints('\x1b]7501;state=done:app=codex\x07')
+    expect(m.put(info.id, 'a.ts:1 why?', false)).toBe('put')
+    expect(m.put(info.id, 'a.ts:1 why?', true)).toBe('put')
+    expect(written.splice(0)).toEqual(['a.ts:1 why?', '\x1b[200~a.ts:1 why?\x1b[201~'])
+    for (const text of ['why?\r', 'why?\n', '\x1b[201~ls']) expect(() => m.put(info.id, text, true)).toThrow()
+
+    proc.process = 'sh'
+    prints('\x1b]7717;adar;idle\x07')
+    expect(m.put(info.id, 'a.ts:1 why?', false)).toBe('gone')
+    proc.process = 'vim'
+    expect(m.put(info.id, 'a.ts:1 why?', false)).toBe('gone')
+    expect(now()).toMatchObject({ name: '', busy: true })
+    proc.process = 'sh'
+    now()
+    proc.process = 'claude'
+    expect(m.put(info.id, 'a.ts:1 why?', false)).toBe('put')
+    expect(written).toEqual(['a.ts:1 why?'])
   })
 
   it('opens again what there was, each agent in its own conversation and nothing else run again', async () => {

@@ -9,6 +9,7 @@ import * as git from '@renderer/actions/git'
 import { copyDraft, discardDraft, relOf, saveDraftAs, showDiffOf } from '@renderer/actions/editor'
 import { api, isMac } from '@renderer/api/client'
 import { Button, EmptyState, IconButton } from '@renderer/components/common/Button'
+import { askItems } from '@renderer/actions/askAgent'
 import { showMenuBelow, type MenuItem } from '@renderer/components/common/ContextMenu'
 import { confirm } from '@renderer/components/common/dialogs'
 import { tildify } from '@renderer/components/layout/chrome'
@@ -17,7 +18,7 @@ import { shortcutLabel } from '@renderer/lib/keys'
 import { useApp } from '@renderer/store/appStore'
 import { isMarkdownPath } from '@shared/markdown'
 import { CodeEditor, type CodeEditorHandle } from './CodeEditor'
-import { checkDisk, keepMine, labelOf, openDoc, reloadDoc, saveDoc, setWrap, showChanges, useEditor } from './editorStore'
+import { checkDisk, keepMine, labelOf, openDoc, reloadDoc, saveDoc, setWrap, showChanges, useEditor, viewOf } from './editorStore'
 import { changedLines, targetOf } from './model'
 
 const FOLDER = isMac ? 'Show in Finder' : 'Show in folder'
@@ -102,6 +103,12 @@ export function EditorPane({ docKey, onClose, autoFocus }: EditorPaneProps) {
     if (ok) void reloadDoc(docKey)
   }
 
+  const asks = (): MenuItem[] => {
+    const state = viewOf(docKey)?.state
+    const items = repo && rel && state ? askItems({ repo, path: rel, line: state.doc.lineAt(state.selection.main.head).number }) : []
+    return items.length ? [...items, { type: 'separator' }] : []
+  }
+
   const more = (el: HTMLElement): void => {
     const text: MenuItem[] = [
       { label: 'Find…', icon: <Search size={14} />, shortcut: shortcutLabel('Mod+F'), disabled: !ready, onClick: () => editor.current?.find(false) },
@@ -122,6 +129,7 @@ export function EditorPane({ docKey, onClose, autoFocus }: EditorPaneProps) {
       ...text,
       { label: 'Discard my changes…', icon: <RotateCcw size={14} />, disabled: !doc.dirty, danger: true, onClick: () => void discard() },
       { type: 'separator' },
+      ...asks(),
       ...(repo && rel && !plain
         ? ([
             { label: 'File history', icon: <RotateCcwClock size={14} />, onClick: () => git.openFileHistory(repo, rel) },

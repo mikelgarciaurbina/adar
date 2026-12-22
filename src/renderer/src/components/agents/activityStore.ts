@@ -6,6 +6,7 @@ import { agentIn } from '@renderer/components/terminal/model'
 import { useTerminals } from '@renderer/components/terminal/terminalStore'
 import { useApp, type RepoTab } from '@renderer/store/appStore'
 import type { AgentRunState } from '@shared/terminal'
+import { deliver } from './ask'
 import { committedFiles, readTurn, startTurn, touchedFiles, type Look, type Turn } from './turn'
 import { changedFiles, tabOf } from './board'
 
@@ -184,6 +185,7 @@ export function useAgentActivity(): void {
     const offs = [
       useTerminals.subscribe((s, p) => {
         if (s.infos !== p.infos || s.ready !== p.ready) followAgents()
+        if (s.infos !== p.infos) deliver()
       }),
       useApp.subscribe((s, p) => {
         if (s.tabs !== p.tabs) lookAll()
