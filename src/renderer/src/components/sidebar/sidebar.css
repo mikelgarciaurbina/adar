@@ -400,7 +400,7 @@ mark.sb-match {
   color: var(--text-2);
 }
 .sb-act:hover {
-  background: var(--bg-4);
+  background: color-mix(in srgb, var(--text-0) var(--wash), transparent);
   color: var(--text-0);
 }
 .sb-act.sb-act-on {
@@ -684,7 +684,7 @@ mark.sb-match {
 }
 .sb-worktree-remove {
   flex: none;
-  height: 18px;
+  height: var(--control-h-row);
   margin-right: 2px;
   padding: 0 6px;
   border: 0;

@@ -145,7 +145,6 @@ export function setGroupColor(id: string, color: GroupColor): void {
   rememberColor(color)
 }
 
-/** Colour one repository's tab, or take its colour away. */
 export function setTabColor(path: string, color: GroupColor | null): void {
   const { [path]: _old, ...rest } = store().settings.tabColors
   void store().updateSettings({ tabColors: color ? { ...rest, [path]: color } : rest })

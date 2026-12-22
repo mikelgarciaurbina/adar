@@ -204,7 +204,7 @@
   outline: none;
   overscroll-behavior: contain;
 }
-/* Focus is shown by the stronger selected-row tint, not a ring around the list. */
+/* Focus is shown by a ring on the selected row, not around the list. */
 .gr-root .gr-scroll:focus-visible {
   outline: none;
 }

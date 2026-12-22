@@ -781,7 +781,7 @@ select.ui-input {
   color: var(--text-3);
 }
 
-/* A name or a state in a few words; grey unless --tag and --tag-ink say otherwise. */
+/* A name or a state in a few words; grey unless --tag and --tag-ink say otherwise. Opaque: it also sits on selected rows. */
 .ui-tag {
   flex: none;
   display: inline-flex;
@@ -791,8 +791,8 @@ select.ui-input {
   padding: 0 7px;
   border: 1px solid color-mix(in srgb, var(--tag, var(--text-3)) var(--edge), transparent);
   border-radius: var(--radius-sm);
-  background: color-mix(in srgb, var(--tag, var(--text-3)) var(--wash), transparent);
-  color: var(--tag-ink, var(--text-2));
+  background: color-mix(in srgb, var(--tag, var(--text-3)) var(--wash), var(--bg-1));
+  color: color-mix(in srgb, var(--tag-ink, var(--text-2)) 70%, var(--text-0));
   font-size: var(--fs-xs);
   font-weight: 500;
   white-space: nowrap;

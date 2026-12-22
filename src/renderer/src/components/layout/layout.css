@@ -125,8 +125,8 @@
 .tb-tab-close {
   -webkit-app-region: no-drag;
   flex: none;
-  width: 18px;
-  height: 18px;
+  width: var(--control-h-row);
+  height: var(--control-h-row);
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -290,7 +290,7 @@
   height: 16px;
   padding: 0 5px;
   border-radius: var(--radius-full);
-  background: color-mix(in srgb, var(--tb-group) var(--wash-strong), transparent);
+  background: var(--chrome);
   font-family: var(--font-mono);
   font-size: var(--fs-xs);
   line-height: 16px;

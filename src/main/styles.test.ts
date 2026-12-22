@@ -149,7 +149,7 @@ describe('contrast', () => {
     expect(ratio(token('text-2'), token('bg-4')), 'text-2 on bg-4').toBeGreaterThanOrEqual(4.5)
   })
 
-  it.each(['dark', 'light'])("keeps every group's name readable on its label, at rest and hovered, in the %s theme", (name) => {
+  it.each(['dark', 'light'])("keeps every group's name and every tag readable, on any row, in the %s theme", (name) => {
     const token = (t: string): string => {
       const value = (new RegExp(`--${t}: ([^;]+);`).exec(block(name)) ?? new RegExp(`--${t}: ([^;]+);`).exec(theme))![1]
       return value.startsWith('var(') ? token(value.slice(6, -1)) : value
@@ -162,11 +162,21 @@ describe('contrast', () => {
       return Number(/(\d+)%/.exec(named ? new RegExp(`${named[1]}: [^;]+`).exec(theme)![0] : value)![1]) / 100
     }
     const ink = share('.tb-group-chip', 'color')
+    for (const color of TAB_GROUP_COLORS) expect(ratio(mix(token(`group-${color}-ink`), token('text-0'), ink), token('chrome')), `${color} on its count`).toBeGreaterThanOrEqual(4.5)
+    expect(rules.find((r) => r.where === 'layout.css .tb-group-count')!.values).toContainEqual({ name: 'background', value: 'var(--chrome)' })
     for (const color of TAB_GROUP_COLORS)
       for (const where of ['.tb-group-chip', '.tb-group-chip:hover'])
         expect(
           ratio(mix(token(`group-${color}-ink`), token('text-0'), ink), mix(token(`group-${color}`), token('chrome'), share(where, 'background'))),
           `${color} on ${where}`
         ).toBeGreaterThanOrEqual(4.5)
+
+    const tag = Object.fromEntries(rules.find((r) => r.where === 'common.css .ui-tag')!.values.map((v) => [v.name, v.value]))
+    const [, washed] = / var\((--[\w-]+)\), var\(--bg-1\)\)$/.exec(tag.background)!
+    const wash = Number(new RegExp(`${washed}: (\\d+)%`).exec(theme)![1]) / 100
+    const kept = Number(/ (\d+)%, var\(--text-0\)\)$/.exec(tag.color)![1]) / 100
+    const tags = [1, 2, 3, 4, 5, 6].map((n) => [`lane-${n}`, `lane-${n}-ink`]).concat([['accent', 'accent'], ['c-conflict', 'c-conflict'], ['text-3', 'text-2'], ['text-2', 'text-2']])
+    for (const [fill, words] of tags)
+      expect(ratio(mix(token(words), token('text-0'), kept), mix(token(fill), token('bg-1'), wash)), `a ${fill} tag`).toBeGreaterThanOrEqual(4.5)
   })
 })

@@ -409,7 +409,7 @@ function PalettePanel() {
                           <span className="pal-item-detail">{e.detail}</span>
                         ))}
                     </span>
-                    {deferredQuery.trim() && <span className="pal-item-group">{e.group}</span>}
+                    {deferredQuery.trim() && <span className="ui-tag">{e.group}</span>}
                     {e.shortcut && <kbd className="ui-kbd pal-item-kbd">{e.shortcut}</kbd>}
                   </div>
                 </div>

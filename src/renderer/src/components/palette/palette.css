@@ -129,16 +129,6 @@
   color: var(--accent);
   font-weight: 700;
 }
-.pal-item-group {
-  flex: none;
-  padding: 1px 7px;
-  border-radius: var(--radius-full);
-  background: var(--bg-4);
-  color: var(--text-2);
-  font-size: var(--fs-xs);
-  font-weight: 600;
-  white-space: nowrap;
-}
 .pal-item-kbd {
   flex: none;
 }

@@ -356,7 +356,6 @@
   white-space: nowrap;
 }
 
-/* A move's kind: commits (moss), resets (ember), checkouts (sea), merges and pulls (heather), rewrites (sun). */
 .rl-act {
   justify-self: start;
 }

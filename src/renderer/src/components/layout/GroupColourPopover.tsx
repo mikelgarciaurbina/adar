@@ -21,6 +21,11 @@ function startingColor(color: GroupColor, recent: readonly CustomGroupColor[]): 
 
 const WIDTH = 296
 
+/** What closing the picker saves. A tab without a colour opens on Sea: a click elsewhere must not give it one. */
+export function colourToSave(shown: GroupColor, current: GroupColor | null, chosen: boolean): GroupColor | null {
+  return chosen && shown !== current ? shown : null
+}
+
 export function GroupColourPopover(props: {
   kind: 'group' | 'tab'
   /** The group it colours, whose colour is not listed as another group's. */
@@ -40,7 +45,6 @@ export function GroupColourPopover(props: {
   const ref = useRef<HTMLDivElement>(null)
   const [pos, setPos] = useState({ left: anchor.left, top: anchor.bottom + 6 })
 
-  // A tab without a colour opens on Sea: a click elsewhere must not give it one.
   const touched = useRef(false)
   const pick = (c: GroupColor) => {
     touched.current = true
@@ -51,7 +55,8 @@ export function GroupColourPopover(props: {
   const done = (explicit = true) => {
     onPreview(null)
     onClose()
-    if ((explicit || touched.current) && color !== current) onPick(color)
+    const save = colourToSave(color, current, explicit || touched.current)
+    if (save) onPick(save)
   }
   const cancel = () => {
     onPreview(null)

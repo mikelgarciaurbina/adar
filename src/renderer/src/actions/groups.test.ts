@@ -36,7 +36,7 @@ vi.mock('@renderer/api/client', () => ({
 }))
 
 const { useApp } = await import('@renderer/store/appStore')
-const { openGroup } = await import('./groups')
+const { openGroup, setTabColor } = await import('./groups')
 const { openRepoAt } = await import('./git')
 type RepoTab = ReturnType<typeof useApp.getState>['tabs'][number]
 
@@ -92,5 +92,18 @@ describe('opening a folder of repositories', () => {
     await expect(openRepoAt('/tmp/proj')).resolves.toBe(true)
     expect(groups()).toEqual([{ name: 'Proj (work)', color: 'heather', repos: ['/private/tmp/proj/api', '/private/tmp/proj/app'] }])
     expect(paths()).toEqual(['/private/tmp/proj/api', '/private/tmp/proj/app'])
+  })
+})
+
+describe('setTabColor', () => {
+  it('gives, replaces and takes away the colour of one tab only', () => {
+    const colors = () => useApp.getState().settings.tabColors
+    useApp.setState({ settings: { ...useApp.getState().settings, tabColors: { '/other': 'moss' }, recentGroupColors: [] } })
+    setTabColor('/p', 'ember')
+    setTabColor('/p', '#e8559a')
+    expect(colors()).toEqual({ '/other': 'moss', '/p': '#e8559a' })
+    expect(useApp.getState().settings.recentGroupColors).toEqual(['#e8559a'])
+    setTabColor('/p', null)
+    expect(colors()).toEqual({ '/other': 'moss' })
   })
 })

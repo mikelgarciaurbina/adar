@@ -5,12 +5,10 @@ import { FolderGit2 } from 'lucide-react'
 import { groupInk, groupLine } from '@renderer/lib/groupColors'
 import type { GroupColor } from '@shared/types'
 
-/** CSS variables that colour a group or a single tab. */
 export function groupStyle(color: GroupColor): React.CSSProperties {
   return { '--tb-group': groupLine(color), '--tb-group-ink': groupInk(color) } as React.CSSProperties
 }
 
-/** A single tab as the tab bar draws it in its colour, for the picker's preview. */
 export function TabColourPreview({ name, color }: { name: string; color: GroupColor }) {
   return (
     <span className="tb-colour-tray" style={groupStyle(color)}>

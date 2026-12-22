@@ -142,7 +142,6 @@ export function sanitizePullsSeen(raw: unknown): Record<string, PullSeen> | null
 
 /** Projects whose view (terminal, both) is remembered. */
 const MAX_TERMINAL_VIEWS = 300
-/** Projects whose tab colour is remembered. */
 const MAX_TAB_COLORS = 300
 /** Number settings kept inside a range. */
 const NUMBER_RANGES: Record<string, readonly [number, number]> = {

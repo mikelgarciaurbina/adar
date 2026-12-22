@@ -46,6 +46,27 @@ export function GroupDot({ group }: { group: Pick<TabGroup, 'color'> }) {
   return <span className="tb-group-dot" style={{ background: groupLine(group.color) }} />
 }
 
+interface ColourEdit {
+  kind: 'group' | 'tab'
+  id: string
+  anchor: DOMRect
+}
+
+/** What the colour picker is open on, or null once it is gone (a tab in a group shows the group's colour). */
+export function colourTarget(
+  edit: Pick<ColourEdit, 'kind' | 'id'>,
+  tabs: readonly { path: string; name: string }[],
+  groups: readonly TabGroup[],
+  tabColors: Readonly<Record<string, GroupColor>>
+): { name: string; color: GroupColor | null } | null {
+  if (edit.kind === 'group') {
+    const group = groups.find((g) => g.id === edit.id)
+    return group ? { name: group.name || 'Unnamed group', color: group.color } : null
+  }
+  const tab = groupOf(groups, edit.id) ? undefined : tabs.find((t) => t.path === edit.id)
+  return tab ? { name: tab.name, color: tabColors[tab.path] ?? null } : null
+}
+
 /** The colours a group or a tab can take; one that another group uses says which. */
 export function colourItems(current: GroupColor | null, others: readonly TabGroup[], pick: (color: GroupColor) => void, custom: () => void): MenuItem[] {
   const item = (color: GroupColor, label: string): MenuItem => {
@@ -146,11 +167,16 @@ export function TabBar() {
   const [drop, setDrop] = useState<{ index: number; after: boolean; chip?: string } | null>(null)
   /** Group chip under a dragged tab (dropping there joins the group). */
   const [chipDrop, setChipDrop] = useState<string | null>(null)
-  /** The colour picker of a group or a single tab (`id` is its path), and the colour it is shown in meanwhile. */
-  const [colourEdit, setColourEdit] = useState<{ kind: 'group' | 'tab'; id: string; anchor: DOMRect } | null>(null)
+  const [colourEdit, setColourEdit] = useState<ColourEdit | null>(null)
   const [colourPreview, setColourPreview] = useState<{ id: string; color: GroupColor } | null>(null)
-  const colourGroup = colourEdit?.kind === 'group' ? groups.find((g) => g.id === colourEdit.id) : undefined
-  const colourTab = colourEdit?.kind === 'tab' && !groupOf(groups, colourEdit.id) ? tabs.find((t) => t.path === colourEdit.id) : undefined
+  const colourOf = colourEdit && colourTarget(colourEdit, tabs, groups, tabColors)
+  // A tab's id is its path: left set, the picker would open again with the repository.
+  const colourLost = !!colourEdit && !colourOf
+  useEffect(() => {
+    if (!colourLost) return
+    setColourEdit(null)
+    setColourPreview(null)
+  }, [colourLost])
   const dragFrom = useRef<number | null>(null)
   /** The group dragged by its label, and where it would land: before or after an ungrouped tab or another group. */
   const [groupDrag, setGroupDrag] = useState<string | null>(null)
@@ -534,7 +560,6 @@ export function TabBar() {
           // A collapsed group still shows the active tab, so the open repository is never hidden.
           const shown = group.collapsed ? seg.tabs.filter((x) => x.tab.path === activePath) : seg.tabs
           const label = group.name || 'Unnamed group'
-          // Its label and the line under its tabs carry the group's colour.
           return (
             <div
               key={`group:${group.id}`}
@@ -612,16 +637,16 @@ export function TabBar() {
           <span>Update</span>
         </button>
       )}
-      {colourEdit && (colourGroup || colourTab) && (
+      {colourEdit && colourOf && (
         <GroupColourPopover
           key={colourEdit.id}
           kind={colourEdit.kind}
-          groupId={colourGroup?.id}
-          name={colourGroup ? colourGroup.name || 'Unnamed group' : (colourTab?.name ?? '')}
-          current={colourGroup ? colourGroup.color : (tabColors[colourEdit.id] ?? null)}
+          groupId={colourEdit.kind === 'group' ? colourEdit.id : undefined}
+          name={colourOf.name}
+          current={colourOf.color}
           anchor={colourEdit.anchor}
           onPreview={(color) => setColourPreview(color ? { id: colourEdit.id, color } : null)}
-          onPick={(color) => (colourGroup ? setGroupColor(colourGroup.id, color) : setTabColor(colourEdit.id, color))}
+          onPick={(color) => (colourEdit.kind === 'group' ? setGroupColor(colourEdit.id, color) : setTabColor(colourEdit.id, color))}
           onClose={() => setColourEdit(null)}
         />
       )}

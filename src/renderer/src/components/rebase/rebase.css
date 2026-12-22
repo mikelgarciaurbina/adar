@@ -234,7 +234,6 @@
   padding: 4px 0 16px;
 }
 .rb-list:focus-visible {
-  /* The selected row shows the ring. */
   outline: none;
 }
 .rb-item {

@@ -8,7 +8,8 @@ import { useUpdates } from '@renderer/components/update/updateStore'
 import { useApp, type RepoTab } from '@renderer/store/appStore'
 import { DEFAULT_SETTINGS, type RefsResult } from '@shared/types'
 import { StatusBar } from './StatusBar'
-import { colourItems, repoLifecycleItems, TabBar } from './TabBar'
+import { colourToSave } from './GroupColourPopover'
+import { colourItems, colourTarget, repoLifecycleItems, TabBar } from './TabBar'
 import { Toolbar } from './Toolbar'
 import { Welcome } from './Welcome'
 
@@ -179,6 +180,23 @@ describe('chrome render smoke tests', () => {
     html = renderToStaticMarkup(<TabBar />)
     expect(html).not.toContain('tb-tab-coloured')
     expect(html).not.toContain('group-ember')
+  })
+
+  it('forgets what its colour picker was open on once the tab or the group is gone', () => {
+    const one = { path: '/p/one', name: 'one' }
+    const g = { id: 'g', name: '', color: 'moss' as const, repos: ['/p/two'], collapsed: false }
+    expect(colourTarget({ kind: 'tab', id: '/p/one' }, [one], [g], { '/p/one': 'ember' })).toEqual({ name: 'one', color: 'ember' })
+    expect(colourTarget({ kind: 'tab', id: '/p/one' }, [one], [g], {})).toEqual({ name: 'one', color: null })
+    expect(colourTarget({ kind: 'tab', id: '/p/one' }, [], [g], {})).toBeNull()
+    expect(colourTarget({ kind: 'tab', id: '/p/one' }, [one], [{ ...g, repos: ['/p/one'] }], {})).toBeNull()
+    expect(colourTarget({ kind: 'group', id: 'g' }, [one], [g], {})).toEqual({ name: 'Unnamed group', color: 'moss' })
+    expect(colourTarget({ kind: 'group', id: 'g' }, [one], [], {})).toBeNull()
+  })
+
+  it('gives a tab without a colour none when its picker is left without choosing', () => {
+    expect(colourToSave('sea', null, false)).toBeNull()
+    expect(colourToSave('sea', null, true)).toBe('sea')
+    expect(colourToSave('ember', 'ember', true)).toBeNull()
   })
 
   it('lists the colours to pick, with the group that already uses one and the custom ones in use', () => {

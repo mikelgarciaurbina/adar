@@ -353,7 +353,6 @@
   background: var(--c-deleted);
 }
 
-/* Path / Tree toggle */
 .det-loading,
 .det-list-empty {
   display: flex;
@@ -435,7 +434,6 @@
   --det-row-bg: var(--bg-4);
   background: var(--det-row-bg);
 }
-/* The file whose diff is open: the accent wash with a line above and below, as in the graph. */
 .det-row-active,
 .det-row-active:hover {
   --text-3: var(--text-2);
@@ -616,7 +614,7 @@
   color: var(--text-1);
 }
 .det-row-icon-btn:hover {
-  background: var(--bg-4);
+  background: color-mix(in srgb, var(--text-0) var(--wash), transparent);
 }
 .det-row-discard:hover {
   color: var(--danger);
