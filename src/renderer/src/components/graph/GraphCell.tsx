@@ -17,8 +17,6 @@ export interface GraphCellProps {
   h: number
   /** Width of the drawing (lanes); the column clips anything wider. */
   width: number
-  /** Draw the connector from the BRANCH / TAG pills to the node. */
-  connector: boolean
   /** The checked-out commit: drawn filled, with a halo. */
   head?: boolean
   /**
@@ -28,7 +26,7 @@ export interface GraphCellProps {
   pinWidth?: number
 }
 
-export const GraphCell = memo(function GraphCell({ row, h, width, connector, head = false, pinWidth = 0 }: GraphCellProps) {
+export const GraphCell = memo(function GraphCell({ row, h, width, head = false, pinWidth = 0 }: GraphCellProps) {
   const groups = useMemo(() => rowPaths(row.edges, h), [row.edges, h])
   const pinX = pinnedNodeX(row.lane, pinWidth)
   const pinned = pinX !== null
@@ -37,7 +35,6 @@ export const GraphCell = memo(function GraphCell({ row, h, width, connector, hea
   const color = colorOf(row.color)
   const isMerge = row.kind === 'commit' && row.isMerge
   const isRing = row.kind === 'commit' && !row.isMerge
-  const nodeR = isMerge ? MERGE_R : isRing ? RING_R : NODE_R
   const nodeStyle = { left: x - NODE_R, top: mid - NODE_R }
   const pinKind = isRing ? (head ? 'head' : 'commit') : row.kind === 'stash' ? 'stash' : row.kind === 'wip' ? 'wip' : 'merge'
 
@@ -45,7 +42,6 @@ export const GraphCell = memo(function GraphCell({ row, h, width, connector, hea
     <>
       <div className="gr-draw">
         <svg className="gr-svg" width={width} height={h} viewBox={`0 0 ${width} ${h}`} aria-hidden="true">
-          {connector && <path className="gr-connector" d={`M0 ${mid + 0.5}H${x - nodeR}`} style={{ stroke: color }} />}
           {groups.map((g) => (
             <path key={g.key} className="gr-edge" d={g.d} style={{ stroke: colorOf(g.color) }} strokeDasharray={g.dashed ? DASH : undefined} />
           ))}

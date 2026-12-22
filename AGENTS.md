@@ -426,7 +426,8 @@ private hosts). Clean-room implementation: never copy GitKraken code, assets or 
     Pull/Push, mini graph reusing `components/graph`), pure helpers in `model.ts`.
   - `components/` — `common` (Modal, which has the keyboard while it is open and gives it back — `modalFocus.ts`; a question
     starts on its main button, or on Cancel when it is `danger` or `startOnCancel` —, Button, dialogs, ContextMenu, toast, Avatar, Resizer, ErrorBoundary), `layout`
-    (tabs, toolbar, the branch picker, welcome, logo; there is no status bar), `graph`, `sidebar`, `details` (commit details, staging, composer; changed
+    (tabs, toolbar, the branch picker, welcome, logo; there is no status bar), `graph` (a commit's
+    branches and tags go before its message, in no column of their own), `sidebar`, `details` (commit details, staging, composer; changed
     files are listed by folder from eleven on and until five are left, unless Paths or Folders was chosen: `viewMode.ts`),
     `diff` (diff, blame, history; changed images in `ImageDiff.tsx`: side by side, swipe, onion skin and difference, with
     the changed pixels and areas found in `imageCompare.ts`;

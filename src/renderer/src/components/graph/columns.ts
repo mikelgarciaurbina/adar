@@ -3,7 +3,6 @@
 import { hour12 } from '@renderer/lib/format'
 
 export interface ColumnWidths {
-  refs: number
   /** null = auto (fits the lanes). */
   graph: number | null
   author: number
@@ -13,10 +12,9 @@ export interface ColumnWidths {
 
 export type ColumnId = keyof ColumnWidths
 
-export const DEFAULT_WIDTHS: ColumnWidths = { refs: 170, graph: null, author: 130, date: hour12 ? 132 : 112, sha: 80 }
+export const DEFAULT_WIDTHS: ColumnWidths = { graph: null, author: 130, date: hour12 ? 132 : 112, sha: 80 }
 
 export const COLUMN_LIMITS: Record<ColumnId, { min: number; max: number }> = {
-  refs: { min: 60, max: 520 },
   graph: { min: 40, max: 900 },
   author: { min: 60, max: 360 },
   date: { min: 60, max: 260 },
@@ -47,7 +45,7 @@ export type OptionalColumn = 'author' | 'date' | 'sha'
 type Shown = Record<OptionalColumn, boolean>
 
 /**
- * Optional columns that fit in `room` px (the width left after the BRANCH/TAG,
+ * Optional columns that fit in `room` px (the width left after the
  * GRAPH and minimum message columns): drops SHA, then date, then author while
  * the enabled ones would not fit, so a narrow panel keeps readable messages.
  */

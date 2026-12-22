@@ -1,6 +1,5 @@
-// BRANCH / TAG cell: ref pills (local, remote, merged local+remote, tag, detached
-// HEAD, another worktree's detached HEAD), a "+N" overflow badge with a popover, and
-// the thin connector line that links the label area to the commit node. Branch and
+// The labels before a commit's message: ref pills (local, remote, merged local+remote, tag, detached
+// HEAD, another worktree's detached HEAD), a "+N" overflow badge with a popover. Branch and
 // tag pills are drag sources and drop targets; HEAD pills are neither.
 
 import { memo, useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react'
@@ -249,7 +248,6 @@ export const RefPills = memo(function RefPills({ pills, ctx, color }: RefPillsPr
       <PillView pill={first} ctx={ctx} />
       {pr && <PullChip pr={pr} onClick={() => ctx.onPullClick(pr.number)} />}
       {rest.length > 0 && <MoreBadge pills={rest} ctx={ctx} color={color} />}
-      <span className="gr-refs-line" />
     </div>
   )
 })

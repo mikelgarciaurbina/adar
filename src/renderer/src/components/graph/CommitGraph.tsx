@@ -305,35 +305,35 @@ export function CommitGraph({ tab }: { tab: RepoTab }) {
     showWip ? laneInView(0) : 0
   )
   const inner = rootW ? rootW - scrollbar : Infinity
-  const cap = autoGraphCap(inner, widths.refs + MIN_MSG_CSS_W)
+  const cap = autoGraphCap(inner, MIN_MSG_CSS_W)
   // Lanes come before the optional columns, which give way first (SHA, date, author)…
   const graphWant = widths.graph ?? autoGraphWidth(fitLanes, { cap, mustShow: mustShowLanes })
   const cols = useMemo(
     () => {
       const { author, date, hash } = settings.graphColumns
-      return fitColumns({ author, date, sha: hash }, { ...widths, author: Math.min(widths.author, AVATAR_W) }, inner - widths.refs - graphWant - MIN_MSG_HIDE_W)
+      return fitColumns({ author, date, sha: hash }, { ...widths, author: Math.min(widths.author, AVATAR_W) }, inner - graphWant - MIN_MSG_HIDE_W)
     },
     [settings.graphColumns, widths, inner, graphWant]
   )
   const others = (cols.date ? widths.date : 0) + (cols.sha ? widths.sha : 0)
-  const authorW = cols.author ? authorWidth(widths.author, inner - widths.refs - graphWant - others) : 0
+  const authorW = cols.author ? authorWidth(widths.author, inner - graphWant - others) : 0
   // …then the graph takes what is left while keeping the messages readable.
-  const graphRoom = inner - widths.refs - authorW - others - MIN_MSG_HIDE_W
+  const graphRoom = inner - authorW - others - MIN_MSG_HIDE_W
   const graphW = widths.graph ?? autoGraphWidth(fitLanes, { cap, available: graphRoom, mustShow: mustShowLanes })
   const drawW = graphContentWidth(model.maxLanes)
   // Real rendered width (flex may shrink a manual width in a cramped panel).
   const colW = graphColW || graphW
   const lanesHidden = countHiddenLanes(viewLanes, colW)
   const headerWidths = useMemo(
-    () => ({ refs: widths.refs, graph: graphW, author: authorW, date: widths.date, sha: widths.sha }),
+    () => ({ graph: graphW, author: authorW, date: widths.date, sha: widths.sha }),
     [widths, graphW, authorW]
   )
-  const fitInput = useRef({ viewLanes, colW, inner, refs: widths.refs })
-  fitInput.current = { viewLanes, colW, inner, refs: widths.refs }
+  const fitInput = useRef({ viewLanes, colW, inner })
+  fitInput.current = { viewLanes, colW, inner }
   /** "+N" badge: widen the GRAPH column (explicit width) so the lanes in view fit. */
   const onFitLanes = useCallback(() => {
-    const { viewLanes, colW, inner, refs } = fitInput.current
-    setWidths((prev) => setWidth(prev, 'graph', fitGraphWidth(viewLanes, colW, inner, refs)))
+    const { viewLanes, colW, inner } = fitInput.current
+    setWidths((prev) => setWidth(prev, 'graph', fitGraphWidth(viewLanes, colW, inner)))
   }, [])
 
   // Restore the scroll position on mount (initialOffset only seeds the first range).
@@ -584,7 +584,6 @@ export function CommitGraph({ tab }: { tab: RepoTab }) {
     (lanesHidden > 0 ? ' gr-clipped' : '') +
     (matchSet ? ' gr-searching' : '')
   const rootStyle = {
-    '--gr-w-refs': `${widths.refs}px`,
     '--gr-w-graph': `${graphW}px`,
     '--gr-w-author': `${authorW}px`,
     '--gr-w-date': `${widths.date}px`,

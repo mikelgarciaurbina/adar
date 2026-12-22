@@ -57,14 +57,14 @@ describe('geometry', () => {
 
   it('fits the lanes in view on request without ever shrinking the column', () => {
     // Plenty of room: exactly the lanes.
-    expect(fitGraphWidth(17, 140, 1200, 170)).toBe(graphContentWidth(17))
+    expect(fitGraphWidth(17, 140, 1200)).toBe(graphContentWidth(17))
     // Cramped: bounded by the room (messages keep their CSS minimum)…
-    expect(fitGraphWidth(17, 100, 448, 170)).toBe(448 - 170 - 120)
+    expect(fitGraphWidth(17, 100, 400)).toBe(400 - 120)
     // …but never narrower than the column already is.
-    expect(fitGraphWidth(17, 200, 448, 170)).toBe(200)
-    expect(fitGraphWidth(3, 200, 1200, 170)).toBe(200)
+    expect(fitGraphWidth(17, 400, 448)).toBe(400)
+    expect(fitGraphWidth(3, 200, 1200)).toBe(200)
     // Unmeasured panel: just the lanes.
-    expect(fitGraphWidth(5, 40, Infinity, 170)).toBe(graphContentWidth(5))
+    expect(fitGraphWidth(5, 40, Infinity)).toBe(graphContentWidth(5))
   })
 
   it('pins a clipped node to the column edge', () => {
@@ -126,7 +126,7 @@ describe('column widths', () => {
     expect(sanitizeWidths(null)).toEqual(DEFAULT_WIDTHS)
     expect(sanitizeWidths('junk')).toEqual(DEFAULT_WIDTHS)
     const w = sanitizeWidths({ refs: 9999, graph: 120, author: 'x', date: NaN, sha: 10 })
-    expect(w.refs).toBe(520)
+    expect(w).not.toHaveProperty('refs')
     expect(w.graph).toBe(120)
     expect(w.author).toBe(DEFAULT_WIDTHS.author)
     expect(w.date).toBe(DEFAULT_WIDTHS.date)
@@ -135,7 +135,7 @@ describe('column widths', () => {
   })
 
   it('sets and resets widths', () => {
-    expect(setWidth(DEFAULT_WIDTHS, 'refs', 200.4).refs).toBe(200)
+    expect(setWidth(DEFAULT_WIDTHS, 'author', 200.4).author).toBe(200)
     expect(setWidth({ ...DEFAULT_WIDTHS, graph: 100 }, 'graph', null).graph).toBeNull()
     expect(setWidth({ ...DEFAULT_WIDTHS, author: 300 }, 'author', null).author).toBe(DEFAULT_WIDTHS.author)
   })

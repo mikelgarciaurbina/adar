@@ -451,7 +451,7 @@ function MiniGraph({ project, model, upstreamSha, upstreamName, now }: MiniGraph
             title={row.kind === 'commit' ? `${row.commit.subject}\n${row.commit.authorName} · ${row.commit.shortSha}${isIncoming ? '\nNot pulled yet' : ''}` : undefined}
           >
             <span className="mb-row-graph">
-              <GraphCell row={row} h={ROW_H} width={width} connector={false} head={row.kind === 'commit' && row.commit.sha === headSha} />
+              <GraphCell row={row} h={ROW_H} width={width} head={row.kind === 'commit' && row.commit.sha === headSha} />
             </span>
             {row.kind === 'wip' ? (
               <span className="mb-row-text">

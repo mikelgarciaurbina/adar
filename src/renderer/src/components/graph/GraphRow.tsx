@@ -147,19 +147,17 @@ export const GraphRow = memo(function GraphRow(props: GraphRowProps) {
       onDoubleClick={(e) => ctx.onRowDoubleClick(e, row)}
       onContextMenu={(e) => ctx.onRowContextMenu(e, row)}
     >
-      <div className="gr-cell gr-c-refs">
+      <div className="gr-cell gr-c-graph">
+        <GraphCell row={row} h={h} width={graphWidth} head={head} pinWidth={pinWidth} />
+      </div>
+      <div className="gr-cell gr-c-msg" title={title}>
         {row.kind === 'commit' && <RefPills pills={pills} ctx={ctx} color={color} />}
+        {message}
         {mark?.kind === 'seen' && !pills?.length && (
           <span className="gr-seen" title={mark.title}>
             <Eye size={11} /> {mark.label}
           </span>
         )}
-      </div>
-      <div className="gr-cell gr-c-graph">
-        <GraphCell row={row} h={h} width={graphWidth} connector={row.kind === 'commit' && !!pills?.length} head={head} pinWidth={pinWidth} />
-      </div>
-      <div className="gr-cell gr-c-msg" title={title}>
-        {message}
       </div>
       <div className="gr-cell gr-c-author">{author}</div>
       <div className="gr-cell gr-c-date">{date}</div>

@@ -58,17 +58,16 @@ export function pinnedNodeX(lane: number, colW: number): number | null {
 }
 
 /** Below this message width the optional columns (SHA, date, author) are hidden and the auto GRAPH column stops growing. */
-export const MIN_MSG_HIDE_W = 150
+export const MIN_MSG_HIDE_W = 220
 /** Message column minimum in CSS (.gr-c-msg); an explicit "fit the lanes" may squeeze the messages down to it. */
 export const MIN_MSG_CSS_W = 120
 
 /**
  * Width for an explicit "fit the lanes in view" (the "+N" badge): the lanes'
- * width, bounded by the room left after the BRANCH / TAG column and the minimum
- * message width — but never narrower than the column already is.
+ * width, bounded by the room left after the minimum message width — but never narrower than the column already is.
  */
-export function fitGraphWidth(lanes: number, current: number, inner: number, refsW: number): number {
-  const room = Number.isFinite(inner) ? inner - refsW - MIN_MSG_CSS_W : Infinity
+export function fitGraphWidth(lanes: number, current: number, inner: number): number {
+  const room = Number.isFinite(inner) ? inner - MIN_MSG_CSS_W : Infinity
   return Math.max(current, Math.min(graphContentWidth(lanes), room))
 }
 
@@ -84,7 +83,7 @@ const AUTO_MAX_W = 360
 /**
  * Widest the auto GRAPH column may grow in a centre panel `inner` px wide: 45%
  * (at least ≈7 lanes), and never more than what is left after `reserved` px (the
- * BRANCH / TAG column + the message column's CSS minimum), so the columns never
+ * message column's CSS minimum), so the columns never
  * overflow the row and get squeezed by flex.
  */
 export function autoGraphCap(inner: number, reserved = 0): number {

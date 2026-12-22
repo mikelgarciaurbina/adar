@@ -96,7 +96,8 @@ describe('GraphRow rendering', () => {
     expect(html).toContain('gr-merge-dot')
     expect(html).toContain('gr-pill-head')
     expect(html).toContain('+1') // v1.0 tag in the overflow
-    expect(html).toContain('gr-connector')
+    expect(html.indexOf('gr-pill-head')).toBeGreaterThan(html.indexOf('gr-c-msg'))
+    expect(html.indexOf('gr-pill-head')).toBeLessThan(html.indexOf('gr-subject'))
     expect(html).toContain('gr-selected')
   })
 
@@ -159,7 +160,7 @@ describe('GraphRow rendering', () => {
 })
 
 describe('GraphColumns', () => {
-  const widths = { refs: 170, graph: 120, author: 130, date: 104, sha: 80 }
+  const widths = { graph: 120, author: 130, date: 104, sha: 80 }
   const header = (hiddenLanes: number) => renderToStaticMarkup(<GraphColumns widths={widths} scrollbar={0} hiddenLanes={hiddenLanes} onFitLanes={noop} onResize={noop} />)
 
   it('shows a "+N" badge when lanes are hidden', () => {
@@ -171,7 +172,7 @@ describe('GraphColumns', () => {
   })
 
   it('has a handle for each column and no title', () => {
-    expect(header(0).match(/role="separator"/g)).toHaveLength(5)
+    expect(header(0).match(/role="separator"/g)).toHaveLength(4)
     expect(header(0).replace(/<[^>]+>/g, '')).toBe('')
   })
 

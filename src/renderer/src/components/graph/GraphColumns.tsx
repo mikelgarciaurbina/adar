@@ -75,7 +75,7 @@ function ColResizer({ id, side, width, onResize }: ColResizerProps) {
 }
 
 export interface GraphColumnsProps {
-  widths: { refs: number; graph: number; author: number; date: number; sha: number }
+  widths: { graph: number; author: number; date: number; sha: number }
   /** Right padding matching the body's vertical scrollbar. */
   scrollbar: number
   /** Lanes of the rows in view that the GRAPH column is too narrow to show ("+N" badge). */
@@ -95,9 +95,6 @@ export const GraphColumns = memo(function GraphColumns(props: GraphColumnsProps)
   const { widths, scrollbar, hiddenLanes, onFitLanes, graphCellRef, onResize } = props
   return (
     <div className="gr-columns" style={{ paddingRight: scrollbar }}>
-      <div className="gr-column gr-c-refs">
-        <ColResizer id="refs" side="end" width={widths.refs} onResize={onResize} />
-      </div>
       <div ref={graphCellRef} className="gr-column gr-c-graph">
         {hiddenLanes > 0 && (
           <button type="button" className="gr-lanes-more" title={hiddenLanesTitle(hiddenLanes)} aria-label={hiddenLanesTitle(hiddenLanes)} onClick={onFitLanes}>
