@@ -3,13 +3,13 @@
 // the shared geometry changes.
 
 import { memo, type CSSProperties, type ReactNode } from 'react'
-import { AlertTriangle, Eye, Minus, Pencil, Plus, Sparkle } from 'lucide-react'
+import { Eye, Sparkle } from 'lucide-react'
 import { Avatar } from '@renderer/components/common/Avatar'
 import type { ReviewMark } from '@renderer/components/pulls/PullNews'
-import { absoluteTime, commitDay, relativeTime } from '@renderer/lib/format'
+import { absoluteTime, commitDay, pluralize, relativeTime } from '@renderer/lib/format'
 import { colorOf, inkOf } from './geometry'
 import { GraphCell } from './GraphCell'
-import { highlightRanges, type DisplayRow, type Pill } from './model'
+import { highlightRanges, wipDetail, wipTitle, type DisplayRow, type Pill } from './model'
 import { RefPills } from './RefPills'
 import type { GraphCtx, WipInfo } from './types'
 
@@ -46,6 +46,8 @@ export interface GraphRowProps {
   ctx: GraphCtx
 }
 
+const NO_COUNTS: WipInfo['counts'] = { modified: 0, added: 0, deleted: 0, conflicts: 0 }
+
 function Highlighted({ text, query }: { text: string; query: string }): ReactNode {
   const ranges = query ? highlightRanges(text, query) : []
   if (!ranges.length) return text
@@ -62,38 +64,6 @@ function Highlighted({ text, query }: { text: string; query: string }): ReactNod
   })
   if (at < text.length) out.push(text.slice(at))
   return out
-}
-
-function WipCounters({ wip }: { wip: WipInfo }) {
-  const { modified, added, deleted, conflicts } = wip.counts
-  return (
-    <span className="gr-wip-counts">
-      {conflicts > 0 && (
-        <span className="gr-wip-count gr-wip-conflict" title={`${conflicts} conflicted`}>
-          <AlertTriangle size={11} />
-          {conflicts}
-        </span>
-      )}
-      {modified > 0 && (
-        <span className="gr-wip-count gr-wip-modified" title={`${modified} modified`}>
-          <Pencil size={11} />
-          {modified}
-        </span>
-      )}
-      {added > 0 && (
-        <span className="gr-wip-count gr-wip-added" title={`${added} added`}>
-          <Plus size={11} />
-          {added}
-        </span>
-      )}
-      {deleted > 0 && (
-        <span className="gr-wip-count gr-wip-deleted" title={`${deleted} deleted`}>
-          <Minus size={11} />
-          {deleted}
-        </span>
-      )}
-    </span>
-  )
 }
 
 function DateCell({ ts, mode, now, named }: { ts: number; mode: 'relative' | 'absolute'; now: number; named: boolean }) {
@@ -160,10 +130,13 @@ export const GraphRow = memo(function GraphRow(props: GraphRowProps) {
     date = <DateCell ts={s.date} mode={dateMode} now={now} named />
     sha = s.sha.slice(0, 7)
   } else {
+    const counts = wip?.counts ?? NO_COUNTS
+    const detail = wipDetail(counts)
     message = (
       <>
-        <span className={`gr-wip-label${wip?.summary ? ' gr-wip-draft' : ''}`}>{wip?.summary || '// WIP'}</span>
-        {wip && <WipCounters wip={wip} />}
+        <span className={`gr-wip-label${wip?.summary ? ' gr-wip-draft' : ''}`}>{wip?.summary || wipTitle(counts)}</span>
+        {counts.conflicts > 0 && <span className="gr-wip-conflict">{pluralize(counts.conflicts, 'conflict')}</span>}
+        {detail && <span className="gr-wip-detail">{detail}</span>}
       </>
     )
   }

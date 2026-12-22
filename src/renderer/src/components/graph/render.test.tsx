@@ -84,12 +84,12 @@ describe('GraphRow rendering', () => {
     )
   }
 
-  it('renders the WIP row with counters', () => {
+  it('says how many changes there are, and which', () => {
     const html = render(0)
-    expect(html).toContain('// WIP')
+    expect(html).toContain('4 uncommitted changes')
+    expect(html).toContain('2 modified, 1 new<')
+    expect(html).toContain('1 conflict<')
     expect(html).toContain('gr-wip-node')
-    expect(html).toContain('gr-wip-conflict')
-    expect(html).not.toContain('gr-wip-deleted')
   })
 
   it('renders a merge commit with a dot, merged pill and overflow badge', () => {

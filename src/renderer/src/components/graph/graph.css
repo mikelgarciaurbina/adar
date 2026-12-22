@@ -535,39 +535,21 @@
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
-  font-family: var(--font-mono);
-  font-size: var(--fs-sm);
   font-weight: 500;
   color: var(--gr-lane-ink);
 }
 .gr-wip-draft {
-  font-family: var(--font-ui);
-  font-size: var(--fs-md);
   font-weight: 400;
   color: var(--text-0);
 }
-.gr-wip-counts {
-  flex: none;
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-}
-.gr-wip-count {
-  display: inline-flex;
-  align-items: center;
-  gap: 2px;
-  font-size: var(--fs-xs);
-  font-weight: 600;
-  font-variant-numeric: tabular-nums;
-}
-.gr-wip-modified {
-  color: var(--c-modified);
-}
-.gr-wip-added {
-  color: var(--c-added);
-}
-.gr-wip-deleted {
-  color: var(--c-deleted);
+.gr-wip-detail,
+.gr-wip-conflict {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  color: var(--text-2);
+  font-size: var(--fs-sm);
 }
 .gr-wip-conflict {
   color: var(--c-conflict);

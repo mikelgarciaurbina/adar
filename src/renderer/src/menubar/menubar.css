@@ -302,12 +302,7 @@ body.mb-body #root {
 }
 .mb-wip {
   flex: none;
-  font-family: var(--font-mono);
-  font-size: var(--fs-sm);
   font-weight: 500;
-}
-.mb-wip-count {
-  color: var(--text-2);
 }
 .mb-pill {
   flex: none;

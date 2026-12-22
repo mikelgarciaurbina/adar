@@ -12,7 +12,7 @@ export async function revealCommit(repo: string, sha: string): Promise<void> {
   git.showGraph(repo)
 }
 
-/** Select the working-tree ("// WIP") node and show the graph. */
+/** Select the working-tree node and show the graph. */
 export function revealWorkingTree(repo: string): void {
   useApp.getState().select(repo, { kind: 'wip' })
   git.showGraph(repo)

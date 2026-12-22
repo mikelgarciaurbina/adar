@@ -31,7 +31,7 @@ import type { HostingProvider } from '@shared/hosting'
 
 export type Selection =
   | { kind: 'none' }
-  /** The "// WIP" node: working tree changes. */
+  /** The uncommitted changes. */
   | { kind: 'wip' }
   | { kind: 'commit'; sha: string }
   | { kind: 'stash'; index: number; sha: string }

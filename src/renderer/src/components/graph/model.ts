@@ -2,7 +2,7 @@
 // rows layered on top of the lane layout), ref pills, WIP counters, selection keys,
 // keyboard navigation and ancestry checks. No React, no store — unit tested.
 
-import { commitDay } from '@renderer/lib/format'
+import { commitDay, pluralize } from '@renderer/lib/format'
 import { remoteBranchName } from '@renderer/lib/refs'
 import type { Selection } from '@renderer/store/appStore'
 import type { Commit, Ref, RefsResult, Stash, WorkingStatus, WorktreeHead } from '@shared/types'
@@ -52,7 +52,7 @@ export interface DisplayInput {
   layout: GraphLayout
   /** Commit HEAD points at (null when unborn). */
   headSha: string | null
-  /** Show the "// WIP" row at the top. */
+  /** Show the row of uncommitted changes at the top. */
   showWip: boolean
   /** Stashes to draw (already filtered by settings). */
   stashes: readonly Stash[]
@@ -387,6 +387,16 @@ export function dayStarts(rows: readonly DisplayRow[], now: number): Map<string,
     }
   }
   return out
+}
+
+/** The row's name; none at all happens during a merge whose resolution left nothing to commit but the merge. */
+export function wipTitle({ modified, added, deleted, conflicts }: WipCounts): string {
+  const n = modified + added + deleted + conflicts
+  return n ? pluralize(n, 'uncommitted change') : 'Merge to finish'
+}
+
+export function wipDetail({ modified, added, deleted }: WipCounts): string {
+  return [modified && `${modified} modified`, added && `${added} new`, deleted && `${deleted} deleted`].filter(Boolean).join(', ')
 }
 
 // ── Ref pills ──────────────────────────────────────────────────────────────
