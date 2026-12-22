@@ -116,7 +116,7 @@ body.ui-resizing * {
   flex: 1;
   display: flex;
   min-height: 0;
-  border-top: 1px solid var(--border);
+  border-top: 1px solid var(--border-strong);
 }
 
 /* The terminal docked under the graph (the "Both" view). */

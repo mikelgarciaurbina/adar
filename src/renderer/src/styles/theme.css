@@ -164,7 +164,7 @@
 
 [data-theme='light'] {
   color-scheme: light;
-  --chrome: #e6e3d8;
+  --chrome: #dedacd;
   --bg-0: #fbfaf6;
   --bg-1: #f3f1ea;
   --bg-2: #ebe8de;
@@ -287,6 +287,8 @@
   --radius-lg: 14px;
   --row-h: 32px; /* graph row height */
   --tabbar-h: 40px;
+  --tab-h: 36px;
+  --bar-gutter: 16px; /* where the content of every full-width bar starts */
   --toolbar-h: 52px;
   --statusbar-h: 26px;
   --panel-header-h: 40px;
