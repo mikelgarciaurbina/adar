@@ -195,23 +195,23 @@ const cssVar = (name: string, fallback: string): string => getComputedStyle(docu
 export function terminalTheme(): ITheme {
   const c = (n: string, f: string) => cssVar(`--term-${n}`, f)
   return {
-    background: c('bg', '#0a0d0c'),
-    foreground: c('fg', '#cad3cb'),
-    cursor: c('cursor', '#f3f6f1'),
-    cursorAccent: c('bg', '#0a0d0c'),
-    selectionBackground: c('selection', 'rgb(197 245 106 / 0.28)'),
-    selectionInactiveBackground: c('selection-inactive', 'rgb(214 240 222 / 0.14)'),
-    scrollbarSliderBackground: c('scrollbar', 'rgb(214 240 222 / 0.14)'),
-    scrollbarSliderHoverBackground: c('scrollbar-hover', 'rgb(214 240 222 / 0.24)'),
-    scrollbarSliderActiveBackground: c('scrollbar-hover', 'rgb(214 240 222 / 0.24)'),
-    black: c('black', '#1b2220'),
+    background: c('bg', '#0c0c0c'),
+    foreground: c('fg', '#d0d0d0'),
+    cursor: c('cursor', '#f5f5f5'),
+    cursorAccent: c('bg', '#0c0c0c'),
+    selectionBackground: cssVar('--accent', 'rgb(197, 245, 106)').replace(/^rgb\((.*)\)$/, 'rgba($1, 0.26)'),
+    selectionInactiveBackground: c('selection-inactive', 'rgba(245, 245, 245, 0.14)'),
+    scrollbarSliderBackground: c('scrollbar', 'rgba(245, 245, 245, 0.14)'),
+    scrollbarSliderHoverBackground: c('scrollbar-hover', 'rgba(245, 245, 245, 0.24)'),
+    scrollbarSliderActiveBackground: c('scrollbar-hover', 'rgba(245, 245, 245, 0.24)'),
+    black: c('black', '#202020'),
     red: c('red', '#ff8c5f'),
     green: c('green', '#46e2b4'),
     yellow: c('yellow', '#ffd36e'),
     blue: c('blue', '#6cb4ff'),
     magenta: c('magenta', '#b595ff'),
     cyan: c('cyan', '#6fd8e0'),
-    white: c('white', '#cad3cb'),
+    white: c('white', '#d0d0d0'),
     brightBlack: c('bright-black', '#77837c'),
     brightRed: c('bright-red', '#ffa988'),
     brightGreen: c('bright-green', '#7af0cc'),
@@ -219,7 +219,7 @@ export function terminalTheme(): ITheme {
     brightBlue: c('bright-blue', '#9ccbff'),
     brightMagenta: c('bright-magenta', '#cbb5ff'),
     brightCyan: c('bright-cyan', '#9be7ec'),
-    brightWhite: c('bright-white', '#f3f6f1')
+    brightWhite: c('bright-white', '#f5f5f5')
   }
 }
 
@@ -1099,7 +1099,17 @@ export function useTerminalSync(onOpen: (owner: string, id: string) => void): vo
   useEffect(() => {
     const watch = new MutationObserver(() => requestAnimationFrame(applyToAll))
     watch.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] })
-    return () => watch.disconnect()
+    let accent = cssVar('--accent', '')
+    const recolour = new MutationObserver(() => {
+      if (accent === (accent = cssVar('--accent', ''))) return
+      const theme = terminalTheme()
+      for (const e of entries.values()) e.term.options.theme = theme
+    })
+    recolour.observe(document.documentElement, { attributes: true, attributeFilter: ['style'] })
+    return () => {
+      watch.disconnect()
+      recolour.disconnect()
+    }
   }, [])
 
   // Back in front: what finished meanwhile and is on screen has been seen.

@@ -501,7 +501,7 @@
 .doc-code .hljs-property,
 .doc-code .hljs-selector-id,
 .doc-code .hljs-link {
-  color: var(--link);
+  color: var(--code-accent);
 }
 .doc-code .hljs-title.class_,
 .doc-code .hljs-type,
@@ -521,7 +521,7 @@
 }
 .doc-code .hljs-meta,
 .doc-code .hljs-subst {
-  color: var(--accent);
+  color: var(--code-accent);
 }
 .doc-code .hljs-emphasis {
   font-style: italic;

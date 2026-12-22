@@ -4,11 +4,14 @@ import { describe, expect, it } from 'vitest'
 import { TAB_GROUP_COLORS } from '@shared/types'
 
 const root = join(__dirname, '../renderer/src')
-const sheets = Object.fromEntries(
-  readdirSync(root, { recursive: true, encoding: 'utf8' })
-    .filter((f) => f.endsWith('.css'))
-    .map((f) => [f, readFileSync(join(root, f), 'utf8')])
-)
+const read = (kind: RegExp) =>
+  Object.fromEntries(
+    readdirSync(root, { recursive: true, encoding: 'utf8' })
+      .filter((f) => kind.test(f))
+      .map((f) => [f, readFileSync(join(root, f), 'utf8')])
+  )
+const sheets = read(/\.css$/)
+const code = read(/(?<!\.test)\.tsx?$/)
 const strip = (css: string) => css.replace(/\/\*[\s\S]*?\*\//g, '')
 
 const rules = Object.entries(sheets).flatMap(([file, css]) =>
@@ -24,6 +27,20 @@ it('reads every stylesheet', () => {
   expect(Object.keys(sheets).length).toBeGreaterThan(15)
   expect(rules.length).toBeGreaterThan(1500)
 })
+it('defines every token a stylesheet or a component names', () => {
+  const all = [...Object.values(sheets).map(strip), ...Object.values(code)].join('\n')
+  const defined = new Set([...all.matchAll(/(--[\w-]+)['"\]]*(?: as string)?\]?\s*:/g)].map((m) => m[1]))
+  const named = new Set([...all.matchAll(/var\((--[\w-]+)\)/g)].map((m) => m[1]))
+  expect([...named].filter((n) => !defined.has(n))).toEqual([])
+})
+
+it('gives the terminals translucent colours in the only form xterm reads', () => {
+  const theme = strip(Object.entries(sheets).find(([f]) => f.endsWith('theme.css'))![1])
+  const values = [...theme.matchAll(/--term-(?:selection-inactive|scrollbar|scrollbar-hover): ([^;]+);/g)].map((m) => m[1])
+  expect(values).toHaveLength(6)
+  for (const v of values) expect(v).toMatch(/^rgba\(\d+, \d+, \d+, 0\.\d+\)$/)
+})
+
 describe('scale', () => {
   it('takes every radius from the tokens (hairline marks of 1 or 2px and circles aside)', () => {
     const ok = /^(var\(--radius(-\w+)?\)|0|1px|2px|50%|inherit)$/
@@ -188,6 +205,12 @@ describe('contrast', () => {
           `${color} on ${where}`
         ).toBeGreaterThanOrEqual(4.5)
 
+    for (const color of TAB_GROUP_COLORS) {
+      expect(ratio(token(`group-${color}-ink`), token('bg-3')), `the accent in ${color}`).toBeGreaterThanOrEqual(4.5)
+      expect(ratio(token('accent-text'), token(`fill-${color}`)), `a button in ${color}`).toBeGreaterThanOrEqual(4.5)
+    }
+    expect(ratio(token('danger'), token('bg-3')), 'danger').toBeGreaterThanOrEqual(4.5)
+    for (const color of TAB_GROUP_COLORS) expect(token('danger'), color).not.toBe(token(`group-${color}`))
     for (const color of TAB_GROUP_COLORS) expect(ratio(token('on-lane'), token(name === 'light' ? `group-${color}-ink` : `group-${color}`)), `the current branch in ${color}`).toBeGreaterThanOrEqual(4.5)
 
     for (const [where, surface] of [['layout.css .tb-status-ab-on', 'chrome'], ['sidebar.css .sb-row.sb-head .sb-ab', 'bg-4'], ['menubar.css .mb-ahead', 'bg-3']]) {

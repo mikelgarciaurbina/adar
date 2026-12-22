@@ -3,7 +3,7 @@
 
 import { useLayoutEffect } from 'react'
 import { TAB_GROUP_COLORS, type GroupColor } from '@shared/types'
-import { groupInk, groupLine } from './groupColors'
+import { groupFill, groupInk, groupLine } from './groupColors'
 
 export const LANE_COUNT = 6
 
@@ -30,10 +30,9 @@ export function branchInk(lane: number): string {
   return `var(--branch-${lanePaletteIndex(lane) + 1}-ink)`
 }
 
-/** The current branch takes the project's colour, and the lane that had it takes the current branch's. */
-export function branchTokens(color: GroupColor | null, headLane: number | undefined): Record<string, string> {
-  if (!color) return {}
-  const tokens: Record<string, string> = { '--ref-head': groupInk(color) }
+/** The accent, which the current branch takes too: the lane that had that colour takes the current branch's. */
+export function accentTokens(color: GroupColor, headLane: number | undefined): Record<string, string> {
+  const tokens: Record<string, string> = { '--accent': groupInk(color), '--accent-fill': groupFill(color) }
   if (headLane === undefined) return tokens
   const head = lanePaletteIndex(headLane)
   const taken = (TAB_GROUP_COLORS as readonly string[]).slice(0, LANE_COUNT).indexOf(color)
@@ -43,10 +42,10 @@ export function branchTokens(color: GroupColor | null, headLane: number | undefi
 }
 
 /** On the page's root, so menus and dialogs have them too. */
-export function useBranchTokens(color: GroupColor | null, headLane: number | undefined): void {
+export function useAccentTokens(color: GroupColor, headLane: number | undefined): void {
   useLayoutEffect(() => {
     const { style } = document.documentElement
-    const tokens = Object.entries(branchTokens(color, headLane))
+    const tokens = Object.entries(accentTokens(color, headLane))
     for (const [name, value] of tokens) style.setProperty(name, value)
     return () => tokens.forEach(([name]) => style.removeProperty(name))
   }, [color, headLane])

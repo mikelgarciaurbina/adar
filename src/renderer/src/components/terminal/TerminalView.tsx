@@ -624,8 +624,8 @@ function FindBar({ id, onClose }: { id: string; onClose: () => void }) {
     const options = {
       incremental,
       decorations: {
-        matchBackground: colour('--term-match', '#3a4a2a'),
-        matchOverviewRuler: colour('--term-match', '#3a4a2a'),
+        matchBackground: colour('--term-match', '#3a3a3a'),
+        matchOverviewRuler: colour('--term-match', '#3a3a3a'),
         activeMatchBackground: colour('--term-match-active', '#8a6400'),
         activeMatchColorOverviewRuler: colour('--term-match-active', '#8a6400')
       }

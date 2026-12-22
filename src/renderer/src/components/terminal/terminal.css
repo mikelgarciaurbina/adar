@@ -48,7 +48,7 @@
   background: var(--bg-3);
   color: var(--text-0);
 }
-/* A fill, not a fern line: the only fern line here is the pane that has the keyboard. */
+/* A fill, not an accent line: the only one here is the pane that has the keyboard. */
 .tm-tab-active,
 .tm-tab-active:hover {
   --text-3: var(--text-2);

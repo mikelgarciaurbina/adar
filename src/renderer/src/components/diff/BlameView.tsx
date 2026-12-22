@@ -273,7 +273,7 @@ const BlameRow = memo(function BlameRow({
 }: BlameRowProps) {
   const info = group.line
   const uncommitted = heat === null
-  const stripe = uncommitted ? 'var(--accent)' : `color-mix(in srgb, var(--c-conflict) ${Math.round(heat * 100)}%, var(--c-renamed))`
+  const stripe = uncommitted ? 'var(--lane-1)' : `color-mix(in srgb, var(--c-conflict) ${Math.round(heat * 100)}%, var(--c-renamed))`
   const title = uncommitted
     ? 'Not committed yet'
     : `${info.summary}\n\n${info.authorName} <${info.authorEmail}>\n${absoluteTime(info.authorDate)}\n${info.sha}`

@@ -165,7 +165,7 @@ describe('chrome render smoke tests', () => {
     // A custom colour follows the theme: Eguna's version first, Gaua's second.
     seed({ tabs: [api, app], activePath: app.path, settings: { ...DEFAULT_SETTINGS, tabGroups: [{ ...group, color: '#e8559a' }] } })
     html = renderToStaticMarkup(<TabBar />)
-    expect(html).toContain('--tb-group:light-dark(#e75499, #ff73b1);--tb-group-ink:light-dark(#ab1167, #ff73b1)')
+    expect(html).toContain('--tb-group:light-dark(#e75499, #ff73b1);--tb-group-ink:light-dark(#a40161, #ff73b1)')
   })
 
   it('counts the tabs of a folded group from two on', () => {

@@ -35,13 +35,14 @@ import { TerminalLinkLayer } from '@renderer/components/terminal/LinkLayer'
 import { MarkdownReader } from '@renderer/components/markdown/MarkdownReader'
 import { FilesView } from '@renderer/components/editor/FilesView'
 import { FileSheet } from '@renderer/components/editor/FileSheet'
-import { useBranchTokens } from '@renderer/lib/colors'
+import { useAccentTokens } from '@renderer/lib/colors'
 import { projectColor } from '@renderer/lib/tabGroups'
 import { useLanes } from '@renderer/store/laneStore'
 import { useStarPrompt } from '@renderer/actions/star'
 import { showTerminal, terminalsAvailable } from '@renderer/actions/terminal'
 import { useAutoFetch, useBackendEvents, useGlobalShortcuts, useOpenRequests, useRefreshOnFocus, useTheme } from '@renderer/hooks/useAppEffects'
 import { useActiveTab, useApp, type RepoTab } from '@renderer/store/appStore'
+import type { TabGroup } from '@shared/types'
 
 function CenterPanel({ tab }: { tab: RepoTab }) {
   const view = tab.center
@@ -145,11 +146,11 @@ function RepoWorkspace({ tab }: { tab: RepoTab }) {
   )
 }
 
-function useProjectColor(): void {
-  const color = useApp((s) => (s.activePath ? projectColor(s.settings, s.activePath) : null))
+function useAccent(group: TabGroup | null): void {
+  const color = useApp((s) => group?.color ?? (s.activePath ? projectColor(s.settings, s.activePath) : null) ?? s.settings.accentColor)
   const sha = useApp((s) => s.tabs.find((t) => t.path === s.activePath)?.refs?.head.sha)
   const lane = useLanes((s) => (sha ? s.tips[useApp.getState().activePath ?? '']?.get(sha) : undefined))
-  useBranchTokens(color, lane)
+  useAccentTokens(color, lane)
 }
 
 export function App() {
@@ -173,7 +174,7 @@ export function App() {
   usePullRequestSync()
   useAgentSync()
   useStarPrompt(ready)
-  useProjectColor()
+  useAccent(group)
   useTerminalSync(showTerminal)
 
   return (

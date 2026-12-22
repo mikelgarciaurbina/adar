@@ -221,9 +221,9 @@ private hosts). Clean-room implementation: never copy GitKraken code, assets or 
     (dragging a group's label, or Move Group Left/Right on its menu, moves the whole group: `moveGroupTabs`).
     A tab is as wide as its name (`tabWidth` in `components/layout/chrome.ts`) and shrinks only when they do not
     all fit; `.tb-tabbar-grip` always leaves room to take the window by. A tab in no group can have a colour of its own (`setTabColor`, `settings.tabColors` by path, kept while it is closed
-    or in a group, whose colour is the one drawn). Colour only marks: a group's label and the line under its tabs, a
-    single tab's icon and line, and its current branch in the graph and every dot of it (`branchTokens` in
-    `lib/colors.ts`: the lane that had that colour takes the current branch's; draw a branch with `branchColor`, never
+    or in a group, whose colour is the one drawn). On the bar, colour only marks: a group's label and the line under its tabs, a
+    single tab's icon and line; and it is the whole window's accent while that tab or group is in front (`accentTokens`
+    in `lib/colors.ts`, else `settings.accentColor`), which the current branch takes everywhere (the lane that had that colour takes the current branch's; draw a branch with `branchColor`, never
     `laneColor`). New groups take theirs from `NEW_GROUP_COLORS`.
   - `actions/pulls.tsx` — pull request actions (turn on, create after pushing, check out, merge, clean up, bring the base
     branch in); `components/pulls/` — the store and its sync (`pullStore.ts`: the active repository after each fetch, on
@@ -366,8 +366,9 @@ private hosts). Clean-room implementation: never copy GitKraken code, assets or 
     provider pictures `Avatar` asks for when Gravatar has none (`settings.providerAvatars`, only while pull requests are
     on for the active repository).
   - `styles/theme.css` — design tokens: the Basoa palette of the website mapped onto the app's names (dark = Gaua,
-    light = Eguna). `--accent` is fern for lines, icons and text (deep fern on light surfaces); fills such as primary
-    buttons use `--accent-fill` with `--accent-text` on top. Graph lanes are `--lane-1…6` (fern, moss, sea, heather,
+    light = Eguna), its greys without a tint so any accent sits on them. `--accent` is for lines, icons and text (deeper
+    on light surfaces), fern until a colour is chosen; what must not follow it (danger, `--c-…`, `--state-…`,
+    `--code-accent`, an open pull request) has a token of its own. Fills such as primary buttons use `--accent-fill` with `--accent-text` on top. Graph lanes are `--lane-1…6` (fern, moss, sea, heather,
     ember, sun) with `-ink` variants for text on their wash; tab groups use the same palette plus bone and mist, or a
     custom #rrggbb drawn through `lib/groupColors.ts` (`groupLine`/`groupInk`: `light-dark()` of the two theme versions;
     the picker is `components/common/ColourPicker.tsx`, the group's popover `components/layout/GroupColourPopover.tsx`).
@@ -411,8 +412,8 @@ private hosts). Clean-room implementation: never copy GitKraken code, assets or 
   inside a rounded one takes the outer radius minus the gap; interface text is `--fs-xs/-sm/-md/-lg` and never under
   11px (an avatar's initials scale with it); anything rounded has a real `border`, inset shadows are for straight marks; focus is a 2px `--focus` ring,
   inside in bars and lists, outside for a button on its own (`.ui-btn`); `--text-3` keeps 4.5:1 up to `--bg-3`, so a
-  selected row sets `--text-3: var(--text-2)`; what is selected gets one grey fill (`--bg-4`) everywhere, fern being for the
-  current branch (or the project's own colour, when it has one), the main action and a toggle that is on, and in a terminal the fern line only means the pane has the
+  selected row sets `--text-3: var(--text-2)`; what is selected gets one grey fill (`--bg-4`) everywhere, the accent being for the
+  current branch, the main action and a toggle that is on, and in a terminal the accent line only means the pane has the
   keyboard; a choice out of a few is `.ui-seg` (`.ui-seg-lg` in a main bar; the chosen one by its ARIA state), a name or a
   state is `.ui-tag`, grey unless it tells of an exception (`--tag`, `--tag-ink`), and pills are only for counts; heights
   are `--control-h`, `--control-h-row`, `--count-h` and `--field-h`; a colour behind or around something is a named share

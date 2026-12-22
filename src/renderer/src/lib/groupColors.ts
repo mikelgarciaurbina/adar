@@ -33,6 +33,10 @@ export function groupInk(color: GroupColor): string {
   return `light-dark(${v.dayInk}, ${v.night})`
 }
 
+export function groupFill(color: GroupColor): string {
+  return isCustomGroupColor(color) ? groupColorVariants(color).night : `var(--fill-${color})`
+}
+
 /** "Ember", or "#E8559A" for a custom colour. */
 export function groupColorLabel(color: GroupColor): string {
   return isCustomGroupColor(color) ? color.toUpperCase() : GROUP_COLOR_LABELS[color]

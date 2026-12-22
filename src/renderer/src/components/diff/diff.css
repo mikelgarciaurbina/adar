@@ -967,7 +967,7 @@
 .diff-scroll .hljs-property,
 .diff-scroll .hljs-selector-id,
 .diff-scroll .hljs-link {
-  color: var(--link);
+  color: var(--code-accent);
 }
 
 .diff-scroll .hljs-title.class_,
@@ -990,7 +990,7 @@
 
 .diff-scroll .hljs-meta,
 .diff-scroll .hljs-subst {
-  color: var(--accent);
+  color: var(--code-accent);
 }
 
 .diff-scroll .hljs-params {
@@ -1299,7 +1299,7 @@
   inset: 0;
 }
 
-/* Swipe's line: fern with a dark edge, so it shows on light and dark screenshots alike. */
+/* Swipe's line: the accent with a dark edge, so it shows on light and dark screenshots alike. */
 .diff-image-line {
   position: absolute;
   top: 0;
@@ -1647,7 +1647,7 @@
 }
 
 .diff-blame-uncommitted {
-  color: var(--accent);
+  color: var(--lane-1-ink);
   font-style: italic;
 }
 

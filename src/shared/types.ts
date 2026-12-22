@@ -650,6 +650,8 @@ export interface AppSettings {
   tabGroups: TabGroup[]
   /** Colours of single tabs (repository path → colour); inside a group the group's colour is drawn instead. */
   tabColors: Record<string, GroupColor>
+  /** The accent where no project's or group's own colour is in front. */
+  accentColor: GroupColor
   /** Custom group colours picked lately, newest first (the colour picker's Recent row). */
   recentGroupColors: CustomGroupColor[]
   /** Folders whose "group these repositories?" suggestion the user turned off. */
@@ -758,6 +760,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   activeTab: null,
   tabGroups: [],
   tabColors: {},
+  accentColor: 'fern',
   recentGroupColors: [],
   groupSuggestionsDismissed: [],
   leftPanelWidth: 260,

@@ -9,7 +9,7 @@ import { describeError, toErrorPayload } from '@shared/errors'
 import { DEFAULT_SETTINGS, type AppSettings, type Commit, type PullMode, type RecentRepo, type RefsResult, type WorkingStatus } from '@shared/types'
 import { api, menuBar, onAdarEvent } from '@renderer/api/client'
 import { projectColor } from '@renderer/lib/tabGroups'
-import { badgeColorsFor, branchInk, laneColor, laneForString, useBranchTokens } from '@renderer/lib/colors'
+import { badgeColorsFor, branchInk, laneColor, laneForString, useAccentTokens } from '@renderer/lib/colors'
 import { basename, dirname, pluralize } from '@renderer/lib/format'
 import { groupInk, groupLine } from '@renderer/lib/groupColors'
 import { computeGraph } from '@renderer/components/graph/layout'
@@ -170,7 +170,7 @@ export function MenuBarPanel() {
   }
 
   const model = useMemo(() => (project ? graphModel(project) : null), [project])
-  useBranchTokens(settings && project ? projectColor(settings, project.repo) : null, model?.headColor)
+  useAccentTokens((settings && project && projectColor(settings, project.repo)) ?? settings?.accentColor ?? 'fern', model?.headColor)
   const head = project?.refs.branches.find((b) => b.isHead) ?? null
   const upstream = head?.upstream && !head.upstreamGone ? (project?.refs.remotes.find((r) => r.name === head.upstream) ?? null) : null
   const behind = upstream ? (head?.behind ?? 0) : 0

@@ -438,6 +438,15 @@
   text-align: left;
   transition: border-color 0.12s var(--ease), box-shadow 0.12s var(--ease);
 }
+.md-accent {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  max-width: 296px;
+}
+.md-accent-any {
+  background: conic-gradient(from 90deg, var(--lane-5), var(--lane-6), var(--lane-1), var(--lane-2), var(--lane-3), var(--lane-4), var(--lane-5));
+}
 .md-theme:hover {
   border-color: var(--accent-line);
 }

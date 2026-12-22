@@ -54,6 +54,11 @@ function groupColor(raw: unknown): GroupColor {
   return Object.hasOwn(LEGACY_GROUP_COLORS, raw) ? LEGACY_GROUP_COLORS[raw] : 'mist'
 }
 
+function knownColor(raw: unknown): GroupColor | null {
+  if ((TAB_GROUP_COLORS as readonly unknown[]).includes(raw)) return raw as TabGroupColor
+  return typeof raw === 'string' && raw.startsWith('#') ? normalizeHexColor(raw) : null
+}
+
 /** Recent custom group colours: well-formed, without repeats, at most MAX_RECENT_GROUP_COLORS. */
 function sanitizeRecentGroupColors(raw: unknown): CustomGroupColor[] | null {
   if (!Array.isArray(raw)) return null
@@ -179,11 +184,15 @@ export function sanitizeSettings(base: AppSettings, rawPatch: unknown): AppSetti
       if (isPlainObject(value)) {
         const colors: Record<string, GroupColor> = {}
         for (const [repo, raw] of Object.entries(value).slice(-MAX_TAB_COLORS)) {
-          const color = (TAB_GROUP_COLORS as readonly unknown[]).includes(raw) ? (raw as TabGroupColor) : typeof raw === 'string' && raw.startsWith('#') ? normalizeHexColor(raw) : null
+          const color = knownColor(raw)
           if (path.isAbsolute(repo) && color) colors[repo] = color
         }
         target[key] = colors
       }
+      continue
+    }
+    if (key === 'accentColor') {
+      target[key] = knownColor(value) ?? target[key]
       continue
     }
     if (key === 'recentGroupColors') {

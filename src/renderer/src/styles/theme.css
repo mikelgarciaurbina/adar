@@ -5,8 +5,16 @@
    gr- (graph), det- (right panel), diff- (diff/blame/history), cf- (conflicts),
    rb- (interactive rebase), md- (modals), pal- (palette/console), wl- (welcome), tm- (terminals).
 
-   Accent roles: --accent is fern for lines, icons and text (deep fern on light surfaces);
-   --accent-fill is the fern of buttons and badges, with --accent-text on top of it. */
+   Accent roles: --accent is for lines, icons and text (deeper on light surfaces); --accent-fill is for buttons and
+   badges, with --accent-text on top of it. Fern here; the project's or the user's colour replaces both (lib/colors
+   accentTokens), and every other accent token follows. */
+
+/* Registered, so what reads it from a script (the terminals) gets a plain rgb(). */
+@property --accent {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: #c5f56a;
+}
 
 @font-face {
   font-family: 'Geist';
@@ -31,35 +39,35 @@
 :root,
 [data-theme='dark'] {
   color-scheme: dark;
-  --chrome: #050706; /* tab bar, status bar */
-  --bg-0: #0a0d0c; /* graph / deepest */
-  --bg-1: #0e1211; /* panels */
-  --bg-2: #131817; /* toolbar, headers */
-  --bg-3: #1b2220; /* hover */
-  --bg-4: #232b28; /* selected */
-  --bg-input: #0a0d0c;
-  --bg-overlay: rgb(5 7 6 / 0.72);
-  --border: rgb(214 240 222 / 0.085);
-  --border-strong: rgb(214 240 222 / 0.16);
+  --chrome: #060606; /* tab bar, status bar */
+  --bg-0: #0c0c0c; /* graph / deepest */
+  --bg-1: #111111; /* panels */
+  --bg-2: #171717; /* toolbar, headers */
+  --bg-3: #202020; /* hover */
+  --bg-4: #292929; /* selected */
+  --bg-input: #0c0c0c;
+  --bg-overlay: rgb(6 6 6 / 0.72);
+  --border: rgb(245 245 245 / 0.085);
+  --border-strong: rgb(245 245 245 / 0.16);
 
-  --text-0: #f3f6f1;
-  --text-1: #cad3cb;
-  --text-2: #95a198;
-  --text-3: #808d86; /* 4.5:1 up to --bg-3; a selected row turns it into --text-2 */
+  --text-0: #f5f5f5;
+  --text-1: #d0d0d0;
+  --text-2: #9d9d9d;
+  --text-3: #898989; /* 4.5:1 up to --bg-3; a selected row turns it into --text-2 */
 
   --accent: #c5f56a;
   --accent-fill: #c5f56a;
-  --accent-hover: #d4f98a; /* hovered fill */
-  --accent-text: #0b1104; /* text on the fill */
+  --accent-hover: color-mix(in srgb, var(--accent-fill) 82%, white); /* hovered fill */
+  --accent-text: #0c0c0c; /* text on the fill */
   --accent-edge: transparent; /* outline of the fill where it needs one */
-  --accent-soft: rgb(197 245 106 / 0.1);
-  --accent-line: rgb(197 245 106 / 0.4);
-  --link: #c5f56a;
-  --focus: rgb(197 245 106 / 0.6);
+  --accent-soft: color-mix(in srgb, var(--accent) 10%, transparent);
+  --accent-line: color-mix(in srgb, var(--accent) 40%, transparent);
+  --link: var(--accent);
+  --focus: color-mix(in srgb, var(--accent) 60%, transparent);
   --logo-mark: #c5f56a; /* bare Adar mark (fern) */
 
-  --danger: #ff8c5f;
-  --danger-soft: rgb(255 140 95 / 0.14);
+  --danger: #ff6470;
+  --danger-soft: rgb(255 100 112 / 0.14);
   --danger-text: #1a0903; /* text on a danger fill */
   --warning: #ffd36e;
   --warning-soft: rgb(255 211 110 / 0.14);
@@ -67,22 +75,23 @@
   --info: #6cb4ff;
 
   --c-added: #46e2b4;
-  --c-deleted: #ff8c5f;
+  --c-deleted: #ff6470;
   --c-modified: #ffd36e;
   --c-renamed: #6cb4ff;
   --c-conflict: #ff6a3d;
 
   --diff-add-bg: rgb(70 226 180 / 0.09);
   --diff-add-strong: rgb(70 226 180 / 0.26);
-  --diff-del-bg: rgb(255 140 95 / 0.09);
-  --diff-del-strong: rgb(255 140 95 / 0.28);
+  --diff-del-bg: rgb(255 100 112 / 0.09);
+  --diff-del-strong: rgb(255 100 112 / 0.28);
   --diff-hunk-bg: rgb(108 180 255 / 0.07);
-  --diff-gutter: #0c100f;
+  --diff-gutter: #0f0f0f;
 
+  --code-accent: #c5f56a; /* in coloured code, the same whatever the accent */
   --ref-local: #6cb4ff;
-  --ref-remote: #95a198;
+  --ref-remote: #9d9d9d;
   --ref-tag: #eee6d4; /* hezur, bone */
-  --ref-head: #c5f56a;
+  --ref-head: var(--accent);
   --ref-stash: #b595ff;
 
   /* Graph lanes in the order Adar assigns them: iratze, goroldio, itsaso, txilar, txingar, eguzki.
@@ -101,11 +110,11 @@
   --lane-4-ink: #b595ff;
   --lane-5-ink: #ff8c5f;
   --lane-6-ink: #ffd36e;
-  --on-lane: #0b1104; /* text on a solid lane (night: on the lane, day: on its ink) */
+  --on-lane: #0c0c0c; /* text on a solid lane (night: on the lane, day: on its ink) */
 
   --shadow-1: 0 2px 8px rgb(0 0 0 / 0.45);
-  --shadow-2: 0 18px 48px -12px rgb(0 0 0 / 0.8), 0 0 0 1px rgb(214 240 222 / 0.09);
-  --scrollbar: #27302d;
+  --shadow-2: 0 18px 48px -12px rgb(0 0 0 / 0.8), 0 0 0 1px rgb(245 245 245 / 0.09);
+  --scrollbar: #2e2e2e;
 
   /* Tab groups: bone and mist; the lanes are mapped below. -ink is the label colour. */
   --group-bone: #eee6d4;
@@ -117,28 +126,28 @@
   --term-bg: var(--bg-0);
   --term-fg: var(--text-1);
   --term-cursor: var(--text-0);
-  --term-selection: rgb(197 245 106 / 0.26);
-  --term-selection-inactive: rgb(214 240 222 / 0.14);
-  --term-scrollbar: rgb(214 240 222 / 0.14);
-  --term-scrollbar-hover: rgb(214 240 222 / 0.26);
-  --term-match: #33401f;
+  /* With commas: xterm reads no other way to write a translucent colour. */
+  --term-selection-inactive: rgba(245, 245, 245, 0.14);
+  --term-scrollbar: rgba(245, 245, 245, 0.14);
+  --term-scrollbar-hover: rgba(245, 245, 245, 0.26);
+  --term-match: #3a3a3a;
   --term-match-active: #7a5c00;
-  --term-black: #1b2220;
+  --term-black: #202020;
   --term-red: #ff8c5f;
   --term-green: #46e2b4;
   --term-yellow: #ffd36e;
   --term-blue: #6cb4ff;
   --term-magenta: #b595ff;
   --term-cyan: #6fd8e0;
-  --term-white: #cad3cb;
-  --term-bright-black: #77837c;
+  --term-white: #d0d0d0;
+  --term-bright-black: #828282;
   --term-bright-red: #ffa988;
   --term-bright-green: #7af0cc;
   --term-bright-yellow: #ffe19a;
   --term-bright-blue: #9ccbff;
   --term-bright-magenta: #cbb5ff;
   --term-bright-cyan: #9be7ec;
-  --term-bright-white: #f3f6f1;
+  --term-bright-white: #f5f5f5;
 
   /* What an agent in a terminal is doing: working (heather), needs you (sun), finished (moss). Heather and not sea:
      on a dot this small, blue and green are the pair the eye tells apart worst. */
@@ -154,35 +163,35 @@
 
 [data-theme='light'] {
   color-scheme: light;
-  --chrome: #dedacd;
-  --bg-0: #fbfaf6;
-  --bg-1: #f3f1ea;
-  --bg-2: #ebe8de;
-  --bg-3: #e2ded2;
-  --bg-4: #d8d3c5;
+  --chrome: #dbdad8;
+  --bg-0: #fbfaf8;
+  --bg-1: #f2f1ef;
+  --bg-2: #e9e8e6;
+  --bg-3: #dfdedc;
+  --bg-4: #d4d3d1;
   --bg-input: #ffffff;
-  --bg-overlay: rgb(20 30 22 / 0.3);
-  --border: rgb(20 30 22 / 0.11);
-  --border-strong: rgb(20 30 22 / 0.2);
+  --bg-overlay: rgb(16 16 14 / 0.3);
+  --border: rgb(16 16 14 / 0.11);
+  --border-strong: rgb(16 16 14 / 0.2);
 
-  --text-0: #0c110e;
-  --text-1: #2d3631;
-  --text-2: #4a554e;
-  --text-3: #56615a;
+  --text-0: #10100e;
+  --text-1: #343332;
+  --text-2: #525250;
+  --text-3: #5e5e5c;
 
   --accent: #3f6a06;
   --accent-fill: #c5f56a;
-  --accent-hover: #b6ec52;
-  --accent-text: #0b1104;
-  --accent-edge: rgb(63 106 6 / 0.45);
-  --accent-soft: rgb(63 106 6 / 0.09);
-  --accent-line: rgb(63 106 6 / 0.45);
-  --link: #3f6a06;
-  --focus: rgb(63 106 6 / 0.55);
+  --accent-hover: color-mix(in srgb, var(--accent-fill) 92%, black);
+  --accent-text: #0c0c0c;
+  --accent-edge: color-mix(in srgb, var(--accent) 45%, transparent);
+  --accent-soft: color-mix(in srgb, var(--accent) 9%, transparent);
+  --accent-line: color-mix(in srgb, var(--accent) 45%, transparent);
+  --link: var(--accent);
+  --focus: color-mix(in srgb, var(--accent) 55%, transparent);
   --logo-mark: #3f6a06;
 
-  --danger: #c4471b;
-  --danger-soft: rgb(196 71 27 / 0.1);
+  --danger: #b52334;
+  --danger-soft: rgb(181 35 52 / 0.1);
   --danger-text: #ffffff;
   --warning: #9a6a00;
   --warning-soft: rgb(154 106 0 / 0.12);
@@ -190,22 +199,23 @@
   --info: #1f6fd1;
 
   --c-added: #12825f;
-  --c-deleted: #c4471b;
+  --c-deleted: #b52334;
   --c-modified: #8a6400;
   --c-renamed: #1f6fd1;
   --c-conflict: #b3300f;
 
   --diff-add-bg: rgb(18 130 95 / 0.09);
   --diff-add-strong: rgb(18 130 95 / 0.22);
-  --diff-del-bg: rgb(196 71 27 / 0.09);
-  --diff-del-strong: rgb(196 71 27 / 0.22);
+  --diff-del-bg: rgb(181 35 52 / 0.09);
+  --diff-del-strong: rgb(181 35 52 / 0.22);
   --diff-hunk-bg: rgb(31 111 209 / 0.06);
-  --diff-gutter: #f3f1ea;
+  --diff-gutter: #f2f1ef;
 
+  --code-accent: #3f6a06;
   --ref-local: #1f6fd1;
-  --ref-remote: #5d6862;
+  --ref-remote: #666664;
   --ref-tag: #6b5a3a;
-  --ref-head: #3f6a06;
+  --ref-head: var(--accent);
   --ref-stash: #5b3cc0;
 
   --mark-claude: #c15f3c;
@@ -220,41 +230,40 @@
   --lane-2-ink: #0c684f;
   --lane-3-ink: #1b5fb0;
   --lane-4-ink: #5b3cc0;
-  --lane-5-ink: #a8461c;
-  --lane-6-ink: #8a6400;
+  --lane-5-ink: #9f4119;
+  --lane-6-ink: #7a5800;
   --on-lane: #ffffff;
 
-  --shadow-1: 0 2px 8px rgb(20 30 22 / 0.1);
-  --shadow-2: 0 18px 48px -12px rgb(20 30 22 / 0.28), 0 0 0 1px rgb(20 30 22 / 0.1);
-  --scrollbar: #d0cbbb;
+  --shadow-1: 0 2px 8px rgb(16 16 14 / 0.1);
+  --shadow-2: 0 18px 48px -12px rgb(16 16 14 / 0.28), 0 0 0 1px rgb(16 16 14 / 0.1);
+  --scrollbar: #cbcac8;
 
   --group-bone: #a08c66;
   --group-mist: #5d6862;
   --group-bone-ink: #6b5a3a;
   --group-mist-ink: #4a554e;
 
-  --term-selection: rgb(63 106 6 / 0.2);
-  --term-selection-inactive: rgb(20 30 22 / 0.1);
-  --term-scrollbar: rgb(20 30 22 / 0.16);
-  --term-scrollbar-hover: rgb(20 30 22 / 0.3);
-  --term-match: #dfe8c4;
+  --term-selection-inactive: rgba(16, 16, 14, 0.1);
+  --term-scrollbar: rgba(16, 16, 14, 0.16);
+  --term-scrollbar-hover: rgba(16, 16, 14, 0.3);
+  --term-match: #cfcecb;
   --term-match-active: #f2d27a;
-  --term-black: #0c110e;
+  --term-black: #10100e;
   --term-red: #c4471b;
   --term-green: #12825f;
   --term-yellow: #8a6400;
   --term-blue: #1f6fd1;
   --term-magenta: #5b3cc0;
   --term-cyan: #0f7c8a;
-  --term-white: #66716a;
-  --term-bright-black: #66716a;
+  --term-white: #70706e;
+  --term-bright-black: #70706e;
   --term-bright-red: #a8461c;
   --term-bright-green: #0c684f;
   --term-bright-yellow: #6f5000;
   --term-bright-blue: #1b5fb0;
   --term-bright-magenta: #4a2fa3;
   --term-bright-cyan: #0b6470;
-  --term-bright-white: #2d3631;
+  --term-bright-white: #343332;
 
   --state-working: #7b55e0;
   --state-working-ink: #5b3cc0;
@@ -270,7 +279,7 @@
 :root,
 [data-theme='dark'],
 [data-theme='light'] {
-  /* The graph's lines and branch dots; a project's colour takes the current branch's (lib/colors branchTokens). */
+  /* The graph's lines and branch dots; the accent takes the current branch's (lib/colors accentTokens). */
   --branch-1: var(--lane-1);
   --branch-1-ink: var(--lane-1-ink);
   --branch-2: var(--lane-2);
@@ -330,13 +339,22 @@
   --halo: 24%;
   --ease: cubic-bezier(0.2, 0, 0, 1);
   --ease-grow: cubic-bezier(0.16, 1, 0.3, 1);
+  /* --accent-fill in each colour: as bright in both themes. */
+  --fill-fern: #c5f56a;
+  --fill-moss: #46e2b4;
+  --fill-sea: #6cb4ff;
+  --fill-heather: #b595ff;
+  --fill-ember: #ff8c5f;
+  --fill-sun: #ffd36e;
+  --fill-bone: #eee6d4;
+  --fill-mist: #95a198;
   /* Fixed swatches of both themes, for previews that show a theme whichever one is active (Settings). */
-  --swatch-gaua-0: #0a0d0c;
-  --swatch-gaua-1: #131817;
+  --swatch-gaua-0: #0c0c0c;
+  --swatch-gaua-1: #171717;
   --swatch-gaua-lane-1: #c5f56a;
   --swatch-gaua-lane-2: #46e2b4;
-  --swatch-eguna-0: #fbfaf6;
-  --swatch-eguna-1: #ebe8de;
+  --swatch-eguna-0: #fbfaf8;
+  --swatch-eguna-1: #e9e8e6;
   --swatch-eguna-lane-1: #5f9a12;
   --swatch-eguna-lane-2: #12a07a;
   /* App-icon tile of the Adar logo: the same in every theme, like the Dock icon. */

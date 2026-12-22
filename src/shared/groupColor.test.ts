@@ -25,7 +25,7 @@ describe('group colours', () => {
   })
 
   it('draws a colour lighter in Gaua and deeper in Eguna, keeping what is already in range', () => {
-    expect(groupColorVariants('#e8559a')).toEqual({ night: '#ff73b1', day: '#e75499', dayInk: '#ab1167' })
+    expect(groupColorVariants('#e8559a')).toEqual({ night: '#ff73b1', day: '#e75499', dayInk: '#a40161' })
     // A pale yellow and a navy: as picked they would vanish on one of the themes.
     const butter = groupColorVariants('#fff2a6')
     const navy = groupColorVariants('#1f2e7a')

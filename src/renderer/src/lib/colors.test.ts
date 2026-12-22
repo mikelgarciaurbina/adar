@@ -1,12 +1,13 @@
 import { describe, expect, it } from 'vitest'
 import { DEFAULT_SETTINGS } from '@shared/types'
-import { branchColor, branchInk, branchTokens } from './colors'
+import { branchColor, branchInk, accentTokens } from './colors'
 import { projectColor } from './tabGroups'
 
-describe("a project's colour in its graph", () => {
+describe('the accent', () => {
   it('goes to the current branch, whose own goes to the lane that had it', () => {
-    expect(branchTokens('ember', 1)).toEqual({
-      '--ref-head': 'var(--group-ember-ink)',
+    expect(accentTokens('ember', 1)).toEqual({
+      '--accent': 'var(--group-ember-ink)',
+      '--accent-fill': 'var(--fill-ember)',
       '--branch-2': 'var(--group-ember)',
       '--branch-2-ink': 'var(--group-ember-ink)',
       '--branch-5': 'var(--lane-2)',
@@ -17,14 +18,15 @@ describe("a project's colour in its graph", () => {
   })
 
   it('moves no lane while the one of the current branch is not known', () => {
-    expect(branchTokens('ember', undefined)).toEqual({ '--ref-head': 'var(--group-ember-ink)' })
+    expect(accentTokens('ember', undefined)).toEqual({ '--accent': 'var(--group-ember-ink)',
+      '--accent-fill': 'var(--fill-ember)' })
   })
 
-  it('takes no other lane when none had it, and nothing without a colour', () => {
-    expect(Object.keys(branchTokens('bone', 0))).toEqual(['--ref-head', '--branch-1', '--branch-1-ink'])
-    expect(branchTokens('#e8559a', 6)['--branch-1']).toBe('light-dark(#e75499, #ff73b1)')
-    expect(branchTokens('fern', 0)).toEqual({ '--ref-head': 'var(--group-fern-ink)' })
-    expect(branchTokens(null, 3)).toEqual({})
+  it('takes no other lane when none had it', () => {
+    expect(Object.keys(accentTokens('bone', 0))).toEqual(['--accent', '--accent-fill', '--branch-1', '--branch-1-ink'])
+    expect(accentTokens('#e8559a', 6)['--branch-1']).toBe('light-dark(#e75499, #ff73b1)')
+    expect(accentTokens('fern', 0)).toEqual({ '--accent': 'var(--group-fern-ink)', '--accent-fill': 'var(--fill-fern)' })
+    expect(accentTokens('#e8559a', 6)['--accent-fill']).toBe('#ff73b1')
   })
 
   it("is its group's, or its tab's own while it is in none", () => {

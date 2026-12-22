@@ -2,7 +2,7 @@
 
 /* State colours: open in fern, draft and closed in grey, merged in heather. */
 .pr-icon-open {
-  color: var(--accent);
+  color: var(--lane-1-ink);
 }
 .pr-icon-draft,
 .pr-icon-closed {
@@ -118,9 +118,9 @@
   color: inherit;
 }
 .pr-state-open {
-  background: var(--accent-soft);
-  border-color: var(--accent-line);
-  color: var(--accent);
+  background: color-mix(in srgb, var(--lane-1) var(--wash), transparent);
+  border-color: color-mix(in srgb, var(--lane-1) var(--edge), transparent);
+  color: var(--lane-1-ink);
 }
 .pr-state-draft,
 .pr-state-closed {
