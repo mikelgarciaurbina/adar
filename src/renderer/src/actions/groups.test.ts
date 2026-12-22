@@ -36,7 +36,7 @@ vi.mock('@renderer/api/client', () => ({
 }))
 
 const { useApp } = await import('@renderer/store/appStore')
-const { openGroup, setTabColor } = await import('./groups')
+const { clickGroup, openGroup, setTabColor } = await import('./groups')
 const { openRepoAt } = await import('./git')
 type RepoTab = ReturnType<typeof useApp.getState>['tabs'][number]
 
@@ -105,5 +105,20 @@ describe('setTabColor', () => {
     expect(useApp.getState().settings.recentGroupColors).toEqual(['#e8559a'])
     setTabColor('/p', null)
     expect(colors()).toEqual({ '/other': 'moss' })
+  })
+})
+
+describe('a click on a group’s name', () => {
+  const folded = () => useApp.getState().settings.tabGroups[0].collapsed
+  beforeEach(() => useApp.setState((s) => ({ groupView: 'agents', settings: { ...s.settings, tabGroups: [{ id: 'g', name: 'g', color: 'fern', repos: ['/p/a'], collapsed: false }] } })))
+
+  it('opens it, by the keyboard too, and the second one of two folds it where it was', () => {
+    clickGroup('g', 0)
+    expect([useApp.getState().groupView, folded()]).toEqual(['group:g', false])
+    useApp.setState({ groupView: 'agents' })
+    clickGroup('g', 1)
+    clickGroup('g', 2)
+    clickGroup('g', 3)
+    expect([useApp.getState().groupView, folded()]).toEqual(['agents', true])
   })
 })

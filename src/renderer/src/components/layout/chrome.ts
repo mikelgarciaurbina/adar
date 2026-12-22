@@ -173,5 +173,5 @@ export function tabWidth(tab: { name: string; mainWorktree?: string | null }, hi
 
 /** 160px: the most `.tb-group-chip` takes. */
 export function groupWidth(label: string, tabs: string[], counted: boolean): string {
-  return tabs.length ? `calc(${[`min(160px, ${chars(label)} + ${counted ? 77 : 52}px) + 32px`, ...tabs.map((w) => `${w} + 2px`)].join(' + ')})` : 'auto'
+  return tabs.length ? `calc(${[`min(160px, ${chars(label)} + ${counted ? 77 : 52}px) + 4px`, ...tabs.map((w) => `${w} + 2px`)].join(' + ')})` : 'auto'
 }

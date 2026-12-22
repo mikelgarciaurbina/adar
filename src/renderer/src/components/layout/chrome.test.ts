@@ -238,7 +238,7 @@ describe('tab widths', () => {
   })
 
   it('add up in a group, and leave a folded one to its label', () => {
-    expect(groupWidth('mirai', ['112px', '120px'], false)).toBe('calc(min(160px, 4.92ch + 52px) + 32px + 112px + 2px + 120px + 2px)')
+    expect(groupWidth('mirai', ['112px', '120px'], false)).toBe('calc(min(160px, 4.92ch + 52px) + 4px + 112px + 2px + 120px + 2px)')
     expect(groupWidth('mirai', ['112px'], true)).toContain('4.92ch + 77px')
     expect(groupWidth('mirai', [], true)).toBe('auto')
   })

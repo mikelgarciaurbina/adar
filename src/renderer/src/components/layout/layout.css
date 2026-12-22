@@ -217,11 +217,8 @@
   align-self: center;
   max-width: 160px;
   height: 24px;
-  padding: 0 8px 0 7px;
   display: inline-flex;
   align-items: center;
-  gap: 7px;
-  border: none;
   border-radius: var(--radius-sm);
   background: color-mix(in srgb, var(--tb-group) var(--wash), transparent);
   color: color-mix(in srgb, var(--tb-group-ink) 70%, var(--text-0));
@@ -236,33 +233,37 @@
 .tb-group-front .tb-group-chip {
   background: color-mix(in srgb, var(--tb-group) var(--wash-strong), transparent);
 }
-.tb-group-chip:focus-visible {
-  outline: 2px solid var(--focus);
-  outline-offset: -2px;
-}
-/* The group's own terminal: a small button after its label; lit while that view is in front. */
-.tb-group-term {
-  -webkit-app-region: no-drag;
-  flex: none;
-  align-self: center;
-  height: 24px;
-  padding: 0 6px;
+.tb-group-chip > button {
+  height: 100%;
   display: inline-flex;
   align-items: center;
-  gap: 5px;
   border: none;
-  border-radius: var(--radius-sm);
   background: transparent;
-  color: var(--text-2);
+  color: inherit;
+  font: inherit;
 }
-.tb-group-term:hover {
-  background: color-mix(in srgb, var(--text-0) var(--tint), transparent);
-  color: var(--text-0);
+.tb-group-chip > button:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: -2px;
+  border-radius: var(--radius-sm);
 }
-.tb-group-term-on,
-.tb-group-term-on:hover {
-  background: var(--bg-4);
-  color: var(--text-0);
+.tb-group-fold {
+  flex: none;
+  padding: 0 3px 0 7px;
+}
+.tb-group-open {
+  min-width: 0;
+  gap: 7px;
+  padding: 0 8px 0 4px;
+}
+.tb-group-arrow,
+.tb-group-chip:hover .tb-group-mark,
+.tb-group-fold:focus-visible .tb-group-mark {
+  display: none;
+}
+.tb-group-chip:hover .tb-group-arrow,
+.tb-group-fold:focus-visible .tb-group-arrow {
+  display: block;
 }
 .tb-group-chip .tm-dot {
   margin-left: 1px;

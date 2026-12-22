@@ -39,6 +39,7 @@ import {
   openTerminal,
   pasteInto,
   renameTermTab,
+  heldFor,
   leaveCommand,
   linesInSight,
   marksOf,
@@ -293,6 +294,7 @@ export function TerminalWorkspace({ owner, cwd, bare }: { owner: string; cwd: st
   const ready = useTerminals((s) => s.ready)
   const [finding, setFinding] = useState(false)
   const tab = frontTab(ws)
+  const [begun, setBegun] = useState(() => !heldFor(owner))
 
   useEffect(() => setOwnerFolder(owner, cwd), [owner, cwd])
 
@@ -301,8 +303,16 @@ export function TerminalWorkspace({ owner, cwd, bare }: { owner: string; cwd: st
   folder.current = cwd
   useLayoutEffect(() => {
     if (!ready) return
-    void ensureTerminal(owner, folder.current)
     void lookUpLaunchers()
+    const begin = () => {
+      setBegun(true)
+      void ensureTerminal(owner, folder.current)
+    }
+    const held = heldFor(owner)
+    if (!held) return begin()
+    setBegun(false)
+    const soon = setTimeout(begin, held)
+    return () => clearTimeout(soon)
   }, [owner, ready])
 
   const had = useRef(false)
@@ -341,7 +351,7 @@ export function TerminalWorkspace({ owner, cwd, bare }: { owner: string; cwd: st
           ) : (
             <Tree owner={owner} cwd={cwd} tab={tab} node={tab.tree} at={[]} only={panes.length === 1} />
           )
-        ) : ready && !starting ? (
+        ) : ready && begun && !starting ? (
           <div className="tm-empty">
             <button className="ui-btn" onClick={() => void openTerminal(owner, cwd)}>
               Start a shell

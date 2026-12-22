@@ -948,6 +948,11 @@ export function typeInto(id: string, text: string): void {
 export const putInto = (id: string, text: string): Promise<TerminalPut> =>
   api.terminalPut(id, text, !!entries.get(id)?.term.modes.bracketedPasteMode).catch(() => 'gone' as const)
 
+let held = { owner: '', until: 0 }
+/** The first click of the double one that folds a group brings its view too: no shell starts for that. */
+export const holdShell = (owner: string): void => void (held = { owner, until: performance.now() + 500 })
+export const heldFor = (owner: string): number => (held.owner === owner ? Math.max(0, held.until - performance.now()) : 0)
+
 // ── The commands a shell ran ───────────────────────────────────────────────
 
 export function leaveCommand(id: string): void {

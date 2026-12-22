@@ -3,10 +3,10 @@
 
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
-import { ArrowLeft, ArrowRight, ChevronDown, CircleArrowUp, Code, Copy, Download, Folder, FolderInput, FolderOpen, FolderPlus, GitBranch, Layers, Network, Palette, Plus, RefreshCw, SquareTerminal, Terminal, UserRound, X } from 'lucide-react'
+import { ArrowLeft, ArrowRight, ChevronDown, ChevronRight, CircleArrowUp, Code, Copy, Download, Folder, FolderInput, FolderOpen, FolderPlus, GitBranch, Layers, Network, Palette, Plus, RefreshCw, SquareTerminal, Terminal, UserRound, X } from 'lucide-react'
 import { isElectron, isMac, platform } from '@renderer/api/client'
 import * as git from '@renderer/actions/git'
-import { closeGroup, fetchGroup, forgetGroup, newGroup, openGroup, renameGroup, setGroupColor, setTabColor } from '@renderer/actions/groups'
+import { clickGroup, closeGroup, fetchGroup, forgetGroup, newGroup, openGroup, renameGroup, setGroupColor, setTabColor } from '@renderer/actions/groups'
 import { showContextMenu, showMenuBelow, type MenuItem } from '@renderer/components/common/ContextMenu'
 import { getCommand } from '@renderer/commands'
 import { useUpdates } from '@renderer/components/update/updateStore'
@@ -427,7 +427,7 @@ export function TabBar() {
         )
       },
       { label: group.collapsed ? 'Expand' : 'Collapse', onClick: () => st.updateGroup(group.id, { collapsed: !group.collapsed }) },
-      ...(terminalsAvailable ? [{ label: 'Open the Group’s Terminal', icon: <SquareTerminal size={14} />, onClick: () => (st.setGroupView(groupOwner(group.id)), focusTerminalSoon(groupOwner(group.id))) }] : []),
+      ...(terminalsAvailable ? [{ label: 'Open the Group', icon: <SquareTerminal size={14} />, onClick: () => (st.setGroupView(groupOwner(group.id)), focusTerminalSoon(groupOwner(group.id))) }] : []),
       ...moveItems(group),
       ...(openCount < group.repos.length ? [{ label: 'Open All Repositories', onClick: () => void openGroup(group.id) }] : []),
       {
@@ -586,12 +586,11 @@ export function TabBar() {
               }}
               onDrop={(e) => isGroupDrag(e) && groupDrag !== group.id && onGroupDrop(e, seg.tabs[0].index)}
             >
-              <button
-                className="tb-group-chip"
-                data-tip={`${label}: ${seg.tabs.map((x) => x.tab.name).join(', ')}\nClick to ${group.collapsed ? 'expand' : 'collapse'}, drag to move the group, right-click for options`}
-                aria-expanded={!group.collapsed}
-                aria-label={`Group ${label}, ${seg.tabs.length} ${seg.tabs.length === 1 ? 'tab' : 'tabs'}`}
-                onClick={() => useApp.getState().updateGroup(group.id, { collapsed: !group.collapsed })}
+              <GroupChip
+                group={group}
+                label={label}
+                tabs={seg.tabs.map((x) => x.tab)}
+                front={groupView === groupOwner(group.id)}
                 onContextMenu={(e) => onChipContextMenu(e, group)}
                 draggable
                 onDragStart={(e) => {
@@ -611,13 +610,7 @@ export function TabBar() {
                 }}
                 onDragLeave={() => setChipDrop((d) => (d === group.id ? null : d))}
                 onDrop={(e) => onChipDrop(e, group)}
-              >
-                {group.collapsed ? <Folder className="tb-group-mark" size={13} /> : <FolderOpen className="tb-group-mark" size={13} />}
-                <span className="tb-group-name">{label}</span>
-                {group.collapsed && seg.tabs.length > 1 && <span className="ui-badge">{seg.tabs.length}</span>}
-                {group.collapsed && <GroupTabsDot paths={seg.tabs.map((x) => x.tab.path)} />}
-              </button>
-              {terminalsAvailable && <GroupTerminalButton group={group} label={label} front={groupView === groupOwner(group.id)} />}
+              />
               {shown.map((x) => renderTab(x.tab, x.index, group))}
             </div>
           )
@@ -671,29 +664,37 @@ function TabDot({ path, color }: { path: string; color?: GroupColor }) {
   return news && <StateDot state={news} color={groupInk(color ?? accent)} />
 }
 
-/** A collapsed group hides its tabs: their dots add up on its label. */
-function GroupTabsDot({ paths }: { paths: string[] }) {
-  const state = useTerminals((s) => topState(paths.map((p) => ownerNews(s.infos, p, s.told))))
-  return state ? <StateDot state={state} color="var(--tb-group-ink)" /> : null
+interface GroupChipProps extends React.HTMLAttributes<HTMLDivElement> {
+  group: TabGroup
+  label: string
+  tabs: TabLite[]
+  front: boolean
 }
 
-/** The group's own terminals, started in the folder its repositories share: opens their view; says what runs there. */
-function GroupTerminalButton({ group, label, front }: { group: TabGroup; label: string; front: boolean }) {
+function GroupChip({ group, label, tabs, front, ...drag }: GroupChipProps) {
   const owner = groupOwner(group.id)
-  const state = useNews(owner)
+  const folded = group.collapsed
+  const state = useTerminals((s) => topState([owner, ...(folded ? tabs.map((t) => t.path) : [])].map((o) => ownerNews(s.infos, o, s.told))))
+  const fold = () => useApp.getState().updateGroup(group.id, { collapsed: !folded })
+  const Folded = folded ? Folder : FolderOpen
+  const Arrow = folded ? ChevronRight : ChevronDown
   return (
-    <button
-      className={`tb-group-term${front ? ' tb-group-term-on' : ''}`}
-      data-tip={`The terminal of ${label}: a shell in the folder its repositories share`}
-      aria-label={`Open the terminal of the group ${label}`}
-      aria-pressed={front}
-      onClick={() => {
-        useApp.getState().setGroupView(front ? null : owner)
-        if (!front) focusTerminalSoon(owner)
-      }}
-    >
-      <SquareTerminal size={13} />
-      {state && <StateDot state={state} color="var(--tb-group-ink)" />}
-    </button>
+    <div className="tb-group-chip" {...drag}>
+      <button className="tb-group-fold" data-tip={folded ? 'Show its tabs' : 'Hide its tabs'} aria-label={`${folded ? 'Show' : 'Hide'} the tabs of ${label}`} aria-expanded={!folded} onClick={fold}>
+        <Folded className="tb-group-mark" size={13} />
+        <Arrow className="tb-group-arrow" size={13} />
+      </button>
+      <button
+        className="tb-group-open"
+        data-tip={`${label}: ${tabs.map((t) => t.name).join(', ')}\n${terminalsAvailable ? 'Click to open it, double-click' : 'Click'} to ${folded ? 'show' : 'hide'} its tabs`}
+        aria-label={`Group ${label}, ${tabs.length} ${tabs.length === 1 ? 'tab' : 'tabs'}`}
+        aria-pressed={terminalsAvailable ? front : undefined}
+        onClick={(e) => (terminalsAvailable ? clickGroup(group.id, e.detail) : fold())}
+      >
+        <span className="tb-group-name">{label}</span>
+        {folded && tabs.length > 1 && <span className="ui-badge">{tabs.length}</span>}
+        {state && <StateDot state={state} color="var(--tb-group-ink)" />}
+      </button>
+    </div>
   )
 }

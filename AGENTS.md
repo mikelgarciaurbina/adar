@@ -254,7 +254,8 @@ private hosts). Clean-room implementation: never copy GitKraken code, assets or 
     `git/write/worktrees.ts`.
   - `actions/groups.tsx` — tab groups (open/close a group, group a folder's repositories, the grouping suggestion,
     forgetting one — `forgetGroup`: its own terminals end with it, so it asks first as closing a tab does);
-    groups are saved in `settings.tabGroups`, pure helpers in `lib/tabGroups.ts`
+    groups are saved in `settings.tabGroups`, pure helpers in `lib/tabGroups.ts`. A group's label opens its own view
+    (terminals and repositories); its folder, or a double click, folds its tabs (`GroupChip`)
     (dragging a group's label, or Move Group Left/Right on its menu, moves the whole group: `moveGroupTabs`).
     A tab is as wide as its name (`tabWidth` in `components/layout/chrome.ts`) and shrinks only when they do not
     all fit; `.tb-tabbar-grip` always leaves room to take the window by. A tab in no group can have a colour of its own (`setTabColor`, `settings.tabColors` by path, kept while it is closed

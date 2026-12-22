@@ -6,7 +6,7 @@ import { api } from '@renderer/api/client'
 import { choose, form, prompt } from '@renderer/components/common/dialogs'
 import { toast } from '@renderer/components/common/toast'
 import { GroupTrayPreview } from '@renderer/components/layout/GroupTray'
-import { closeOwner } from '@renderer/components/terminal/terminalStore'
+import { closeOwner, holdShell } from '@renderer/components/terminal/terminalStore'
 import { summarizeList } from '@renderer/lib/format'
 import { GROUP_COLOR_LABELS, rememberGroupColor } from '@renderer/lib/groupColors'
 import { folderName, groupForFolder, groupOf, groupSuggestion, nextGroupColor, parentFolder } from '@renderer/lib/tabGroups'
@@ -16,6 +16,7 @@ import { isCustomGroupColor, normalizeHexColor } from '@shared/groupColor'
 import { groupOwner } from '@shared/terminal'
 import { TAB_GROUP_COLORS, type FoundRepo, type GroupColor } from '@shared/types'
 import { fetchAll, openPlainFolder, trustAndOpen } from './git'
+import { focusTerminalSoon } from './terminal'
 
 const store = () => useApp.getState()
 
@@ -250,4 +251,22 @@ export async function suggestGroup(path: string): Promise<void> {
       }
     ]
   })
+}
+
+let viewBefore: string | null = null
+
+/** `click` is the event's `detail`: 0 from the keyboard, 2 for the second of a double click, which folds the group. */
+export function clickGroup(id: string, click: number): void {
+  const s = store()
+  const owner = groupOwner(id)
+  if (click === 2) {
+    s.setGroupView(viewBefore)
+    return s.updateGroup(id, { collapsed: !s.settings.tabGroups.find((g) => g.id === id)?.collapsed })
+  }
+  if (click > 2) return
+  viewBefore = s.groupView
+  if (s.groupView === owner) return
+  if (click) holdShell(owner)
+  s.setGroupView(owner)
+  focusTerminalSoon(owner)
 }
