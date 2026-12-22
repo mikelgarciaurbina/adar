@@ -18,6 +18,10 @@
 .ui-btn:hover:not(:disabled) {
   background: var(--bg-4);
 }
+/* A button on its own takes its ring outside; everything in a bar or a list keeps it inside (base.css). */
+.ui-btn:focus-visible {
+  outline-offset: 1px;
+}
 .ui-btn:disabled {
   opacity: 0.5;
   cursor: default;
@@ -152,8 +156,8 @@
   user-select: text;
 }
 .ui-input:focus {
-  border-color: var(--accent);
-  box-shadow: 0 0 0 3px var(--accent-soft);
+  border-color: var(--focus);
+  box-shadow: 0 0 0 1px var(--focus);
 }
 textarea.ui-input {
   resize: vertical;
@@ -315,8 +319,8 @@ select.ui-input {
   color: var(--text-3);
 }
 .ui-colour-hex:focus-within {
-  border-color: var(--accent);
-  box-shadow: 0 0 0 3px var(--accent-soft);
+  border-color: var(--focus);
+  box-shadow: 0 0 0 1px var(--focus);
 }
 .ui-colour-hex.ui-invalid {
   border-color: var(--danger);

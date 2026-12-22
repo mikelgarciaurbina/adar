@@ -70,7 +70,7 @@ pre,
 
 :focus-visible {
   outline: 2px solid var(--focus);
-  outline-offset: -1px;
+  outline-offset: -2px;
 }
 
 /* Theme switch: colours cross-fade (useTheme adds the class for a moment). */

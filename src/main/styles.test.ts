@@ -52,3 +52,10 @@ describe('borders', () => {
     ).toEqual([])
   })
 })
+describe('focus', () => {
+  it('is always a 2px ring in --focus', () => {
+    const rings = rules.filter((r) => /:focus-visible$/.test(r.where)).flatMap((r) => r.values.filter((v) => v.name === 'outline' && !/^(none|0)$/.test(v.value)).map((v) => v.value))
+    expect(rings.length).toBeGreaterThan(5)
+    expect([...new Set(rings)]).toEqual(['2px solid var(--focus)'])
+  })
+})

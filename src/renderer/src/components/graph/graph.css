@@ -116,7 +116,7 @@
   background: color-mix(in srgb, var(--accent) 24%, transparent);
 }
 .gr-lanes-more:focus-visible {
-  outline: 2px solid var(--accent);
+  outline: 2px solid var(--focus);
   outline-offset: 1px;
 }
 
@@ -761,8 +761,8 @@
   border-radius: var(--radius);
 }
 .gr-search:focus-within {
-  border-color: var(--accent);
-  box-shadow: 0 0 0 2px var(--accent-soft);
+  border-color: var(--focus);
+  box-shadow: 0 0 0 1px var(--focus);
 }
 .gr-search-icon {
   flex: none;

@@ -650,6 +650,7 @@
 }
 .rv-textarea:focus {
   border-color: var(--focus);
+  box-shadow: 0 0 0 1px var(--focus);
 }
 .rv-compose {
   border-color: var(--accent-line);
