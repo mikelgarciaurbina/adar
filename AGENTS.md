@@ -436,7 +436,8 @@ private hosts). Clean-room implementation: never copy GitKraken code, assets or 
     A diff, a history, a blame, a reviewed file and the conflict tool share one bar (`FileBar` in `diff/parts.tsx`: the file,
     one or two buttons and a ⋯ with the rest) and `common/LineCounts.tsx` (+12 −3, a side with nothing says nothing).
     What a view can do beyond its main action is in its ⋯ and its context menu, not on the bar.
-  - `components/sidebar/` — the left panel: `tree.ts` (pure: the sections and the order of their rows), `storage.ts` (which sections
+  - `components/sidebar/` — the left panel: `tree.ts` (pure: the sections and the order of their rows;
+    a folder of one branch is that branch with its whole name), `storage.ts` (which sections
     are open, per repository: only Local until another one is opened).
   - `components/conflicts/` — `OperationBanner.tsx` ("Merging feature into main", with Skip, Abort and the one button that
     finishes: Commit merge, Continue…; the names come from the main process, `git/operationNames.ts` → `RepoInfo.operation`)

@@ -35,7 +35,7 @@ export interface RefLeaf {
   kind: 'ref'
   /** Full ref name, unique across the tree. */
   key: string
-  /** Last path segment ("x" for "feature/x"). */
+  /** Its name inside the folder it is shown in ("x" for "feature/x", whole when it is alone there). */
   label: string
   ref: Ref
   /** Lower-cased text the filter matches against. */
@@ -221,7 +221,16 @@ export function groupRefs(refs: Ref[], pathOf: (r: Ref) => string, section: Sect
       p = p.includes('/') ? p.slice(0, p.lastIndexOf('/')) : null
     }
   }
-  return root
+  return withoutLoneFolders(root)
+}
+
+function withoutLoneFolders(nodes: TreeNode[]): TreeNode[] {
+  return nodes.map((node) => {
+    if (node.kind !== 'folder') return node
+    node.children = withoutLoneFolders(node.children)
+    const only = node.children[0]
+    return node.leafCount === 1 && only.kind === 'ref' ? { ...only, label: `${node.label}/${only.label}` } : node
+  })
 }
 
 /** Remote name of a remote-tracking ref ("origin" for "origin/main"). */

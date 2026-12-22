@@ -97,16 +97,18 @@ describe('buildTree', () => {
     expect(sections.map((s) => s.total)).toEqual([5, 4, 3, 2])
   })
 
-  it('groups local branches into nested folders, each where its first branch would go', () => {
+  it('groups local branches into folders, each where its first branch would go, and leaves one alone out of them', () => {
     const local = sections[0].children
-    expect(local.map((n) => `${n.kind}:${n.label}`)).toEqual(['folder:bugfix', 'folder:feature', 'ref:Feature-zeta', 'ref:main'])
+    expect(local.map((n) => `${n.kind}:${n.label}`)).toEqual(['ref:bugfix/crash', 'folder:feature', 'ref:Feature-zeta', 'ref:main'])
     const feature = local[1] as FolderNode
     expect(feature.key).toBe(folderKey('local', 'feature'))
     expect(feature.leafCount).toBe(2)
-    expect(feature.children.map((n) => `${n.kind}:${n.label}`)).toEqual(['folder:ui', 'ref:login'])
-    const ui = feature.children[0] as FolderNode
-    expect(ui.path).toBe('feature/ui')
-    expect(ui.children[0]).toMatchObject({ kind: 'ref', label: 'button', key: 'refs/heads/feature/ui/button' })
+    expect(feature.children.map((n) => `${n.kind}:${n.label}`)).toEqual(['ref:ui/button', 'ref:login'])
+    expect(feature.children[0]).toMatchObject({ kind: 'ref', key: 'refs/heads/feature/ui/button' })
+    const nested = buildTree(refsFixture({ branches: ['a/b/c/one', 'a/b/c/two', 'x/y/z'].map((n) => branch(n)) }))[0].children
+    expect(nested.map((n) => `${n.kind}:${n.label}`)).toEqual(['folder:a', 'ref:x/y/z'])
+    const c = ((nested[0] as FolderNode).children[0] as FolderNode).children[0] as FolderNode
+    expect([c.path, ...c.children.map((n) => n.label)]).toEqual(['a/b/c', 'one', 'two'])
   })
 
   it('keeps the order the branches and the tags come in', () => {
@@ -117,7 +119,7 @@ describe('buildTree', () => {
   })
 
   it('marks folders containing the checked-out branch', () => {
-    const s = buildTree(refsFixture({ branches: [branch('team/a/mine', { isHead: true }), branch('team/b/other')] }))
+    const s = buildTree(refsFixture({ branches: [branch('team/a/mine', { isHead: true }), branch('team/a/more'), branch('team/b/other'), branch('team/b/two')] }))
     const team = s[0].children[0] as FolderNode
     expect(team.containsHead).toBe(true)
     expect((team.children[0] as FolderNode).containsHead).toBe(true)
@@ -131,8 +133,9 @@ describe('buildTree', () => {
     expect(origin.key).toBe(remoteKey('origin'))
     expect(origin.url).toBe('git@github.com:me/repo.git')
     expect(origin.leafCount).toBe(2)
-    expect(origin.children.map((n) => `${n.kind}:${n.label}`)).toEqual(['folder:feature', 'ref:main'])
-    expect((origin.children[0] as FolderNode).key).toBe(folderKey('remote', 'origin/feature'))
+    expect(origin.children.map((n) => `${n.kind}:${n.label}`)).toEqual(['ref:feature/login', 'ref:main'])
+    const two = buildTree(refsFixture({ remotes: [remote('origin/feature/a'), remote('origin/feature/b')] }), [remotesInfo[1]])[1]
+    expect((two.children[0] as FolderNode).key).toBe(folderKey('remote', 'origin/feature'))
     expect(remotes[1].children).toEqual([])
     expect(remotes[2].url).toBeNull() // fork is only known from refs
   })
@@ -175,13 +178,13 @@ describe('flattenTree', () => {
   it('renders defaults: sections and remotes open, folders closed', () => {
     expect(labels(flattenTree(sections))).toEqual([
       '[Local]',
-      '  > bugfix',
+      '  bugfix/crash',
       '  > feature',
       '  Feature-zeta',
       '  main',
       '[Remote]',
       '  v origin',
-      '    > feature',
+      '    feature/login',
       '    main',
       '  v empty',
       '    (No branches)',
@@ -204,15 +207,15 @@ describe('flattenTree', () => {
     const shown = labels(flattenTree(only))
     expect(shown).toContain('[origin]')
     expect(shown).not.toContain('[Remote]')
-    expect(shown.slice(shown.indexOf('[origin]') + 1, shown.indexOf('[Tags]'))).toEqual(['  > feature', '  main'])
+    expect(shown.slice(shown.indexOf('[origin]') + 1, shown.indexOf('[Tags]'))).toEqual(['  feature/login', '  main'])
     expect(labels(flattenTree(only, { filter: 'origin' }))).toContain('  main')
     const bare = labels(flattenTree(buildTree(refsFixture({ remotes: [] }), [remotesInfo[1]])))
     expect(bare[bare.indexOf('[origin]') + 1]).toBe('  (No branches)')
   })
 
   it('opens folders containing HEAD by default', () => {
-    const s = buildTree(refsFixture({ branches: [branch('feature/mine', { isHead: true }), branch('other/x')] }))
-    expect(labels(flattenTree(s)).slice(0, 4)).toEqual(['[Local]', '  v feature', '    mine', '  > other'])
+    const s = buildTree(refsFixture({ branches: [branch('feature/mine', { isHead: true }), branch('other/x'), branch('feature/two'), branch('other/y')] }))
+    expect(labels(flattenTree(s)).slice(0, 5)).toEqual(['[Local]', '  v feature', '    mine', '    two', '  > other'])
     const rows = flattenTree(s)
     const feature = rows.find((r) => r.kind === 'folder' && r.node.label === 'feature')
     const other = rows.find((r) => r.kind === 'folder' && r.node.label === 'other')
@@ -227,20 +230,21 @@ describe('flattenTree', () => {
       [remoteKey('origin'), false]
     ])
     const out = labels(flattenTree(sections, { folders }))
-    expect(out.slice(0, 7)).toEqual(['[Local]', '  > bugfix', '  v feature', '    > ui', '    login', '  Feature-zeta', '  main'])
+    expect(out.slice(0, 7)).toEqual(['[Local]', '  bugfix/crash', '  v feature', '    ui/button', '    login', '  Feature-zeta', '  main'])
     expect(out).toContain('  > origin')
-    expect(out).not.toContain('    > feature') // origin collapsed hides its folder
+    expect(out).not.toContain('    feature/login')
 
     // Checking out a branch inside an opened folder used to close it (the choice was stored as "not the default").
     const openFolders = (branches: Ref[], choices: Map<string, boolean>) =>
       flattenTree(buildTree(refsFixture({ branches })), { folders: choices }).flatMap((r) => (r.kind === 'folder' && r.expanded ? [r.node.label] : []))
-    const onFeature = [branch('main'), branch('feature/login', { isHead: true }), branch('bugfix/crash')]
+    const beside = [branch('feature/two'), branch('bugfix/two')]
+    const onFeature = [branch('main'), branch('feature/login', { isHead: true }), branch('bugfix/crash'), ...beside]
     const opened = new Map([
       [folderKey('local', 'feature'), true],
       [folderKey('local', 'bugfix'), true]
     ])
     expect(openFolders(onFeature, opened)).toEqual(['feature', 'bugfix'])
-    expect(openFolders([branch('main', { isHead: true }), branch('feature/login'), branch('bugfix/crash')], opened)).toEqual(['feature', 'bugfix'])
+    expect(openFolders([branch('main', { isHead: true }), branch('feature/login'), branch('bugfix/crash'), ...beside], opened)).toEqual(['feature', 'bugfix'])
     // Closed by hand stays closed, even with the checked-out branch inside; untouched folders follow the branch.
     expect(openFolders(onFeature, new Map([[folderKey('local', 'feature'), false]]))).toEqual([])
     expect(openFolders(onFeature, new Map())).toEqual(['feature'])
@@ -264,14 +268,14 @@ describe('flattenTree', () => {
 
   it('filters case-insensitively, auto-expands matching folders and drops empty sections', () => {
     const rows = flattenTree(sections, { filter: '  LOGIN ' })
-    expect(labels(rows)).toEqual(['[Local]', '  v feature', '    login', '[Remote]', '  v origin', '    v feature', '      login'])
+    expect(labels(rows)).toEqual(['[Local]', '  v feature', '    login', '[Remote]', '  v origin', '    feature/login'])
     expect(rows[0]).toMatchObject({ kind: 'section', count: 1 })
     expect(rows[3]).toMatchObject({ kind: 'section', count: 1 })
   })
 
   it('filter ignores collapsed sections and toggles, but honours filterCollapsed', () => {
     const base = { filter: 'login', collapsedSections: new Set(['local'] as const), folders: new Map([[remoteKey('origin'), false]]) }
-    expect(labels(flattenTree(sections, base))).toHaveLength(7)
+    expect(labels(flattenTree(sections, base))).toHaveLength(6)
     const rows = flattenTree(sections, { ...base, filterCollapsed: new Set([folderKey('local', 'feature'), sectionKey('remote')]) })
     expect(labels(rows)).toEqual(['[Local]', '  > feature', '[Remote]'])
     expect(rows[1]).toMatchObject({ count: 1 })
@@ -306,7 +310,7 @@ describe('queries', () => {
   const sections = buildTree(refsFixture(), remotesInfo)
 
   it('finds the folders of the checked-out branch, and records folders opened and closed', () => {
-    const s = buildTree(refsFixture({ branches: [branch('team/a/mine', { isHead: true }), branch('team/b/other')] }))
+    const s = buildTree(refsFixture({ branches: [branch('team/a/mine', { isHead: true }), branch('team/a/more'), branch('team/b/other'), branch('team/b/two')] }))
     const [team, teamA] = headFolders(s)
     expect([team.key, teamA.key]).toEqual([folderKey('local', 'team'), folderKey('local', 'team/a')])
     // Open by default (the checked-out branch is inside): a click closes it, another opens it.
@@ -330,9 +334,7 @@ describe('queries', () => {
 
   it('collectContainerKeys lists folders and remotes, optionally per section', () => {
     expect(collectContainerKeys(sections, 'local').map((n) => n.key)).toEqual([
-      folderKey('local', 'bugfix'),
-      folderKey('local', 'feature'),
-      folderKey('local', 'feature/ui')
+      folderKey('local', 'feature')
     ])
     expect(collectContainerKeys(sections).some((n) => n.kind === 'remote')).toBe(true)
   })
