@@ -14,7 +14,7 @@ export function sameScope(a: DiffTarget, b: DiffTarget): boolean {
     case 'compare':
       return b.kind === 'compare' && b.from === a.from && b.to === a.to
     case 'stash':
-      return b.kind === 'stash' && b.index === a.index
+      return b.kind === 'stash' && (a.sha && b.sha ? a.sha === b.sha : b.index === a.index)
   }
 }
 
@@ -135,7 +135,7 @@ export function makeTarget(scope: ChangeScope, file: Pick<FileChange, 'path' | '
         ? { kind: 'compare', from: scope.from, to: scope.to, path: file.path, oldPath: file.oldPath }
         : { kind: 'compare', from: scope.from, to: scope.to, path: file.path }
     case 'stash':
-      return { kind: 'stash', index: scope.index, path: file.path }
+      return { kind: 'stash', index: scope.index, sha: scope.sha, path: file.path }
   }
 }
 

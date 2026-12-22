@@ -44,7 +44,7 @@ export function sameTarget(a: DiffTarget, b: DiffTarget): boolean {
     case 'compare':
       return a.from === (b as typeof a).from && a.to === (b as typeof a).to
     case 'stash':
-      return a.index === (b as typeof a).index
+      return a.sha && (b as typeof a).sha ? a.sha === (b as typeof a).sha : a.index === (b as typeof a).index
     default:
       return true
   }
@@ -118,10 +118,10 @@ export function contentSources(
       newRev = target.to
       break
     case 'stash':
-      oldRev = `stash@{${target.index}}^1`
-      newRev = `stash@{${target.index}}`
+      oldRev = `${stashRev(target)}^1`
+      newRev = stashRev(target)
       // Untracked files of a stash live in its third parent.
-      fallback = `stash@{${target.index}}^3`
+      fallback = `${stashRev(target)}^3`
       break
   }
   return {
@@ -129,6 +129,9 @@ export function contentSources(
     new: isGone ? null : { path, rev: newRev, fallbackRev: fallback }
   }
 }
+
+/** By its commit: its number is another stash's as soon as one is pushed or dropped. */
+const stashRev = (t: Extract<DiffTarget, { kind: 'stash' }>): string => t.sha ?? `stash@{${t.index}}`
 
 /** Revision for "Blame" from a diff target (undefined = working tree). */
 export function blameRev(target: DiffTarget): string | undefined {
@@ -138,7 +141,7 @@ export function blameRev(target: DiffTarget): string | undefined {
     case 'compare':
       return target.to
     case 'stash':
-      return `stash@{${target.index}}`
+      return stashRev(target)
     default:
       return undefined
   }

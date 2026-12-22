@@ -11,7 +11,7 @@ import { getGitExecutable } from '../runner'
 import { isWslPath } from '../wsl'
 import { LOG_FORMAT, parseLog } from './log'
 import { buildTodo, messagesNeeded, resolveTodo } from './rebaseTodo'
-import { arg, describeCommit, FAMILY, finishOperation, gitAtLeast, invalid, isUnborn, resolveCommit, shellPath, shellQuote } from './util'
+import { arg, describeCommit, FAMILY, finishOperation, gitAtLeast, invalid, isUnborn, resolveCommit, shellPath, shellQuote, withMove } from './util'
 
 type InteractiveOps = Pick<WriteOps, 'getRebaseCommits' | 'getRebaseMergeCount' | 'interactiveRebase'>
 
@@ -101,7 +101,7 @@ export function createInteractiveOps(ctx: GitContext): InteractiveOps {
       const isRoot = base === 'ROOT'
       if (!isRoot) arg(base, 'base')
       const flattenMerges = !!opts && typeof opts === 'object' && opts.flattenMerges === true
-      return ctx.exclusive(repo, async (): Promise<OperationResult> => {
+      return ctx.exclusive(repo, () => withMove(ctx, repo, async (): Promise<OperationResult> => {
         const before = await ctx.operationState(repo)
         if (before !== 'none') throw invalid(`Cannot start an interactive rebase while a ${before} is in progress`)
         // Counted under the lock: the range may have gained merges since the UI asked.
@@ -173,7 +173,7 @@ export function createInteractiveOps(ctx: GitContext): InteractiveOps {
           result = { ...result, message: `${intro}\n${result.message}`.trim() }
         }
         return result
-      })
+      }, { amends: true }))
     }
   }
 }

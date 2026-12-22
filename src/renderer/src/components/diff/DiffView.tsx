@@ -121,7 +121,7 @@ export function DiffView({ tab, target, siblings }: { tab: RepoTab; target: Diff
     (dir: 1 | -1) => {
       if (!siblings || siblingIndex < 0 || !ownsCenter()) return
       const next = siblings[siblingIndex + dir]
-      if (next) git.openDiff(repo, next, siblings, back)
+      if (next) git.openDiff(repo, next, siblings, back?.kind === 'changes' ? { ...back, path: next.path } : back)
     },
     [repo, siblings, siblingIndex, ownsCenter, back]
   )

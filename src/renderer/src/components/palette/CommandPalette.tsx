@@ -27,10 +27,10 @@ import { loadFiles, useFileLists } from '@renderer/components/editor/fileList'
 import { findFiles } from '@renderer/components/editor/model'
 import { openGroup } from '@renderer/actions/groups'
 import { runStep, STEP_ICON, stepsFor } from '@renderer/actions/nextSteps'
-import { COMMANDS, getCommand, runCommand, type Command } from '@renderer/commands'
+import { actsOnRepo, COMMANDS, getCommand, runCommand, type Command } from '@renderer/commands'
 import { tildify } from '@renderer/components/layout/chrome'
 import { shortcutLabel } from '@renderer/lib/keys'
-import { getActiveTab, useApp } from '@renderer/store/appStore'
+import { AGENTS_VIEW, getActiveTab, useApp } from '@renderer/store/appStore'
 import type { StepKind } from '@renderer/lib/nextSteps'
 import type { DiffTarget } from '@shared/types'
 import { fuzzyFilter, highlightSegments, type FuzzyResult } from './fuzzy'
@@ -83,13 +83,14 @@ function remember(id: string) {
 }
 
 /** Snapshot of everything the palette can run, built once when it opens. */
-function buildSnapshot(): Snapshot {
+export function buildSnapshot(): Snapshot {
   const s = useApp.getState()
-  const tab = getActiveTab()
+  // Behind the agents or a group's terminals: nothing here says which repository it would act on.
+  const tab = s.groupView ? undefined : getActiveTab()
   const home = s.appInfo?.homeDir
   const out: Entry[] = []
 
-  const commands = COMMANDS.filter((c) => c.id !== 'command-palette' && (!c.when || c.when()))
+  const commands = COMMANDS.filter((c) => c.id !== 'command-palette' && !(s.groupView === AGENTS_VIEW && actsOnRepo(c)) && (!c.when || c.when()))
   const commandEntry = (c: Command): Entry => ({
     id: `cmd:${c.id}`,
     label: c.label,
@@ -101,7 +102,7 @@ function buildSnapshot(): Snapshot {
   })
 
   for (const t of s.tabs) {
-    if (t.path === s.activePath) continue
+    if (t.path === tab?.path) continue
     out.push({
       id: `tab:${t.path}`,
       label: `Switch to tab ${t.name}`,

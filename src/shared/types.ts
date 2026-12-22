@@ -397,7 +397,7 @@ export type DiffTarget =
   /** Arbitrary comparison between two revisions. */
   | { kind: 'compare'; from: string; to: string; path: string; oldPath?: string }
   /** Stash vs its base commit (untracked files included). */
-  | { kind: 'stash'; index: number; path: string }
+  | { kind: 'stash'; index: number; path: string; sha?: string }
 
 export interface DiffOptions {
   /** Lines of context (default 3). */
@@ -524,6 +524,8 @@ export interface RewordResult extends OperationResult {
   newSha: string | null
   /** HEAD before the change (for undo). */
   previousHead: string | null
+  /** The branch and where it is now. */
+  head?: HeadSnapshot
 }
 
 export type PullMode = 'ff-only' | 'merge' | 'rebase'

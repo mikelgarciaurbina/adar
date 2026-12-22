@@ -12,6 +12,7 @@ import { showContextMenu } from '@renderer/components/common/ContextMenu'
 import { markResolvedAndAdvance } from '@renderer/components/conflicts/resolveFlow'
 import { isMod } from '@renderer/lib/keys'
 import { useApp, type RepoTab } from '@renderer/store/appStore'
+import { isBinaryPath } from '@shared/files'
 import type { ConflictFile, ConflictKind, DiffTarget, FileChange, WorkingStatus } from '@shared/types'
 import { CommitComposer } from './CommitComposer'
 import { FileList, type MenuAnchor } from './FileList'
@@ -383,7 +384,7 @@ const WipSection = memo(function WipSection(props: WipSectionProps) {
 
   const openDiff = (f: FileChange) => actions.openDiff(repo, { kind, path: f.path }, siblings)
   const open = (f: FileChange) => {
-    if (f.status !== 'deleted' && getTab(repo)?.center.kind === 'files') void editFile(repo, f.path)
+    if (f.status !== 'deleted' && !isBinaryPath(f.path) && getTab(repo)?.center.kind === 'files') void editFile(repo, f.path)
     else openDiff(f)
   }
   const apply = (paths: string[]) => (isUnstaged ? stage(paths) : unstage(paths))

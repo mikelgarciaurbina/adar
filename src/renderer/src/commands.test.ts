@@ -186,6 +186,13 @@ describe('⌘W among terminals', () => {
     expect(open()).toEqual([REPO, OTHER])
 
     useApp.setState({ groupView: AGENTS_VIEW })
+    runCommand('undo')
+    expect(useApp.getState().groupView).toBeNull()
+    useApp.setState({ groupView: AGENTS_VIEW })
+    runCommand('close-tab', true)
+    expect(open()).toEqual([REPO, OTHER])
+
+    useApp.setState({ groupView: AGENTS_VIEW })
     runCommand('zoom-reset')
     expect(useApp.getState().groupView).toBe(AGENTS_VIEW)
     runCommand('view-graph')

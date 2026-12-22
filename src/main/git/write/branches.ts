@@ -1,10 +1,10 @@
 // Branches & HEAD: checkout, create/delete/rename, upstreams, fast-forward, moving a branch, reset.
 
-import { AdarError } from '@shared/errors'
 import type { ResetMode } from '@shared/types'
 import type { GitContext } from '../context'
 import type { WriteOps } from '../ops'
 import {
+  assertHead,
   arg,
   currentBranch,
   invalid,
@@ -16,8 +16,7 @@ import {
   reclassifyDirty,
   refExists,
   resolveCommit,
-  splitRemoteRef,
-  tryResolveCommit
+  splitRemoteRef
 } from './util'
 
 type BranchOps = Pick<
@@ -191,9 +190,7 @@ export function createBranchOps(ctx: GitContext): BranchOps {
       const t = arg(target, 'target')
       if (!RESET_MODES.includes(mode)) throw invalid(`Invalid reset mode: ${String(mode)}`)
       await ctx.exclusive(repo, async () => {
-        if (expect && ((await tryResolveCommit(ctx, repo, 'HEAD')) !== expect.sha || (await currentBranch(ctx, repo)) !== expect.branch)) {
-          throw new AdarError({ code: 'HEAD_MOVED', message: 'The repository changed in the meantime' })
-        }
+        await assertHead(ctx, repo, expect)
         await resolveCommit(ctx, repo, t)
         await worktreeCmd(repo, ['reset', '-q', `--${mode}`, t, '--'])
       })

@@ -14,7 +14,7 @@ import { FileList } from './FileList'
 import { displayOrder } from './fileTree'
 import { readOnlyFileMenu } from './menus'
 import { ErrorBlock, LoadingBlock, StatsSummary, ViewModeToggle } from './parts'
-import { activePathIn, blameRev, makeTarget, sumStats, type ChangeScope } from './targets'
+import { activePathIn, blameRev, makeTarget, sameScope, sumStats, type ChangeScope } from './targets'
 import { useFileViewMode } from './viewMode'
 
 export interface ChangesFileListProps {
@@ -54,7 +54,7 @@ export function ChangesFileList({ tab, scope, files, loading, error, onRetry, ad
   const open = useCallback(
     (f: FileChange) => {
       const cur = useApp.getState().tabs.find((t) => t.path === repo)?.center
-      if (cur?.kind === 'diff' || siblings.length > MAX_FILES) actions.openDiff(repo, makeTarget(stableScope, f), siblings, cur?.kind === 'diff' ? cur.back : undefined)
+      if (cur?.kind === 'diff' || siblings.length > MAX_FILES) actions.openDiff(repo, makeTarget(stableScope, f), siblings, cur?.kind === 'diff' && sameScope(cur.target, siblings[0]) ? cur.back : undefined)
       else actions.openChanges(repo, ordered, siblings, f.path)
     },
     [repo, stableScope, siblings, ordered]

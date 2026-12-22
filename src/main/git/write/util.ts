@@ -4,7 +4,7 @@
 import { constants as fsConstants, promises as fs } from 'node:fs'
 import path from 'node:path'
 import { AdarError } from '@shared/errors'
-import type { OperationResult, AdarErrorCode, RepoOperationState } from '@shared/types'
+import type { HeadSnapshot, OperationResult, AdarErrorCode, RepoOperationState } from '@shared/types'
 import type { GitContext } from '../context'
 import { commandDisplay, friendlyMessage, gitError, gitPath, type GitResult, type GitRunOptions } from '../runner'
 import { isWslPath, wslTarget } from '../wsl'
@@ -436,11 +436,18 @@ export async function runOperation(
   return finishOperation(ctx, repo, args, res, family)
 }
 
+/** Refuse (HEAD_MOVED) unless HEAD is where the user saw it; inside `exclusive`. */
+export async function assertHead(ctx: GitContext, repo: string, expect: HeadSnapshot | undefined): Promise<void> {
+  if (expect && ((await tryResolveCommit(ctx, repo, 'HEAD')) !== expect.sha || (await currentBranch(ctx, repo)) !== expect.branch)) {
+    throw new AdarError({ code: 'HEAD_MOVED', message: 'The repository changed in the meantime' })
+  }
+}
+
 /**
  * Run an operation (inside `exclusive`) and say how it moved the branch. Agents and terminals commit without Adar's
  * lock: when one did meanwhile, or the branch changed, there is no `moved`, since undoing it would take their work.
  */
-export async function withMove(ctx: GitContext, repo: string, run: () => Promise<OperationResult>): Promise<OperationResult> {
+export async function withMove(ctx: GitContext, repo: string, run: () => Promise<OperationResult>, opts: { amends?: boolean } = {}): Promise<OperationResult> {
   const branch = await currentBranch(ctx, repo)
   const from = await tryResolveCommit(ctx, repo, 'HEAD')
   const res = await run()
@@ -450,7 +457,9 @@ export async function withMove(ctx: GitContext, repo: string, run: () => Promise
   const log = await ctx.git(repo, ['log', '-g', '-n', '1000', '--no-show-signature', '--format=%H %gs', 'HEAD', '--'], { allowFailure: true })
   const steps = log.stdout.split('\n')
   const start = steps.findIndex((l) => l.startsWith(from))
-  if (log.code !== 0 || start < 1 || steps.slice(0, start).some((l) => /^\S+ commit\b/.test(l))) return res
+  // An interactive rebase rewords with `commit --amend`: there only what came after its last step is someone else's.
+  const theirs = opts.amends ? !/^\S+ rebase\b/.test(steps[0]) : steps.slice(0, start).some((l) => /^\S+ commit\b/.test(l))
+  if (log.code !== 0 || start < 1 || theirs) return res
   return { ...res, moved: { from, to, branch } }
 }
 

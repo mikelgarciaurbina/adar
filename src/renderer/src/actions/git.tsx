@@ -114,6 +114,12 @@ function headSha(repo: string): string | null {
   return tabOf(repo)?.refs?.head.sha ?? tabOf(repo)?.info?.head.sha ?? null
 }
 
+/** HEAD as the user sees it: what is done from it is refused when it has moved since. */
+function headSeen(repo: string): HeadSnapshot | undefined {
+  const head = tabOf(repo)?.refs?.head ?? tabOf(repo)?.info?.head
+  return head?.sha ? { sha: head.sha, branch: head.branch ?? null } : undefined
+}
+
 function headLabel(repo: string): string | null {
   const head = tabOf(repo)?.refs?.head ?? tabOf(repo)?.info?.head
   if (!head) return null
@@ -760,13 +766,15 @@ export async function reset(repo: string, target: string, mode?: ResetMode): Pro
     })
     if (!ok) return
   }
-  const before = headSha(repo)
+  const seen = headSeen(repo)
+  const before = seen?.sha
   const m = chosen
   const note: Note = {}
-  const ok = await run(repo, { note, success: `Reset ${label} to ${target.slice(0, 7)} (${m})` }, () => api.reset(repo, target, m).then(() => true))
+  const ok = await run(repo, { note, success: `Reset ${label} to ${target.slice(0, 7)} (${m})` }, () => api.reset(repo, target, m, seen).then(() => true))
   if (ok && before)
     record(repo, {
       label: `Reset (${m})`,
+      ...(/^[0-9a-f]{40,64}$/.test(target) && { head: { sha: target, branch: seen.branch } }),
       // Undo with the same mode: mixed restores the index too (soft would leave a staged revert behind).
       undo: async (at) => {
         if (m === 'hard') await guardHardReset(repo, 'Undoing this hard reset')
@@ -1286,27 +1294,29 @@ export async function commit(repo: string, message: string, opts: { amend?: bool
     toast.error('Commit message is required')
     return null
   }
-  const before = headSha(repo)
+  const seen = headSeen(repo)
+  const before = seen?.sha
   const tab = tabOf(repo)
   const hadParent = !!tab?.commits.find((c) => c.sha === before)?.parents.length
   const note: Note = {}
   const sha = await run(
     repo,
     { busy: 'commit', busyLabel: 'Committing…', note, success: (s: string) => `${opts.amend ? 'Amended' : 'Committed'} ${s.slice(0, 7)}` },
-    () => api.commit(repo, { message: msg, amend: opts.amend, noVerify: opts.noVerify })
+    () => api.commit(repo, { message: msg, amend: opts.amend, noVerify: opts.noVerify, ...(opts.amend && { expect: seen }) })
   )
   if (!sha) return null
   if (before && (opts.amend || hadParent)) {
     record(repo, {
       label: `${opts.amend ? 'Amend' : 'Commit'} "${msg.split('\n')[0].slice(0, 40)}${msg.split('\n')[0].length > 40 ? '…' : ''}"`,
+      head: { sha, branch: seen!.branch },
       undo: async (at) => {
         // Soft reset keeps the committed changes staged.
         await api.reset(repo, opts.amend ? before : `${sha}~1`, 'soft', at)
         useApp.getState().updateDraft(repo, { summary: msg.split('\n')[0], description: msg.split('\n').slice(2).join('\n') })
         await refresh(repo)
       },
-      redo: async () => {
-        await api.commit(repo, { message: msg, amend: opts.amend, noVerify: opts.noVerify })
+      redo: async (at) => {
+        await api.commit(repo, { message: msg, amend: opts.amend, noVerify: opts.noVerify, expect: at })
         await refresh(repo)
       }
     }, note)
@@ -1393,6 +1403,7 @@ export async function rewordCommit(repo: string, sha: string, message: string): 
   if (previousHead) {
     record(repo, {
       label: `Edit message of ${sha.slice(0, 7)}`,
+      head: res.head,
       // Only messages changed (same trees): a soft reset to the old HEAD restores the old history
       // without touching the index or the working tree.
       undo: async (at) => {

@@ -113,7 +113,10 @@ export async function ownCommits(ctx: GitContext, repo: string, name: string): P
   return Number.isInteger(count) && count >= 0 ? count : null
 }
 
-export function createRefsOps(ctx: GitContext): Pick<ReadOps, 'getRefs' | 'getBranchCleanup' | 'getBranchOwnCommits'> {
+const MAX_SINCE_TIPS = 2000
+const OBJECT_ID = /^(?:[0-9a-f]{40}|[0-9a-f]{64})$/
+
+export function createRefsOps(ctx: GitContext): Pick<ReadOps, 'getRefs' | 'getBranchCleanup' | 'getBranchOwnCommits' | 'getCommitsSince'> {
   return {
     async getBranchOwnCommits(repo, name): Promise<number> {
       await assertRepo(ctx, repo)
@@ -121,6 +124,18 @@ export function createRefsOps(ctx: GitContext): Pick<ReadOps, 'getRefs' | 'getBr
       const count = await ownCommits(ctx, repo, name)
       if (count === null) throw notFound(`Could not count the commits of ${name}`)
       return count
+    },
+
+    async getCommitsSince(repo, tips): Promise<string[] | null> {
+      await assertRepo(ctx, repo)
+      if (!Array.isArray(tips) || tips.length > MAX_SINCE_TIPS || !tips.every((t) => typeof t === 'string' && OBJECT_ID.test(t))) throw invalidArgument('Invalid commits')
+      if (!tips.length) return null
+      const check = await ctx.git(repo, ['cat-file', '--batch-check'], { input: `${tips.join('\n')}\n`, allowFailure: true })
+      const known = check.stdout.split('\n').flatMap((l) => (/^(\S+) commit /.exec(l)?.[1] ?? []))
+      if (check.code !== 0 || !known.length) return null
+      const args = ['rev-list', '--max-count=5000', '--branches', '--remotes', 'HEAD', '--stdin']
+      const res = await ctx.git(repo, args, { input: `${known.map((t) => `^${t}`).join('\n')}\n`, allowFailure: true })
+      return res.code === 0 ? res.stdout.split('\n').filter(Boolean) : null
     },
 
     async getBranchCleanup(repo, opts): Promise<BranchCleanupInfo> {

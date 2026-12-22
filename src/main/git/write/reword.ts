@@ -12,7 +12,7 @@ import type { RewordInfo, RewordResult } from '@shared/types'
 import type { GitContext } from '../context'
 import { gitPath, nativePath } from '../runner'
 import type { WriteOps } from '../ops'
-import { arg, combinedOutput, failure, gitAtLeast, invalid, isUnborn, resolveCommit } from './util'
+import { currentBranch, arg, combinedOutput, failure, gitAtLeast, invalid, isUnborn, resolveCommit } from './util'
 
 type RewordOps = Pick<WriteOps, 'getRewordInfo' | 'rewordCommit'>
 
@@ -351,7 +351,7 @@ export function createRewordOps(ctx: GitContext): RewordOps {
           if (now !== previousHead) throw invalid('HEAD changed while the message was being edited. Nothing was changed; try again.')
           throw failure(['update-ref', 'HEAD'], moved)
         }
-        return { ok: true, conflicts: [], message: 'Commit message updated', state: 'none', newSha, previousHead }
+        return { ok: true, conflicts: [], message: 'Commit message updated', state: 'none', newSha, previousHead, head: { sha: newHead, branch: await currentBranch(ctx, repo) } }
       })
     }
   }

@@ -461,7 +461,6 @@ export function RebaseEditor({ tab, base, commits, mergeCount = 0 }: RebaseEdito
     }
     if (!opts) return
     const todo = buildTodo(entries)
-    const before = tab.info?.head.sha ?? tab.refs?.head.sha ?? null
     const store = useApp.getState()
     const busyKey = `rebase:${repo}`
     setRunning(true)
@@ -478,7 +477,7 @@ export function RebaseEditor({ tab, base, commits, mergeCount = 0 }: RebaseEdito
     const ok = handleOperationResult(repo, res, 'Rebase completed', note)
     await useApp.getState().refresh(repo)
     if (ok) {
-      pushUndo(repo, before, note)
+      pushUndo(repo, res?.moved, note)
       showGraph(repo)
     } else if (res && res.state !== 'none') {
       // Stopped on conflicts or at an "edit" commit: the operation banner takes over.
@@ -630,14 +629,15 @@ export function RebaseEditor({ tab, base, commits, mergeCount = 0 }: RebaseEdito
 }
 
 /** Undo = move the branch back to where it was before the rebase (redo = forward again). */
-function pushUndo(repo: string, before: string | null, note: Note): void {
-  const after = tabOf(repo)?.info?.head.sha ?? null
-  if (!before || !after || before === after) return
+function pushUndo(repo: string, moved: OperationResult['moved'], note: Note): void {
+  if (!moved) return
+  const { from: before, to: after, branch } = moved
   const ensureClean = () => {
     if (isDirty(tabOf(repo))) throw new Error('Commit or stash your changes before undoing or redoing the rebase.')
   }
   record(repo, {
     label: 'Interactive rebase',
+    head: { sha: after, branch },
     undo: async (at) => {
       ensureClean()
       await api.reset(repo, before, 'hard', at)

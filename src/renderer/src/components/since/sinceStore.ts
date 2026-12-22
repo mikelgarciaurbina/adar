@@ -22,13 +22,15 @@ export function patchSince(repo: string, patch: Partial<Since>): void {
 export function visitNow(now = Date.now()): void {
   const s = useApp.getState()
   const tab = s.groupView ? undefined : s.tabs.find((t) => t.path === s.activePath)
-  if (!tab) return
+  if (!tab?.refs || !tab.info) return
+  // Its worktrees share its branches: what was seen in one is not news in another.
+  const key = tab.info.mainWorktree ?? tab.path
   try {
     const visits = parseVisits(localStorage.getItem(VISITS_KEY))
-    const last = visits[tab.path]
-    if (last && now - last.at > AWAY_MS && useSince.getState().repos[tab.path]?.at !== last.at)
+    const last = visits[key]
+    if (last && now - last.at > AWAY_MS)
       useSince.setState((c) => ({ repos: { ...c.repos, [tab.path]: { ...last, dismissed: false, marked: null } } }))
-    if (tab.refs) localStorage.setItem(VISITS_KEY, JSON.stringify(withVisit(visits, tab.path, { at: now, tips: tipsOf(tab.refs) })))
+    localStorage.setItem(VISITS_KEY, JSON.stringify(withVisit(visits, key, { at: now, tips: tipsOf(tab.refs) })))
   } catch {
     return
   }
@@ -37,7 +39,7 @@ export function visitNow(now = Date.now()): void {
 /** Only what the user does counts as being here: a window left open all night, fetching, is not a visit. */
 export function useVisits(): void {
   const front = useApp((s) => (s.groupView ? null : s.activePath))
-  const loaded = useApp((s) => !!s.tabs.find((t) => t.path === s.activePath)?.refs)
+  const loaded = useApp((s) => s.tabs.some((t) => t.path === s.activePath && t.refs && t.info))
   useEffect(() => {
     visitNow()
     let last = Date.now()

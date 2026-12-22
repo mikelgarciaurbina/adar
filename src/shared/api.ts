@@ -189,6 +189,8 @@ export interface AdarApi {
    * not in its upstream or, with none left, in HEAD.
    */
   getBranchOwnCommits(repo: string, name: string): Promise<number>
+  /** Commits of the branches and HEAD that none of `tips` reached; null when no tip is left to compare with. */
+  getCommitsSince(repo: string, tips: string[]): Promise<string[] | null>
   /** Moves of HEAD (ref null) or of a local branch, newest first, from its reflog. */
   getReflog(repo: string, ref: string | null): Promise<ReflogEntry[]>
   /** Commits no branch, tag or HEAD reaches any more, found in the reflogs and grouped by what left them behind. */
@@ -262,7 +264,7 @@ export interface AdarApi {
   /** Returns the new commit sha. */
   commit(
     repo: string,
-    opts: { message: string; amend?: boolean; allowEmpty?: boolean; noVerify?: boolean; signoff?: boolean }
+    opts: { message: string; amend?: boolean; allowEmpty?: boolean; noVerify?: boolean; signoff?: boolean; expect?: HeadSnapshot }
   ): Promise<string>
   /** Full message of HEAD (for amend prefill); '' on unborn branch. */
   getHeadMessage(repo: string): Promise<string>
@@ -540,6 +542,7 @@ export const API_METHODS = [
   'getRefs',
   'getBranchCleanup',
   'getBranchOwnCommits',
+  'getCommitsSince',
   'getReflog',
   'getLostCommits',
   'findDanglingCommits',

@@ -228,7 +228,7 @@ private hosts). Clean-room implementation: never copy GitKraken code, assets or 
     (never a push of a branch whose upstream is gone, and nothing that moves HEAD during a merge or a rebase).
   - Undo: a git operation that moves HEAD says from where to where (`OperationResult.moved`), and its undo asks
     `api.reset` to `expect` that commit still there (`HEAD_MOVED` otherwise), so what happened outside Adar is never
-    undone with it. The toast of what was just done has Undo, and the toolbar shows it only with something to undo.
+    undone with it; amending and resetting ask the same of the HEAD the user saw. The toast of what was just done has Undo, and the toolbar shows it only with something to undo.
   - `actions/worktrees.tsx` — worktrees: each tab's list (`useWorktrees`, from `getWorktrees`), opening one as a tab in
     the group of the tab it came from, creating one (dialog `components/modals/NewWorktreeDialog.tsx`, or one click for a
     pull request), removing with undo, and `finishWorktree` after its pull request is merged. Local branches checked out
@@ -274,11 +274,11 @@ private hosts). Clean-room implementation: never copy GitKraken code, assets or 
     `AgentsView.tsx` is every agent running in Adar's terminals, in any project (the robot on the tab bar,
     `AgentsButton.tsx`, whose number is how many need the user): `board.ts` (pure) sorts them by what they need, each
     with its repository's branch and changes and since when (`TerminalInfo.since`). It is in front instead of a tab
-    as a group's view is (`groupView` is `AGENTS_VIEW`); a command that acts on the repository behind it leaves the
-    view first (`runCommand`), as ⌘W and Esc do. It only shows a terminal: what an agent asks is answered there.
+    as a group's view is (`groupView` is `AGENTS_VIEW`); a command that would act on the repository behind it only leaves
+    the view (`runCommand`), as ⌘W and Esc do, and the palette does not offer it. It only shows a terminal: what an agent asks is answered there.
   - `components/since/` — the line above the graph after some hours away (`AWAY_MS`): the commits no branch had at the
-    last visit (`newCommits`: the user's own left out, except an agent's) and the pull requests that wait. A visit is
-    what the user does in front of the repository, never a fetch (`useVisits`); where its branches were is kept in
+    last visit (git says which: `getCommitsSince`; `newCommits` leaves the user's own out, except an agent's) and the pull requests that wait. A visit is
+    what the user does in front of the repository, never a fetch (`useVisits`), and counts for its worktrees too; where its branches were is kept in
     localStorage, and Show them dims the rest of the graph (`marked`).
   - `actions/view.ts` — what a project's tab shows, on the toolbar's switch: Terminal, Graph or Files (`sectionOf`,
     `showSection`), and the button beside it that keeps the terminal below (`toggleBelow`, the 'both' of

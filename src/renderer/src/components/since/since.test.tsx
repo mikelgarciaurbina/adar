@@ -8,18 +8,20 @@ import { useSince, visitNow } from './sinceStore'
 
 const commit = (sha: string, parents: string[], over: Partial<Commit> = {}) => ({ sha, parents, authorName: 'Ana', authorEmail: 'ana@x.dev', body: '', ...over }) as Commit
 const claude = { authorEmail: 'me@x.dev', body: 'Co-Authored-By: Claude <noreply@anthropic.com>' }
-const log = [commit('e', ['d'], claude), commit('d', ['b', 'c']), commit('mine', ['b'], { authorEmail: 'Me@x.dev' }), commit('c', ['a']), commit('b', ['a']), commit('a', [])]
+const log = [commit('e', ['d'], claude), commit('d', ['b']), commit('mine', ['b'], { authorEmail: 'Me@x.dev' }), commit('b', [])]
 
 describe('newCommits', () => {
-  it('counts what the last visit did not have, without the user’s own but with their agents’', () => {
-    const fresh = newCommits(log, ['b', 'gone'], 'me@x.dev')
-    expect(fresh?.shas).toEqual(['e', 'd', 'c'])
-    expect(fresh && commitsText(fresh)).toBe('3 new commits, 1 by Claude')
+  it('leaves out the user’s own, but not their agents’', () => {
+    const fresh = newCommits(log, new Set(['e', 'd', 'mine']), 'me@x.dev')
+    expect(fresh.shas).toEqual(['e', 'd'])
+    expect(commitsText(fresh)).toBe('2 new commits, 1 by Claude')
   })
 
-  it('says nothing when it cannot tell', () => {
-    expect(newCommits(log, ['gone'], 'me@x.dev')).toBeNull()
-    expect(newCommits(log, [], 'me@x.dev')).toBeNull()
+  it('does not take a person for an agent of that name', () => {
+    const own = commit('x', [], { authorName: 'Devin Smith', authorEmail: 'me@x.dev' })
+    const bot = commit('y', [], { authorName: 'devin-ai-integration[bot]' })
+    const fresh = newCommits([own, bot], new Set(['x', 'y']), 'me@x.dev')
+    expect([fresh.shas, [...fresh.agents]]).toEqual([['y'], [['Devin', 1]]])
   })
 })
 
@@ -32,7 +34,7 @@ it('names the day of the last visit', () => {
 
 it('keeps the latest visits, and reads only what it wrote', () => {
   const many = Array.from({ length: 60 }, (_, i) => i).reduce((v, i) => withVisit(v, `/r${i}`, { at: i, tips: [] }), {})
-  expect(Object.keys(many)).toHaveLength(50)
+  expect(Object.keys(many)).toHaveLength(20)
   expect(many).not.toHaveProperty('/r0')
   expect(parseVisits('nonsense')).toEqual({})
   expect(parseVisits('{"/a":{"at":1,"tips":["x",2]},"/b":null}')).toEqual({ '/a': { at: 1, tips: ['x'] } })
@@ -40,7 +42,7 @@ it('keeps the latest visits, and reads only what it wrote', () => {
 
 describe('visitNow', () => {
   const refs = (sha: string) => ({ head: { sha }, branches: [], remotes: [], tags: [] }) as unknown as RefsResult
-  const show = (sha: string | null) => useApp.setState({ tabs: [{ path: '/r', refs: sha && refs(sha) } as RepoTab], activePath: '/r', groupView: null })
+  const show = (sha: string | null, main?: string) => useApp.setState({ tabs: [{ path: '/r', refs: sha && refs(sha), info: { mainWorktree: main } } as unknown as RepoTab], activePath: '/r', groupView: null })
   const kept = () => parseVisits(localStorage.getItem('adar.visits.v1'))['/r']
   beforeEach(() => {
     const data = new Map<string, string>()
@@ -57,18 +59,18 @@ describe('visitNow', () => {
     expect(kept()).toEqual({ at: 2000, tips: tipsOf(refs('b')) })
     show(null)
     visitNow(2001 + AWAY_MS)
+    expect(useSince.getState().repos).toEqual({})
+    show('c')
+    visitNow(2001 + AWAY_MS)
     expect(useSince.getState().repos['/r']).toMatchObject({ at: 2000, tips: ['b'], dismissed: false })
-    expect(kept().at).toBe(2000)
+    expect(kept().at).toBe(2001 + AWAY_MS)
   })
 
-  it('does not bring a dismissed one back while the branches load', () => {
-    show('a')
+  it('counts a visit to a worktree as one to its repository', () => {
+    show('a', '/main')
     visitNow(1000)
-    show(null)
-    visitNow(1001 + AWAY_MS)
-    useSince.setState((s) => ({ repos: { '/r': { ...s.repos['/r'], dismissed: true } } }))
-    visitNow(1002 + AWAY_MS)
-    expect(useSince.getState().repos['/r'].dismissed).toBe(true)
+    expect(kept()).toBeUndefined()
+    expect(parseVisits(localStorage.getItem('adar.visits.v1'))['/main'].at).toBe(1000)
   })
 })
 

@@ -1,4 +1,4 @@
-import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { ChevronDown, ChevronRight, Maximize2, X } from 'lucide-react'
 import { create } from 'zustand'
 import { api } from '@renderer/api/client'
@@ -30,7 +30,7 @@ export function ChangesView({ tab, view }: { tab: RepoTab; view: View }) {
 
   const close = useCallback(() => git.showGraph(repo), [repo])
   const toggle = useCallback((p: string) => setToggled((prev) => (prev.has(p) ? new Set([...prev].filter((x) => x !== p)) : new Set([...prev, p]))), [])
-  const alone = useCallback((target: DiffTarget) => git.openDiff(repo, target, targets, view), [repo, targets, view])
+  const alone = useCallback((target: DiffTarget) => git.openDiff(repo, target, targets, { ...view, path: target.path }), [repo, targets, view])
 
   const cards = () => [...(scroller.current?.querySelectorAll<HTMLElement>('.chg-file') ?? [])]
   const read = useCallback(() => {
@@ -53,7 +53,8 @@ export function ChangesView({ tab, view }: { tab: RepoTab; view: View }) {
     if (path) goTo(path)
     else read()
   }, [path, n, goTo, read])
-  useEffect(() => () => useReading.setState((s) => ({ files: { ...s.files, [repo]: null } })), [repo])
+  // In the same phase as the view that takes its place, which has set its own by a later one.
+  useLayoutEffect(() => () => useReading.setState((s) => ({ files: { ...s.files, [repo]: null } })), [repo])
 
   useEffect(() => {
     const el = scroller.current
@@ -157,6 +158,8 @@ const FileCard = memo(function FileCard({ repo, file, target, open, mode, option
 
 function FileChanges({ repo, file, target, mode, options }: Pick<FileCardProps, 'repo' | 'file' | 'target' | 'mode' | 'options'>) {
   const [near, setNear] = useState(false)
+  const [asked, setAsked] = useState(false)
+  const [height, setHeight] = useState(() => heightGuess(file))
   const [diff, setDiff] = useState<FileDiff | null>(null)
   const [error, setError] = useState<string | null>(null)
   const box = useRef<HTMLDivElement>(null)
@@ -164,14 +167,22 @@ function FileChanges({ repo, file, target, mode, options }: Pick<FileCardProps, 
 
   useEffect(() => {
     const el = box.current
-    if (!el || near) return
-    const observer = new IntersectionObserver((seen) => seen.some((s) => s.isIntersecting) && setNear(true), { root: el.closest('.chg-scroll'), rootMargin: '600px 0px' })
+    if (!el) return
+    const observer = new IntersectionObserver(
+      (seen) => {
+        const last = seen[seen.length - 1]
+        if (last.isIntersecting) setAsked(true)
+        else if (last.boundingClientRect.height) setHeight(last.boundingClientRect.height)
+        setNear(last.isIntersecting)
+      },
+      { root: el.closest('.chg-scroll'), rootMargin: '1200px 0px' }
+    )
     observer.observe(el)
     return () => observer.disconnect()
-  }, [near])
+  }, [])
 
   useEffect(() => {
-    if (!near) return
+    if (!asked) return
     let live = true
     setError(null)
     api.getDiff(repo, JSON.parse(key) as DiffTarget, options).then(
@@ -181,19 +192,26 @@ function FileChanges({ repo, file, target, mode, options }: Pick<FileCardProps, 
     return () => {
       live = false
     }
-  }, [near, repo, key, options])
+  }, [asked, repo, key, options])
 
   const nothing = diff && nothingToShow(diff, options.ignoreWhitespace)
-  if (error || nothing) return <div className="chg-file-note">{error ?? nothing}</div>
-  if (!diff)
-    return (
-      <div ref={box} className="chg-file-wait" style={{ height: heightGuess(file) }}>
+  let body: ReactNode
+  if (error || nothing) body = <div className="chg-file-note">{error ?? nothing}</div>
+  else if (!diff || !near)
+    body = (
+      <div className="chg-file-wait" style={{ height }}>
         {near && <Spinner size="sm" />}
       </div>
     )
+  else
+    body = (
+      <div className={`chg-file-body${diff.isImage ? ' chg-file-image' : needsOwnScroll(diff) ? ' chg-file-long' : ''}`}>
+        <DiffBody repo={repo} diff={diff} target={target} mode={mode} ignoreWhitespace={options.ignoreWhitespace} />
+      </div>
+    )
   return (
-    <div className={`chg-file-body${diff.isImage ? ' chg-file-image' : needsOwnScroll(diff) ? ' chg-file-long' : ''}`}>
-      <DiffBody repo={repo} diff={diff} target={target} mode={mode} ignoreWhitespace={options.ignoreWhitespace} />
+    <div ref={box} className="chg-file-box">
+      {body}
     </div>
   )
 }

@@ -280,6 +280,8 @@ const IN_EDITOR: Record<string, Parameters<typeof editorKey>[0]> = {
 }
 
 const agentsInFront = (): boolean => useApp.getState().groupView === AGENTS_VIEW
+const REPO_GROUPS = new Set(['Branch', 'Changes', 'Remote', 'Repository', 'Stash'])
+export const actsOnRepo = (c: Command): boolean => REPO_GROUPS.has(c.group) || c.id === 'close-tab'
 const BESIDE_AGENTS = new Set(['show-agents', 'zoom-in', 'zoom-out', 'zoom-reset'])
 
 const filesInFront = (): boolean => getActiveTab()?.center.kind === 'files' && !useApp.getState().groupView
@@ -317,7 +319,10 @@ export function runCommand(id: MenuCommand | string, named = false): void {
     return
   }
   if (cmd.when && !cmd.when()) return
-  // What acts on the repository behind the agents is done with it in sight.
-  if (agentsInFront() && cmd.group !== 'App' && !BESIDE_AGENTS.has(cmd.id)) useApp.getState().setGroupView(null)
+  if (agentsInFront()) {
+    // Never on a repository nobody sees: this shows it, and the next press acts.
+    if (actsOnRepo(cmd)) return useApp.getState().setGroupView(null)
+    if (cmd.group !== 'App' && !BESIDE_AGENTS.has(cmd.id)) useApp.getState().setGroupView(null)
+  }
   void cmd.run()
 }

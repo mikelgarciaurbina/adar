@@ -52,6 +52,23 @@ describe('getBranchCleanup', () => {
   })
 })
 
+describe('getCommitsSince', () => {
+  it('is what the branches gained, also when a tip was rewritten', async () => {
+    const { repo } = cloneSetup()
+    const ops = createRefsOps(testContext())
+    git(repo, ['checkout', '-q', '-b', 'work'])
+    commitFile(repo, 'a.txt', 'a\n', 'one')
+    commitFile(repo, 'b.txt', 'b\n', 'two')
+    const tip = head(repo)
+    git(repo, ['commit', '-q', '--amend', '-m', 'two again'])
+    expect(await ops.getCommitsSince(repo, [tip])).toEqual([head(repo)])
+    expect(await ops.getCommitsSince(repo, [tip, '0'.repeat(40)])).toEqual([head(repo)])
+    expect(await ops.getCommitsSince(repo, ['0'.repeat(40)])).toBeNull()
+    expect(await ops.getCommitsSince(repo, [])).toBeNull()
+    await expect(ops.getCommitsSince(repo, ['--all'])).rejects.toThrow(/Invalid/)
+  })
+})
+
 describe('getBranchOwnCommits', () => {
   it('counts the commits of a branch that are in no other branch, here or on the remote', async () => {
     const { repo } = cloneSetup()

@@ -8,6 +8,7 @@ import type { GitContext } from '../context'
 import type { WriteOps } from '../ops'
 import { appendIgnorePattern, normalizeIgnorePattern } from './gitignore'
 import {
+  assertHead,
   failure,
   invalid,
   isUnborn,
@@ -274,6 +275,7 @@ export function createWorktreeOps(ctx: GitContext): WorktreeOps {
       const message = typeof o.message === 'string' ? o.message : ''
       if (!message.trim()) throw invalid('Commit message is required')
       return ctx.exclusive(repo, async () => {
+        await assertHead(ctx, repo, o.expect)
         const args = ['commit', '-F', '-', '--cleanup=whitespace']
         if (o.amend) args.push('--amend')
         if (o.allowEmpty) args.push('--allow-empty')

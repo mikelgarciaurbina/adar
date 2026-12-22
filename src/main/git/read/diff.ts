@@ -194,7 +194,8 @@ export function createDiffOps(ctx: GitContext): Pick<ReadOps, 'getDiff'> {
         case 'stash': {
           const index = target.index
           if (typeof index !== 'number' || !Number.isInteger(index) || index < 0) throw invalidArgument(`Invalid stash index: ${index}`)
-          const info = await revParents(ctx, repo, `stash@{${index}}`)
+          const rev = target.sha ? `${validateRev(target.sha, 'stash')}^{commit}` : `stash@{${index}}`
+          const info = await revParents(ctx, repo, rev)
           if (!info || !info.parents.length) throw notFound(`stash@{${index}} does not exist`)
           const tracked = await diffOf(repo, ['diff', ...flags, info.parents[0], info.sha, '--', p], p, 'modified')
           if (tracked) return tracked

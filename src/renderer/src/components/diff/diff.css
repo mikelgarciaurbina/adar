@@ -1745,6 +1745,11 @@
   font-size: var(--fs-sm);
   color: var(--text-2);
 }
+.chg-file-box {
+  border-radius: inherit;
+  border-top-left-radius: 0;
+  border-top-right-radius: 0;
+}
 .chg-file-wait {
   display: flex;
   justify-content: center;

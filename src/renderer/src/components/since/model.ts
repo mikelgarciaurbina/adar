@@ -4,20 +4,22 @@ import { commitDay, pluralize } from '@renderer/lib/format'
 
 export interface Visit {
   at: number
-  /** Where every branch, tag and HEAD was. */
+  /** Where every branch and HEAD was. */
   tips: string[]
 }
 
 export const AWAY_MS = 4 * 3_600_000
-const MAX_VISITS = 50
-const MAX_TIPS = 2000
+const MAX_VISITS = 20
+const MAX_TIPS = 1000
 
+/** None when they are too many to keep: nothing is said then, rather than something wrong. */
 export function tipsOf(refs: RefsResult): string[] {
-  const shas = [refs.head.sha, ...[...refs.branches, ...refs.remotes, ...refs.tags].map((r) => r.sha), ...(refs.worktreeHeads ?? []).map((h) => h.sha)]
-  return [...new Set(shas.filter((s): s is string => !!s))].slice(0, MAX_TIPS)
+  const shas = [refs.head.sha, ...[...refs.branches, ...refs.remotes].map((r) => r.sha), ...(refs.worktreeHeads ?? []).map((h) => h.sha)]
+  const tips = [...new Set(shas.filter((s): s is string => !!s))]
+  return tips.length > MAX_TIPS ? [] : tips
 }
 
-const agentOfCommit = (c: Commit): string | null => coAuthorAgents([c.body])[0] ?? agentsNamed([c.authorName])[0] ?? null
+const agentOfCommit = (c: Commit): string | null => coAuthorAgents([c.body])[0] ?? (/\[bot\]$/.test(c.authorName) ? (agentsNamed([c.authorName])[0] ?? null) : null)
 
 export interface NewCommits {
   /** Newest first. */
@@ -25,21 +27,11 @@ export interface NewCommits {
   agents: Map<string, number>
 }
 
-/** Commits no tip of the visit reached, without the user's own; null when none of those tips is loaded to tell from. */
-export function newCommits(commits: readonly Commit[], tips: readonly string[], mine: string): NewCommits | null {
-  const byId = new Map(commits.map((c) => [c.sha, c]))
-  const known = new Set<string>()
-  const stack = tips.filter((t) => byId.has(t))
-  if (!stack.length) return null
-  while (stack.length) {
-    const sha = stack.pop()!
-    if (known.has(sha)) continue
-    known.add(sha)
-    stack.push(...(byId.get(sha)?.parents ?? []))
-  }
+/** The commits of `since` the graph shows, without the user's own (their agents' are news). */
+export function newCommits(commits: readonly Commit[], since: ReadonlySet<string>, mine: string): NewCommits {
   const out: NewCommits = { shas: [], agents: new Map() }
   for (const c of commits) {
-    if (known.has(c.sha)) continue
+    if (!since.has(c.sha)) continue
     const agent = agentOfCommit(c)
     if (!agent && c.authorEmail.toLowerCase() === mine.toLowerCase()) continue
     out.shas.push(c.sha)

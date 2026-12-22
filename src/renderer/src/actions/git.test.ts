@@ -20,6 +20,7 @@ const apiMock = vi.hoisted(() => ({
   createBranch: vi.fn(async (): Promise<void> => undefined),
   merge: vi.fn(async () => ({ ok: true, state: 'none', conflicts: [], message: '', moved: { from: 'b'.repeat(40), to: 'c'.repeat(40), branch: 'next' } })),
   reset: vi.fn(async (): Promise<void> => undefined),
+  commit: vi.fn(async (): Promise<string> => 'd'.repeat(40)),
   getBranchOwnCommits: vi.fn(async (_repo: string, _name: string): Promise<number> => 0)
 }))
 const dialogs = vi.hoisted(() => ({
@@ -39,7 +40,7 @@ import { usePulls } from '@renderer/components/pulls/pullStore'
 import { useApp } from '@renderer/store/appStore'
 import { AdarError } from '@shared/errors'
 import type { PullRequest, RepoPullRequests } from '@shared/hosting'
-import { deleteBranch, merge, push } from './git'
+import { commit, deleteBranch, merge, push, reset } from './git'
 
 const REPO = '/repo'
 
@@ -50,6 +51,7 @@ function branch(name: string, extra: Partial<Ref> = {}): Ref {
 function setBranches(branches: Ref[], remotes: Ref[] = []): void {
   const tab = {
     path: REPO,
+    commits: [],
     name: 'repo',
     info: {
       path: REPO,
@@ -306,5 +308,15 @@ describe('undo in the toast', () => {
     apiMock.merge.mockResolvedValueOnce({ ok: true, state: 'none', conflicts: [], message: '' } as never)
     await merge(REPO, 'feat')
     expect(entries).toHaveLength(1)
+  })
+
+  it('amends and resets only from the HEAD the user saw, and undoes a commit only from that commit', async () => {
+    const seen = { sha: 'a'.repeat(40), branch: 'next' }
+    await commit(REPO, 'Again', { amend: true })
+    expect(apiMock.commit).toHaveBeenCalledWith(REPO, expect.objectContaining({ amend: true, expect: seen }))
+    expect(entries[0].head).toEqual({ sha: 'd'.repeat(40), branch: 'next' })
+    await reset(REPO, 'e'.repeat(40), 'mixed')
+    expect(apiMock.reset).toHaveBeenCalledWith(REPO, 'e'.repeat(40), 'mixed', seen)
+    expect(entries[1].head).toEqual({ sha: 'e'.repeat(40), branch: 'next' })
   })
 })
