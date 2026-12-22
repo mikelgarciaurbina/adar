@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react'
 import { Bot, ChevronDown, ChevronRight, Eye, MessageCircleQuestion, Plus, SquareTerminal } from 'lucide-react'
-import { showActivity, showWorktree, startAgent } from '@renderer/actions/agents'
+import { showWorktree, startAgent } from '@renderer/actions/agents'
 import { openDiff } from '@renderer/actions/git'
 import { showTerminal } from '@renderer/actions/terminal'
+import { openWorkReview, reviewTurn } from '@renderer/actions/workReview'
 import { Button, EmptyState } from '@renderer/components/common/Button'
 import { showMenuBelow, type MenuItem } from '@renderer/components/common/ContextMenu'
 import { FileList } from '@renderer/components/details/FileList'
@@ -217,7 +218,7 @@ function AgentDetail({ row, width }: { row: AgentRow; width: number }) {
       )}
       {repo && (files.length > 0 || review) && (
         <div className="ag-foot">
-          <Button icon={<Eye size={14} />} onClick={() => void (turn && review ? showActivity(turn, review) : showWorktree(repo, repo, 'changes'))}>
+          <Button icon={<Eye size={14} />} onClick={() => void (turn && review ? reviewTurn(turn) : openWorkReview(repo))}>
             Review the changes
           </Button>
         </div>

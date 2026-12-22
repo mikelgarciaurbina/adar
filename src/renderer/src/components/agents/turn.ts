@@ -178,13 +178,11 @@ export function summaryOf(items: readonly Item[]): Item[] {
   return out
 }
 
-export function reviewOf(turn: Turn): Item | null {
-  const open = (files: readonly Touched[] | undefined, away: boolean): Item | null => {
-    const left = files?.filter((f) => !f.committed) ?? []
-    return left.length ? { kind: 'files', count: left.length, folder: '', at: left[0].at, committed: null, away } : null
-  }
-  const [commit] = turn.commits
-  return open(turn.away?.files, true) ?? open(turn.files, false) ?? (commit ? { kind: 'commit', ...commit } : null)
+/** The folder where the work of a turn is, with its commits there; null when there is nothing to review. */
+export function reviewOf(turn: Turn): { path: string; commits: Turn['commits'] } | null {
+  const away = turn.away && (turn.away.files.length || turn.commits.some((c) => c.away)) ? turn.away : null
+  const commits = turn.commits.filter((c) => c.away === !!away)
+  return commits.length || (away ?? turn).files.length ? { path: away?.path ?? turn.repo, commits } : null
 }
 
 export const fileCount = (turn: Turn): number => turn.files.length + (turn.away?.files.length ?? 0)

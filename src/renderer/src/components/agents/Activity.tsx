@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { ArrowUp, Eye, FolderGit2, GitBranch, GitCommitHorizontal } from 'lucide-react'
 import { showActivity } from '@renderer/actions/agents'
+import { reviewTurn } from '@renderer/actions/workReview'
 import { Button } from '@renderer/components/common/Button'
 import { StatusIcon } from '@renderer/components/details/FileList'
 import { fileBaseName, fileDirName } from '@renderer/components/details/fileTree'
@@ -90,15 +91,14 @@ function Card({ id, turn }: { id: string; turn: Turn }) {
   const items = turn.state === 'working' ? all : summaryOf(all)
   const shown = items.slice(0, ROWS)
   const more = items.length - shown.length
-  const review = reviewOf(turn)
   return (
     // The terminal keeps the keyboard.
     <div className="ag-card" style={{ width: WIDTH }} role="group" aria-label="What changed since you asked" onMouseDown={(e) => e.preventDefault()}>
       <Head id={id} turn={turn} />
       <ActivityRows turn={turn} items={shown} />
       {more > 0 && <div className="ag-card-more">and {more} more</div>}
-      {turn.state !== 'working' && review && (
-        <Button icon={<Eye size={14} />} onClick={() => void showActivity(turn, review)}>
+      {turn.state !== 'working' && reviewOf(turn) && (
+        <Button icon={<Eye size={14} />} onClick={() => void reviewTurn(turn)}>
           Review the changes
         </Button>
       )}

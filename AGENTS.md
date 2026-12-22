@@ -263,7 +263,8 @@ private hosts). Clean-room implementation: never copy GitKraken code, assets or 
     stars it, with that sign-in (`starAdar`, `PUT /user/starred/…` in `hosting/index.ts`); without one, or when GitHub
     refuses, the repository's page opens instead. About keeps the button. Never star anything without the click.
   - `actions/workReview.tsx` — reviewing an agent's work before its pull request, in its worktree's tab (the worktree's menu, the
-    palette): `prepareWorkReview` (`git/read/workReview.ts`) compares the base
+    palette, Review the changes on what an agent did — `reviewTurn`, which compares the turn's commits with what was there
+    before them when they are in the base branch already —): `prepareWorkReview` (`git/read/workReview.ts`) compares the base
     branch's merge base with HEAD or, when there are changes not committed, a snapshot tree of the working tree made
     through a throwaway copy of the index (`git add --all` with `GIT_INDEX_FILE`: the worktree's index, HEAD and refs are
     never touched; the same files give the same tree). The review view's `work-review` mode (`ReviewId` 'work'), Adar's

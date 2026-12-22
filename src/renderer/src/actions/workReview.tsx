@@ -5,16 +5,19 @@
 // what changed after it.
 
 import { api } from '@renderer/api/client'
+import { reviewOf, type Turn } from '@renderer/components/agents/turn'
 import { toast } from '@renderer/components/common/toast'
+import { makeTarget } from '@renderer/components/details/targets'
 import { agentPrompt, workSinceFiles } from '@renderer/components/review/model'
 import { entryKey, EMPTY_ENTRY, useReview, workKey } from '@renderer/components/review/reviewStore'
 import { pluralize } from '@renderer/lib/format'
 import { useApp } from '@renderer/store/appStore'
 import { describeError } from '@shared/errors'
 import { WORK_FEATURES, type PullReviewData, type WorkReviewMark, type WorkReviewRange } from '@shared/review'
-import { focusWorktree } from './agents'
-import { copyText } from './git'
+import { focusWorktree, showWorktree } from './agents'
+import { copyText, openChanges } from './git'
 import { settle, workKeyOf } from './review'
+import { setTerminalView, viewOf } from './terminal'
 
 const store = () => useApp.getState()
 const review = () => useReview.getState()
@@ -22,10 +25,43 @@ const review = () => useReview.getState()
 /** Review the work of a worktree (its tab opened if needed): only what changed since the last review when there was one. */
 export async function openWorkReview(path: string, repo?: string): Promise<void> {
   if (!(await focusWorktree(path, repo))) return
+  besideTerminal(path)
   const reviewed = !!review().reviewed[workKeyOf(path)]
   store().setCenter(path, { kind: 'work-review', mode: reviewed ? 'since' : 'all', tab: 'files' })
   if (store().rightCollapsed) store().toggleRight()
   void loadWorkReview(path, { force: true })
+}
+
+/** A tab showing only its terminal keeps it, below what is about to show. */
+function besideTerminal(path: string): void {
+  if (viewOf(path) === 'terminal') setTerminalView(path, 'both')
+}
+
+/**
+ * Review what an agent did since it was asked: all the work of its branch, committed or not, as the review of a
+ * worktree shows it. That one starts at the base branch, so it has none of the commits made in the base branch itself
+ * and already pushed (or with no remote): those are compared with what was there before them.
+ */
+export async function reviewTurn(turn: Turn): Promise<void> {
+  const work = reviewOf(turn)
+  if (!work) return
+  const { path, commits } = work
+  const range = await api.prepareWorkReview(path, {}).catch(() => null)
+  if (range && (range.base !== range.tip || !commits.length)) return openWorkReview(path, turn.repo)
+  // `range` starts at the last commit: what it has besides is what is not committed.
+  const pending = !!range && range.head !== range.tip
+  if (commits.length && (pending || commits.length > 1)) {
+    const scope = { kind: 'compare' as const, from: `${commits[commits.length - 1].sha}^`, to: pending ? range.head : commits[0].sha }
+    const files = await api.getCompareFiles(path, scope.from, scope.to).catch(() => null)
+    if (files?.length) {
+      if (!(await focusWorktree(path, turn.repo))) return
+      besideTerminal(path)
+      return openChanges(path, files, files.map((f) => makeTarget(scope, f)))
+    }
+  }
+  // Its one commit, or its first one: nothing before it to compare with.
+  if (commits.length) return showWorktree(path, turn.repo, 'commit', commits[0].sha)
+  return showWorktree(path, turn.repo, 'changes')
 }
 
 const loading = new Map<string, Promise<void>>()

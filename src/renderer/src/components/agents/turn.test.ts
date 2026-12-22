@@ -115,9 +115,10 @@ describe('its words', () => {
     const files = full.files.map((f) => ({ ...f, committed: 'c1' }))
     const there = { ...full, files, away: { path: '/w', name: 'w', branch: 'x', files: full.files } }
     expect(summaryOf(itemsOf(there)).filter((i) => i.kind === 'files')).toMatchObject([{ away: true, committed: null }, { away: false, committed: 'c1' }])
-    expect(reviewOf(there)).toMatchObject({ kind: 'files', away: true })
-    expect(reviewOf(full)).toMatchObject({ kind: 'files', away: false })
-    expect(reviewOf({ ...full, files })).toMatchObject({ kind: 'commit', sha: 'c1' })
+    expect(reviewOf(there)).toEqual({ path: '/w', commits: [] })
+    expect(reviewOf(full)).toMatchObject({ path: '/p/adar', commits: [{ sha: 'c1' }] })
+    expect(reviewOf({ ...full, commits: [] })).toEqual({ path: '/p/adar', commits: [] })
+    expect(reviewOf({ ...full, commits: [], files: [] })).toBeNull()
   })
   it('say how far it got', () => {
     expect(turnWords(full)).toBe('2 files · pushed')
