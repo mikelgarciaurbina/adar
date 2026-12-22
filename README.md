@@ -56,6 +56,8 @@ branding and is not affiliated with GitKraken or Axosoft. [Compare Adar and GitK
   tables, task lists and highlighted code, following the file while it is being written. Open one from the Finder
   (*Open With → Adar*), with `adar notes.md`, with ⌘-click on its path in Adar's terminal, or with *Preview* on a
   changed file's diff.
+- **Terminals that come back**: quit Adar or update it, and its terminals open again where they were, with each Claude
+  Code and Codex back in its own conversation (macOS and Linux).
 - **Edit files in Adar**: a quick fix, a `.env` your agent will not touch, a line you spotted while reviewing — without
   opening another editor. The *Files* view has the repository's tree on the left (ignored files included), the file
   in the middle and the changes panel on the right, so you edit, save, see it among the changes and commit. Open a

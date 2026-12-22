@@ -14,6 +14,7 @@ import { whereOf } from '@renderer/components/terminal/model'
 import { basename, pluralize } from '@renderer/lib/format'
 import { useApp, type AppState } from '@renderer/store/appStore'
 import { reminderLines, RESUME_HINT } from '@shared/reminders'
+import type { TerminalInfo } from '@shared/terminal'
 import type { ManualInstall } from '@shared/update'
 import { useUpdates } from './updateStore'
 
@@ -31,18 +32,33 @@ export function workLostOnRestart(state: Pick<AppState, 'busy' | 'tabs'>, confli
   return lines
 }
 
+/** Said when an agent is stopped halfway through its turn. */
+const BACK_HINT = 'Claude Code and Codex go back to their conversations when Adar opens again; what they are doing now stops.'
+
+/** The same for what they set for later: nothing fires while Adar is closed. */
+const REMINDERS_BACK_HINT = 'What an agent set for later comes back with its conversation, unless its time passes while Adar is closed.'
+
+/** The terminals whose program quitting would stop for good, or halfway: an agent that waits for you, in a conversation Adar goes back to, loses nothing. */
+export function stoppedByQuitting(terminals: readonly TerminalInfo[], reopen: boolean): TerminalInfo[] {
+  return terminals.filter((t) => t.busy && !(reopen && t.resumes && t.state !== 'working' && t.state !== 'needs-you'))
+}
+
 /**
  * Terminals end with Adar: a line for those with a program still running, and one for what an agent set for later
- * in each, `reminders` (none in the browser, which has no terminals).
+ * in each; `hints` say what comes back (none in the browser, which has no terminals).
  */
-async function terminalsLost(): Promise<{ lines: string[]; reminders: boolean }> {
-  if (!isElectron) return { lines: [], reminders: false }
+async function terminalsLost(): Promise<{ lines: string[]; hints: string[] }> {
+  if (!isElectron) return { lines: [], hints: [] }
   const all = await api.terminalList().catch(() => [])
-  const busy = all.filter((t) => t.busy)
+  const reopen = useApp.getState().settings.terminalReopen
+  const busy = stoppedByQuitting(all, reopen)
   const names = [...new Set(busy.map((t) => t.name || t.process || 'a program'))].join(', ')
   const app = useApp.getState()
   const set = reminderLines(all, (owner) => whereOf(owner, app.tabs, app.settings.tabGroups), Date.now())
-  return { lines: [...(busy.length ? [`${busy.length === 1 ? 'A terminal' : `${pluralize(busy.length, 'terminal')}`} running ${names}`] : []), ...set], reminders: set.length > 0 }
+  const lines = busy.length ? [`${busy.length === 1 ? 'A terminal' : `${pluralize(busy.length, 'terminal')}`} running ${names}`] : []
+  const hints = reopen && busy.some((t) => t.resumes) ? [BACK_HINT] : []
+  if (set.length) hints.push(reopen && all.every((t) => t.resumes || !t.reminders.length) ? REMINDERS_BACK_HINT : RESUME_HINT)
+  return { lines: [...lines, ...set], hints }
 }
 
 /** True when it is fine to restart now: nothing would be lost, or the user agreed. */
@@ -61,7 +77,9 @@ export async function confirmRestartForUpdate(): Promise<boolean> {
             <li key={i}>{line}</li>
           ))}
         </ul>
-        {terminals.reminders && <p>{RESUME_HINT}</p>}
+        {terminals.hints.map((h) => (
+          <p key={h}>{h}</p>
+        ))}
         <p>Finish or save your work first, or restart anyway.</p>
       </>
     ),
@@ -150,7 +168,9 @@ export async function confirmQuit(): Promise<boolean> {
             <li key={i}>{line}</li>
           ))}
         </ul>
-        {terminals.reminders && <p>{RESUME_HINT}</p>}
+        {terminals.hints.map((h) => (
+          <p key={h}>{h}</p>
+        ))}
       </>
     ),
     confirmLabel: 'Quit anyway',

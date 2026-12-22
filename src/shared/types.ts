@@ -631,6 +631,8 @@ export interface AppSettings {
   terminalDimUnfocused: boolean
   /** Ask before closing a terminal with a program running in it. */
   terminalConfirmClose: boolean
+  /** Open the terminals there were when Adar starts, with Claude Code and Codex back in their conversations; see src/main/terminal/reopen.ts. */
+  terminalReopen: boolean
   /** zsh tells Adar the folder it is in (a new pane starts where its neighbour is); see src/main/terminal/shell.ts. */
   terminalShellIntegration: boolean
   /** With the above: file and folder names complete whatever their case ("cd adar" + Tab finds Adar). */
@@ -750,6 +752,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   terminalCopyOnSelect: false,
   terminalDimUnfocused: true,
   terminalConfirmClose: true,
+  terminalReopen: true,
   terminalShellIntegration: true,
   terminalCompleteAnyCase: true,
   terminalDockHeight: 340,

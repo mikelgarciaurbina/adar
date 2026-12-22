@@ -18,7 +18,7 @@ const dialogs = vi.hoisted(() => ({
   confirm: vi.fn(async (_opts: { title: string; message?: ReactNode; danger?: boolean; confirmLabel?: string; cancelLabel?: string }) => false)
 }))
 /** The terminals the main process says are running. */
-const terminals = vi.hoisted(() => ({ terminalList: vi.fn(async (): Promise<Array<Pick<TerminalInfo, 'id' | 'owner' | 'busy' | 'name' | 'process' | 'reminders'>>> => []) }))
+const terminals = vi.hoisted(() => ({ terminalList: vi.fn(async (): Promise<Array<Pick<TerminalInfo, 'id' | 'owner' | 'busy' | 'name' | 'process' | 'reminders'> & Partial<Pick<TerminalInfo, 'resumes' | 'state'>>>> => []) }))
 const toasts = vi.hoisted(() => ({ error: vi.fn(), success: vi.fn(), info: vi.fn(), loading: vi.fn(() => 7), dismiss: vi.fn() }))
 
 vi.mock('@renderer/api/client', () => ({
@@ -34,7 +34,7 @@ vi.mock('@renderer/components/common/toast', () => ({ toast: toasts }))
 
 import { cacheKeyOf, editorCache } from '@renderer/components/conflicts/editorCache'
 import { useApp } from '@renderer/store/appStore'
-import { confirmRestartForUpdate, installUpdate, manualInstallText, startUpdate, workLostOnRestart } from './restart'
+import { confirmRestartForUpdate, installUpdate, manualInstallText, startUpdate, stoppedByQuitting, workLostOnRestart } from './restart'
 import { useUpdates } from './updateStore'
 
 const status = (canInstall: boolean): UpdateStatus =>
@@ -177,5 +177,44 @@ describe('when Adar cannot replace itself', () => {
     expect(manualInstallText({ reason: 'read-only', folder: 'd' }, '0.2.0').title).toBe('Move Adar to Applications')
     const failed = manualInstallText({ reason: 'failed', folder: 'Applications', error: 'Could not get administrator rights to replace Adar: The password was incorrect.' }, '0.2.0')
     expect(failed.reason).toBe('Could not get administrator rights to replace Adar: The password was incorrect.')
+  })
+})
+
+describe('terminals Adar opens again', () => {
+  const t = (over: Partial<TerminalInfo>) => ({ id: 't1-a', owner: '/p', busy: true, name: 'Claude Code', process: 'node', state: null, reminders: [], resumes: true, ...over }) as TerminalInfo
+  const text = () => renderToStaticMarkup(<>{dialogs.confirm.mock.calls.at(-1)?.[0].message}</>)
+
+  it('asks only for what quitting stops: not for an agent that waits in a conversation Adar goes back to', () => {
+    const waiting = t({ state: 'finished' })
+    const working = t({ id: 't2-a', state: 'working' })
+    const asks = t({ id: 't3-a', state: 'needs-you' })
+    const empty = t({ id: 't4-a', resumes: false })
+    const server = t({ id: 't5-a', name: '', process: 'vite', resumes: undefined })
+    const shell = t({ id: 't6-a', busy: false, resumes: false })
+    const all = [waiting, working, asks, empty, server, shell]
+    expect(stoppedByQuitting(all, true)).toEqual([working, asks, empty, server])
+    expect(stoppedByQuitting(all, false)).toEqual([waiting, working, asks, empty, server])
+  })
+
+  it('updates without a question when every agent waits, and says what comes back when one works', async () => {
+    useApp.setState({ tabs: [], busy: {} })
+    dialogs.confirm.mockClear()
+    terminals.terminalList.mockResolvedValueOnce([t({ state: 'finished' }), t({ id: 't2-a' })])
+    expect(await confirmRestartForUpdate()).toBe(true)
+    expect(dialogs.confirm).not.toHaveBeenCalled()
+
+    terminals.terminalList.mockResolvedValueOnce([t({ state: 'working' })])
+    expect(await confirmRestartForUpdate()).toBe(false)
+    expect(text()).toContain('A terminal running Claude Code')
+    expect(text()).toContain('go back to their conversations when Adar opens again')
+
+    const reminders = [{ id: 'a1', schedule: '0 9 * * *', recurring: true, since: Date.now() }] as unknown as TerminalInfo['reminders']
+    terminals.terminalList.mockResolvedValueOnce([t({ reminders })])
+    await confirmRestartForUpdate()
+    expect(text()).toContain('comes back with its conversation')
+    expect(text()).not.toContain('claude --resume')
+    terminals.terminalList.mockResolvedValueOnce([t({ reminders, resumes: false })])
+    await confirmRestartForUpdate()
+    expect(text()).toContain('claude --resume')
   })
 })

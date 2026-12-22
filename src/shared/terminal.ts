@@ -63,6 +63,8 @@ export interface TerminalInfo {
   message: string
   /** What the agent in it has set for later (a reminder, a task that repeats): gone with the terminal. */
   reminders: TerminalReminder[]
+  /** Its agent is in a conversation Adar can take it back to when it opens again (Claude Code, Codex). */
+  resumes?: boolean
   startedAt: number
 }
 
@@ -210,6 +212,8 @@ export type TerminalSignal =
   | { kind: 'command'; command: string }
   /** What the agent's session has set for later, all of it, as it says when a turn ends (Claude Code's Stop hook). */
   | { kind: 'reminders'; reminders: ReminderSeen[] }
+  /** The conversation Claude Code is in, by its id; '' for a new one with nothing in it yet. */
+  | { kind: 'conversation'; id: string }
 
 const NORMAL = 0
 const ESCAPE = 1

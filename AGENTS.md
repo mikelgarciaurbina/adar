@@ -96,7 +96,21 @@ private hosts). Clean-room implementation: never copy GitKraken code, assets or 
     it either, `run` answers `unused` and a terminal of the launcher's takes its pane; any other terminal is left alone
     and a new tab opens. A new agent goes in `AGENT_NAMES` and `DEFAULT_TERMINAL_LAUNCHERS` (`src/shared/terminal.ts`), the menu
     commands and `LauncherIcon.tsx`; saved launchers get it once (`offerNewAgents`).
-    Terminals outlive the window: they end when closed, when their shell exits or when Adar quits.
+    Terminals outlive the window: they end when closed, when their shell exits or when Adar quits. `reopen.ts` is how
+    they come back then, as after an update (`settings.terminalReopen`; not on Windows, whose agents have no hooks):
+    what is open is kept in `<userData>/terminal/open.json` — each terminal's id, owner and folder and, where Claude
+    Code or Codex is in a conversation, which one and the launcher that started it — written a moment after it changes
+    and once more in `dispose()`, which from then on tells the window of no terminal that ends (it would take each one
+    out of the stored layout). The first `terminalList` opens them again before it answers (`TerminalManager.reopen`),
+    with the ids they had, so the window's layout, which is by id, finds them; only where the owner is still an open tab
+    or a group and the folder is there. An agent is resumed by its own terminal's conversation, so two in one project
+    each go back to theirs (`resumeCommand`: `claude --resume <id>`, `codex resume <id>`, with the launcher's options
+    when they are only options); every other terminal gets a new shell, and nothing else that ran is run again. Claude
+    Code's hooks say the conversation (`conversation <id>`, from `UserPromptSubmit` and a `SessionStart` that goes back
+    to one: a new session has nothing to resume until something is asked, `-`); Codex says none, so Adar looks at the
+    record its process keeps open (`rollout-…-<id>.jsonl`, with lsof or /proc) a moment after it says it works.
+    `TerminalInfo.resumes` tells the window, and quitting or updating then asks only about what would really stop
+    (`stoppedByQuitting` in `components/update/restart.tsx`: not an agent that waits in a conversation).
   - `menuBar.ts` — macOS menu bar extra: the tray icon (template images in `resources/tray`, drawn by
     `scripts/render-tray-icons.cjs`, with the logo's small drawing: at rest, a dot for new commits, four fetch-animation frames), the panel window
     (`src/renderer/menubar.html`) and new-commit notifications after a fetch (every platform). The panel's window may
@@ -448,7 +462,10 @@ private hosts). Clean-room implementation: never copy GitKraken code, assets or 
 - Terminals are the user's own shell: only the main window may start or write to one (never the menu bar panel, never
   the HTTP bridge), a launcher's command comes from the settings and nowhere else, and nothing read from a repository
   or from a terminal's output is ever run or typed (signals only change a dot or a tab's words; their text is cleaned
-  before it is shown, and a command line is never logged or saved). Of what an agent set for later Adar keeps when and
+  before it is shown, and a command line is never logged or saved, not even to open a terminal again: only the settings'
+  launcher is). The one thing of an agent's that reaches a command line is the id of its conversation, to resume it when
+  Adar opens again, and only as a strict UUID (`isConversationId`, checked when it is heard and when it is read back);
+  what was asked in it never leaves the hook. Of what an agent set for later Adar keeps when and
   whether it repeats: what the reminder will ask, and the agent's last message beside it in the hook's input, never
   leave the hook. Files the user drops on a terminal type their
   paths and nothing else: quoted for its shell, never a line end, and not at all when a path has control characters.
@@ -503,7 +520,9 @@ private hosts). Clean-room implementation: never copy GitKraken code, assets or 
   buttons; `window.__adar.api.terminalList()` / `terminalWrite(id, 'echo hi\\r')` drive a
   terminal (it runs the developer's own login shell); appending `"$ADAR_TERMINAL" working` (or `asks <text>`, `notify <text>`,
   `finished`, `idle`, `reminders [{"id":"a1","schedule":"0 9 * * *","recurring":false}]` for what the session has set
-  for later: the whole list each time, `[]` for none) as a line to `"$ADAR_SIGNALS"` there is what Claude Code's hooks do. Started from inside an agent's
+  for later: the whole list each time, `[]` for none; `conversation <uuid>` for the one it is in, `-` for none) as a line to
+  `"$ADAR_SIGNALS"` there is what Claude Code's hooks do. Quitting and opening again is two runs on the same `<workdir>/ud`,
+  the second with other steps and the same `settings.json` (`openTabs` decides which terminals come back). Started from inside an agent's
   session, a scripted run cannot sign the agents in its terminals in: check their hooks with the hooks file and a clean
   environment instead. A build made outside the project finds node-pty in the working
   directory. `npm install` runs `scripts/fix-node-pty.cjs`, which restores the execute bit node-pty's macOS prebuilds lack.

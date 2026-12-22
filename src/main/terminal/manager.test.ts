@@ -94,6 +94,40 @@ describe('starting a terminal', () => {
     expect(parseSignalLine('t3-abc reminders nonsense')).toBeNull()
   })
 
+  it.skipIf(process.platform === 'win32')('says which conversation Claude Code is in, once there is something in it', () => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'adar-hook-'))
+    const id = '3f2b8c1e-6d1a-4a55-9b7e-0c1d2e3f4a5b'
+    try {
+      const { hooks } = claudeHooks() as { hooks: Record<string, Array<{ hooks: Array<{ command: string }> }>> }
+      const run = (event: string, input: unknown, spaces?: number): string => {
+        const signals = path.join(dir, 'signals')
+        fs.rmSync(signals, { force: true })
+        fs.writeFileSync(path.join(dir, 'input.json'), JSON.stringify(input, null, spaces))
+        const fd = fs.openSync(path.join(dir, 'input.json'), 'r')
+        try {
+          execFileSync('/bin/sh', ['-c', hooks[event][0].hooks[0].command], { stdio: [fd, 'pipe', 'pipe'], env: { PATH: process.env.PATH ?? '/usr/bin:/bin', ADAR_SIGNALS: signals, ADAR_TERMINAL: 't1-x' } })
+        } finally {
+          fs.closeSync(fd)
+        }
+        return fs.readFileSync(signals, 'utf8')
+      }
+      const start = (source: string) => ({ session_id: id, transcript_path: '/t.jsonl', cwd: '/p', hook_event_name: 'SessionStart', source })
+      expect(run('SessionStart', start('startup'))).toBe('t1-x idle\nt1-x conversation -\n')
+      expect(run('SessionStart', start('clear'))).toBe('t1-x idle\nt1-x conversation -\n')
+      expect(run('SessionStart', start('resume'))).toBe(`t1-x idle\nt1-x conversation ${id}\n`)
+      expect(run('SessionStart', start('compact'), 2)).toBe(`t1-x idle\nt1-x conversation ${id}\n`)
+      // What was asked is not passed on, nor taken for the id.
+      const asked = { session_id: id, hook_event_name: 'UserPromptSubmit', prompt: 'a secret: "session_id":"00000000-0000-0000-0000-000000000000"\nñ 日本' }
+      expect(run('UserPromptSubmit', asked)).toBe(`t1-x working\nt1-x conversation ${id}\n`)
+      expect(run('UserPromptSubmit', { prompt: 'x' })).toBe('t1-x working\nt1-x conversation -\n')
+      expect(parseSignalLine(`t1-x conversation ${id}`)).toEqual({ id: 't1-x', signal: { kind: 'conversation', id } })
+      expect(parseSignalLine('t1-x conversation -')).toEqual({ id: 't1-x', signal: { kind: 'conversation', id: '' } })
+      for (const bad of ['conversation', 'conversation x', `conversation ${id}; ls`]) expect(parseSignalLine(`t1-x ${bad}`)).toBeNull()
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true })
+    }
+  })
+
   it.skipIf(process.platform === 'win32')('says at the end of a turn what the session has set for later, and nothing of what was said', () => {
     const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'adar-hook-'))
     try {
@@ -588,6 +622,117 @@ describe.skipIf(process.platform === 'win32')('TerminalManager, with a stand-in 
     prints('\x1b]7717;adar;idle\x07')
     proc.process = 'sh'
     expect(now()).toMatchObject({ process: 'sh', busy: false, state: null })
+  })
+
+  it('opens again what there was, each agent in its own conversation and nothing else run again', async () => {
+    process.env.SHELL = '/bin/sh'
+    dir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'adar-pty-')))
+    const A = '3f2b8c1e-6d1a-4a55-9b7e-0c1d2e3f4a5b'
+    const B = '7a1c9d20-1111-4222-8333-444455556666'
+    const C = '01a29d92-7b8a-7a52-987f-956c7c6dc036'
+    const file = path.join(dir, 'terminal', 'open.json')
+    const kept = () => JSON.parse(fs.readFileSync(file, 'utf8')) as Array<{ id: string; conversation: { id: string } | null }>
+    let reopen = true
+    const events: string[] = []
+    const make = () => {
+      const procs: Array<{ process: string; pid: number; args: string[]; prints: (d: string) => void; exits: (e: { exitCode: number }) => void }> = []
+      const spawn = (_file: string, args: string[]) => {
+        const p = { process: 'sh', pid: 1000 + procs.length, args, prints: (_d: string) => undefined as void, exits: (_e: { exitCode: number }) => undefined as void }
+        procs.push(p)
+        return Object.assign(p, {
+          onData: (l: (d: string) => void) => ((p.prints = l), { dispose: () => undefined }),
+          onExit: (l: (e: { exitCode: number }) => void) => ((p.exits = l), { dispose: () => undefined }),
+          write: () => undefined,
+          resize: () => undefined,
+          kill: () => p.exits({ exitCode: 0 }),
+          pause: () => undefined,
+          resume: () => undefined
+        })
+      }
+      const m = new TerminalManager({
+        emit: (e) => void events.push(e.type),
+        settings: async () => ({
+          terminalLaunchers: [
+            { id: 'claude', name: 'Claude Code', command: 'claude --model opus' },
+            { id: 'codex', name: 'Codex', command: 'codex' },
+            { id: 'dev', name: 'Dev', command: 'npm run dev' }
+          ],
+          terminalAgentState: true,
+          terminalShellIntegration: false,
+          terminalCompleteAnyCase: false,
+          terminalReopen: reopen,
+          openTabs: [dir],
+          tabGroups: []
+        }),
+        userDataDir: dir,
+        appVersion: '0.0.0-test',
+        load: async () => ({ spawn }) as unknown as typeof import('node-pty'),
+        flushMs: 1,
+        codexLookMs: 1,
+        codexConversation: async (pid) => (pid === 1002 ? C : '')
+      })
+      manager = m
+      return { m, procs }
+    }
+
+    const first = make()
+    await first.m.reopen()
+    const open = (launcher?: string, owner = dir) => first.m.open({ owner, cwd: dir, cols: 80, rows: 24, launcher })
+    const one = await open('claude')
+    const two = await open('claude')
+    const three = await open('codex')
+    const dev = await open('dev')
+    const shell = await open()
+    const idle = await open('claude')
+    // The tab of this one is closed by the time Adar opens again.
+    await open(undefined, '/closed/tab')
+    for (const p of first.procs) p.process = 'node'
+    first.procs[4].process = 'sh'
+    first.procs[6].process = 'sh'
+    // Two conversations of the same project, each told by its own terminal.
+    fs.appendFileSync(path.join(dir, 'terminal', 'signals'), `${one.id} working\n${one.id} conversation ${A}\n${two.id} conversation ${B}\n${idle.id} conversation -\n`)
+    await first.m.readSignalsNow()
+    first.procs[2].prints('\x1b]7501;state=working:app=codex\x07')
+    await vi.waitFor(() => expect(first.m.list().map((t) => !!t.resumes)).toEqual([true, true, true, false, false, false, false]))
+    first.m.dispose()
+    // The window, still there for a moment, is not told they end: it would forget how they were laid out.
+    expect(events).not.toContain('terminal-exit')
+    await expect(open()).rejects.toThrow('quitting')
+    expect(kept().map((k) => k.conversation?.id ?? null)).toEqual([A, B, C, null, null, null, null])
+    // Neither what runs nor what it said is written down.
+    expect(fs.readFileSync(file, 'utf8')).not.toContain('npm')
+
+    const next = make()
+    await Promise.all([next.m.reopen(), next.m.reopen()])
+    expect(next.m.list().map((t) => t.id)).toEqual([one, two, three, dev, shell, idle].map((t) => t.id))
+    const line = (i: number) => next.procs[i].args.at(-1)
+    expect(line(0)).toContain(`claude --model opus --resume ${A} --settings`)
+    expect(line(1)).toContain(`claude --model opus --resume ${B} --settings`)
+    expect(line(2)).toContain(`codex resume ${C} -c tui.notifications=true`)
+    for (const i of [3, 4, 5]) expect(next.procs[i].args).toEqual(['-l', '-i'])
+    expect(next.m.list()[0]).toMatchObject({ launcher: 'claude', name: 'Claude Code', busy: true, resumes: true })
+    // Quitting again before anything is said keeps them; one whose agent has ended has none to go back to.
+    next.procs[1].process = 'node'
+    next.m.list()
+    next.procs[1].process = 'sh'
+    next.m.list()
+    next.m.dispose()
+    expect(kept().map((k) => k.conversation?.id ?? null)).toEqual([A, null, C, null, null, null])
+
+    // Quit again while they are still opening: the next time finds them all.
+    const hurried = make()
+    const opening = hurried.m.reopen()
+    hurried.m.dispose()
+    await opening
+    expect(kept()).toHaveLength(6)
+
+    // Turned off, nothing opens and nothing is kept from before.
+    reopen = false
+    const off = make()
+    await off.m.reopen()
+    expect(off.m.list()).toEqual([])
+    off.m.dispose()
+    expect(kept()).toEqual([])
   })
 
   it('knows on Windows an unused shell by what was typed: the program in front is not known there', async () => {

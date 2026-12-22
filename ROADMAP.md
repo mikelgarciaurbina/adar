@@ -81,7 +81,9 @@ never writes over it without telling, and it is an editor, not an IDE · a clock
 reminder or a repeating task set ("tomorrow morning, look at the build"), with when, and a question before closing that
 terminal or quitting loses it · drafts: a note or a file with no place yet, started with ⌘N, kept by Adar outside the
 repository (never among the changes, still there when Adar is opened again) until it is saved into the project or
-discarded · new files and folders made from the file tree, their name typed where they go.
+discarded · new files and folders made from the file tree, their name typed where they go · terminals that come back
+when Adar opens again, as after an update: the same tabs and splits in their folders, with each Claude Code and Codex
+in the conversation it was in.
 
 ---
 

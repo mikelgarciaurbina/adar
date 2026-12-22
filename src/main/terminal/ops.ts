@@ -54,6 +54,7 @@ export function createTerminalOps(services: {
       services.terminals?.close(id)
     },
     async terminalList() {
+      await services.terminals?.reopen()
       return services.terminals?.list() ?? []
     },
     async terminalImage(p) {

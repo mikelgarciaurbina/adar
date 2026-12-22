@@ -4,7 +4,7 @@
 // title, bell, what an agent says about itself) and tells the UI what each one is doing with 'terminal-info'
 // events. Terminals outlive Adar's window: they end when closed, when their shell exits or when Adar quits.
 
-import { promises as fs, watch, type FSWatcher } from 'node:fs'
+import { mkdirSync, promises as fs, renameSync, watch, writeFileSync, type FSWatcher } from 'node:fs'
 import { createRequire } from 'node:module'
 import os from 'node:os'
 import path from 'node:path'
@@ -40,13 +40,16 @@ import { parseReminders, type ReminderSeen } from '@shared/reminders'
 import type { AdarEvent, AppSettings } from '@shared/types'
 import { wslExecutable, wslTarget } from '../git/wsl'
 import { writeJsonAtomic } from '../system/settings'
+import { codexConversation, isConversationId, parseKept, resumeCommand, type Conversation, type KeptTerminal } from './reopen'
 import { integrates, shellIntegration } from './shell'
 
 type Pty = typeof import('node-pty')
 
 export interface TerminalDeps {
   emit(event: AdarEvent): void
-  settings(): Promise<Pick<AppSettings, 'terminalLaunchers' | 'terminalAgentState' | 'terminalShellIntegration' | 'terminalCompleteAnyCase'>>
+  settings(): Promise<
+    Pick<AppSettings, 'terminalLaunchers' | 'terminalAgentState' | 'terminalShellIntegration' | 'terminalCompleteAnyCase'> & Partial<Pick<AppSettings, 'terminalReopen' | 'openTabs' | 'tabGroups'>>
+  >
   /** Where the agents' settings file is kept. */
   userDataDir: string
   appVersion: string
@@ -56,6 +59,9 @@ export interface TerminalDeps {
   /** Tests: how long after a key a bell is still the shell's answer to it (default TYPING_BELL_MS). */
   typingBellMs?: number
   firstPromptMs?: number
+  /** Tests: another way to know which conversation a Codex is in, and how long after it says something Adar looks. */
+  codexConversation?: (shellPid: number) => Promise<string>
+  codexLookMs?: number
 }
 
 /** Output kept per terminal for a UI that starts drawing it later (characters). */
@@ -76,6 +82,10 @@ const PROCESS_POLL_MS = 1500
 /** After the shell says it started a command, how long until the program is the one in front. */
 const COMMAND_LOOK_MS = 150
 const FIRST_PROMPT_MS = 4000
+/** Codex starts the record of a conversation a moment after it starts to work on its first message. */
+const CODEX_LOOK_MS = 1500
+/** What is open is written down this long after it changed. */
+const KEEP_MS = 400
 const MAX_WRITE = 2_000_000
 
 const invalid = (message: string) => new AdarError({ message, code: 'INVALID_ARGUMENT' })
@@ -104,6 +114,11 @@ interface Session {
   typedAhead: boolean
   /** The launcher `run` just started in it, until its program is in front. */
   running: string
+  /** The launcher whose program is in it, by id; '' for what was typed by hand. */
+  by: string
+  /** The conversation its agent is in, to go back to. */
+  conversation: Conversation | null
+  looking: NodeJS.Timeout | null
   replay: string
   pending: string
   timer: NodeJS.Timeout | null
@@ -164,6 +179,28 @@ function sayWith(what: string, key: string, prefix = ''): string {
   )
 }
 
+const CONVERSATION = String.raw`s/.*"session_id"[[:space:]]*:[[:space:]]*"\([0-9A-Fa-f-]*\)".*/\1/p`
+
+/**
+ * A session starts: which conversation it is, when it goes back to one. A new one (`claude`, /clear) has nothing in it
+ * to go back to until something is asked in it.
+ */
+function sayStart(): string {
+  return (
+    `[ -n "$ADAR_SIGNALS" ] || exit 0; i=$(tr -d '\\n'); c=-; ` +
+    `printf '%s' "$i" | grep -Eq '"source"[[:space:]]*:[[:space:]]*"(resume|compact)"' && c=$(printf '%s' "$i" | sed -n '${CONVERSATION}'); ` +
+    `printf '%s idle\\n%s conversation %s\\n' "$ADAR_TERMINAL" "$ADAR_TERMINAL" "\${c:--}" >> "$ADAR_SIGNALS"; true`
+  )
+}
+
+/** Something was asked: it works, in the conversation it says. What was asked stays in the hook. */
+function sayPrompt(): string {
+  return (
+    `[ -n "$ADAR_SIGNALS" ] || exit 0; c=$(tr -d '\\n' | LC_ALL=C sed -n '${CONVERSATION}' | head -c 40); ` +
+    `printf '%s working\\n%s conversation %s\\n' "$ADAR_TERMINAL" "$ADAR_TERMINAL" "\${c:--}" >> "$ADAR_SIGNALS"; true`
+  )
+}
+
 /**
  * The end of a turn, and with it what the session has set for later: Claude Code hands this hook `session_crons`, a
  * list of `{ id, schedule, recurring, prompt }`. The list goes on as it is, from its first bracket to the end of the
@@ -189,8 +226,8 @@ export function claudeHooks(): unknown {
   const hook = (command: string, matcher?: string) => [{ ...(matcher ? { matcher } : {}), hooks: [{ type: 'command', command }] }]
   return {
     hooks: {
-      SessionStart: hook(sayLine('idle')),
-      UserPromptSubmit: hook(sayLine('working')),
+      SessionStart: hook(sayStart()),
+      UserPromptSubmit: hook(sayPrompt()),
       // It needs the user: a permission to give, a question, a plan to approve.
       PermissionRequest: hook(sayWith('asks', 'tool_name', 'Permission to use ')),
       PreToolUse: hook(sayLine('asks'), 'AskUserQuestion|ExitPlanMode'),
@@ -207,12 +244,13 @@ export function claudeHooks(): unknown {
 
 /** One line of the signals file: "<terminal> <what> [text]". */
 export function parseSignalLine(line: string): { id: string; signal: TerminalSignal } | null {
-  const m = /^(\S{1,64}) (working|asks|notify|finished|idle|reminders)(?: (.*))?$/.exec(line)
+  const m = /^(\S{1,64}) (working|asks|notify|finished|idle|reminders|conversation)(?: (.*))?$/.exec(line)
   if (!m) return null
   if (m[2] === 'reminders') {
     const reminders = parseReminders(m[3] ?? '')
     return reminders && { id: m[1], signal: { kind: 'reminders', reminders } }
   }
+  if (m[2] === 'conversation') return m[3] === '-' || isConversationId(m[3]) ? { id: m[1], signal: { kind: 'conversation', id: m[3] === '-' ? '' : m[3] } } : null
   return { id: m[1], signal: { kind: 'agent', what: m[2] as 'working' | 'asks' | 'notify' | 'finished' | 'idle', message: cleanText(m[3] ?? '') } }
 }
 
@@ -285,6 +323,12 @@ export class TerminalManager {
   private signalsWatch: FSWatcher | null = null
   private signalsPoll: NodeJS.Timeout | null = null
   private readingSignals = false
+  /** The terminals of the last run were opened again (or there were none): from now on what is open is written down. */
+  private reopened: Promise<void> | null = null
+  private keeping = false
+  private keepTimer: NodeJS.Timeout | null = null
+  /** Adar is quitting: nothing starts any more, and the window is not told that each terminal ends (it would forget where they were). */
+  private disposed = false
 
   constructor(private readonly deps: TerminalDeps) {}
 
@@ -404,7 +448,18 @@ export class TerminalManager {
       launcher = settings.terminalLaunchers.find((l) => l.id === o.launcher) ?? null
       if (!launcher) throw invalid('Unknown launcher')
     }
-    const id = `t${++this.seq}-${Date.now().toString(36)}`
+    return this.start(`t${++this.seq}-${Date.now().toString(36)}`, { owner: o.owner, cwd: o.cwd, cols, rows }, launcher, settings)
+  }
+
+  /** Start a terminal: a shell, or one that runs `launcher`'s command first (going back to `conversation`, when it has one). */
+  private async start(
+    id: string,
+    o: Pick<TerminalOpen, 'owner' | 'cwd' | 'cols' | 'rows'>,
+    launcher: TerminalLauncher | null,
+    settings: Awaited<ReturnType<TerminalDeps['settings']>>,
+    conversation: Conversation | null = null
+  ): Promise<TerminalInfo> {
+    const { cols, rows } = o
     const extra: Record<string, string> = { ADAR_TERMINAL: id }
     const posix = process.platform !== 'win32'
     // What agents need to say what they are doing: the file their hooks write to, and Claude Code's hooks.
@@ -427,6 +482,7 @@ export class TerminalManager {
     if (launcher) command = integrated ? launcher.command : withAgentState(launcher.command, !!extra.ADAR_CLAUDE_SETTINGS)
     const plan = spawnPlan(o.cwd, command, process.env, process.platform, integrated)
     const pty = await this.load()
+    if (this.disposed) throw invalid('Adar is quitting')
     // Terminals may be opened while this one loads: the limit is checked again by the time it exists.
     let proc: IPty
     try {
@@ -454,6 +510,7 @@ export class TerminalManager {
         state: null,
         message: '',
         reminders: [],
+        resumes: !!conversation,
         startedAt: Date.now()
       },
       pty: proc,
@@ -469,6 +526,9 @@ export class TerminalManager {
       prompted: false,
       typedAhead: false,
       running: '',
+      by: launcher && launcher.id !== SHELL_LAUNCHER ? launcher.id : '',
+      conversation,
+      looking: null,
       replay: '',
       pending: '',
       timer: null,
@@ -483,7 +543,99 @@ export class TerminalManager {
     proc.onExit(({ exitCode, signal }) => this.onExit(s, exitCode, signal ?? 0))
     if (plan.type) setTimeout(() => !s.ended && proc.write(`${plan.type}\r`), 400)
     this.startPolling()
+    this.keep()
     return { ...s.info }
+  }
+
+  private keptFile(): string {
+    return path.join(this.deps.userDataDir, 'terminal', 'open.json')
+  }
+
+  /**
+   * Once per run, before the window lists the terminals: open those there were when Adar last quit, with the ids they
+   * had (the window's layout is by id) and Claude Code and Codex back in their conversations. Not on Windows, where
+   * Adar does not know which conversation an agent is in.
+   */
+  reopen(): Promise<void> {
+    return (this.reopened ??= this.openKept())
+  }
+
+  private async openKept(): Promise<void> {
+    if (process.platform === 'win32') return
+    try {
+      const settings = await this.deps.settings()
+      const raw = settings.terminalReopen ? await fs.readFile(this.keptFile(), 'utf8').catch(() => '[]') : '[]'
+      const owners = new Set([...(settings.openTabs ?? []), ...(settings.tabGroups ?? []).map((g) => `group:${g.id}`)])
+      for (const k of parseKept(JSON.parse(raw), MAX_TERMINALS)) {
+        // Its tab was closed meanwhile, or its folder is gone.
+        if (!owners.has(k.owner) || !(await fs.stat(k.cwd).catch(() => null))?.isDirectory()) continue
+        const by = settings.terminalLaunchers.find((l) => l.id === k.by)
+        const agent = k.conversation && {
+          id: by?.id ?? SHELL_LAUNCHER,
+          name: by?.name ?? AGENT_NAMES[k.conversation.agent],
+          command: resumeCommand(k.conversation, by?.command)
+        }
+        await this.start(k.id, { owner: k.owner, cwd: k.cwd, cols: 80, rows: 24 }, agent, settings, k.conversation).catch(() => undefined)
+      }
+    } catch {
+      // Not readable: they start anew.
+    }
+    // Quit while they were opening: what was kept stays as it was, for the next time.
+    if (this.disposed) return
+    this.keeping = true
+    this.keep()
+  }
+
+  private kept(): KeptTerminal[] {
+    return [...this.sessions.values()].map((s) => ({ id: s.info.id, owner: s.info.owner, cwd: s.info.cwd, by: s.conversation ? s.by : '', conversation: s.conversation }))
+  }
+
+  /** Write down what is open, a moment from now: an Adar that ends without quitting finds it too. */
+  private keep(): void {
+    if (!this.keeping || this.keepTimer) return
+    this.keepTimer = setTimeout(() => {
+      this.keepTimer = null
+      if (this.keeping) void writeJsonAtomic(this.keptFile(), this.kept()).catch(() => undefined)
+    }, KEEP_MS)
+    this.keepTimer.unref?.()
+  }
+
+  /** The same now, before the terminals end with Adar. */
+  private keepNow(): void {
+    if (!this.keeping) return
+    this.keeping = false
+    if (this.keepTimer) clearTimeout(this.keepTimer)
+    try {
+      const file = this.keptFile()
+      mkdirSync(path.dirname(file), { recursive: true })
+      writeFileSync(`${file}.tmp`, JSON.stringify(this.kept(), null, 2) + '\n', { encoding: 'utf8', mode: 0o600 })
+      renameSync(`${file}.tmp`, file)
+    } catch {
+      // What was written last stays.
+    }
+  }
+
+  private setConversation(s: Session, conversation: Conversation | null): void {
+    if (s.conversation?.id === conversation?.id) return
+    s.conversation = conversation
+    this.change(s, { resumes: !!conversation })
+    this.keep()
+  }
+
+  /** Codex says what it does, not in which conversation: look at the record it keeps open, a moment after it said something. */
+  private lookUpCodex(s: Session): void {
+    if (s.looking || process.platform === 'win32') return
+    s.looking = setTimeout(() => {
+      s.looking = null
+      void (this.deps.codexConversation ?? codexConversation)(s.pty.pid).then(
+        (id) => {
+          this.readProcess(s)
+          if (id && !s.ended && s.info.busy && s.agent === 'codex') this.setConversation(s, { agent: 'codex', id })
+        },
+        () => undefined
+      )
+    }, this.deps.codexLookMs ?? CODEX_LOOK_MS)
+    s.looking.unref?.()
   }
 
   private get(id: unknown): Session {
@@ -537,6 +689,7 @@ export class TerminalManager {
     if (s.ended || s.starting || s.info.busy || !s.atPrompt) return 'taken'
     s.atPrompt = false
     s.running = launcher.name
+    s.by = launcher.id
     s.launcherName = ''
     s.lastInput = Date.now()
     // Ctrl-U first: what was typed ahead while the last program ran would otherwise be part of the command.
@@ -598,6 +751,8 @@ export class TerminalManager {
   }
 
   dispose(): void {
+    this.keepNow()
+    this.disposed = true
     if (this.poll) clearInterval(this.poll)
     this.poll = null
     if (this.signalsPoll) clearInterval(this.signalsPoll)
@@ -662,13 +817,18 @@ export class TerminalManager {
       const said = s.titles ? titleState(s.agent, sig.title) : null
       if (said) this.setRun(s, afterTitle(s.run, said))
     } else if (sig.kind === 'cwd') {
-      if (path.isAbsolute(sig.cwd) && sig.cwd !== s.info.cwd) this.change(s, { cwd: sig.cwd })
+      if (path.isAbsolute(sig.cwd) && sig.cwd !== s.info.cwd) {
+        this.change(s, { cwd: sig.cwd })
+        this.keep()
+      }
     } else if (sig.kind === 'prompt') {
       this.onPrompt(s)
     } else if (sig.kind === 'command') {
       this.onCommand(s, sig.command)
     } else if (sig.kind === 'reminders') {
       this.setReminders(s, sig.reminders)
+    } else if (sig.kind === 'conversation') {
+      this.setConversation(s, sig.id ? { agent: 'claude', id: sig.id } : null)
     } else {
       // The shell beeps at what was just typed (nothing to complete, the start of the line): that asks for nothing.
       if (sig.kind === 'attention' && !sig.message && Date.now() - s.lastInput < (this.deps.typingBellMs ?? TYPING_BELL_MS)) return
@@ -678,6 +838,10 @@ export class TerminalManager {
         // An agent that says which it is goes by its name in a shell it was typed into.
         const agent = sig.app && sig.what !== 'idle' && !s.info.name ? agentOfCommand(sig.app) : null
         if (agent) s.info.name = AGENT_NAMES[agent]
+        if (sig.app === 'codex' && sig.what !== 'idle') {
+          s.agent ??= 'codex'
+          this.lookUpCodex(s)
+        }
       }
       this.setRun(s, afterSignal(s.run, sig))
     }
@@ -689,6 +853,8 @@ export class TerminalManager {
     s.prompted = true
     s.agent = null
     s.running = ''
+    s.by = ''
+    this.setConversation(s, null)
     // The title on the terminal was the last program's.
     if (s.info.command || s.info.title) this.change(s, { command: '', title: '' })
     this.readProcess(s)
@@ -701,6 +867,7 @@ export class TerminalManager {
     // Typed by hand: a launcher's program is over by now, and an agent goes by its own name.
     s.launcherName = ''
     s.agent = agentOfCommand(command)
+    if (!s.running) s.by = ''
     const name = s.running || (s.agent ? AGENT_NAMES[s.agent] : '')
     s.running = ''
     this.change(s, { command, title: '', name })
@@ -730,8 +897,10 @@ export class TerminalManager {
   private onExit(s: Session, code: number, signal: number): void {
     s.ended = true
     this.flush(s)
+    if (s.looking) clearTimeout(s.looking)
     this.sessions.delete(s.info.id)
-    this.deps.emit({ type: 'terminal-exit', id: s.info.id, code, signal })
+    this.keep()
+    if (!this.disposed) this.deps.emit({ type: 'terminal-exit', id: s.info.id, code, signal })
     if (!this.sessions.size && this.poll) {
       clearInterval(this.poll)
       this.poll = null
@@ -757,7 +926,11 @@ export class TerminalManager {
     if (name !== s.info.process || busy !== s.info.busy) {
       // Back at the shell: whatever ran there said its last word, and what it had set for later went with it.
       if (!busy && s.run !== IDLE_RUN && s.run.by === 'agent') s.run = IDLE_RUN
-      if (!busy) s.agent = null
+      if (!busy) {
+        s.agent = null
+        s.by = ''
+        this.setConversation(s, null)
+      }
       const named = busy && s.running ? { name: s.running } : {}
       if (busy) s.running = ''
       const gone = busy ? named : { name: s.launcherName, ...(s.info.reminders.length ? { reminders: [] } : {}) }

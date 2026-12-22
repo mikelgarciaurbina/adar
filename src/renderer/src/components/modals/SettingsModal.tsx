@@ -439,6 +439,18 @@ function TerminalSection() {
         <SettingRow label="Copy on select">
           <Switch label="Copy on select" checked={s.terminalCopyOnSelect} onChange={(terminalCopyOnSelect) => update({ terminalCopyOnSelect })} />
         </SettingRow>
+        {appInfo?.platform !== 'win32' && (
+          <SettingRow
+            label="Reopen terminals when Adar opens"
+            description={`The ones there were when it quit or updated, in their folders. ${
+              s.terminalAgentState
+                ? 'Claude Code and Codex go back to their conversations; nothing else is run again.'
+                : 'Claude Code and Codex go back to their conversations only while agents say what they are doing, which is off.'
+            }`}
+          >
+            <Switch label="Reopen terminals when Adar opens" checked={s.terminalReopen} onChange={(terminalReopen) => update({ terminalReopen })} />
+          </SettingRow>
+        )}
         <SettingRow label="Ask before closing a terminal with a program running">
           <Switch label="Ask before closing a terminal with a program running" checked={s.terminalConfirmClose} onChange={(terminalConfirmClose) => update({ terminalConfirmClose })} />
         </SettingRow>
