@@ -20,7 +20,7 @@ export const parallel: Tutorial = {
       ],
       steps: [
         ['Define the boundary', 'Check that Claude Code is installed and signed in on this machine. Write down the files and acceptance test for each task. If both agents need to change the same API, agree on the contract or run those tasks in order.'],
-        ['Create two worktrees', 'In Adar, choose + beside Worktrees, then New branch. Start both from the same known commit on main. Use different paths outside the original folder and open each in a tab.'],
+        ['Create two worktrees', 'In Adar, right-click Local, choose New worktree…, then New branch. Start both from the same known commit on main. Use different paths outside the original folder and open each in a tab.'],
         ['Prepare each folder', 'Install dependencies according to the project. Recreate required local settings from a template. Pick different ports and test databases. Confirm the branch in each tab before launching Claude Code from Terminal.'],
         ['Integrate in stages', 'Use Review its work on each worktree. Run the tests, merge one approved change, then bring the latest base into the other branch and run the combined tests. Remove the extra folders only after checking for local files.'],
       ],
@@ -47,7 +47,7 @@ export const parallel: Tutorial = {
       ],
       steps: [
         ['Delimita las tareas', 'Comprueba que tienes Claude Code instalado y la sesión iniciada en el equipo. Anota los archivos y la prueba de aceptación de cada tarea. Si los dos agentes van a cambiar la misma API, acuerda primero el contrato o ejecuta las tareas en orden.'],
-        ['Crea dos worktrees', 'En Adar, pulsa + junto a Worktrees y elige New branch. Parte del mismo commit de main en ambos casos. Usa dos rutas distintas fuera de la carpeta original y abre cada una en una pestaña.'],
+        ['Crea dos worktrees', 'En Adar, haz clic derecho en Local, elige New worktree… y luego New branch. Parte del mismo commit de main en ambos casos. Usa dos rutas distintas fuera de la carpeta original y abre cada una en una pestaña.'],
         ['Prepara cada carpeta', 'Instala las dependencias del proyecto. Reconstruye la configuración local a partir de una plantilla. Usa puertos y bases de datos de prueba diferentes. Comprueba la rama de cada pestaña antes de iniciar Claude Code desde Terminal.'],
         ['Integra por etapas', 'Usa Review its work en cada worktree. Ejecuta las pruebas e integra un cambio aprobado. Actualiza la otra rama con la nueva base y prueba el conjunto. Antes de quitar las carpetas, comprueba si quedan archivos locales.'],
       ],
@@ -74,7 +74,7 @@ export const parallel: Tutorial = {
       ],
       steps: [
         ['Zehaztu ataza bakoitzaren mugak', 'Egiaztatu Claude Code instalatuta eta saioa hasita dituzula. Idatzi ataza bakoitzaren fitxategiak eta onarpen-proba. Bi agenteek API bera aldatu behar badute, adostu interfazea edo egin atazak bata bestearen ondoren.'],
-        ['Sortu bi worktree', 'Adarren, sakatu Worktrees ondoko + eta aukeratu New branch. Hasi biak main adarreko commit beretik. Aukeratu jatorrizko karpetatik kanpoko bi bide eta ireki bakoitza fitxa batean.'],
+        ['Sortu bi worktree', 'Adarren, egin klik eskuineko botoiarekin Local atalean, aukeratu New worktree… eta gero New branch. Hasi biak main adarreko commit beretik. Aukeratu jatorrizko karpetatik kanpoko bi bide eta ireki bakoitza fitxa batean.'],
         ['Prestatu karpeta bakoitza', 'Instalatu proiektuaren mendekotasunak. Sortu tokiko ezarpenak txantiloi batetik. Erabili ataka eta probetarako datu-base desberdinak. Egiaztatu fitxa bakoitzaren adarra Terminal ikuspegitik Claude Code abiatu aurretik.'],
         ['Integratu banan-banan', 'Aukeratu Review its work worktree bakoitzean. Egin probak eta bateratu onartutako aldaketa bat. Eguneratu beste adarra oinarri berriarekin eta probatu bi aldaketak batera. Karpeta gehigarriak kendu aurretik, bilatu tokiko fitxategiak.'],
       ],

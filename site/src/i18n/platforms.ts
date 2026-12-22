@@ -15,7 +15,7 @@ export const linux: Record<Locale, Guide> = {
     steps: [
       ['Check your system', 'Run <code>uname -m</code> and <code>git --version</code> in a terminal. Look for <code>x86_64</code> and Git 2.26 or later. Install Git with your distribution’s package manager if needed.', 'git --version'],
       ['Pick one format', 'On Debian or Ubuntu, install the downloaded .deb with APT. For the AppImage, check that FUSE 2 is available and mark the file executable. The download section has commands with the current filenames.', 'DEB / AppImage'],
-      ['Make room for a fix', 'Open your project with <i>File → Open Repository…</i>. In Worktrees, create <code>fix/checkout</code> from <code>main</code> in a new sibling folder. Open it in a tab and check the branch before editing.', 'New worktree'],
+      ['Make room for a fix', 'Open your project with <i>File → Open Repository…</i>. Right-click <i>Local</i>, choose <i>New worktree…</i> and create <code>fix/checkout</code> from <code>main</code> in a new sibling folder. Open it in a tab and check the branch before editing.', 'New worktree'],
     ],
     related: ['worktrees', 'Follow the full Git worktree example'],
     questions: [
@@ -38,7 +38,7 @@ export const linux: Record<Locale, Guide> = {
     steps: [
       ['Comprueba tu equipo', 'Ejecuta <code>uname -m</code> y <code>git --version</code> en una terminal. Busca <code>x86_64</code> y Git 2.26 o posterior. Si te falta Git, instálalo con el gestor de paquetes de tu distribución.', 'git --version'],
       ['Elige un formato', 'En Debian o Ubuntu, instala el .deb descargado con APT. Para usar la AppImage, comprueba que tienes FUSE 2 y dale permiso de ejecución. En la sección de descargas tienes los comandos con los nombres de archivo de la última versión.', 'DEB / AppImage'],
-      ['Prepara la corrección', 'Abre tu proyecto desde <i>File → Open Repository…</i>. En Worktrees, crea <code>fix/checkout</code> desde <code>main</code> en una carpeta al lado de tu proyecto. Ábrela en otra pestaña y comprueba la rama antes de editar.', 'New worktree'],
+      ['Prepara la corrección', 'Abre tu proyecto desde <i>File → Open Repository…</i>. Haz clic derecho en <i>Local</i>, elige <i>New worktree…</i> y crea <code>fix/checkout</code> desde <code>main</code> en una carpeta al lado de tu proyecto. Ábrela en otra pestaña y comprueba la rama antes de editar.', 'New worktree'],
     ],
     related: ['worktrees', 'Ver el ejemplo completo con worktrees de Git'],
     questions: [
@@ -61,7 +61,7 @@ export const linux: Record<Locale, Guide> = {
     steps: [
       ['Egiaztatu sistema', 'Exekutatu <code>uname -m</code> eta <code>git --version</code> terminalean. Begiratu ea <code>x86_64</code> eta Git 2.26 edo berriagoa dituzun. Git falta bazaizu, instalatu zure banaketako pakete kudeatzailearekin.', 'git --version'],
       ['Aukeratu formatua', 'Debianen edo Ubuntun, instalatu deskargatutako .deb fitxategia APT bidez. AppImage erabiltzeko, egiaztatu FUSE 2 duzula eta eman fitxategiari exekutatzeko baimena. Deskargen atalean dituzu komandoak, azken bertsioko fitxategien izenekin.', 'DEB / AppImage'],
-      ['Prestatu zuzenketa', 'Ireki proiektua <i>File → Open Repository…</i> aukerarekin. Worktrees atalean, sortu <code>fix/checkout</code> adarra <code>main</code> adarretik, proiektuaren ondoko karpeta batean. Ireki beste fitxa batean eta egiaztatu adarra editatzen hasi aurretik.', 'New worktree'],
+      ['Prestatu zuzenketa', 'Ireki proiektua <i>File → Open Repository…</i> aukerarekin. Egin klik eskuineko botoiarekin <i>Local</i> atalean, aukeratu <i>New worktree…</i> eta sortu <code>fix/checkout</code> adarra <code>main</code> adarretik, proiektuaren ondoko karpeta batean. Ireki beste fitxa batean eta egiaztatu adarra editatzen hasi aurretik.', 'New worktree'],
     ],
     related: ['worktrees', 'Ikusi Git worktreeen adibide osoa'],
     questions: [

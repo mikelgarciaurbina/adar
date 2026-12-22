@@ -160,7 +160,7 @@ export const sourcetree: Record<Locale, Comparison> = {
     steps: [
       ['Check Git', 'Run <code>git --version</code> in a terminal. If you have only used Sourcetree’s embedded Git, install Git on your system first.', 'git --version'],
       ['Open the project', 'Choose <i>File → Open Repository…</i> in Adar and select your existing clone. Check the branch and the pending files before starting the fix.', 'Open Repository…'],
-      ['Create a worktree', 'Click + beside <i>Worktrees</i>. Create <code>fix/checkout</code> from <code>main</code> in a new sibling folder. Keep the new tab option selected.', 'Create worktree'],
+      ['Create a worktree', 'Right-click <i>Local</i> in the left panel and choose <i>New worktree…</i>. Create <code>fix/checkout</code> from <code>main</code> in a new sibling folder. Keep the new tab option selected.', 'Create worktree'],
     ],
     related: ['worktrees', 'Follow the complete worktree example'],
     questions: [
@@ -202,7 +202,7 @@ export const sourcetree: Record<Locale, Comparison> = {
     steps: [
       ['Comprueba Git', 'Ejecuta <code>git --version</code> en la terminal. Si solo tienes el Git incluido en Sourcetree, instala Git en el sistema.', 'git --version'],
       ['Abre el proyecto', 'Elige <i>File → Open Repository…</i> en Adar y selecciona la carpeta del clon. Comprueba la rama y los archivos pendientes antes de empezar.', 'Open Repository…'],
-      ['Crea un worktree', 'Pulsa + junto a <i>Worktrees</i>. Crea <code>fix/checkout</code> desde <code>main</code> en una carpeta nueva junto al proyecto. Deja marcada la opción de abrir otra pestaña.', 'Create worktree'],
+      ['Crea un worktree', 'Haz clic derecho en <i>Local</i>, en el panel izquierdo, y elige <i>New worktree…</i>. Crea <code>fix/checkout</code> desde <code>main</code> en una carpeta nueva junto al proyecto. Deja marcada la opción de abrir otra pestaña.', 'Create worktree'],
     ],
     related: ['worktrees', 'Ver el ejemplo completo con worktrees'],
     questions: [
@@ -244,7 +244,7 @@ export const sourcetree: Record<Locale, Comparison> = {
     steps: [
       ['Egiaztatu Git', 'Exekutatu <code>git --version</code> terminalean. Sourcetree barruko Git bakarrik baduzu, instalatu Git sisteman.', 'git --version'],
       ['Ireki proiektua', 'Adarren, aukeratu <i>File → Open Repository…</i> eta hautatu klonaren karpeta. Hasi aurretik, egiaztatu adarra eta aldatu dituzun fitxategiak.', 'Open Repository…'],
-      ['Sortu worktree bat', 'Sakatu <i>Worktrees</i> ondoko + ikurra. Sortu <code>fix/checkout</code> adarra <code>main</code> adarretik abiatuta, proiektuaren ondoko karpeta berri batean. Utzi fitxa berria irekitzeko aukera markatuta.', 'Create worktree'],
+      ['Sortu worktree bat', 'Egin klik eskuineko botoiarekin ezkerreko paneleko <i>Local</i> atalean eta aukeratu <i>New worktree…</i>. Sortu <code>fix/checkout</code> adarra <code>main</code> adarretik abiatuta, proiektuaren ondoko karpeta berri batean. Utzi fitxa berria irekitzeko aukera markatuta.', 'Create worktree'],
     ],
     related: ['worktrees', 'Ikusi worktreeen adibide osoa'],
     questions: [

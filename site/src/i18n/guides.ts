@@ -180,7 +180,7 @@ const worktrees: Record<Locale, Tutorial> = {
     caption: 'The fix starts from main. The files you are editing in the first tab stay there.',
     stepsTitle: 'Create a <span class="serif">Git worktree.</span>',
     steps: [
-      ['Choose a starting point', 'Click the + next to <i>Worktrees</i> in the left panel. Choose <i>New branch</i>, enter <code>fix/checkout</code> and start from <code>main</code>. You can also pick an existing branch that is free.', 'New worktree'],
+      ['Choose a starting point', 'Right-click <i>Local</i> in the left panel and pick <i>New worktree…</i>. Choose <i>New branch</i>, enter <code>fix/checkout</code> and start from <code>main</code>. You can also pick an existing branch that is free.', 'New worktree'],
       ['Give the fix a folder', 'Pick a new path beside the project, such as <code>checkout-fix</code>. Leave the new tab option checked, click <i>Create worktree</i> and make the fix in that tab.', 'Create worktree'],
       ['Check the changes', 'If an agent is working on the fix, right-click the worktree and choose <i>Review its work</i>. Compare it with the base branch, including changes waiting for a commit.', 'Review its work'],
     ],
@@ -207,7 +207,7 @@ const worktrees: Record<Locale, Tutorial> = {
     caption: 'La corrección parte de main. Los archivos que estás editando en la primera pestaña se quedan allí.',
     stepsTitle: 'Cómo crear un <span class="serif">worktree de Git.</span>',
     steps: [
-      ['Elige el punto de partida', 'Pulsa el + junto a <i>Worktrees</i> en el panel izquierdo. Selecciona <i>New branch</i>, escribe <code>fix/checkout</code> y elige <code>main</code> como base. También puedes usar una rama existente que esté libre.', 'New worktree'],
+      ['Elige el punto de partida', 'Haz clic derecho en <i>Local</i>, en el panel izquierdo, y elige <i>New worktree…</i>. Selecciona <i>New branch</i>, escribe <code>fix/checkout</code> y elige <code>main</code> como base. También puedes usar una rama existente que esté libre.', 'New worktree'],
       ['Dale una carpeta al arreglo', 'Elige una ruta nueva junto al proyecto, por ejemplo <code>checkout-fix</code>. Deja marcada la opción de abrir otra pestaña, pulsa <i>Create worktree</i> y trabaja en esa pestaña.', 'Create worktree'],
       ['Comprueba los cambios', 'Si un agente se encarga del arreglo, haz clic derecho en el worktree y elige <i>Review its work</i>. Verás las diferencias respecto a la rama base, incluidos los cambios todavía sin commit.', 'Review its work'],
     ],
@@ -234,7 +234,7 @@ const worktrees: Record<Locale, Tutorial> = {
     caption: 'Konponketa main adarretik abiatzen da. Lehen fitxan editatzen ari zaren fitxategiak bertan geratuko dira.',
     stepsTitle: 'Nola sortu <span class="serif">Git worktree bat.</span>',
     steps: [
-      ['Aukeratu abiapuntua', 'Sakatu ezkerreko <i>Worktrees</i> atalaren ondoko + ikurra. Hautatu <i>New branch</i>, idatzi <code>fix/checkout</code> eta aukeratu <code>main</code> abiapuntu gisa. Lehendik dagoen adar libre bat ere hauta dezakezu.', 'New worktree'],
+      ['Aukeratu abiapuntua', 'Egin klik eskuineko botoiarekin ezkerreko paneleko <i>Local</i> atalean eta aukeratu <i>New worktree…</i>. Hautatu <i>New branch</i>, idatzi <code>fix/checkout</code> eta aukeratu <code>main</code> abiapuntu gisa. Lehendik dagoen adar libre bat ere hauta dezakezu.', 'New worktree'],
       ['Eman karpeta bat konponketari', 'Aukeratu bide-izen berri bat proiektuaren ondoan, adibidez <code>checkout-fix</code>. Utzi beste fitxa batean irekitzeko aukera markatuta, sakatu <i>Create worktree</i> eta egin lana fitxa horretan.', 'Create worktree'],
       ['Egiaztatu aldaketak', 'Agente bat ari bada konponketa egiten, egin eskuineko klik worktreean eta aukeratu <i>Review its work</i>. Oinarriko adarrarekiko aldeak ikusiko dituzu, oraindik commitean sartu gabeko aldaketak barne.', 'Review its work'],
     ],

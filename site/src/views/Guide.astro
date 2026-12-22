@@ -44,7 +44,7 @@ const screenshot = {
   alternatives: review, comparison: graph, worktrees, recovery, githubDesktop: review, sourcetree: worktrees, freeGit: graph,
   linux: worktrees, mac: graph, win: review,
 }[page];
-const windowLabel = screenshot === graph ? 'demo — main' : screenshot === review ? 'booking-web — #42' : 'booking-web — main';
+const windowLabel = screenshot === graph ? 'booking-web — main' : screenshot === review ? 'booking-web — #42' : 'booking-web — main';
 const shot = { page, screenshot, windowLabel, alt: t.alt, caption: t.caption, isWorktree: screenshot === worktrees, lazy: compare };
 const example = page === 'worktrees' || page === 'recovery' ? examples[page] : null;
 const f = page === 'worktrees' || page === 'recovery' ? field(page, lang) : null;

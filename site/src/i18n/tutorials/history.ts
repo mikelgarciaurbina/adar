@@ -7,11 +7,11 @@ export const history: Tutorial = {
   related: ['since', 'undo', 'recovery'],
   copy: {
     en: {
-      alt: 'The Content search in Adar highlights two commits that changed minNights. The selected one changed src/rules.ts.',
+      alt: 'The Code search in Adar highlights two commits that changed minNights. The selected one changed src/rules.ts.',
       title: 'Find the Git commit that introduced a change | Adar',
       description: 'Trace a line, a deleted string or a changed rule with git blame, git log -S and -G. Check the patch and confirm the first bad revision with a test.',
       question: 'Which Git commit introduced this change?',
-      answer: 'If the line still exists, start with `git blame`. To find when text appeared or disappeared, use `git log -S`. To find edits to a matching line, use `git log -G` or Content in Adar. Verify the patch against its parent before attributing a bug to a commit.',
+      answer: 'If the line still exists, start with `git blame`. To find when text appeared or disappeared, use `git log -S`. To find edits to a matching line, use `git log -G` or Code in Adar. Verify the patch against its parent before attributing a bug to a commit.',
       prompt: 'The minimum stay changed from one night to two. Where do you start?',
       rows: [
         ['minNights  ·  -S', 'Find commits that changed the number of occurrences of minNights in a file. Changing its value from 1 to 2 can leave that count unchanged.'],
@@ -20,7 +20,7 @@ export const history: Tutorial = {
       ],
       steps: [
         ['Choose the right history', 'Start on the branch that shows the behavior. Note the path, a distinctive string and a known good example. A subject search can miss an edit buried in a larger commit.'],
-        ['Search the graph', 'In Adar’s graph search choose Content and enter `minNights.*=`. Try File path to narrow your investigation to the history of a particular file. Inspect several matches.'],
+        ['Search the graph', 'In Adar’s graph search choose Code and enter `minNights.*=`. Try Files to narrow your investigation to the history of a particular file. Inspect several matches.'],
         ['Read both versions', 'Open the candidate patch. Check the removed and added lines and how the function is called. Compare with the appropriate parent, especially for merges. Look for an earlier rename.'],
         ['Confirm the behavior', 'Run the same minimal test on the parent and candidate in separate clean folders. If it fails only on the latter, record the commit ID and reproduction steps. A textual match alone is a lead.'],
       ],
@@ -34,11 +34,11 @@ export const history: Tutorial = {
       cta: 'Search the history in Adar',
     },
     es: {
-      alt: 'La búsqueda Content de Adar destaca dos commits que modificaron minNights. El seleccionado cambió src/rules.ts.',
+      alt: 'La búsqueda Code de Adar destaca dos commits que modificaron minNights. El seleccionado cambió src/rules.ts.',
       title: 'Encontrar el commit que introdujo un cambio en Git | Adar',
       description: 'Localiza una línea, un texto eliminado o una regla modificada con git blame, git log -S y -G. Verifica el parche y reproduce el fallo.',
       question: '¿Cómo encuentro el commit de Git que introdujo un cambio?',
-      answer: 'Si la línea sigue ahí, empieza con `git blame`. Para saber cuándo apareció o desapareció un texto, usa `git log -S`. Para buscar líneas modificadas que coincidan con un patrón, usa `git log -G` o Content en Adar. Verifica el parche frente a su padre antes de atribuirle un fallo.',
+      answer: 'Si la línea sigue ahí, empieza con `git blame`. Para saber cuándo apareció o desapareció un texto, usa `git log -S`. Para buscar líneas modificadas que coincidan con un patrón, usa `git log -G` o Code en Adar. Verifica el parche frente a su padre antes de atribuirle un fallo.',
       prompt: 'La estancia mínima pasó de una noche a dos. ¿Por dónde empiezas?',
       rows: [
         ['minNights  ·  -S', 'Busca commits que cambien el número de apariciones de minNights en un archivo. Pasar su valor de 1 a 2 puede dejar el recuento intacto.'],
@@ -47,7 +47,7 @@ export const history: Tutorial = {
       ],
       steps: [
         ['Elige el historial correcto', 'Empieza en la rama que muestra el comportamiento. Anota la ruta, un texto distintivo y un ejemplo que funcionaba. Buscar por mensaje puede dejar fuera un cambio pequeño en un commit grande.'],
-        ['Busca en el grafo', 'En el buscador del grafo de Adar elige Content y escribe `minNights.*=`. Prueba File path para investigar el historial de un archivo concreto. Abre varias coincidencias.'],
+        ['Busca en el grafo', 'En el buscador del grafo de Adar elige Code y escribe `minNights.*=`. Prueba Files para investigar el historial de un archivo concreto. Abre varias coincidencias.'],
         ['Lee las dos versiones', 'Abre el parche candidato. Mira las líneas eliminadas y añadidas y dónde se llama a la función. Compara con el padre adecuado, especialmente en un merge. Busca cambios de nombre anteriores.'],
         ['Confirma el comportamiento', 'Ejecuta la misma prueba mínima en el padre y en el candidato desde carpetas limpias separadas. Si solo falla en el segundo, anota el identificador y cómo reproducirlo. Una coincidencia de texto es solo una pista.'],
       ],
@@ -61,11 +61,11 @@ export const history: Tutorial = {
       cta: 'Busca en el historial con Adar',
     },
     eu: {
-      alt: 'Adarren Content bilaketak minNights aldatu zuten bi commit nabarmentzen ditu. Hautatutakoak src/rules.ts aldatu zuen.',
+      alt: 'Adarren Code bilaketak minNights aldatu zuten bi commit nabarmentzen ditu. Hautatutakoak src/rules.ts aldatu zuen.',
       title: 'Aurkitu aldaketa egin zuen Git commita | Adar',
       description: 'Bilatu lerro bat, ezabatutako testua edo arau aldatu bat git blame, git log -S eta -G bidez. Egiaztatu adabakia eta errepikatu akatsa.',
       question: 'Nola aurkitu aldaketa egin zuen Git commita?',
-      answer: 'Lerroa oraindik badago, hasi `git blame` erabiliz. Testua noiz agertu edo desagertu zen jakiteko, erabili `git log -S`. Eredu batekin bat datozen lerro aldatuak aurkitzeko, erabili `git log -G` edo Adarko Content. Egiaztatu adabakia gurasoarekin alderatuz akatsa commit bati egotzi aurretik.',
+      answer: 'Lerroa oraindik badago, hasi `git blame` erabiliz. Testua noiz agertu edo desagertu zen jakiteko, erabili `git log -S`. Eredu batekin bat datozen lerro aldatuak aurkitzeko, erabili `git log -G` edo Adarko Code. Egiaztatu adabakia gurasoarekin alderatuz akatsa commit bati egotzi aurretik.',
       prompt: 'Gutxieneko egonaldia gau batetik bira aldatu da. Nondik hasi?',
       rows: [
         ['minNights  ·  -S', 'Fitxategi batean minNights zenbat aldiz agertzen den aldatu duten commitak bilatzen ditu. Balioa 1etik 2ra aldatzeak kopurua berdin utz dezake.'],
@@ -74,7 +74,7 @@ export const history: Tutorial = {
       ],
       steps: [
         ['Aukeratu historia egokia', 'Hasi portaera erakusten duen adarrean. Idatzi bidea, testu bereizgarri bat eta funtzionatzen zuen adibidea. Mezuen bilaketak commit handi bateko aldaketa txikia gal dezake.'],
-        ['Bilatu grafoan', 'Adarren grafo-bilatzailean aukeratu Content eta idatzi `minNights.*=`. Probatu File path fitxategi jakin baten historia aztertzeko. Ireki hainbat emaitza.'],
+        ['Bilatu grafoan', 'Adarren grafo-bilatzailean aukeratu Code eta idatzi `minNights.*=`. Probatu Files fitxategi jakin baten historia aztertzeko. Ireki hainbat emaitza.'],
         ['Irakurri bi bertsioak', 'Ireki adabaki hautagaia. Begiratu kendutako eta gehitutako lerroak eta funtzioari nondik deitzen zaion. Alderatu guraso egokiarekin, bereziki bateratzeetan. Begiratu lehen beste izenik zuen.'],
         ['Egiaztatu portaera', 'Egin proba txiki bera gurasoan eta hautagaian, karpeta garbi desberdinetan. Bigarrenean bakarrik huts egiten badu, idatzi identifikatzailea eta errepikatzeko urratsak. Testua aurkitzea pista bat besterik ez da.'],
       ],
