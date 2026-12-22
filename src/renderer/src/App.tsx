@@ -2,6 +2,7 @@ import { useEffect } from 'react'
 import { ContextMenuHost } from '@renderer/components/common/ContextMenu'
 import { DialogHost } from '@renderer/components/common/dialogs'
 import { ErrorBoundary } from '@renderer/components/common/ErrorBoundary'
+import { useVisits } from '@renderer/components/since/sinceStore'
 import { AgentsView } from '@renderer/components/agents/AgentsView'
 import { Resizer, RowResizer } from '@renderer/components/common/Resizer'
 import { ToastHost } from '@renderer/components/common/toast'
@@ -178,6 +179,7 @@ export function App() {
   useTheme()
   usePullRequestSync()
   useAgentSync()
+  useVisits()
   useStarPrompt(ready)
   useAccent(group)
   useTerminalSync(showTerminal)

@@ -59,6 +59,8 @@ import {
   type LabelMove,
   type Pill
 } from './model'
+import { SinceBar } from '@renderer/components/since/SinceBar'
+import { useSince } from '@renderer/components/since/sinceStore'
 import type { GraphCtx, WipInfo } from './types'
 
 const NO_STASHES: Stash[] = []
@@ -244,9 +246,10 @@ export function CommitGraph({ tab }: { tab: RepoTab }) {
   }, [path, selLane])
   const multiSet = useMemo(() => (tab.multiSelect.length > 1 ? new Set(tab.multiSelect) : null), [tab.multiSelect])
   const { results, index: resultIndex, query, mode, open: searchOpen } = tab.search
-  const matchSet = useMemo(() => (results.length ? new Set(results) : null), [results])
+  const marked = useSince((s) => s.repos[path]?.marked ?? null)
+  const matchSet = useMemo(() => (results.length ? new Set(results) : marked), [results, marked])
   const currentMatch = results.length ? results[resultIndex] : undefined
-  const hl = matchSet && mode === 'all' ? query.trim() : ''
+  const hl = results.length && mode === 'all' ? query.trim() : ''
 
   // ── Column widths (persistence) ─────────────────────────────────────────
   const firstWidths = useRef(true)
@@ -638,6 +641,7 @@ export function CommitGraph({ tab }: { tab: RepoTab }) {
           )}
         </div>
       )}
+      <SinceBar tab={tab} />
       {searchOpen && <GraphSearch tab={tab} onClose={focusGraph} />}
       <GraphHeader
         widths={headerWidths}

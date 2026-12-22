@@ -1,0 +1,36 @@
+.since-bar {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 34px;
+  padding: 0 8px 0 12px;
+  border-bottom: 1px solid var(--border);
+  background: var(--bg-1);
+  font-size: var(--fs-sm);
+  color: var(--text-1);
+  white-space: nowrap;
+  overflow: hidden;
+}
+.since-bar > svg {
+  flex: none;
+  color: var(--accent);
+}
+.since-bar b {
+  font-weight: 600;
+  color: var(--text-0);
+}
+.since-pulls {
+  padding: 0;
+  border: none;
+  background: none;
+  color: inherit;
+  font: inherit;
+}
+.since-pulls:hover {
+  color: var(--text-0);
+  text-decoration: underline;
+}
+.since-space {
+  flex: 1;
+}
