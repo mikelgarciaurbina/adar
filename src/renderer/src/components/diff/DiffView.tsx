@@ -116,16 +116,17 @@ export function DiffView({ tab, target, siblings }: { tab: RepoTab; target: Diff
   const siblingIndex = useMemo(() => (siblings ? siblings.findIndex((s) => sameTarget(s, target)) : -1), [siblings, target])
   const jumpChange = useCallback((dir: 1 | -1) => handle.current?.jumpChange(dir), [])
 
+  const back = tab.center.kind === 'diff' ? tab.center.back : undefined
   const goSibling = useCallback(
     (dir: 1 | -1) => {
       if (!siblings || siblingIndex < 0 || !ownsCenter()) return
       const next = siblings[siblingIndex + dir]
-      if (next) git.openDiff(repo, next, siblings)
+      if (next) git.openDiff(repo, next, siblings, back)
     },
-    [repo, siblings, siblingIndex, ownsCenter]
+    [repo, siblings, siblingIndex, ownsCenter, back]
   )
 
-  const close = useCallback(() => git.showGraph(repo), [repo])
+  const close = useCallback(() => (back ? useApp.getState().setCenter(repo, back) : git.showGraph(repo)), [repo, back])
 
   /** After the file ran out of changes for this target: next / previous changed sibling, else the graph. */
   const leaveEmpty = useCallback(() => {

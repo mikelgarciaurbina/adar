@@ -1,0 +1,199 @@
+import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { ChevronDown, ChevronRight, Maximize2, X } from 'lucide-react'
+import { create } from 'zustand'
+import { api } from '@renderer/api/client'
+import * as git from '@renderer/actions/git'
+import { Button, IconButton, Spinner } from '@renderer/components/common/Button'
+import { isEditableTarget } from '@renderer/lib/keys'
+import { pluralize } from '@renderer/lib/format'
+import type { CenterView, RepoTab } from '@renderer/store/appStore'
+import { describeError } from '@shared/errors'
+import type { DiffTarget, DiffViewMode, FileChange, FileDiff } from '@shared/types'
+import { DiffBody } from './DiffBody'
+import { fileAt, foldedWhy, heightGuess, needsOwnScroll, nothingToShow } from './changesModel'
+import { PathLabel, StatusBadge, ViewModeSwitch } from './parts'
+import { useDiffPrefs } from './prefs'
+import './diff.css'
+
+type View = Extract<CenterView, { kind: 'changes' }>
+
+/** The file being read in each repository's view, for the list in the right panel. */
+export const useReading = create<{ files: Record<string, string | null> }>(() => ({ files: {} }))
+
+export function ChangesView({ tab, view }: { tab: RepoTab; view: View }) {
+  const repo = tab.path
+  const { files, targets, path, n } = view
+  const { mode, ignoreWhitespace, contextLines } = useDiffPrefs()
+  const [toggled, setToggled] = useState<ReadonlySet<string>>(() => new Set())
+  const scroller = useRef<HTMLDivElement>(null)
+  const goingTo = useRef<string | null>(null)
+
+  const close = useCallback(() => git.showGraph(repo), [repo])
+  const toggle = useCallback((p: string) => setToggled((prev) => (prev.has(p) ? new Set([...prev].filter((x) => x !== p)) : new Set([...prev, p]))), [])
+  const alone = useCallback((target: DiffTarget) => git.openDiff(repo, target, targets, view), [repo, targets, view])
+
+  const cards = () => [...(scroller.current?.querySelectorAll<HTMLElement>('.chg-file') ?? [])]
+  const read = useCallback(() => {
+    const top = scroller.current?.getBoundingClientRect().top ?? 0
+    const at = goingTo.current ?? fileAt(cards().map((el) => ({ path: el.dataset.path!, top: el.getBoundingClientRect().top - top })), 40)
+    if (useReading.getState().files[repo] !== at) useReading.setState((s) => ({ files: { ...s.files, [repo]: at } }))
+  }, [repo])
+  const goTo = useCallback(
+    (to: string) => {
+      const card = cards().find((el) => el.dataset.path === to)
+      if (!card || !scroller.current) return
+      goingTo.current = to
+      scroller.current.scrollTop += card.getBoundingClientRect().top - scroller.current.getBoundingClientRect().top - 12
+      read()
+    },
+    [read]
+  )
+
+  useLayoutEffect(() => {
+    if (path) goTo(path)
+    else read()
+  }, [path, n, goTo, read])
+  useEffect(() => () => useReading.setState((s) => ({ files: { ...s.files, [repo]: null } })), [repo])
+
+  useEffect(() => {
+    const el = scroller.current
+    if (!el) return
+    let raf = 0
+    const onScroll = () => (raf ||= requestAnimationFrame(() => ((raf = 0), read())))
+    const byHand = () => (goingTo.current = null)
+    el.addEventListener('scroll', onScroll, { passive: true })
+    for (const type of ['wheel', 'pointerdown', 'keydown'] as const) el.addEventListener(type, byHand, { passive: true })
+    return () => {
+      cancelAnimationFrame(raf)
+      el.removeEventListener('scroll', onScroll)
+      for (const type of ['wheel', 'pointerdown', 'keydown'] as const) el.removeEventListener(type, byHand)
+    }
+  }, [read])
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.defaultPrevented || e.metaKey || e.ctrlKey || e.altKey || isEditableTarget(e.target)) return
+      if (document.querySelector('.ui-backdrop, .ui-menu, .pal-overlay')) return
+      if (e.key === 'Escape') {
+        e.preventDefault()
+        close()
+      } else if (e.key === '[' || e.key === ']') {
+        const at = files.findIndex((f) => f.path === useReading.getState().files[repo])
+        const next = files[at + (e.key === ']' ? 1 : -1)]
+        if (!next) return
+        e.preventDefault()
+        goTo(next.path)
+      }
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [close, files, goTo, repo])
+
+  const options = useMemo(() => ({ context: contextLines, ignoreWhitespace }), [contextLines, ignoreWhitespace])
+  return (
+    <div className="diff-view">
+      <div className="diff-header">
+        <div className="diff-toolbar diff-bar">
+          <Button size="sm" variant="ghost" icon={<X size={14} />} title="Back to the graph (Esc)" onClick={close}>
+            Back to the graph
+          </Button>
+          <span className="chg-count">{pluralize(files.length, 'file')}, one after another</span>
+          <ViewModeSwitch value={mode} />
+        </div>
+      </div>
+      <div className="chg-scroll" ref={scroller} tabIndex={-1}>
+        {files.map((file, i) => (
+          <FileCard
+            key={file.path}
+            repo={repo}
+            file={file}
+            target={targets[i]}
+            open={toggled.has(file.path) === !!foldedWhy(file)}
+            mode={mode}
+            options={options}
+            onToggle={toggle}
+            onAlone={alone}
+          />
+        ))}
+      </div>
+    </div>
+  )
+}
+
+interface FileCardProps {
+  repo: string
+  file: FileChange
+  target: DiffTarget
+  open: boolean
+  mode: DiffViewMode
+  options: { context: number; ignoreWhitespace: boolean }
+  onToggle(path: string): void
+  onAlone(target: DiffTarget): void
+}
+
+const FileCard = memo(function FileCard({ repo, file, target, open, mode, options, onToggle, onAlone }: FileCardProps) {
+  const why = foldedWhy(file)
+  return (
+    <section className="chg-file" data-path={file.path} aria-label={file.path}>
+      <div className="chg-file-head">
+        <button type="button" className="chg-file-toggle" aria-expanded={open} onClick={() => onToggle(file.path)}>
+          {open ? <ChevronDown size={13} /> : <ChevronRight size={13} />}
+          <StatusBadge status={file.status} />
+          <PathLabel path={file.path} />
+          <span className="diff-stats">
+            {!!file.additions && <span className="diff-stats-add">+{file.additions}</span>}
+            {!!file.deletions && <span className="diff-stats-del">−{file.deletions}</span>}
+          </span>
+          {why && !open && <span className="chg-file-why">{why}</span>}
+        </button>
+        <IconButton size="sm" label="Open this file on its own" onClick={() => onAlone(target)}>
+          <Maximize2 size={13} />
+        </IconButton>
+      </div>
+      {open && <FileChanges repo={repo} file={file} target={target} mode={mode} options={options} />}
+    </section>
+  )
+})
+
+function FileChanges({ repo, file, target, mode, options }: Pick<FileCardProps, 'repo' | 'file' | 'target' | 'mode' | 'options'>) {
+  const [near, setNear] = useState(false)
+  const [diff, setDiff] = useState<FileDiff | null>(null)
+  const [error, setError] = useState<string | null>(null)
+  const box = useRef<HTMLDivElement>(null)
+  const key = JSON.stringify(target)
+
+  useEffect(() => {
+    const el = box.current
+    if (!el || near) return
+    const observer = new IntersectionObserver((seen) => seen.some((s) => s.isIntersecting) && setNear(true), { root: el.closest('.chg-scroll'), rootMargin: '600px 0px' })
+    observer.observe(el)
+    return () => observer.disconnect()
+  }, [near])
+
+  useEffect(() => {
+    if (!near) return
+    let live = true
+    setError(null)
+    api.getDiff(repo, JSON.parse(key) as DiffTarget, options).then(
+      (d) => live && setDiff(d),
+      (err) => live && setError(describeError(err))
+    )
+    return () => {
+      live = false
+    }
+  }, [near, repo, key, options])
+
+  const nothing = diff && nothingToShow(diff, options.ignoreWhitespace)
+  if (error || nothing) return <div className="chg-file-note">{error ?? nothing}</div>
+  if (!diff)
+    return (
+      <div ref={box} className="chg-file-wait" style={{ height: heightGuess(file) }}>
+        {near && <Spinner size="sm" />}
+      </div>
+    )
+  return (
+    <div className={`chg-file-body${diff.isImage ? ' chg-file-image' : needsOwnScroll(diff) ? ' chg-file-long' : ''}`}>
+      <DiffBody repo={repo} diff={diff} target={target} mode={mode} ignoreWhitespace={options.ignoreWhitespace} />
+    </div>
+  )
+}

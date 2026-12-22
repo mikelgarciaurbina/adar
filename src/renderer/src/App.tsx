@@ -27,6 +27,7 @@ import { ReflogView } from '@renderer/components/reflog/ReflogView'
 import { ReviewView } from '@renderer/components/review/ReviewView'
 import { InboxView } from '@renderer/components/pulls/InboxView'
 import { useAgentSync } from '@renderer/components/agents/agentStore'
+import { ChangesView } from '@renderer/components/diff/ChangesView'
 import { LeftPanel } from '@renderer/components/sidebar/LeftPanel'
 import { GroupWorkspace } from '@renderer/components/terminal/GroupView'
 import { TerminalWorkspace } from '@renderer/components/terminal/TerminalView'
@@ -49,6 +50,8 @@ function CenterPanel({ tab }: { tab: RepoTab }) {
   switch (view.kind) {
     case 'diff':
       return <DiffView key={JSON.stringify(view.target)} tab={tab} target={view.target} siblings={view.siblings} />
+    case 'changes':
+      return <ChangesView key={JSON.stringify({ ...view.targets[0], path: '', oldPath: '' })} tab={tab} view={view} />
     case 'conflict':
       return <ConflictView key={view.path} tab={tab} path={view.path} />
     case 'rebase':

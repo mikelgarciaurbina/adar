@@ -18,9 +18,9 @@ import { openFolderOfRepos, suggestGroup } from './groups'
 import { refDropActions } from '@renderer/lib/refDrop'
 import { currentBranch, defaultRemote, localForRemote, mainBranch, remoteBranchName } from '@renderer/lib/refs'
 import { pullNounFor, pullRequestForDrop, shouldOfferPullRequest, usePulls } from '@renderer/components/pulls/pullStore'
-import { StaleHistoryError, useApp, type HistoryEntry, type RefreshScope, type RepoTab } from '@renderer/store/appStore'
+import { StaleHistoryError, useApp, type CenterView, type HistoryEntry, type RefreshScope, type RepoTab } from '@renderer/store/appStore'
 import { describeError, AdarError } from '@shared/errors'
-import type { DiffTarget, HeadSnapshot, OperationResult, PullMode, Ref, ResetMode, RewordInfo } from '@shared/types'
+import type { DiffTarget, FileChange, HeadSnapshot, OperationResult, PullMode, Ref, ResetMode, RewordInfo } from '@shared/types'
 
 // ── Helpers ────────────────────────────────────────────────────────────────
 
@@ -298,8 +298,14 @@ export async function cloneRepo(url: string, parentDir: string, dirName?: string
 
 // ── Navigation helpers ────────────────────────────────────────────────────
 
-export function openDiff(repo: string, target: DiffTarget, siblings?: DiffTarget[]): void {
-  store().setCenter(repo, { kind: 'diff', target, siblings })
+export function openDiff(repo: string, target: DiffTarget, siblings?: DiffTarget[], back?: CenterView): void {
+  store().setCenter(repo, { kind: 'diff', target, siblings, ...(back && { back }) })
+}
+
+let jumps = 0
+
+export function openChanges(repo: string, files: FileChange[], targets: DiffTarget[], path?: string): void {
+  store().setCenter(repo, { kind: 'changes', files, targets, path, n: ++jumps })
 }
 
 export function openConflict(repo: string, path: string): void {

@@ -17,13 +17,14 @@ import {
   type Commit,
   type CommitSearch,
   type DiffTarget,
+  type FileChange,
   type GroupColor,
   type RecentRepo,
   type RefsResult,
   type RepoInfo,
   type TabGroup,
-  type WorkingStatus,
-  HeadSnapshot
+  type HeadSnapshot,
+  type WorkingStatus
 } from '@shared/types'
 import { arrangeTabs, moveGroupTabs, newGroupId, nextGroupColor, syncGroupOrder, withMembership } from '@renderer/lib/tabGroups'
 import type { HostingProvider } from '@shared/hosting'
@@ -41,8 +42,10 @@ export type Selection =
 
 export type CenterView =
   | { kind: 'graph' }
-  /** File diff replaces the graph (like GitKraken). `siblings` enables prev/next file navigation. */
-  | { kind: 'diff'; target: DiffTarget; siblings?: DiffTarget[] }
+  /** File diff replaces the graph (like GitKraken). `siblings` enables prev/next file navigation, `back` is the view closing it returns to. */
+  | { kind: 'diff'; target: DiffTarget; siblings?: DiffTarget[]; back?: CenterView }
+  /** Every file of a commit, a stash or a comparison, one after another; `n` changes to go to `path` again. */
+  | { kind: 'changes'; files: FileChange[]; targets: DiffTarget[]; path?: string; n?: number }
   | { kind: 'conflict'; path: string }
   | { kind: 'rebase'; base: string }
   | { kind: 'history'; path: string }
