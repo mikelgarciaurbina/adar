@@ -237,11 +237,11 @@ describe('flattenTree', () => {
     expect(rows[tagsIdx + 1].key).toBe(sectionKey('stashes'))
   })
 
-  it('shows empty-section hints', () => {
-    const s = buildTree(refsFixture({ tags: [], stashes: [] }))
-    const out = labels(flattenTree(s))
-    expect(out).toContain('  (No tags)')
-    expect(out).toContain('  (No stashes)')
+  it('leaves out sections with nothing in them, except the ones a repository starts from', () => {
+    const empty = refsFixture({ branches: [], remotes: [], tags: [], stashes: [] })
+    const rows = flattenTree(buildTree(empty, [], undefined, { list: [] }))
+    expect(rows.filter((r) => r.kind === 'section').map((r) => r.key)).toEqual([sectionKey('local'), sectionKey('remote')])
+    expect(labels(rows)).toContain('  (No remotes)')
   })
 
   it('filters case-insensitively, auto-expands matching folders and drops empty sections', () => {

@@ -21,14 +21,11 @@ export const SECTION_TITLES: Record<SectionId, string> = {
   submodules: 'Submodules'
 }
 
-export const EMPTY_HINTS: Record<SectionId, string> = {
+/** Sections that stay when they are empty; the others show once they have something (the Local menu makes a worktree). */
+const EMPTY_HINTS: Partial<Record<SectionId, string>> = {
   local: 'No local branches',
-  worktrees: 'No other worktrees',
   remote: 'No remotes',
-  pulls: 'No open pull requests',
-  tags: 'No tags',
-  stashes: 'No stashes',
-  submodules: 'No submodules'
+  pulls: 'No open pull requests'
 }
 
 // ── Tree nodes ─────────────────────────────────────────────────────────────
@@ -152,7 +149,7 @@ export interface Section {
   children: TreeNode[]
   /** Count shown in the header (branches, remote branches, tags...). */
   total: number
-  /** Text shown when the section is empty (default: EMPTY_HINTS). */
+  /** Text shown when the section is empty (default: EMPTY_HINTS; without either, an empty section is not shown). */
   hint?: string
 }
 
@@ -338,7 +335,7 @@ export function buildTree(refs: RefsResult, remotes: readonly RemoteInfo[] = [],
   // PULL REQUESTS — open ones, as GitHub lists them (GitHub remotes only).
   if (pulls) sections.push(pullsSection(pulls))
 
-  // WORKTREES — always there once loaded; empty (with its + to make one) until the repository has a second one.
+  // WORKTREES — empty until the repository has a second one.
   if (worktrees) {
     const others = worktrees.list.length > 1 ? worktrees.list : []
     const children: WorktreeLeaf[] = others.map((w) => ({
@@ -525,11 +522,13 @@ export function flattenTree(sections: readonly Section[], opts: FlattenOptions =
       rows.push({ kind: 'section', key: s.key, id: s.id, title: s.title, count: n, expanded, depth: 0 })
       if (expanded) for (const r of inner) rows.push(r)
     } else {
+      const hint = s.hint ?? EMPTY_HINTS[s.id]
+      if (!s.children.length && !hint) continue
       const expanded = !collapsedSections.has(s.id)
       rows.push({ kind: 'section', key: s.key, id: s.id, title: s.title, count: s.total, expanded, depth: 0 })
       if (!expanded) continue
       if (s.children.length) emit(s.children, 1, ctx, rows)
-      else rows.push({ kind: 'hint', key: `hint:${s.key}`, text: s.hint ?? EMPTY_HINTS[s.id], depth: 1 })
+      else rows.push({ kind: 'hint', key: `hint:${s.key}`, text: hint!, depth: 1 })
     }
   }
   return rows

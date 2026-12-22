@@ -27,11 +27,10 @@ describe('worktrees', () => {
     expect(worktreeFolder('C:\\code\\widgets', 'pr/41')).toBe('C:\\code\\widgets-41')
   })
 
-  it('shows the Worktrees section once loaded (empty until there is another one), with merged ones marked', () => {
+  it('shows the Worktrees section once there is another one, with merged ones marked', () => {
     expect(buildTree(refs).map((s) => s.id)).not.toContain('worktrees')
     const alone = flattenTree(buildTree(refs, [], undefined, { list: [wt('widgets')] }))
-    expect(alone.filter((r) => r.kind === 'section' && r.id === 'worktrees')).toMatchObject([{ count: 0 }])
-    expect(alone.some((r) => r.kind === 'hint' && r.text === 'No other worktrees')).toBe(true)
+    expect(alone.some((r) => r.kind === 'section' && r.id === 'worktrees')).toBe(false)
     // Below the branches and pull requests, above tags and stashes.
     expect(buildTree(refs, [], { state: 'loading' }, { list: [wt('widgets')] }).map((s) => s.id)).toEqual(['local', 'remote', 'pulls', 'worktrees', 'tags', 'stashes'])
     const merged = new Map([['feat/review', { number: 41, provider: 'github', state: 'merged' } as PullRequest]])
