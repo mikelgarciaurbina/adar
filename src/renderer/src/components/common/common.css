@@ -599,6 +599,15 @@ select.ui-input {
 .ui-toast-info .ui-toast-icon {
   color: var(--info);
 }
+.ui-toast-star {
+  border-left-color: var(--lane-6);
+}
+.ui-toast-star .ui-toast-icon {
+  color: var(--lane-6-ink);
+}
+.ui-toast-actions .ui-link-quiet {
+  color: var(--text-2);
+}
 .ui-toast-content {
   flex: 1;
   min-width: 0;

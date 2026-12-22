@@ -11,6 +11,7 @@ import { Copy, ExternalLink, Globe, GitPullRequest, KeyRound, ShieldCheck, Squar
 import { api, isMac } from '@renderer/api/client'
 import { copyText } from '@renderer/actions/git'
 import { openWebPage, syncHostingSettings } from '@renderer/actions/pulls'
+import { askForStar } from '@renderer/actions/star'
 import { Button } from '@renderer/components/common/Button'
 import { Modal } from '@renderer/components/common/Modal'
 import { closeIfTopmost } from '@renderer/components/modals/controls'
@@ -101,6 +102,8 @@ function GithubConnect({ server, remoteHost, next }: ConnectProps) {
     if (active) void usePulls.getState().load(active, { force: true })
     useApp.getState().closeModal()
     next?.()
+    // Once ever, and only for github.com: a GitHub Enterprise sign-in cannot star a repository there.
+    if (!enterprise) void askForStar(true)
   }
 
   const stopWaiting = () => {

@@ -105,6 +105,13 @@ describe('ModalHost', () => {
     expect(about).toContain('Check for Updates…')
   })
 
+  it('offers a star on GitHub in about, which opens the page without a GitHub sign-in', () => {
+    const about = render({ kind: 'about' })
+    expect(about).toContain('Star on GitHub')
+    expect(about).toContain('title="Opens Adar’s page on GitHub, where you can star it"')
+    expect(about).not.toContain('Starred · thank you')
+  })
+
   it("renders What's new: the running version and its notes, without the Install section", () => {
     const html = render({ kind: 'whats-new', from: '0.0.9' })
     expect(html).toContain('Adar 0.1.0')

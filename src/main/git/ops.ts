@@ -73,6 +73,8 @@ export const HOSTING_METHODS = [
   'startGithubSignIn',
   'checkGithubSignIn',
   'cancelGithubSignIn',
+  'getAdarStar',
+  'starAdar',
   'getBitbucketConnections',
   'connectBitbucket',
   'disconnectBitbucket',

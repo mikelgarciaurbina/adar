@@ -6,15 +6,17 @@
 
 import { useEffect, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
-import { AlertTriangle, CheckCircle2, Info, X, XCircle } from 'lucide-react'
+import { AlertTriangle, CheckCircle2, Info, Star, X, XCircle } from 'lucide-react'
 import { create } from 'zustand'
 import { describeError, errorDetail } from '@shared/errors'
 
-export type ToastKind = 'success' | 'error' | 'info' | 'warning' | 'loading'
+export type ToastKind = 'success' | 'error' | 'info' | 'warning' | 'loading' | 'star'
 
 export interface ToastAction {
   label: string
   onClick: () => void
+  /** Drawn in the quieter text colour: the way out, beside the action the toast is about. */
+  quiet?: boolean
 }
 
 export interface Toast {
@@ -72,6 +74,7 @@ function defaultDuration(kind: ToastKind): number {
     case 'warning':
       return 7000
     case 'loading':
+    case 'star':
       return 0
     default:
       return 3500
@@ -106,6 +109,8 @@ export const toast = {
     return useToasts.getState().add({ kind: 'error', message, duration: defaultDuration('error'), ...defined(opts), detail })
   },
   loading: (message: ReactNode) => useToasts.getState().add({ kind: 'loading', message, duration: 0 }),
+  /** Asking for a star on GitHub (actions say how): stays until answered or dismissed. */
+  star: (message: ReactNode, opts?: ToastOpts) => useToasts.getState().add({ kind: 'star', message, duration: 0, ...defined(opts) }),
   update: (id: number, patch: Partial<Omit<Toast, 'id'>>) => useToasts.getState().update(id, patch),
   dismiss: (id: number) => useToasts.getState().remove(id)
 }
@@ -115,7 +120,8 @@ const ICONS: Record<ToastKind, ReactNode> = {
   error: <XCircle size={16} />,
   info: <Info size={16} />,
   warning: <AlertTriangle size={16} />,
-  loading: <span className="ui-spinner ui-spinner-sm" />
+  loading: <span className="ui-spinner ui-spinner-sm" />,
+  star: <Star size={16} />
 }
 
 export function ToastHost() {
@@ -135,7 +141,7 @@ export function ToastHost() {
                 {t.actions.map((a, i) => (
                   <button
                     key={i}
-                    className="ui-link"
+                    className={a.quiet ? 'ui-link ui-link-quiet' : 'ui-link'}
                     onClick={() => {
                       remove(t.id)
                       a.onClick()

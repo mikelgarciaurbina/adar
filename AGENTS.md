@@ -215,6 +215,12 @@ private hosts). Clean-room implementation: never copy GitKraken code, assets or 
     branch in); `components/pulls/` — the store and its sync (`pullStore.ts`: the active repository after each fetch, on
     focus, at most once a minute; every open one every three minutes), the chip on branch labels, the details panel and
     the dialogs; pure helpers in `lib/pulls.ts`.
+  - `actions/star.tsx` — a star for Adar on GitHub, asked for once ever (`settings.starAsked`, set as soon as the toast
+    shows: dismissing it is a no): right after github.com pull requests are turned on (`askForStar(true)` in the sign-in
+    dialog) or, for those who had them on, the first time the sign-in is known (`useStarPrompt`); never when the
+    sign-in has starred Adar already (`getAdarStar`) or GitHub would not say, and after any open dialog. Only a click
+    stars it, with that sign-in (`starAdar`, `PUT /user/starred/…` in `hosting/index.ts`); without one, or when GitHub
+    refuses, the repository's page opens instead. About keeps the button. Never star anything without the click.
   - `actions/workReview.tsx` — reviewing an agent's work before its pull request, in its worktree's tab (the worktree's menu, the
     palette): `prepareWorkReview` (`git/read/workReview.ts`) compares the base
     branch's merge base with HEAD or, when there are changes not committed, a snapshot tree of the working tree made
