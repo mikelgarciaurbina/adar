@@ -1,6 +1,6 @@
 import { copyFileSync, existsSync, mkdirSync, statSync } from 'node:fs'
 import { join } from 'node:path'
-import { app, BrowserWindow, dialog, ipcMain, Menu, net, Notification, safeStorage, shell, type MenuItemConstructorOptions } from 'electron'
+import { app, BrowserWindow, dialog, ipcMain, Menu, nativeTheme, net, Notification, safeStorage, shell, type MenuItemConstructorOptions } from 'electron'
 import { IPC_EVENT_CHANNEL, IPC_INVOKE_CHANNEL, type InvokeResponse } from '@shared/api'
 import { MENUBAR_METHODS, PANEL_API_METHODS, type MenuBarMethod } from '@shared/menubar'
 import type { AppSettings, MenuCommand, AdarEvent, RepoInfo } from '@shared/types'
@@ -19,6 +19,7 @@ import { Notices, WindowGate, type NoticeTarget, type NoticeText } from './notic
 import { endOpenRequests, pauseOpenRequests, requestOpen, resumeOpenRequests, takeOpenRequests } from './openRequests'
 import { bypassQuitGuard, isQuitGuardBypassed, quitQuestion } from './quitGuard'
 import { Updater } from './updater'
+import { followTheme, windowBackground } from './windowTheme'
 
 /** The installed app's bundle id on macOS (`appId` in electron-builder.yml). */
 const APP_BUNDLE_ID = 'dev.adar.gitclient'
@@ -51,6 +52,7 @@ function migrateLegacyUserData(): void {
 migrateLegacyUserData()
 
 let mainWindow: BrowserWindow | null = null
+let setTheme: ReturnType<typeof followTheme> | null = null
 let backend: Backend | null = null
 let updater: Updater | null = null
 let menuBar: MenuBar | null = null
@@ -200,7 +202,10 @@ async function invokeBackend(method: unknown, args: unknown, fromPanel: boolean)
   const mb = menuBar
   if (!mb || !repo || typeof method !== 'string' || !NETWORK_METHODS.has(method)) {
     const res = await dispatch(backend!, method, args)
-    if (res.ok && method === 'updateSettings') mb?.apply(res.value as AppSettings)
+    if (res.ok && method === 'updateSettings') {
+      mb?.apply(res.value as AppSettings)
+      setTheme?.((res.value as AppSettings).theme)
+    }
     if (res.ok && REPO_OPENING_METHODS.has(method as string)) mb?.admit((res.value as RepoInfo).path)
     return res
   }
@@ -316,7 +321,7 @@ function createWindow(): void {
     minHeight: 600,
     show: false,
     title: 'Adar',
-    backgroundColor: '#0a0d0c',
+    backgroundColor: windowBackground(nativeTheme.shouldUseDarkColors),
     titleBarStyle: process.platform === 'darwin' ? 'hiddenInset' : 'default',
     trafficLightPosition: { x: 14, y: 15 },
     webPreferences: {
@@ -694,9 +699,16 @@ app.whenReady().then(() => {
     sendMenu,
     emit
   })
+  setTheme = followTheme(nativeTheme, () => mainWindow)
   // Notifications an earlier run left in Notification Center open their project again.
   if (!CAPTURE_MODE) void notices.restore()
-  void b.getSettings().then((s) => menuBar?.apply(s), () => undefined)
+  void b.getSettings().then(
+    (s) => {
+      menuBar?.apply(s)
+      setTheme?.(s.theme)
+    },
+    () => undefined
+  )
 
   ipcMain.handle(IPC_INVOKE_CHANNEL, (event, method: unknown, args: unknown) => {
     // The menu bar panel may read a repository and fetch, pull or push, and drive its own window; nothing else.
