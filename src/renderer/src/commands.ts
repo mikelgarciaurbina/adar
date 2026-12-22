@@ -187,10 +187,7 @@ export const COMMANDS: Command[] = [
     label: 'Go to Commit Message',
     group: 'Changes',
     when: hasRepo,
-    run: withRepo((r) => {
-      useApp.getState().select(r, { kind: 'wip' })
-      setTimeout(() => document.querySelector<HTMLElement>('[data-commit-summary]')?.focus(), 50)
-    })
+    run: withRepo((r) => git.focusCommit(r))
   },
   { id: 'undo', label: 'Undo', group: 'Repository', shortcut: 'Mod+Z', when: hasRepo, run: withRepo((r) => git.undo(r)) },
   { id: 'redo', label: 'Redo', group: 'Repository', shortcut: 'Mod+Shift+Z', when: hasRepo, run: withRepo((r) => git.redo(r)) },

@@ -126,10 +126,7 @@ export function CommitComposer({ tab, staged, unstaged, conflicted, unavailable 
       if ((t?.info?.state ?? 'none') !== 'merge') {
         prefilled.current = null
         update({ summary: '', description: '', amend: false })
-        // Like a regular commit: show the new merge commit when nothing else is left to stage.
-        const head = t?.refs?.head.sha ?? t?.info?.head.sha
-        const st = t?.status
-        if (head && st && st.staged.length + st.unstaged.length + st.conflicted.length === 0) useApp.getState().select(repo, { kind: 'commit', sha: head })
+        // With nothing left the panel says what comes next (AllClear).
         return true
       }
       return false
@@ -166,7 +163,7 @@ export function CommitComposer({ tab, staged, unstaged, conflicted, unavailable 
       prefilled.current = null
       update({ summary: '', description: '', amend: false })
       const changesRemain = !!before && (before.unstaged.length > 0 || before.conflicted.length > 0)
-      if (!changesRemain) useApp.getState().select(repo, { kind: 'commit', sha })
+      if (!changesRemain) useApp.getState().select(repo, { kind: 'none' })
       return true
     } finally {
       setWorking(false)

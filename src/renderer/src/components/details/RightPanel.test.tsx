@@ -97,9 +97,14 @@ describe('RightPanel smoke', () => {
     expect(html).toContain('data-commit-summary')
   })
 
-  it('shows the empty state for no selection on a clean tree', () => {
-    const html = render(makeTab({ status: { ...status, staged: [], unstaged: [] } }))
-    expect(html).toContain('Select a commit to see its details')
+  it('says that everything is committed on a clean tree, and what comes next', () => {
+    const tab = makeTab({ status: { ...status, staged: [], unstaged: [] }, refs: { ...refs, branches: [{ ...refs.branches[0], upstream: 'origin/main', ahead: 1 }] } })
+    tab.info = { ...tab.info!, remotes: [{ name: 'origin', fetchUrl: 'x', pushUrl: 'x' }] }
+    const html = render(tab)
+    expect(html).toContain('Everything is committed')
+    expect(html).toContain('main has 1 commit to push')
+    expect(html).toContain('Push 1 commit')
+    expect(html).not.toContain('data-commit-summary')
   })
 
   it('renders the WIP panel in tree mode with a draft, amend and merge state', () => {
@@ -199,7 +204,7 @@ describe('RightPanel smoke', () => {
     expect(html).toMatch(/<button[^>]*title="Commit merge/)
     expect(html).not.toMatch(/<button[^>]*disabled=""[^>]*title="Commit merge/)
     // Without a merge a clean tree still shows the hint.
-    expect(render(makeTab({ status: clean }))).toContain('Select a commit to see its details')
+    expect(render(makeTab({ status: clean }))).toContain('Everything is committed')
   })
 
   it('cannot amend during a merge, even with a leftover amend flag', () => {

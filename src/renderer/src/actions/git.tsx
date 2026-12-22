@@ -320,6 +320,12 @@ export function openBlame(repo: string, path: string, rev?: string): void {
   store().setCenter(repo, { kind: 'blame', path, rev })
 }
 
+export function focusCommit(repo: string): void {
+  if (store().rightCollapsed) store().toggleRight()
+  store().select(repo, { kind: 'wip' })
+  setTimeout(() => document.querySelector<HTMLElement>('[data-commit-summary]')?.focus(), 50)
+}
+
 export function showGraph(repo: string): void {
   store().setCenter(repo, { kind: 'graph' })
 }

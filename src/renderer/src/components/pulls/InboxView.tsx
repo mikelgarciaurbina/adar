@@ -19,23 +19,30 @@ import { groupOf } from '@renderer/lib/tabGroups'
 import { useApp, type RepoTab } from '@renderer/store/appStore'
 import { buildInbox, needsYou, rowAction, rowPill, type Inbox, type InboxRow, type InboxSource } from './inbox'
 import { PullStateIcon } from './PullChip'
-import { anyPullsOn, hostingOn, repoHosting, usePulls } from './pullStore'
+import { anyPullsOn, hostingOn, repoHosting, usePulls, type RepoPulls } from './pullStore'
 import '@renderer/components/review/review.css'
 import './pulls.css'
 import './inbox.css'
+
+function sourcesOf(tabs: readonly { path: string; name: string }[], repos: Record<string, RepoPulls>): InboxSource[] {
+  const out: InboxSource[] = []
+  for (const t of tabs) {
+    const data = repos[t.path]?.data
+    if (data) out.push({ repo: t.path, name: t.name, data })
+  }
+  return out
+}
 
 /** The open repositories whose pull requests are loaded, in tab order. */
 export function useInboxSources(): InboxSource[] {
   const tabs = useApp((s) => s.tabs)
   const repos = usePulls((s) => s.repos)
-  return useMemo(() => {
-    const out: InboxSource[] = []
-    for (const t of tabs) {
-      const data = repos[t.path]?.data
-      if (data) out.push({ repo: t.path, name: t.name, data })
-    }
-    return out
-  }, [tabs, repos])
+  return useMemo(() => sourcesOf(tabs, repos), [tabs, repos])
+}
+
+export function buildInboxNow(): Inbox {
+  const { tabs, settings } = useApp.getState()
+  return buildInbox(sourcesOf(tabs, usePulls.getState().repos), settings)
 }
 
 export function useInbox(): Inbox {
