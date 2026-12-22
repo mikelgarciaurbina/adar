@@ -110,7 +110,7 @@ win:
 linux:
   icon: build/icon.png
   category: Development
-  synopsis: Fast, visual Git client
+  synopsis: Your terminal, with the graph and the files beside it
   maintainer: Mikel García <mikelgarciaurbina@gmail.com>
   # Markdown files: file managers list Adar under "Open with" (it shows their preview). Not text and code: on some
   # desktops the last application installed for text/plain becomes the one every text file opens with. Any file can

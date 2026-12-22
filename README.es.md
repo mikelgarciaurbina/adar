@@ -5,7 +5,8 @@
 <h1 align="center">Adar</h1>
 
 <p align="center">
-  <b>Adar es un cliente visual de Git gratuito y de código abierto para macOS, Windows y Linux, pensado para desarrolladores que trabajan con Git, pull requests y agentes de IA como Claude Code y Codex.</b><br>
+  <b>Tu terminal, con el grafo y los archivos al lado.</b><br>
+  Adar es una terminal gratuita y de código abierto para trabajar con agentes de IA como Claude Code y Codex, con un cliente de Git y un editor de archivos dentro. Para macOS, Windows y Linux.<br>
   GitHub, GitLab, Bitbucket, Azure DevOps o tu propio servidor.
 </p>
 
@@ -22,25 +23,37 @@ claves SSH, llavero de macOS, `gh auth`, helpers de credenciales, Git LFS y hook
 intermedios y sin límites sobre qué repositorios puedes abrir. Cuando git necesita un usuario, un token o la passphrase
 de una clave SSH, Adar te lo pide en un diálogo y git lo guarda con tu helper de credenciales habitual.
 
-Adar es un proyecto independiente, inspirado en la experiencia de uso de GitKraken y desarrollado desde cero.
-No contiene código, recursos ni marca de GitKraken y no tiene relación con GitKraken ni con Axosoft.
-[Compara Adar y GitKraken Desktop](https://adargit.com/es/alternativa-a-gitkraken).
-
 ## Trabaja en varias ramas a la vez
 
 - [Crea un worktree de Git](https://adargit.com/es/worktrees-de-git) para corregir un error en otra pestaña sin tocar tus cambios pendientes.
-- [Ejecuta Claude Code o Codex](https://adargit.com/es/claude-code-y-codex) en la terminal integrada y recibe un aviso cuando necesiten tu intervención.
-- [Revisa los cambios de un agente](https://adargit.com/es/agentes) antes de abrir un pull request, copia tus comentarios al chat y revisa solo lo que cambió después.
+- [Ejecuta Claude Code o Codex](https://adargit.com/es/agentes) en la terminal integrada y recibe un aviso cuando necesiten tu intervención.
+- [Revisa los cambios de un agente](https://adargit.com/es/revisar-codigo-generado-por-ia) antes de abrir un pull request, copia tus comentarios al chat y revisa solo lo que cambió después.
 - [Recupera commits perdidos](https://adargit.com/es/recuperar-commits-perdidos) con el reflog tras un reset o el borrado de una rama.
 
 ## Funcionalidades
 
-- **Grafo de commits** con carriles de colores, avatares, etiquetas de ramas, tags y remotos, tus cambios sin commit y stashes;
-  una sola búsqueda para mensajes, autores, SHA, ramas y tags, y otras para archivos y código cambiado; scroll fluido en
-  repos de decenas de miles de commits.
+### Terminal y agentes
+
+- **Tu propio shell, con un botón para cada agente**: Claude Code, Codex, Gemini CLI y Grok se lanzan en la carpeta del
+  proyecto con la cuenta que ya usas. Divide la terminal, añade pestañas, suelta encima una captura.
+- **Quién te necesita**: un punto en la pestaña del agente que espera tu respuesta o ha terminado, y una notificación que te
+  lleva a esa terminal (Claude Code y un Codex actualizado, en macOS y Linux).
 - **Desde que preguntaste** (*Since you asked*): mientras un agente trabaja, una tarjeta pequeña sobre su terminal dice
   qué cambia en el proyecto — archivos, una rama nueva, commits, un push, otro worktree —, y también se ve en su fila de
   la vista de agentes.
+- **Todos los agentes en un sitio**: quién espera tu respuesta, quién trabaja y quién ha terminado, en todos tus
+  proyectos, con lo que ha cambiado cada uno.
+- **Terminales que vuelven**: cierra Adar o actualízalo y sus terminales se abren otra vez donde estaban, con cada Claude
+  Code y cada Codex en su propia conversación (macOS y Linux).
+- **Grupos de pestañas**: mantén juntos los repositorios de un proyecto (por ejemplo api, app y landing) bajo una
+  etiqueta con nombre y color; pliégalos y vuelve a abrir el grupo entero con un clic desde la pantalla de inicio, el
+  menú **+** o la paleta.
+
+### Git
+
+- **Grafo de commits** con carriles de colores, avatares, etiquetas de ramas, tags y remotos, tus cambios sin commit y stashes;
+  una sola búsqueda para mensajes, autores, SHA, ramas y tags, y otras para archivos y código cambiado; scroll fluido en
+  repos de decenas de miles de commits.
 - **Desde tu última visita**: al volver tras unas horas, una línea sobre el grafo dice qué hay de nuevo, cuánto hizo un
   agente y qué pull requests te esperan.
 - **Arrastrar y soltar** una rama sobre otra para hacer merge, rebase, fast-forward o push.
@@ -53,22 +66,7 @@ No contiene código, recursos ni marca de GitKraken y no tiene relación con Git
   de cualquier commit de tu rama** desde el propio panel (con aviso y atajo de force push si ya estaba pusheado).
 - **Diffs** unificados o lado a lado, solo los cambios o el archivo completo, con resaltado de sintaxis y cambios dentro
   de la línea; diff de imágenes; historial de un archivo y *blame*. Los archivos de un commit se leen uno tras otro.
-- **Vista previa de Markdown**: lee un `.md` como se va a ver — el plan que acaba de escribir tu agente, un README —
-  con su índice, tablas, listas de tareas y código resaltado, siguiendo el archivo mientras se escribe. Ábrelo desde el
-  Finder (*Abrir con → Adar*), con `adar notas.md`, con ⌘-clic sobre su ruta en el terminal de Adar o con *Preview* en
-  el diff de un archivo cambiado.
-- **Todos los agentes en un sitio**: quién espera tu respuesta, quién trabaja y quién ha terminado, en todos tus
-  proyectos, con lo que ha cambiado cada uno.
-- **Terminales que vuelven**: cierra Adar o actualízalo y sus terminales se abren otra vez donde estaban, con cada Claude
-  Code y cada Codex en su propia conversación (macOS y Linux).
-- **Editar archivos en Adar**: un arreglo rápido, un `.env` que tu agente no quiere tocar, una línea que has visto al
-  revisar — sin abrir otro editor. La vista *Files* tiene el árbol del repositorio a la izquierda (con los archivos
-  ignorados), el archivo en el centro y el panel de cambios a la derecha: editas, guardas, lo ves entre los cambios y
-  haces commit. Abre un archivo con *Edit* en su diff, por su nombre en la paleta (⌘P), con ⌘-clic sobre una ruta que
-  haya impreso tu agente (`src/main/index.ts:120` abre en esa línea) o con *Abrir con → Adar* desde el Finder. Colores
-  de sintaxis, buscar y reemplazar, varios cursores; un archivo que un agente reescribe mientras tanto nunca se
-  sobrescribe sin avisarte. Es un editor, no un IDE: sin autocompletado ni servidor de lenguaje.
-- **Herramienta de conflictos** (A / B / resultado editable) y banner para continuar, saltar o abortar merges, rebases,
+- **Herramienta de conflictos** (cada lado y el resultado, que puedes editar) y banner para continuar, saltar o abortar merges, rebases,
   cherry-picks y reverts.
 - **Rebase interactivo visual**: pick, reword, edit, squash, fixup, drop y reordenar arrastrando.
 - **Remotos**: fetch (también en segundo plano), pull (ff-only / merge / rebase), push con upstream, force-push con lease,
@@ -76,17 +74,32 @@ No contiene código, recursos ni marca de GitKraken y no tiene relación con Git
 - **Deshacer / rehacer** acciones git (checkout, commits, merges, rebases, pulls, ramas, tags, resets, stashes…).
 - **Qué hacer ahora**: un botón principal que cambia con el repositorio — push, pull, crear un pull request — y, con todo
   en commits, los pasos que tienen sentido desde ahí.
-- **Grupos de pestañas**: mantén juntos los repositorios de un proyecto (por ejemplo api, app y landing) bajo una
-  etiqueta con nombre y color; pliégalos y vuelve a abrir el grupo entero con un clic desde la pantalla de inicio, el
-  menú **+** o la paleta.
+- **Seguro por defecto**: las acciones destructivas piden confirmación y se pueden deshacer, y los repositorios cuya
+  configuración haría que git ejecute comandos (hooks, `core.fsmonitor`, helpers de credenciales…) solo se abren si
+  confías en ellos.
+
+### Archivos y lo demás
+
+- **Vista previa de Markdown**: lee un `.md` como se va a ver — el plan que acaba de escribir tu agente, un README —
+  con su índice, tablas, listas de tareas y código resaltado, siguiendo el archivo mientras se escribe. Ábrelo desde el
+  Finder (*Abrir con → Adar*), con `adar notas.md`, con ⌘-clic sobre su ruta en el terminal de Adar o con *Preview* en
+  el diff de un archivo cambiado.
+- **Editar archivos en Adar**: un arreglo rápido, un `.env` que tu agente no quiere tocar, una línea que has visto al
+  revisar — sin abrir otro editor. La vista *Files* tiene el árbol del repositorio a la izquierda (con los archivos
+  ignorados), el archivo en el centro y el panel de cambios a la derecha: editas, guardas, lo ves entre los cambios y
+  haces commit. Abre un archivo con *Edit* en su diff, por su nombre en la paleta (⌘P), con ⌘-clic sobre una ruta que
+  haya impreso tu agente (`src/main/index.ts:120` abre en esa línea) o con *Abrir con → Adar* desde el Finder. Colores
+  de sintaxis, buscar y reemplazar, varios cursores; un archivo que un agente reescribe mientras tanto nunca se
+  sobrescribe sin avisarte. Es un editor, no un IDE: sin autocompletado ni servidor de lenguaje.
 - **Icono en la barra de menús** (macOS): la cornamenta se ilumina mientras Adar hace fetch y muestra un punto cuando
   llegan commits nuevos; al pulsarla, la rama y los últimos commits del proyecto activo en sus carriles, con Pull, Push
   y un selector de proyecto. Notificaciones opcionales cuando un fetch trae commits nuevos a la rama actual.
 - **Paleta de comandos** (⌘P), pestañas para varios repos, temas oscuro y claro, atajos.
 - **Actualizaciones** desde GitHub Releases (*Adar → Check for Updates…*).
-- **Seguro por defecto**: las acciones destructivas piden confirmación y se pueden deshacer, y los repositorios cuya
-  configuración haría que git ejecute comandos (hooks, `core.fsmonitor`, helpers de credenciales…) solo se abren si
-  confías en ellos.
+
+Adar es un proyecto independiente, inspirado en la experiencia de uso de GitKraken y desarrollado desde cero.
+No contiene código, recursos ni marca de GitKraken y no tiene relación con GitKraken ni con Axosoft.
+[Compara Adar y GitKraken Desktop](https://adargit.com/es/alternativa-a-gitkraken).
 
 ## Descarga
 
@@ -143,7 +156,7 @@ adar docs/plan.md # un archivo Markdown: muestra su vista previa
 adar src/app.ts   # cualquier otro archivo de texto: lo abre para editar
 ```
 
-Instala el comando una vez desde **Adar → Install Command Line Tool…** (o *Settings → Integrations*). Enlaza `adar`
+Instala el comando una vez desde **Adar → Install Command Line Tool…** (o *Settings → General*). Enlaza `adar`
 en `/opt/homebrew/bin` o `/usr/local/bin` (solo pide tu contraseña si ninguno es escribible). Si Adar ya está abierta,
 el repositorio se abre en una pestaña nueva. También puedes soltar una carpeta sobre el icono de Adar en el Dock.
 

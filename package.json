@@ -2,7 +2,7 @@
   "name": "adar",
   "productName": "Adar",
   "version": "0.38.0",
-  "description": "Adar — a fast, visual Git client for any repository (public or private)",
+  "description": "Your terminal, with the graph and the files beside it",
   "author": "Mikel García",
   "license": "MIT",
   "homepage": "https://github.com/mikelgarciaurbina/adar",
