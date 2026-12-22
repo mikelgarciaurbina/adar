@@ -87,6 +87,14 @@ function makeTab(patch: Partial<RepoTab>): RepoTab {
 
 const render = (tab: RepoTab) => renderToStaticMarkup(<RightPanel tab={tab} />)
 
+describe('beside the Files view', () => {
+  it('shows the changes, not the commit looked at before, with the open file marked', () => {
+    const html = render(makeTab({ center: { kind: 'files', path: status.unstaged[0].path }, selection: { kind: 'commit', sha: 'a'.repeat(40) } }))
+    expect(html).toContain('det-wip')
+    expect(html).toContain('det-row-active')
+  })
+})
+
 describe('RightPanel smoke', () => {
   it('shows the staging area for no selection with changes', () => {
     const html = render(makeTab({}))

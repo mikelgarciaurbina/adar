@@ -25,6 +25,7 @@ function isAllClear(tab: RepoTab): boolean {
 function PanelContent({ tab }: { tab: RepoTab }) {
   if (tab.center.kind === 'review') return <ReviewPanel key={tab.center.number} tab={tab} number={tab.center.number} />
   if (tab.center.kind === 'work-review') return <WorkReviewPanel tab={tab} />
+  if (tab.center.kind === 'files') return isAllClear(tab) ? <AllClear tab={tab} /> : <WipPanel tab={tab} />
   const sel = tab.selection
   switch (sel.kind) {
     case 'wip':
@@ -81,6 +82,7 @@ class PanelErrorBoundary extends Component<{ resetKey: string; children: ReactNo
 function selectionKey(tab: RepoTab): string {
   if (tab.center.kind === 'review') return `${tab.path}\u0000review\u0000${tab.center.number}`
   if (tab.center.kind === 'work-review') return `${tab.path}\u0000work-review`
+  if (tab.center.kind === 'files') return `${tab.path}\u0000files`
   const s = tab.selection
   return `${tab.path}\u0000${s.kind}\u0000${'sha' in s ? s.sha : 'number' in s ? s.number : ''}\u0000${tab.multiSelect.join(',')}`
 }

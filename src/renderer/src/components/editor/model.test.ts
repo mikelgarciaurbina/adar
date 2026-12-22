@@ -3,7 +3,7 @@
 import { describe, expect, it } from 'vitest'
 import type { DraftInfo, FileListing } from '@shared/files'
 import type { DiffHunk, DiffLine, WorkingStatus } from '@shared/types'
-import { buildTree, changeMarks, countLabel, detectIndent, draftRowId, findFiles, folderFor, foldersAbove, isChosen, lineOfChange, nodeAt, positionLabel, rowId, shownRows, visibleRows, type ShownRow, type TreeNode } from './model'
+import { buildTree, changedLines, changeMarks, countLabel, detectIndent, draftRowId, findFiles, folderFor, foldersAbove, isChosen, lineOfChange, nodeAt, positionLabel, rowId, shownRows, targetOf, visibleRows, type ShownRow, type TreeNode } from './model'
 
 const listing = (over: Partial<FileListing> = {}): FileListing => ({ files: [], ignored: [], folders: [], repositories: [], empty: [], truncated: false, ...over })
 
@@ -205,6 +205,36 @@ describe('the line a diff’s Edit goes to', () => {
 
   it('is the top of a file whose first lines were removed', () => {
     expect(lineOfChange([{ header: '', oldStart: 1, oldLines: 2, newStart: 1, newLines: 1, lines: [line('del', 1, null), line('context', 2, 1)] }], 0)).toBe(1)
+  })
+})
+
+describe('changedLines', () => {
+  const line = (type: 'context' | 'add' | 'del', oldLine: number | null, newLine: number | null) => ({ type, content: '', oldLine, newLine })
+
+  it('tells lines that replace others from new ones', () => {
+    const lines = [line('del', 8, null), line('add', null, 8), line('add', null, 9)]
+    expect(changedLines([{ header: '', oldStart: 8, oldLines: 1, newStart: 8, newLines: 2, lines }])).toEqual([
+      { line: 8, kind: 'modified' },
+      { line: 9, kind: 'added' }
+    ])
+  })
+
+  it('marks removed lines on the one above, and on the first when they were at the top', () => {
+    const gone = (newStart: number) => changedLines([{ header: '', oldStart: newStart + 1, oldLines: 1, newStart, newLines: 0, lines: [line('del', newStart + 1, null)] }])
+    expect(gone(4)).toEqual([{ line: 4, kind: 'removed' }])
+    expect(gone(0)).toEqual([{ line: 1, kind: 'removed' }])
+    expect(changedLines([{ header: '', oldStart: 1, oldLines: 3, newStart: 1, newLines: 2, lines: [line('context', 1, 1), line('del', 2, null), line('context', 3, 2)] }])).toEqual([{ line: 1, kind: 'removed' }])
+  })
+})
+
+describe('targetOf', () => {
+  const status = { staged: [{ path: 'a', status: 'modified' }, { path: 'b', status: 'modified' }], unstaged: [{ path: 'a', status: 'modified' }, { path: 'n', status: 'untracked' }], conflicted: [] } as unknown as WorkingStatus
+
+  it('shows what is not staged first, and nothing for a file without changes', () => {
+    expect(targetOf(status, 'a')).toEqual({ kind: 'unstaged', untracked: false })
+    expect(targetOf(status, 'b')).toEqual({ kind: 'staged', untracked: false })
+    expect(targetOf(status, 'n')?.untracked).toBe(true)
+    expect(targetOf(status, 'c')).toBeNull()
   })
 })
 

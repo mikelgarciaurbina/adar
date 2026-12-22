@@ -22,13 +22,15 @@ import {
   selectNextOccurrence,
   setSearchQuery
 } from '@codemirror/search'
-import { Compartment, EditorSelection, EditorState, StateEffect, StateField, Transaction, type Extension } from '@codemirror/state'
+import { Compartment, EditorSelection, EditorState, RangeSet, StateEffect, StateField, Transaction, type Extension } from '@codemirror/state'
 import {
   Decoration,
   EditorView,
+  GutterMarker,
   crosshairCursor,
   drawSelection,
   dropCursor,
+  gutter,
   highlightActiveLine,
   highlightActiveLineGutter,
   highlightSpecialChars,
@@ -39,7 +41,7 @@ import {
   type ViewUpdate
 } from '@codemirror/view'
 import { tags as t } from '@lezer/highlight'
-import type { FindOptions, Indent } from './model'
+import type { FindOptions, Indent, LineChange } from './model'
 
 /** What a view tells the component that shows it. Looked up when it happens: a state outlives the view it was in. */
 export interface EditorEvents {
@@ -133,6 +135,30 @@ const flashed = StateField.define<DecorationSet>({
   provide: (f) => EditorView.decorations.from(f)
 })
 
+class ChangeMark extends GutterMarker {
+  constructor(override readonly elementClass: string) {
+    super()
+  }
+}
+const CHANGE_MARK: Record<LineChange['kind'], ChangeMark> = { added: new ChangeMark('ed-line-added'), modified: new ChangeMark('ed-line-modified'), removed: new ChangeMark('ed-line-removed') }
+
+const setChanges = StateEffect.define<readonly LineChange[]>()
+const changes = StateField.define<RangeSet<GutterMarker>>({
+  create: () => RangeSet.empty,
+  update(marks, tr) {
+    marks = marks.map(tr.changes)
+    for (const e of tr.effects) {
+      if (!e.is(setChanges)) continue
+      const doc = tr.state.doc
+      marks = RangeSet.of(
+        e.value.filter((c) => c.line <= doc.lines).map((c) => CHANGE_MARK[c.kind].range(doc.line(c.line).from)),
+        true
+      )
+    }
+    return marks
+  }
+})
+
 const call = <K extends keyof EditorEvents>(view: EditorView, name: K): EditorEvents[K] | undefined => events.get(view)?.[name]
 
 const keys = keymap.of([
@@ -156,6 +182,8 @@ export function createState(text: string, opts: { indent: Indent; readOnly: bool
     doc: text,
     extensions: [
       keys,
+      changes,
+      gutter({ class: 'ed-changes', markers: (view) => view.state.field(changes) }),
       lineNumbers(),
       highlightActiveLineGutter(),
       highlightSpecialChars(),
@@ -284,6 +312,8 @@ function offsetOf(state: EditorState, line: number, column?: number): number {
   const at = state.doc.line(Math.max(1, Math.min(state.doc.lines, Math.round(line))))
   return Math.min(at.to, at.from + Math.max(0, Math.round(column ?? 1) - 1))
 }
+
+export const withChanges = (state: EditorState, lines: readonly LineChange[]): Transaction => state.update({ effects: setChanges.of(lines) })
 
 /** Go to a line: the cursor there, the line in the middle of the view and shown for a moment. */
 export function goTo(view: EditorView, line: number, column?: number): void {

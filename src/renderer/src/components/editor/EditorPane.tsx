@@ -4,10 +4,10 @@
 // first line), Save… asks where it goes, and nothing says "not saved", since Adar keeps it as it is typed.
 
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { ClipboardCopy, Copy, Ellipsis, ExternalLink, Eye, FileWarning, FolderOpen, NotepadTextDashed, RotateCcw, RotateCcwClock, Save, ScanText, Search, Trash2, TriangleAlert, WrapText, X } from 'lucide-react'
+import { ClipboardCopy, Copy, Ellipsis, ExternalLink, Eye, FileDiff, FileWarning, FolderOpen, NotepadTextDashed, RotateCcw, RotateCcwClock, Save, ScanText, Search, Trash2, TriangleAlert, WrapText, X } from 'lucide-react'
 import * as git from '@renderer/actions/git'
 import { copyDraft, discardDraft, relOf, saveDraftAs } from '@renderer/actions/editor'
-import { isMac } from '@renderer/api/client'
+import { api, isMac } from '@renderer/api/client'
 import { Button, EmptyState, IconButton, Spinner } from '@renderer/components/common/Button'
 import { showMenuBelow, type MenuItem } from '@renderer/components/common/ContextMenu'
 import { confirm } from '@renderer/components/common/dialogs'
@@ -17,7 +17,8 @@ import { shortcutLabel } from '@renderer/lib/keys'
 import { useApp } from '@renderer/store/appStore'
 import { isMarkdownPath } from '@shared/markdown'
 import { CodeEditor, type CodeEditorHandle } from './CodeEditor'
-import { checkDisk, keepMine, labelOf, openDoc, reloadDoc, saveDoc, setWrap, useEditor } from './editorStore'
+import { checkDisk, keepMine, labelOf, openDoc, reloadDoc, saveDoc, setWrap, showChanges, useEditor } from './editorStore'
+import { changedLines, targetOf } from './model'
 
 const FOLDER = isMac ? 'Show in Finder' : 'Show in folder'
 
@@ -54,6 +55,24 @@ export function EditorPane({ docKey, onClose, lead, autoFocus }: EditorPaneProps
       window.removeEventListener('focus', look)
     }
   }, [docKey, ready])
+
+  const status = useApp((s) => s.tabs.find((t) => t.path === doc?.repo)?.status)
+  const inRepo = doc?.repo && !doc.draft ? relOf(doc.repo, docKey) : null
+  const changed = inRepo ? targetOf(status ?? null, inRepo) : null
+  const marked = changed?.kind === 'unstaged' && !changed.untracked
+  const settled = ready && !doc?.dirty
+  useEffect(() => {
+    if (!settled || !doc?.repo || !inRepo) return
+    if (!marked) return showChanges(docKey, [])
+    let live = true
+    api.getDiff(doc.repo, { kind: 'unstaged', path: inRepo }, { context: 0 }).then(
+      (d) => live && !useEditor.getState().docs[docKey]?.dirty && showChanges(docKey, changedLines(d.hunks)),
+      () => undefined
+    )
+    return () => {
+      live = false
+    }
+  }, [docKey, settled, marked, status, doc?.version])
 
   // "Updated", for a moment, when the text followed what something else wrote.
   useEffect(() => {
@@ -149,6 +168,11 @@ export function EditorPane({ docKey, onClose, lead, autoFocus }: EditorPaneProps
         {updated && <span className="ui-tag ui-tag-accent ed-badge-news">Updated</span>}
         {doc.readOnly && <span className="ui-tag">Read only</span>}
         <span className="ed-bar-fill" />
+        {repo && changed && (
+          <Button size="sm" variant="ghost" icon={<FileDiff size={14} />} title={doc.dirty ? 'What changed in this file, as it was last saved' : 'What changed in this file'} onClick={() => git.openDiff(repo, { kind: changed.kind, path: inRepo! })}>
+            Show diff
+          </Button>
+        )}
         {ready && !draft && isMarkdownPath(docKey) && (
           <Button size="sm" variant="ghost" icon={<Eye size={14} />} title={doc.dirty ? 'Preview the document as it was last saved' : 'Preview: the document as it reads'} onClick={() => openMarkdown(docKey)}>
             Preview
