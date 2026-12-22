@@ -61,7 +61,7 @@ function ColResizer({ id, side, width, onResize }: ColResizerProps) {
       className={`gr-col-resizer gr-col-resizer-${side}`}
       role="separator"
       aria-orientation="vertical"
-      data-tip={'Drag to resize\nDouble-click to reset'}
+      data-tip={id === 'author' ? 'Drag to show the names\nDouble-click for the pictures alone' : 'Drag to resize\nDouble-click to reset'}
       onPointerDown={onPointerDown}
       onClick={(e) => (dragged.current ? e.stopPropagation() : passToRow(e))}
       onContextMenu={passToRow}

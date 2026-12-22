@@ -1,6 +1,6 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { autoGraphCap, autoGraphWidth, colorOf, edgePath, fitGraphWidth, graphContentWidth, hiddenLanes, LANE_W, lanesFitting, laneX, NODE_R, pinnedNodeX, rowPaths } from './geometry'
-import { AVATAR_W, authorWidth, fitColumns, sanitizeWidths, setWidth, DEFAULT_WIDTHS } from './columns'
+import { AVATAR_W, authorWidth, fitColumns, loadWidths, saveWidths, sanitizeWidths, setWidth, DEFAULT_WIDTHS } from './columns'
 
 describe('geometry', () => {
   it('places lanes on integer x coordinates', () => {
@@ -134,6 +134,18 @@ describe('column widths', () => {
     expect(sanitizeWidths({ graph: null }).graph).toBeNull()
   })
 
+  it('takes the names away from who never asked for them, and from nobody else', () => {
+    const kept: Record<string, string> = {}
+    vi.stubGlobal('localStorage', { getItem: (k: string) => kept[k] ?? null, setItem: (k: string, v: string) => void (kept[k] = v) })
+    kept['adar.graph.columns.v1'] = JSON.stringify({ graph: 90, author: 130, date: 112, sha: 80 })
+    expect(loadWidths()).toMatchObject({ graph: 90, author: AVATAR_W })
+    kept['adar.graph.columns.v1'] = JSON.stringify({ author: 170 })
+    expect(loadWidths().author).toBe(170)
+    saveWidths({ ...DEFAULT_WIDTHS, author: 130 })
+    expect(loadWidths().author).toBe(130)
+    vi.unstubAllGlobals()
+  })
+
   it('sets and resets widths', () => {
     expect(setWidth(DEFAULT_WIDTHS, 'author', 200.4).author).toBe(200)
     expect(setWidth({ ...DEFAULT_WIDTHS, graph: 100 }, 'graph', null).graph).toBeNull()
@@ -151,7 +163,9 @@ describe('column widths', () => {
     expect(fitColumns({ author: true, date: false, sha: true }, w, w.author + w.sha)).toEqual({ author: true, date: false, sha: true })
   })
 
-  it('names the authors only while the messages keep plenty of room', () => {
+  it('shows authors by their picture until the column is widened, and names them only while the messages keep plenty of room', () => {
+    expect(authorWidth(DEFAULT_WIDTHS.author, 2000)).toBe(AVATAR_W)
+    expect(authorWidth(79, 2000)).toBe(AVATAR_W)
     expect(authorWidth(130, 1000)).toBe(130)
     expect(authorWidth(130, 480)).toBe(AVATAR_W)
   })

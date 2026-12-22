@@ -294,6 +294,9 @@
 .gr-avatars .gr-author-name {
   display: none;
 }
+.gr-avatar-hl {
+  outline: 2px solid var(--warning);
+}
 .gr-author-name {
   min-width: 0;
   overflow: hidden;
