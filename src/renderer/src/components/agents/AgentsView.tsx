@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
-import { Bot, Eye, MessageCircleQuestion, Plus, SquareTerminal } from 'lucide-react'
-import { showWorktree, startAgent } from '@renderer/actions/agents'
+import { Bot, ChevronDown, ChevronRight, Eye, MessageCircleQuestion, Plus, SquareTerminal } from 'lucide-react'
+import { showActivity, showWorktree, startAgent } from '@renderer/actions/agents'
 import { openDiff } from '@renderer/actions/git'
 import { showTerminal } from '@renderer/actions/terminal'
 import { Button, EmptyState } from '@renderer/components/common/Button'
@@ -18,14 +18,25 @@ import { isEditableTarget } from '@renderer/lib/keys'
 import { projectColor } from '@renderer/lib/tabGroups'
 import { useApp } from '@renderer/store/appStore'
 import { AGENT_NAMES, agentOfCommand } from '@shared/terminal'
+import { ActivityRows } from './Activity'
+import { useActivity } from './activityStore'
+import { itemsOf, reviewOf, turnWords } from './turn'
 import { useBoard } from './AgentsButton'
 import { changedFiles, howLong, type AgentRow, type Lane } from './board'
 
 const WORD: Record<Lane, string> = { 'needs-you': 'Asks you', working: 'Working', finished: 'Finished', idle: 'Idle' }
 
-function changesOf(row: AgentRow): string {
-  if (row.files) return `${pluralize(row.files, 'file')} changed`
-  return row.ahead ? `${pluralize(row.ahead, 'commit')} to push` : ''
+const MOST_ROWS = 100
+
+function Changes({ row }: { row: AgentRow }) {
+  const turn = useActivity((s) => s.turns[row.id])
+  const folder = row.files ? `${row.files} in the folder` : row.ahead ? `${pluralize(row.ahead, 'commit')} to push` : ''
+  return (
+    <span className="ag-changes">
+      {turn && <span className="ag-changes-turn">{turnWords(turn)}</span>}
+      {folder && <span>{folder}</span>}
+    </span>
+  )
 }
 
 function Place({ row }: { row: AgentRow }) {
@@ -117,7 +128,7 @@ export function AgentsView() {
                   <span className="ag-task">{r.task || AGENT_NAMES[r.agent]}</span>
                   <Place row={r} />
                 </span>
-                <span className="ag-changes">{changesOf(r)}</span>
+                <Changes row={r} />
                 <span className={`ag-state tm-state-${r.lane}`}>
                   {r.lane !== 'idle' && <StateDot state={r.lane} title={WORD[r.lane]} />}
                   {WORD[r.lane]}
@@ -136,6 +147,12 @@ export function AgentsView() {
 function AgentDetail({ row, width }: { row: AgentRow; width: number }) {
   const status = useApp((s) => s.tabs.find((t) => t.path === row.repo)?.status)
   const files = changedFiles(status)
+  const turn = useActivity((s) => s.turns[row.id])
+  const items = turn ? itemsOf(turn) : []
+  const touched = new Set(turn?.files.filter((f) => !f.committed).map((f) => f.path))
+  const rest = turn ? files.filter((f) => !touched.has(f.path)) : files
+  const review = turn && reviewOf(turn)
+  const [unfolded, setUnfolded] = useState(false)
   const { repo } = row
   const asks = row.lane === 'needs-you'
   const name = AGENT_NAMES[row.agent]
@@ -166,11 +183,26 @@ function AgentDetail({ row, width }: { row: AgentRow; width: number }) {
           </Button>
         )}
       </div>
-      {repo && files.length > 0 ? (
+      {turn && items.length > 0 && (
         <>
-          <div className="ag-files-title">{pluralize(files.length, 'file')} changed in {row.place}</div>
+          <div className="ag-files-title">Since you asked</div>
+          <div className="ag-turn">
+            <ActivityRows turn={turn} items={items.slice(0, MOST_ROWS)} />
+            {items.length > MOST_ROWS && <div className="ag-card-more">and {items.length - MOST_ROWS} more</div>}
+          </div>
+        </>
+      )}
+      {repo && rest.length > 0 && turn && (
+        <button className="ag-files-title ag-fold" aria-expanded={unfolded} onClick={() => setUnfolded(!unfolded)}>
+          {unfolded ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
+          {rest.every((f) => turn.before?.has(f.path)) ? 'Changed before' : 'Other changes'} <span>{pluralize(rest.length, 'file')}</span>
+        </button>
+      )}
+      {repo && rest.length > 0 && !turn && <div className="ag-files-title">{pluralize(rest.length, 'file')} changed in {row.place}</div>}
+      {repo && rest.length > 0 && (!turn || unfolded) ? (
+        <>
           <FileList
-            files={files}
+            files={rest}
             mode="path"
             ariaLabel="Files changed"
             onRowClick={(f) => {
@@ -183,9 +215,9 @@ function AgentDetail({ row, width }: { row: AgentRow; width: number }) {
       ) : (
         <div className="ag-spacer" />
       )}
-      {repo && files.length > 0 && (
+      {repo && (files.length > 0 || review) && (
         <div className="ag-foot">
-          <Button icon={<Eye size={14} />} onClick={() => void showWorktree(repo, repo, 'changes')}>
+          <Button icon={<Eye size={14} />} onClick={() => void (turn && review ? showActivity(turn, review) : showWorktree(repo, repo, 'changes'))}>
             Review the changes
           </Button>
         </div>
