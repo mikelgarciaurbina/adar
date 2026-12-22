@@ -1,5 +1,5 @@
-// Repository toolbar: the branch and the one button that changes with what it needs (primaryAction.ts); the views and
-// settings on the right. Empty space is a window drag region.
+// Repository toolbar: the branch and the one button that changes with what it needs (primaryAction.ts); the terminal
+// tabs in the Terminal view; the views and settings on the right. Empty space is a window drag region.
 
 import { useState, type MouseEvent, type ReactNode } from 'react'
 import {
@@ -24,6 +24,7 @@ import { sectionOf, showSection, toggleBelow, type Section } from '@renderer/act
 import { useEditor } from '@renderer/components/editor/editorStore'
 import { ownerCount } from '@renderer/components/terminal/model'
 import { StateDot } from '@renderer/components/terminal/parts'
+import { TerminalBar } from '@renderer/components/terminal/TerminalView'
 import { useNews, useTerminals } from '@renderer/components/terminal/terminalStore'
 import * as git from '@renderer/actions/git'
 import { openReflog } from '@renderer/actions/reflog'
@@ -320,6 +321,7 @@ export function Toolbar({ tab }: { tab: RepoTab }) {
         )}
         {lastRedo && <ToolButton icon={<Redo2 size={16} />} title={withShortcut(`Redo: ${lastRedo.label}`, 'redo')} onClick={() => void git.redo(repo)} />}
         <ReviewsButton repo={repo} />
+        {terminalOnly && <TerminalBar owner={repo} cwd={repo} />}
       </div>
 
       <div className="tb-toolbar-right">

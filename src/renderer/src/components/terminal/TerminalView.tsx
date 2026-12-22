@@ -1,19 +1,19 @@
-// The terminals of one owner (a repository's tab, or a tab group): a strip with its terminal tabs and the split
-// controls, and under it the panes of the tab in front, each one a terminal. Used on its own (the Terminal view),
-// docked under the graph (Both) and as a tab group's view. A tab is dragged along the strip to another place, and
+// The terminals of one owner (a repository's tab, or a tab group): the panes of the tab in front, each one a terminal,
+// and the strip with its terminal tabs, which is in the toolbar (TerminalBar) where terminals are all there is in
+// front and over the panes when they are docked under the graph. A tab is dragged along the strip to another place, and
 // a pane by its header onto a side of another pane of its tab. Files dropped on a pane type their paths there.
 
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { Columns2, Ellipsis, Plus, Search, X } from 'lucide-react'
+import { ChevronDown, Columns2, Ellipsis, Plus, Rows2, Search, X } from 'lucide-react'
 import { showContextMenu, showMenuBelow, type MenuItem } from '@renderer/components/common/ContextMenu'
 import { prompt } from '@renderer/components/common/dialogs'
 import { isMac } from '@renderer/api/client'
 import { useApp } from '@renderer/store/appStore'
 import { leaveTerminals } from '@renderer/actions/terminal'
-import { agentOfCommand, type AgentRunState, type TerminalInfo, type TerminalLauncher } from '@shared/terminal'
+import { type AgentRunState, type TerminalInfo, type TerminalLauncher } from '@shared/terminal'
 import { hasPane, neighbour, panesOf, sideAt, type Direction, type PaneTree, type SplitPath } from './layout'
 import { AgentIcon, LauncherIcon } from './LauncherIcon'
-import { agentIn, labelText, offeredLaunchers, shortFolder, tabLabel, tabLabels, terminalLabel, type TabLabel } from './model'
+import { agentIn, labelText, markSays, offeredLaunchers, shortFolder, tabLabel, tabLabels, terminalLabel, type TabLabel } from './model'
 import { ActivityCard, ActivityPill } from '@renderer/components/agents/Activity'
 import type { AccentMenu } from './accents'
 import { ReminderMark, StateDot } from './parts'
@@ -60,6 +60,12 @@ export function termShortcut(key: string, opts: { shift?: boolean; alt?: boolean
 }
 
 const EMPTY: Workspace = { tabs: [], active: '' }
+const frontTab = (ws: Workspace): TermTab | undefined => ws.tabs.find((t) => t.id === ws.active) ?? ws.tabs[0]
+const labelsOf = (ws: Workspace, infos: Record<string, TerminalInfo>, cwd: string): TabLabel[] =>
+  tabLabels(
+    ws.tabs.map((t) => ({ name: t.name, panes: panesOf(t.tree).map((id) => infos[id]) })),
+    cwd
+  )
 /** A terminal tab dragged along its strip, and a pane dragged by its header: what the drag carries is its id. */
 const TAB_MIME = 'application/x-adar-term-tab'
 const PANE_MIME = 'application/x-adar-term-pane'
@@ -95,7 +101,7 @@ function LauncherButtons({ owner, cwd, front }: { owner: string; cwd: string; fr
       {launchers.map((l) => (
         <button
           key={l.id}
-          className={`tm-launcher${agentOfCommand(l.command) ? '' : ' tm-launcher-named'}`}
+          className={`tm-launcher${markSays(l) ? '' : ' tm-launcher-named'}`}
           title={front && !front.busy ? `Run ${l.name} here, or in a new tab when this terminal is not at its prompt` : `Run ${l.name} in a new tab`}
           aria-label={`Run ${l.name}`}
           onClick={(e) => e.detail < 2 && void runLauncher(owner, cwd, l.id)}
@@ -150,18 +156,18 @@ function NewButton({ owner, cwd, launchers }: { owner: string; cwd: string; laun
   )
 }
 
-export function TerminalWorkspace({ owner, cwd }: { owner: string; cwd: string }) {
+function StripTabs({ owner, cwd, children }: { owner: string; cwd: string; children?: React.ReactNode }) {
   const ws = useTerminals((s) => s.workspaces[owner]) ?? EMPTY
   const infos = useTerminals((s) => s.infos)
-  const starting = useTerminals((s) => !!s.starting[owner])
-  const launchers = useLaunchers(cwd)
-  const ready = useTerminals((s) => s.ready)
-  const [finding, setFinding] = useState(false)
-  const tab = ws.tabs.find((t) => t.id === ws.active) ?? ws.tabs[0]
-  const labels = tabLabels(
-    ws.tabs.map((t) => ({ name: t.name, panes: panesOf(t.tree).map((id) => infos[id]) })),
-    cwd
-  )
+  const tab = frontTab(ws)
+  const labels = labelsOf(ws, infos, cwd)
+  const list = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    const show = () => list.current?.querySelector('.tm-tab-active')?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+    show()
+    window.addEventListener('resize', show)
+    return () => window.removeEventListener('resize', show)
+  }, [tab?.id, ws.tabs.length])
   /** The tab a dragged one would land beside, and on which side. */
   const [tabDrop, setTabDrop] = useState<{ id: string; after: boolean } | null>(null)
   const overTab = useCallback((id: string, after: boolean | null) => {
@@ -182,6 +188,104 @@ export function TerminalWorkspace({ owner, cwd }: { owner: string; cwd: string }
     setTabDrop(null)
     if (id) moveTermTab(owner, id, null)
   }
+
+  return (
+    <div ref={list} className="tm-tabs" role="tablist" aria-label="Terminals" onDragOver={overStrip} onDrop={dropOnStrip}>
+      {ws.tabs.map((t, i) => (
+        <TabButton
+          key={t.id}
+          owner={owner}
+          tab={t}
+          label={labels[i]}
+          active={t.id === tab?.id}
+          infos={infos}
+          place={i === 0 ? (ws.tabs.length === 1 ? 'only' : 'first') : i === ws.tabs.length - 1 ? 'last' : 'middle'}
+          next={ws.tabs[i + 1]?.id ?? null}
+          drop={tabDrop?.id === t.id ? (tabDrop.after ? 'after' : 'before') : null}
+          onOver={overTab}
+        />
+      ))}
+      {children}
+    </div>
+  )
+}
+
+function paneItems(owner: string, cwd: string, tab: TermTab): MenuItem[] {
+  const alone = panesOf(tab.tree).length < 2
+  return [
+    { label: 'Split right', icon: <Columns2 size={14} />, shortcut: termShortcut('D'), onClick: () => void splitFocused(owner, cwd, 'row') },
+    { label: 'Split down', icon: <Rows2 size={14} />, shortcut: termShortcut('D', { shift: true }), onClick: () => void splitFocused(owner, cwd, 'column') },
+    { label: tab.zoomed ? 'Show every pane' : 'Zoom the pane', shortcut: termShortcut('↩', { shift: true }), disabled: alone, onClick: () => toggleZoom(owner) },
+    { label: 'Equalize Splits', shortcut: isMac ? '⌃⌘=' : undefined, disabled: alone, onClick: () => equalizeSplits(owner) },
+    { type: 'separator' },
+    { label: 'Find…', shortcut: termShortcut('F'), onClick: () => window.dispatchEvent(new CustomEvent(FIND_EVENT, { detail: owner })) },
+    { label: 'Clear', shortcut: termShortcut('K'), onClick: () => clearTerminal(tab.focused) }
+  ]
+}
+
+function TerminalStrip({ owner, cwd }: { owner: string; cwd: string }) {
+  const ws = useTerminals((s) => s.workspaces[owner]) ?? EMPTY
+  const infos = useTerminals((s) => s.infos)
+  const launchers = useLaunchers(cwd)
+  const tab = frontTab(ws)
+  const more = (el: HTMLElement) => {
+    if (!tab) return
+    showMenuBelow(el, [
+      ...paneItems(owner, cwd, tab),
+      { type: 'separator' },
+      { label: 'Rename Tab…', onClick: () => void renameTab(owner, tab, labelsOf(ws, infos, cwd)[ws.tabs.indexOf(tab)]) },
+      { type: 'separator' },
+      { label: 'Close Tab', danger: true, onClick: () => void closeTermTab(owner, tab.id) }
+    ])
+  }
+  return (
+    <div className="tm-strip">
+      <StripTabs owner={owner} cwd={cwd}>
+        <NewButton owner={owner} cwd={cwd} launchers={launchers} />
+      </StripTabs>
+      {tab && <ActivityPill id={tab.focused} />}
+      <LauncherButtons owner={owner} cwd={cwd} front={tab && infos[tab.focused]} />
+      <div className="tm-tools">
+        <button className="tm-tool" title="More" aria-label="More terminal actions" disabled={!tab} onClick={(e) => more(e.currentTarget)}>
+          <Ellipsis size={15} />
+        </button>
+      </div>
+    </div>
+  )
+}
+
+export function TerminalBar({ owner, cwd }: { owner: string; cwd: string }) {
+  const ws = useTerminals((s) => s.workspaces[owner]) ?? EMPTY
+  const infos = useTerminals((s) => s.infos)
+  const launchers = useLaunchers(cwd)
+  const tab = frontTab(ws)
+  return (
+    <div className="tm-bar">
+      <StripTabs owner={owner} cwd={cwd} />
+      <div className="tm-tools">
+        <NewButton owner={owner} cwd={cwd} launchers={launchers} />
+        <button
+          className="tm-tool tm-tool-narrow"
+          title="Start an agent, split, find…"
+          aria-label="More terminal actions"
+          aria-haspopup="menu"
+          onClick={(e) => showMenuBelow(e.currentTarget, [...newTerminalItems(owner, cwd, launchers), ...(tab ? [{ type: 'separator' } as MenuItem, ...paneItems(owner, cwd, tab)] : [])])}
+        >
+          <ChevronDown size={13} />
+        </button>
+      </div>
+      <LauncherButtons owner={owner} cwd={cwd} front={tab && infos[tab.focused]} />
+      {tab && <ActivityPill id={tab.focused} />}
+    </div>
+  )
+}
+
+export function TerminalWorkspace({ owner, cwd, bare }: { owner: string; cwd: string; bare?: boolean }) {
+  const ws = useTerminals((s) => s.workspaces[owner]) ?? EMPTY
+  const starting = useTerminals((s) => !!s.starting[owner])
+  const ready = useTerminals((s) => s.ready)
+  const [finding, setFinding] = useState(false)
+  const tab = frontTab(ws)
 
   useEffect(() => setOwnerFolder(owner, cwd), [owner, cwd])
 
@@ -220,53 +324,9 @@ export function TerminalWorkspace({ owner, cwd }: { owner: string; cwd: string }
     }
   }, [tab])
 
-  const more = (el: HTMLElement) => {
-    if (!tab) return
-    showMenuBelow(el, [
-      { label: 'Split down', shortcut: termShortcut('D', { shift: true }), onClick: () => void splitFocused(owner, cwd, 'column') },
-      { label: tab.zoomed ? 'Show every pane' : 'Zoom the pane', shortcut: termShortcut('↩', { shift: true }), disabled: panes.length < 2, onClick: () => toggleZoom(owner) },
-      { label: 'Equalize Splits', shortcut: isMac ? '⌃⌘=' : undefined, disabled: panes.length < 2, onClick: () => equalizeSplits(owner) },
-      { type: 'separator' },
-      { label: 'Find…', shortcut: termShortcut('F'), onClick: () => setFinding(true) },
-      { label: 'Clear', shortcut: termShortcut('K'), onClick: () => clearTerminal(tab.focused) },
-      { type: 'separator' },
-      { label: 'Rename Tab…', onClick: () => void renameTab(owner, tab, labels[ws.tabs.indexOf(tab)]) },
-      { type: 'separator' },
-      { label: 'Close Tab', danger: true, onClick: () => void closeTermTab(owner, tab.id) }
-    ])
-  }
-
   return (
     <div className="tm-root">
-      <div className="tm-strip">
-        <div className="tm-tabs" role="tablist" aria-label="Terminals" onDragOver={overStrip} onDrop={dropOnStrip}>
-          {ws.tabs.map((t, i) => (
-            <TabButton
-              key={t.id}
-              owner={owner}
-              tab={t}
-              label={labels[i]}
-              active={t.id === tab?.id}
-              infos={infos}
-              place={i === 0 ? (ws.tabs.length === 1 ? 'only' : 'first') : i === ws.tabs.length - 1 ? 'last' : 'middle'}
-              next={ws.tabs[i + 1]?.id ?? null}
-              drop={tabDrop?.id === t.id ? (tabDrop.after ? 'after' : 'before') : null}
-              onOver={overTab}
-            />
-          ))}
-          <NewButton owner={owner} cwd={cwd} launchers={launchers} />
-        </div>
-        {tab && <ActivityPill id={tab.focused} />}
-        <LauncherButtons owner={owner} cwd={cwd} front={tab && infos[tab.focused]} />
-        <div className="tm-tools">
-          <button className="tm-tool" title={`Split right (${termShortcut('D')})`} aria-label="Split right" disabled={!tab} onClick={() => void splitFocused(owner, cwd, 'row')}>
-            <Columns2 size={15} />
-          </button>
-          <button className="tm-tool" title="More" aria-label="More terminal actions" disabled={!tab} onClick={(e) => more(e.currentTarget)}>
-            <Ellipsis size={15} />
-          </button>
-        </div>
-      </div>
+      {!bare && <TerminalStrip owner={owner} cwd={cwd} />}
       <div className="tm-body">
         {tab ? (
           tab.zoomed ? (

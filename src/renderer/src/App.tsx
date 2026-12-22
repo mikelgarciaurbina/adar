@@ -98,7 +98,7 @@ function RepoWorkspace({ tab }: { tab: RepoTab }) {
         <Toolbar tab={tab} />
         <div className="app-main">
           <ErrorBoundary area="the terminal" resetKey={tab.path}>
-            <TerminalWorkspace owner={tab.path} cwd={tab.path} />
+            <TerminalWorkspace owner={tab.path} cwd={tab.path} bare />
           </ErrorBoundary>
         </div>
       </>

@@ -6,7 +6,7 @@ import { useApp } from '@renderer/store/appStore'
 import type { TerminalInfo } from '@shared/terminal'
 import { DEFAULT_SETTINGS } from '@shared/types'
 import { pane } from './layout'
-import { TerminalWorkspace } from './TerminalView'
+import { TerminalBar, TerminalWorkspace } from './TerminalView'
 import { useTerminals } from './terminalStore'
 
 /** Server rendering reads a store's initial state (useSyncExternalStore's server snapshot): set both. */
@@ -67,6 +67,13 @@ describe('the terminals of a project', () => {
     expect(html()).toContain('Run Mine')
   })
 
+  it('says the name of a launcher whose mark is also another one’s', () => {
+    app({ settings: { ...DEFAULT_SETTINGS, terminalLaunchers: [{ id: 'claude', name: 'Claude Code', command: 'claude' }, { id: 'resume', name: 'resume', command: 'claude --resume' }] } })
+    terminals({ infos: { t1: info('t1') }, workspaces: one, missing: [] })
+    expect(html()).toMatch(/class="tm-launcher"[^>]*aria-label="Run Claude Code"/)
+    expect(html()).toMatch(/class="tm-launcher tm-launcher-named"[^>]*aria-label="Run resume"/)
+  })
+
   it('gives a pane a header of its own only beside another one', () => {
     terminals({ infos: { t1: info('t1', { reminders: [{ id: 'a1', schedule: '', recurring: false, since: 0 }] }), t2: info('t2') }, workspaces: one })
     expect(html()).not.toContain('tm-pane-head')
@@ -84,10 +91,23 @@ describe('the terminals of a project', () => {
     expect(html()).not.toContain('tm-pane-head')
   })
 
-  it('keeps one button to split and one for a new terminal', () => {
+  it('keeps one button for a new terminal and one for the rest, splitting included', () => {
     terminals({ infos: { t1: info('t1') }, workspaces: one })
-    expect(html().match(/class="tm-tool"/g)).toHaveLength(2)
+    expect(html().match(/class="tm-tool"/g)).toHaveLength(1)
+    expect(html()).not.toContain('Split right')
     expect(html().match(/class="tm-add"/g)).toHaveLength(1)
+  })
+
+  it('has its tabs in the toolbar when the view is bare, with the launchers in sight whatever runs', () => {
+    const bar = () => renderToStaticMarkup(<TerminalBar owner="/p/landing" cwd="/p/landing" />)
+    terminals({ infos: { t1: info('t1', { busy: true, process: 'node' }) }, workspaces: one, missing: [] })
+    expect(renderToStaticMarkup(<TerminalWorkspace owner="/p/landing" cwd="/p/landing" bare />)).not.toMatch(/tm-strip|role="tab"/)
+    expect(html().match(/role="tab"/g)).toHaveLength(1)
+    expect(bar().match(/role="tab"/g)).toHaveLength(1)
+    expect(bar()).toContain('aria-label="Run Claude Code"')
+    terminals({ infos: { t1: info('t1', { busy: true, name: 'Claude Code', process: 'claude' }) } })
+    expect(bar()).toContain('aria-label="Run Claude Code"')
+    expect(bar()).toContain('aria-label="More terminal actions"')
   })
 
   it('shows the mark of the agent that runs in a tab', () => {

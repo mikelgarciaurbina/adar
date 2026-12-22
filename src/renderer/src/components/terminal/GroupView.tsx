@@ -17,7 +17,7 @@ import { commonFolder, folderName, groupFolder } from '@renderer/lib/tabGroups'
 import { useApp, type RepoTab } from '@renderer/store/appStore'
 import { shortFolder } from './model'
 import { StateDot } from './parts'
-import { TerminalWorkspace } from './TerminalView'
+import { TerminalBar, TerminalWorkspace } from './TerminalView'
 import { useNews } from './terminalStore'
 import './terminal.css'
 
@@ -103,6 +103,7 @@ export function GroupWorkspace({ group }: { group: TabGroup }) {
               <ChevronDown size={13} />
             </span>
           </button>
+          <TerminalBar owner={owner} cwd={folder} />
         </div>
         <div className="tb-toolbar-right">
           <button className="tb-util" title="Settings" aria-label="Settings" onClick={() => useApp.getState().openModal({ kind: 'settings', section: 'terminal' })}>
@@ -128,7 +129,7 @@ export function GroupWorkspace({ group }: { group: TabGroup }) {
           </>
         )}
         <ErrorBoundary area="the terminal" resetKey={owner}>
-          <TerminalWorkspace owner={owner} cwd={folder} />
+          <TerminalWorkspace owner={owner} cwd={folder} bare />
         </ErrorBoundary>
       </div>
     </>

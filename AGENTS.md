@@ -311,13 +311,13 @@ private hosts). Clean-room implementation: never copy GitKraken code, assets or 
     localStorage), `layout.ts` (pure: the split
     tree, a pane moved to a side of another one — `movePane` — and a tab moved along the strip), `model.ts` (pure: what a terminal's tab says — `tabLabels`: an agent with the task its terminal title names,
     the command a shell runs, an idle shell's folder or name, numbered when two would read the same, and every pane of a split —, an owner's
-    state, `noticeFor`), `TerminalView.tsx` (the strip with terminal tabs
-    and split controls, the panes, find; a tab is dragged to another place on the strip and a pane by its header
+    state, `noticeFor`), `TerminalView.tsx` (the panes, find, and the terminal tabs with their + and the menu beside it: in the
+    toolbar, `TerminalBar`, in the Terminal view and a group's, and on a strip of their own, `TerminalStrip`, when docked below; a tab is dragged to another place on the strip and a pane by its header
     onto a side of another pane of its tab, both also on their menus; files dropped on a pane from outside type
     their paths there — `dropFiles` —, which is how an agent is handed a screenshot; a view of
     terminals opened with none starts the login shell — `ensureTerminal`, only then: when its last terminal closes or
     its shell ends, the view goes, `leaveTerminals` —, and so do ⌘T and a split (`splitFocused`: a split in the folder
-    of the pane beside it). The launchers are buttons on the strip: `runLauncher` turns the focused terminal into the
+    of the pane beside it). The launchers are buttons beside the tabs, in the toolbar only their marks where that says which it is (`markSays`): `runLauncher` turns the focused terminal into the
     launcher's (or puts one in its place, `into`, when its shell does not say it is at its prompt and nobody used it),
     or opens a tab when something runs or is half typed there; `offeredLaunchers` in `model.ts` says which
     are shown, by what `lookUpLaunchers` found on this computer; their marks are in `LauncherIcon.tsx`. A pane has a

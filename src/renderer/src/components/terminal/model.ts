@@ -180,6 +180,12 @@ export function offeredLaunchers(launchers: readonly TerminalLauncher[], missing
   return launchers.filter((l) => wsl || !agentOfCommand(l.command) || (missing !== null && !missing.includes(l.id)))
 }
 
+/** Is a launcher's mark enough to know it by? Not for a second one of the same agent ("resume" → `claude --resume`). */
+export function markSays(launcher: TerminalLauncher): boolean {
+  const agent = agentOfCommand(launcher.command)
+  return !!agent && AGENT_NAMES[agent] === launcher.name
+}
+
 export function agentIn(info: TerminalInfo | undefined): AgentKind | null {
   if (!info?.busy) return null
   const byName = AGENT_KINDS.find((k) => AGENT_NAMES[k] === info.name)
