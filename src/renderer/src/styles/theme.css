@@ -105,21 +105,9 @@
   --shadow-2: 0 18px 48px -12px rgb(0 0 0 / 0.8), 0 0 0 1px rgb(214 240 222 / 0.09);
   --scrollbar: #27302d;
 
-  /* Tab groups: the lanes plus bone and mist; -ink is the label colour. */
-  --group-fern: var(--lane-1);
-  --group-moss: var(--lane-2);
-  --group-sea: var(--lane-3);
-  --group-heather: var(--lane-4);
-  --group-ember: var(--lane-5);
-  --group-sun: var(--lane-6);
+  /* Tab groups: bone and mist; the lanes are mapped below. -ink is the label colour. */
   --group-bone: #eee6d4;
   --group-mist: #95a198;
-  --group-fern-ink: var(--lane-1-ink);
-  --group-moss-ink: var(--lane-2-ink);
-  --group-sea-ink: var(--lane-3-ink);
-  --group-heather-ink: var(--lane-4-ink);
-  --group-ember-ink: var(--lane-5-ink);
-  --group-sun-ink: var(--lane-6-ink);
   --group-bone-ink: #eee6d4;
   --group-mist-ink: #a9b4ac;
 
@@ -274,6 +262,24 @@
   --state-finished-ink: #0c684f;
 }
 
+/* On both themes, so a preview of one inside the other maps its own lanes. */
+:root,
+[data-theme='dark'],
+[data-theme='light'] {
+  --group-fern: var(--lane-1);
+  --group-moss: var(--lane-2);
+  --group-sea: var(--lane-3);
+  --group-heather: var(--lane-4);
+  --group-ember: var(--lane-5);
+  --group-sun: var(--lane-6);
+  --group-fern-ink: var(--lane-1-ink);
+  --group-moss-ink: var(--lane-2-ink);
+  --group-sea-ink: var(--lane-3-ink);
+  --group-heather-ink: var(--lane-4-ink);
+  --group-ember-ink: var(--lane-5-ink);
+  --group-sun-ink: var(--lane-6-ink);
+}
+
 :root {
   --font-ui: 'Geist', -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
   --font-mono: 'Geist Mono', 'SF Mono', ui-monospace, Menlo, Consolas, monospace;
@@ -294,6 +300,17 @@
   --toolbar-h: 52px;
   --statusbar-h: 26px;
   --panel-header-h: 40px;
+  --control-h: 24px; /* small buttons in a bar */
+  --control-h-row: 20px; /* tags, and buttons inside a row or a segmented control */
+  --count-h: 16px; /* counts */
+  --field-h: 28px; /* search and filter fields in a panel */
+  --tracking-caps: 0.08em; /* section titles in capitals */
+  /* Shares of a colour in color-mix(): faint on large areas, behind a tag, behind it hovered, its edge, a dot's halo. */
+  --tint: 8%;
+  --wash: 14%;
+  --wash-strong: 22%;
+  --edge: 40%;
+  --halo: 24%;
   --ease: cubic-bezier(0.2, 0, 0, 1);
   --ease-grow: cubic-bezier(0.16, 1, 0.3, 1);
   /* Fixed swatches of both themes, for previews that show a theme whichever one is active (Settings). */

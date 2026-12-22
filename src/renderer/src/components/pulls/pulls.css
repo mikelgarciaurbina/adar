@@ -62,7 +62,7 @@
   text-decoration: line-through;
 }
 .pr-chip-merged {
-  border-color: color-mix(in srgb, var(--lane-4) 40%, transparent);
+  border-color: color-mix(in srgb, var(--lane-4) var(--edge), transparent);
   background: color-mix(in srgb, var(--lane-4) 14%, var(--bg-0));
   color: var(--lane-4-ink);
 }
@@ -128,8 +128,8 @@
   color: var(--text-2);
 }
 .pr-state-merged {
-  background: color-mix(in srgb, var(--lane-4) 14%, transparent);
-  border-color: color-mix(in srgb, var(--lane-4) 40%, transparent);
+  background: color-mix(in srgb, var(--lane-4) var(--wash), transparent);
+  border-color: color-mix(in srgb, var(--lane-4) var(--edge), transparent);
   color: var(--lane-4-ink);
 }
 .pr-branch {
@@ -252,9 +252,9 @@
   height: 28px;
   font-size: var(--fs-xs);
   font-weight: 600;
-  letter-spacing: 0.08em;
+  letter-spacing: var(--tracking-caps);
   text-transform: uppercase;
-  color: var(--text-3);
+  color: var(--text-2);
 }
 .pr-commits-head .pr-diffstat {
   letter-spacing: 0;
@@ -423,9 +423,9 @@
   padding: 0;
   font-size: var(--fs-xs);
   font-weight: 600;
-  letter-spacing: 0.08em;
+  letter-spacing: var(--tracking-caps);
   text-transform: uppercase;
-  color: var(--text-3);
+  color: var(--text-2);
 }
 .pr-option {
   display: flex;
@@ -553,7 +553,7 @@
   border-radius: var(--radius);
   background: var(--danger-soft);
   color: var(--text-0);
-  border: 1px solid color-mix(in srgb, var(--danger) 45%, transparent);
+  border: 1px solid color-mix(in srgb, var(--danger) var(--edge), transparent);
   font-size: var(--fs-sm);
   line-height: 1.45;
 }
@@ -650,7 +650,7 @@
 }
 
 .pr-cleanup-danger {
-  border-color: color-mix(in srgb, var(--danger) 35%, transparent);
+  border-color: color-mix(in srgb, var(--danger) var(--edge), transparent);
 }
 .pr-cleanup-warn {
   display: flex;
@@ -675,7 +675,7 @@
   height: 16px;
   padding: 0 5px;
   border-radius: var(--radius-sm);
-  background: color-mix(in srgb, var(--lane-3) 16%, transparent);
+  background: color-mix(in srgb, var(--lane-3) var(--wash), transparent);
   color: var(--lane-3-ink);
   font: 600 var(--fs-xs) var(--font-mono);
 }
@@ -686,7 +686,7 @@
   align-self: stretch;
   margin: 0 -6px 0 2px;
   padding: 0 6px;
-  background: color-mix(in srgb, var(--lane-3) 18%, transparent);
+  background: color-mix(in srgb, var(--lane-3) var(--wash-strong), transparent);
   color: var(--lane-3-ink);
   font-weight: 600;
 }
@@ -727,7 +727,7 @@
   padding: 8px 11px;
   border-radius: var(--radius);
   background: color-mix(in srgb, var(--lane-3) 8%, var(--bg-1));
-  border: 1px solid color-mix(in srgb, var(--lane-3) 35%, transparent);
+  border: 1px solid color-mix(in srgb, var(--lane-3) var(--edge), transparent);
   font-size: var(--fs-sm);
   font-weight: 600;
   color: var(--text-0);

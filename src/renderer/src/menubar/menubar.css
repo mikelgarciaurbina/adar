@@ -276,7 +276,7 @@ body.mb-body #root {
   padding-right: 12px;
 }
 .mb-row-incoming {
-  background: color-mix(in srgb, var(--info) 7%, transparent);
+  background: color-mix(in srgb, var(--info) var(--tint), transparent);
   box-shadow: inset 2px 0 0 var(--info);
 }
 .mb-row-graph {
@@ -315,7 +315,7 @@ body.mb-body #root {
   align-items: center;
   gap: 3px;
   max-width: 150px;
-  height: 18px;
+  height: var(--control-h-row);
   padding: 0 6px;
   border-radius: var(--radius-sm);
   font-size: var(--fs-xs);
@@ -376,12 +376,12 @@ body.mb-body #root {
   display: flex;
   align-items: center;
   gap: 8px;
-  height: 30px;
+  height: var(--field-h);
   margin: 0 10px 8px;
   padding: 0 10px;
   border-radius: var(--radius);
-  background: var(--bg-2);
-  border: 1px solid var(--accent-line);
+  background: var(--bg-input);
+  border: 1px solid var(--border-strong);
   color: var(--text-3);
 }
 .mb-search input {
@@ -470,7 +470,7 @@ body.mb-body #root {
   padding: 0 10px;
   font-size: var(--fs-xs);
   font-weight: 600;
-  letter-spacing: 0.08em;
+  letter-spacing: var(--tracking-caps);
   text-transform: uppercase;
   color: var(--text-2);
 }

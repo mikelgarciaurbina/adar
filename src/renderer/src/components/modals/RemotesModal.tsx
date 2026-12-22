@@ -164,7 +164,7 @@ export function RemotesModal({ repo }: { repo: string }) {
                   <td>
                     <div className="md-remote-name">
                       <span className="md-remote-label">{r.name}</span>
-                      {provider && <span className="md-tag">{provider}</span>}
+                      {provider && <span className="ui-tag ui-tag-accent">{provider}</span>}
                     </div>
                   </td>
                   <td>
@@ -173,7 +173,7 @@ export function RemotesModal({ repo }: { repo: string }) {
                     </button>
                     {r.pushUrl && r.pushUrl !== r.fetchUrl && (
                       <div className="md-url-push">
-                        <span className="md-tag md-tag-dim">push</span>
+                        <span className="ui-tag">push</span>
                         <button className="md-url" title={`${r.pushUrl}\nClick to copy`} onClick={() => void git.copyText(r.pushUrl, 'URL copied')}>
                           {r.pushUrl}
                         </button>

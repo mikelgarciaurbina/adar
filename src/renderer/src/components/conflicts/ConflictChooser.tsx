@@ -130,7 +130,7 @@ export function ConflictChooser({ versions, oursLabel, theirsLabel, busy, onReso
             <span className="cf-option-body">
               <span className="cf-option-title">
                 {o.title}
-                {o.recommended && <span className="cf-option-tag">Recommended</span>}
+                {o.recommended && <span className="ui-tag ui-tag-accent">Recommended</span>}
               </span>
               <span className="cf-option-desc">{o.description}</span>
             </span>

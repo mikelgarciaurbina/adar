@@ -98,7 +98,7 @@ export function KeptBranchesDialog({ repo, onClose }: { repo: string; onClose():
             return (
               <div key={`${r.kind}:${r.name}`} className="md-kept-row">
                 <span className="md-cleanup-name">{r.name}</span>
-                <span className={`md-cleanup-tag md-kept-tag-${r.kind}`}>
+                <span className={`md-cleanup-tag ui-tag md-kept-tag-${r.kind}`}>
                   {r.kind === 'base' ? 'default branch' : r.kind === 'protected' ? `protected on ${service}` : 'kept by you'}
                 </span>
                 {r.kind === 'mine' ? (

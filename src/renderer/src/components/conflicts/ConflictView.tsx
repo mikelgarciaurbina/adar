@@ -164,9 +164,9 @@ export function ConflictView({ tab, path }: { tab: RepoTab; path: string }) {
           {dir && <span className="cf-header-dir">{dir}/</span>}
           <span className="cf-header-file">{basename(path)}</span>
         </div>
-        {kind && <span className="cf-kind">{CONFLICT_KIND_LABEL[kind]}</span>}
+        {kind && <span className="ui-tag cf-kind">{CONFLICT_KIND_LABEL[kind]}</span>}
         {versions?.binary && (
-          <span className="cf-kind cf-kind-muted">{versions.symlink ? 'Symbolic link' : versions.nonUtf8 ? 'Not UTF-8' : 'Binary'}</span>
+          <span className="ui-tag">{versions.symlink ? 'Symbolic link' : versions.nonUtf8 ? 'Not UTF-8' : 'Binary'}</span>
         )}
         <span className="cf-header-spacer" />
         {files.length > 0 && (
@@ -633,7 +633,6 @@ export function MergeEditor({ repo, path, versions, segments, oursLabel, theirsL
   const segBtn = (choice: ChunkChoice, label: string, title: string) => (
     <button
       type="button"
-      className={`cf-seg-btn${cur === choice ? ' cf-active' : ''}`}
       aria-pressed={cur === choice}
       title={title}
       disabled={!chunkCount}
@@ -666,7 +665,7 @@ export function MergeEditor({ repo, path, versions, segments, oursLabel, theirsL
                 <ArrowDown size={14} />
               </IconButton>
             </div>
-            <div className="cf-seg" role="group" aria-label="Resolve current conflict">
+            <div className="ui-seg cf-seg" role="group" aria-label="Resolve current conflict">
               {segBtn('ours', 'A', `Take A (${oursLabel}) for this conflict`)}
               {segBtn('theirs', 'B', `Take B (${theirsLabel}) for this conflict`)}
               {segBtn('both-ours-first', 'A+B', 'Take both, A first')}

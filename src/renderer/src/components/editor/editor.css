@@ -262,12 +262,13 @@
   align-items: center;
   gap: 8px;
   padding: 0 10px 0 12px;
-  color: var(--text-3);
+  color: var(--text-2);
   font-size: var(--fs-xs);
-  letter-spacing: 0.09em;
+  letter-spacing: var(--tracking-caps);
   text-transform: uppercase;
   white-space: nowrap;
   cursor: default;
+  font-weight: 600;
 }
 .ed-tree-count {
   font-family: var(--font-mono);
@@ -424,18 +425,7 @@
   color: var(--accent);
 }
 
-.ed-badge {
-  flex: none;
-  padding: 1px 7px;
-  border-radius: var(--radius-full);
-  background: var(--bg-4);
-  color: var(--text-1);
-  font-size: var(--fs-xs);
-  white-space: nowrap;
-}
 .ed-badge-news {
-  background: var(--accent-soft);
-  color: var(--accent);
   animation: ui-fade 0.15s var(--ease);
 }
 

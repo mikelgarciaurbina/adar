@@ -207,7 +207,7 @@ function WorktreeRow({ row, common, classes, pending, q, h }: { row: WorktreeRow
         </span>
         <span className="sb-worktree-line sb-worktree-sub">
           {merged ? (
-            <span className="sb-worktree-merged" title={`${pullRef(merged)} ${merged.title} was merged: the worktree can go`}>
+            <span className="ui-tag sb-worktree-merged" title={`${pullRef(merged)} ${merged.title} was merged: the worktree can go`}>
               <GitMerge size={10} />
               merged
             </span>

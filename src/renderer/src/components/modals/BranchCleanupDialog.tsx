@@ -353,17 +353,17 @@ function Group(props: {
 }
 
 function Reason({ item, base }: { item: CleanupItem; base: string }) {
-  if (item.isHead) return <span className="md-cleanup-tag md-cleanup-tag-head">checked out</span>
+  if (item.isHead) return <span className="md-cleanup-tag ui-tag md-cleanup-tag-head">checked out</span>
   switch (item.reason.kind) {
     case 'pull':
       return (
-        <span className="md-cleanup-tag md-cleanup-tag-pull">
+        <span className="md-cleanup-tag ui-tag md-cleanup-tag-pull">
           <GitPullRequest size={11} /> {item.reason.ref} merged
         </span>
       )
     case 'gone':
-      return <span className="md-cleanup-tag md-cleanup-tag-gone">{item.reason.upstream} deleted</span>
+      return <span className="md-cleanup-tag ui-tag md-cleanup-tag-gone">{item.reason.upstream} deleted</span>
     default:
-      return <span className="md-cleanup-tag md-cleanup-tag-merged">{item.scope === 'remote' ? `in ${base}` : `merged into ${base}`}</span>
+      return <span className="md-cleanup-tag ui-tag md-cleanup-tag-merged">{item.scope === 'remote' ? `in ${base}` : `merged into ${base}`}</span>
   }
 }

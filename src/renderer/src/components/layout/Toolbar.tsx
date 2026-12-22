@@ -167,7 +167,7 @@ function ViewSwitch({ repo }: { repo: string }) {
   const count = ownerCount(infos, repo)
   const state = ownerState(infos, repo)
   const seg = (to: TerminalViewMode, label: string, icon: ReactNode, title: string, extra?: ReactNode) => (
-    <button className={`tb-view-seg${view === to ? ' tb-view-on' : ''}`} aria-pressed={view === to} title={title} onClick={() => setTerminalView(repo, to)}>
+    <button aria-pressed={view === to} title={title} onClick={() => setTerminalView(repo, to)}>
       {icon}
       <span className="tb-view-label">{label}</span>
       {extra}
@@ -175,7 +175,7 @@ function ViewSwitch({ repo }: { repo: string }) {
   )
   const running = count ? `${count === 1 ? 'One terminal' : `${count} terminals`} running` : 'A terminal in this repository'
   return (
-    <div className="tb-view" role="group" aria-label="What this tab shows">
+    <div className="ui-seg ui-seg-lg tb-view" role="group" aria-label="What this tab shows">
       {seg('graph', 'Graph', <GitGraph size={14} />, 'The commit graph')}
       {seg('both', 'Both', <PanelBottom size={14} />, 'The graph, with the terminal under it')}
       {seg(

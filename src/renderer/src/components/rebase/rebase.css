@@ -88,8 +88,8 @@
 }
 .rb-ref {
   color: var(--text-0);
-  background: color-mix(in srgb, var(--ref-local) 22%, transparent);
-  border: 1px solid color-mix(in srgb, var(--ref-local) 55%, transparent);
+  background: color-mix(in srgb, var(--ref-local) var(--wash-strong), transparent);
+  border: 1px solid color-mix(in srgb, var(--ref-local) var(--edge), transparent);
 }
 .rb-base {
   color: var(--text-1);
@@ -184,9 +184,9 @@
   border-bottom: 1px solid var(--border);
   font-size: var(--fs-xs);
   font-weight: 600;
-  letter-spacing: 0.04em;
+  letter-spacing: var(--tracking-caps);
   text-transform: uppercase;
-  color: var(--text-3);
+  color: var(--text-2);
 }
 .rb-col-handle,
 .rb-handle {
@@ -321,22 +321,20 @@
   align-items: center;
   justify-content: space-between;
   gap: 4px;
-  height: 22px;
+  height: var(--control-h);
   padding: 0 6px 0 9px;
-  border-radius: var(--radius-full);
-  border: 1px solid color-mix(in srgb, var(--rb-c) 55%, transparent);
-  background: color-mix(in srgb, var(--rb-c) 16%, transparent);
+  border-radius: var(--radius-sm);
+  border: 1px solid color-mix(in srgb, var(--rb-c) var(--edge), transparent);
+  background: color-mix(in srgb, var(--rb-c) var(--wash), transparent);
   color: var(--rb-c);
   font-size: var(--fs-xs);
-  font-weight: 700;
-  letter-spacing: 0.03em;
-  text-transform: uppercase;
+  font-weight: 600;
   transition:
     background 0.1s var(--ease),
     border-color 0.1s var(--ease);
 }
 .rb-action:hover:not(:disabled) {
-  background: color-mix(in srgb, var(--rb-c) 28%, transparent);
+  background: color-mix(in srgb, var(--rb-c) var(--wash-strong), transparent);
   border-color: var(--rb-c);
 }
 .rb-action:disabled {
@@ -452,8 +450,10 @@
 }
 .rb-msg-label {
   font-weight: 600;
-  letter-spacing: 0.04em;
+  letter-spacing: var(--tracking-caps);
   text-transform: uppercase;
+  font-size: var(--fs-xs);
+  color: var(--text-2);
 }
 .rb-msg-count {
   margin-left: auto;

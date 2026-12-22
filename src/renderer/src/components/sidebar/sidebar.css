@@ -30,11 +30,11 @@
   display: flex;
   align-items: center;
   gap: 6px;
-  height: 24px;
+  height: var(--field-h);
   padding: 0 4px 0 7px;
   background: var(--bg-input);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius);
   transition: border-color 0.12s var(--ease), box-shadow 0.12s var(--ease);
 }
 .sb-filter-box:hover {
@@ -224,7 +224,7 @@
 .sb-lane-head {
   border-color: transparent;
   background: var(--sb-lane);
-  box-shadow: 0 0 0 3px color-mix(in srgb, var(--sb-lane) 24%, transparent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--sb-lane) var(--halo), transparent);
 }
 .sb-lane-head.sb-lane-none {
   --sb-lane: var(--accent);
@@ -262,7 +262,7 @@ mark.sb-match {
   color: var(--text-2);
   font-size: var(--fs-xs);
   font-weight: 600;
-  letter-spacing: 0.08em;
+  letter-spacing: var(--tracking-caps);
   text-transform: uppercase;
   border-top: 1px solid var(--border);
 }
@@ -559,7 +559,7 @@ mark.sb-match {
   height: 16px;
   padding: 0 5px;
   border-radius: var(--radius-sm);
-  background: color-mix(in srgb, var(--lane-6) 16%, transparent);
+  background: color-mix(in srgb, var(--lane-6) var(--wash), transparent);
   color: var(--lane-6-ink);
   font-size: var(--fs-xs);
   font-weight: 600;
@@ -593,7 +593,7 @@ mark.sb-match {
   cursor: pointer;
 }
 .sb-cleanup:hover {
-  background: color-mix(in srgb, var(--accent) 18%, transparent);
+  background: color-mix(in srgb, var(--accent) var(--wash-strong), transparent);
 }
 
 /* Worktrees section, and branches checked out in another worktree. */
@@ -656,22 +656,12 @@ mark.sb-match {
   flex: none;
 }
 .sb-worktree-merged {
-  display: inline-flex;
+  --tag: var(--lane-4);
+  --tag-ink: var(--lane-4-ink);
   flex: 0 1 auto;
   min-width: 0;
   overflow: hidden;
-  white-space: nowrap;
-  align-items: center;
-  gap: 3px;
-  height: 16px;
   margin-left: 6px;
-  padding: 0 5px;
-  border-radius: var(--radius-sm);
-  font-size: var(--fs-xs);
-  font-weight: 500;
-  color: var(--lane-4-ink);
-  background: color-mix(in srgb, var(--lane-4) 14%, transparent);
-  border: 1px solid color-mix(in srgb, var(--lane-4) 40%, transparent);
 }
 .sb-worktree-note {
   display: inline-flex;

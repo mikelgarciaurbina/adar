@@ -20,12 +20,11 @@ export function ViewModeToggle() {
   const mode = useFileViewMode((s) => s.mode)
   const setMode = useFileViewMode((s) => s.setMode)
   return (
-    <div className="det-seg" role="radiogroup" aria-label="File list view">
+    <div className="ui-seg" role="radiogroup" aria-label="File list view">
       <button
         type="button"
         role="radio"
         aria-checked={mode === 'path'}
-        className={`det-seg-btn${mode === 'path' ? ' det-seg-on' : ''}`}
         title="Path view"
         onClick={() => setMode('path')}
       >
@@ -36,7 +35,6 @@ export function ViewModeToggle() {
         type="button"
         role="radio"
         aria-checked={mode === 'tree'}
-        className={`det-seg-btn${mode === 'tree' ? ' det-seg-on' : ''}`}
         title="Tree view"
         onClick={() => setMode('tree')}
       >

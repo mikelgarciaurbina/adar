@@ -104,7 +104,7 @@ function CredentialPrompt({ req, queued }: { req: CredentialRequest; queued: num
         {server ? (
           <>
             <div className="md-cred-target">
-              <span className="md-tag">SSH</span>
+              <span className="ui-tag ui-tag-accent">SSH</span>
               <span className="md-cred-host">{server.host}</span>
               <span className="md-cred-user">as {server.user}</span>
             </div>
@@ -120,7 +120,7 @@ function CredentialPrompt({ req, queued }: { req: CredentialRequest; queued: num
         )}
         {target && (
           <div className="md-cred-target">
-            <span className="md-tag">{target.protocol.toUpperCase()}</span>
+            <span className="ui-tag ui-tag-accent">{target.protocol.toUpperCase()}</span>
             <span className="md-cred-host">{target.host}</span>
             {target.user && <span className="md-cred-user">as {target.user}</span>}
           </div>

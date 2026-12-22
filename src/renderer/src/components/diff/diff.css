@@ -46,7 +46,7 @@
   width: 18px;
   height: 18px;
   border-radius: var(--radius-sm);
-  background: color-mix(in srgb, currentColor 16%, transparent);
+  background: color-mix(in srgb, currentColor var(--wash), transparent);
   font-family: var(--font-mono);
   font-size: var(--fs-xs);
   font-weight: 600;
@@ -199,7 +199,7 @@
 }
 
 @container diffbar (max-width: 950px) {
-  .diff-seg-btn > span {
+  .ui-seg > button > span {
     display: none;
   }
 }
@@ -246,7 +246,7 @@
 }
 
 @container difftb (max-width: 640px) {
-  .diff-seg-btn > span {
+  .ui-seg > button > span {
     display: none;
   }
 }
@@ -264,7 +264,7 @@
 }
 
 @container diffhd (max-width: 380px) {
-  .diff-seg-btn > span {
+  .ui-seg > button > span {
     display: none;
   }
 }
@@ -296,46 +296,6 @@
   font-size: var(--fs-xs);
   color: var(--text-2);
   font-variant-numeric: tabular-nums;
-}
-
-.diff-seg {
-  display: inline-flex;
-  height: 24px;
-  border: 1px solid var(--border-strong);
-  border-radius: var(--radius);
-  overflow: hidden;
-  background: var(--bg-input);
-  flex: none;
-}
-
-.diff-seg-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  padding: 0 9px;
-  border: none;
-  border-right: 1px solid var(--border);
-  background: transparent;
-  color: var(--text-1);
-  font-size: var(--fs-sm);
-  transition:
-    background 0.12s var(--ease),
-    color 0.12s var(--ease);
-}
-
-.diff-seg-btn:last-child {
-  border-right: none;
-}
-
-.diff-seg-btn:hover {
-  background: var(--bg-3);
-  color: var(--text-0);
-}
-
-.diff-seg-btn.diff-seg-on {
-  background: var(--accent-soft);
-  color: var(--accent);
-  font-weight: 600;
 }
 
 .diff-toggle {
@@ -803,7 +763,7 @@
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  height: 22px;
+  height: var(--control-h);
   padding: 0 9px;
   border: 1px solid var(--border-strong);
   border-radius: var(--radius-sm);

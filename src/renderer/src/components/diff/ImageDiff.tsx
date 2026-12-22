@@ -525,14 +525,13 @@ function ImageCompare(props: { before: Shown; after: Shown; handle?: MutableRefO
   return (
     <div className="diff-image-compare">
       <div className="diff-image-bar">
-        <div className="diff-seg" role="radiogroup" aria-label="Compare images">
+        <div className="ui-seg" role="radiogroup" aria-label="Compare images">
           {MODES.map((m) => (
             <button
               key={m.value}
               type="button"
               role="radio"
               aria-checked={mode === m.value}
-              className={`diff-seg-btn${mode === m.value ? ' diff-seg-on' : ''}`}
               title={m.title}
               onClick={() => setImageDiffMode(m.value)}
             >
@@ -541,12 +540,11 @@ function ImageCompare(props: { before: Shown; after: Shown; handle?: MutableRefO
           ))}
         </div>
         <div className="diff-image-mid">{middle}</div>
-        <div className="diff-seg" role="radiogroup" aria-label="Zoom">
+        <div className="ui-seg" role="radiogroup" aria-label="Zoom">
           <button
             type="button"
             role="radio"
             aria-checked={view.zoom === 'fit'}
-            className={`diff-seg-btn${view.zoom === 'fit' ? ' diff-seg-on' : ''}`}
             title="The whole image"
             onClick={() => setImageView({ zoom: 'fit' })}
           >
@@ -556,7 +554,6 @@ function ImageCompare(props: { before: Shown; after: Shown; handle?: MutableRefO
             type="button"
             role="radio"
             aria-checked={view.zoom === 'actual'}
-            className={`diff-seg-btn${view.zoom === 'actual' ? ' diff-seg-on' : ''}`}
             title="Real pixels: one image pixel per screen point"
             onClick={() => setImageView({ zoom: 'actual' })}
           >

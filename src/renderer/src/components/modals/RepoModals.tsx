@@ -153,7 +153,7 @@ export function CloneModal({ initialUrl }: { initialUrl?: string }) {
           hint={warning ?? undefined}
           trailing={
             kind && !urlError ? (
-              <span className={`md-kind md-kind-${kind}`}>
+              <span className={`ui-tag md-kind-${kind}`}>
                 {kind === 'ssh' ? <KeyRound size={11} /> : kind === 'local' || kind === 'file' ? <HardDrive size={11} /> : kind === 'https' ? <Lock size={11} /> : <Globe size={11} />}
                 {KIND_LABEL[kind]}
               </span>

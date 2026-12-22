@@ -85,9 +85,42 @@ describe('selection', () => {
     expect(values).toContainEqual({ name: '--text-3', value: 'var(--text-2)' })
   })
 })
+describe('shared pieces', () => {
+  const values = (r: (typeof rules)[number]) => Object.fromEntries(r.values.map((v) => [v.name, v.value]))
+
+  it('writes every section title in capitals the same way', () => {
+    // A document's own headings, and the hex field.
+    const free = /\.doc-body|\.ui-colour-hex/
+    const titles = rules.filter((r) => values(r)['text-transform'] === 'uppercase' && !free.test(r.where))
+    expect(titles.length).toBeGreaterThan(20)
+    for (const r of titles)
+      expect(values(r), r.where).toMatchObject({ 'font-size': 'var(--fs-xs)', 'font-weight': '600', 'letter-spacing': 'var(--tracking-caps)', color: 'var(--text-2)' })
+  })
+
+  it('takes the share of a colour behind or around something from the named ones', () => {
+    // Search marks, table stripes, faint neutral hovers, translucent panels, drop targets and bars drawn as a background.
+    const free = ['mb-body', 'sb-match', 'doc-table', 'tb-tab:hover', 'tb-group-drop', 'gr-row:hover', 'gr-hl', 'cf-banner-sep', 'cf-chunk-first', 'pr-merge-more']
+    const own = offending((n, v) => /^(background|background-color|border(-\w+)*)$/.test(n) && /\d%, transparent\)/.test(v))
+    expect(own.filter((x) => !free.some((f) => x.includes(f)))).toEqual([])
+  })
+
+  it('has one segmented control and one tag', () => {
+    const selectors = rules.map((r) => r.where)
+    expect(selectors.filter((w) => /\.(?!ui-)[a-z]+-seg-(btn|on|active)\b/.test(w))).toEqual([])
+    const tag = values(rules.find((r) => r.where === 'common.css .ui-tag')!)
+    expect(tag).toMatchObject({ height: 'var(--control-h-row)', 'border-radius': 'var(--radius-sm)' })
+    for (const name of ['.rl-act', '.ib-pill', '.cf-kind', '.md-cleanup-tag', '.sb-worktree-merged'])
+      expect(Object.keys(values(rules.find((r) => r.where.endsWith(` ${name}`))!)), name).not.toContain('height')
+  })
+
+  it('gives search and filter fields one height and edge', () => {
+    for (const where of ['sidebar.css .sb-filter-box', 'graph.css .gr-search', 'layout.css .wl-filter', 'review.css .rv-filter', 'menubar.css .mb-search'])
+      expect(values(rules.find((r) => r.where === where)!), where).toMatchObject({ height: 'var(--field-h)', border: '1px solid var(--border-strong)', background: 'var(--bg-input)' })
+  })
+})
 describe('tags', () => {
   it('colours only the reflog moves that rewrite or leave commits behind', () => {
-    const coloured = rules.filter((r) => r.values.some((v) => v.name === '--act' && v.value.startsWith('var(--lane-'))).flatMap((r) => r.where.match(/rl-act-\w+/g))
+    const coloured = rules.filter((r) => r.values.some((v) => v.name === '--tag' && v.value.startsWith('var(--lane-'))).flatMap((r) => r.where.match(/rl-act-\w+/g) ?? [])
     expect(coloured.sort()).toEqual(['rl-act-amend', 'rl-act-rebase', 'rl-act-reset'])
   })
 })
@@ -118,12 +151,16 @@ describe('contrast', () => {
 
   it.each(['dark', 'light'])("keeps every group's name readable on its label, at rest and hovered, in the %s theme", (name) => {
     const token = (t: string): string => {
-      const value = (new RegExp(`--${t}: ([^;]+);`).exec(block(name)) ?? new RegExp(`--${t}: ([^;]+);`).exec(block('dark')))![1]
+      const value = (new RegExp(`--${t}: ([^;]+);`).exec(block(name)) ?? new RegExp(`--${t}: ([^;]+);`).exec(theme))![1]
       return value.startsWith('var(') ? token(value.slice(6, -1)) : value
     }
     const mix = (a: string, b: string, share: number) =>
       `#${[1, 3, 5].map((i) => Math.round(parseInt(a.slice(i, i + 2), 16) * share + parseInt(b.slice(i, i + 2), 16) * (1 - share)).toString(16).padStart(2, '0')).join('')}`
-    const share = (where: string, prop: string) => Number(/(\d+)%/.exec(rules.find((r) => r.where === `layout.css ${where}`)!.values.find((v) => v.name === prop)!.value)![1]) / 100
+    const share = (where: string, prop: string) => {
+      const value = rules.find((r) => r.where === `layout.css ${where}`)!.values.find((v) => v.name === prop)!.value
+      const named = / var\((--[\w-]+)\), transparent/.exec(value)
+      return Number(/(\d+)%/.exec(named ? new RegExp(`${named[1]}: [^;]+`).exec(theme)![0] : value)![1]) / 100
+    }
     const ink = share('.tb-group-chip', 'color')
     for (const color of TAB_GROUP_COLORS)
       for (const where of ['.tb-group-chip', '.tb-group-chip:hover'])
