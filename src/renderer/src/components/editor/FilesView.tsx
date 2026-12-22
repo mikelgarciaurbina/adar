@@ -4,16 +4,15 @@
 // also be a draft: a file with no place yet, listed above the tree.
 
 import { useEffect, useState } from 'react'
-import { FileCode2 } from 'lucide-react'
-import { closeFiles, editFile, newDraft } from '@renderer/actions/editor'
-import { isElectron } from '@renderer/api/client'
+import { closeFiles, editFile } from '@renderer/actions/editor'
 import { absPath } from '@renderer/actions/git'
-import { Button, EmptyState } from '@renderer/components/common/Button'
 import { Resizer } from '@renderer/components/common/Resizer'
 import { useApp, type CenterView, type RepoTab } from '@renderer/store/appStore'
 import { EditorPane } from './EditorPane'
 import { openDoc, useEditor } from './editorStore'
+import { FilesStart } from './FilesStart'
 import { FileTree } from './FileTree'
+import { noteOpened } from './recent'
 import './editor.css'
 
 const WIDTH_KEY = 'adar.editor.treeWidth'
@@ -48,6 +47,9 @@ export function FilesView({ tab, view }: { tab: RepoTab; view: Extract<CenterVie
     if (!doc) void openDoc(key, repo, undefined, { draft })
     if (useEditor.getState().last[repo] !== key) useEditor.setState((s) => ({ last: { ...s.last, [repo]: key } }))
   }, [key, repo, !doc])
+  useEffect(() => {
+    if (view.path && doc?.phase === 'ready') noteOpened(repo, view.path)
+  }, [repo, view.path, doc?.phase])
 
   // Esc with the keyboard outside the editor (in the tree): back to where the view was opened from.
   useEffect(() => {
@@ -88,13 +90,7 @@ export function FilesView({ tab, view }: { tab: RepoTab; view: Extract<CenterVie
         ) : (
           <div className="ed-pane">
             <div className="ed-failed">
-              <EmptyState icon={<FileCode2 size={28} />} title="Pick a file">
-                {isElectron && (
-                  <Button size="sm" onClick={() => void newDraft(repo)}>
-                    New draft
-                  </Button>
-                )}
-              </EmptyState>
+              <FilesStart repo={repo} status={tab.status} />
             </div>
           </div>
         )}

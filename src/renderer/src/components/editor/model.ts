@@ -3,7 +3,7 @@
 
 import { fuzzyMatch } from '@renderer/components/palette/fuzzy'
 import type { DraftInfo, FileListing, FolderEntry } from '@shared/files'
-import type { DiffHunk, FileStatusCode, WorkingStatus } from '@shared/types'
+import type { DiffHunk, FileChange, FileStatusCode, WorkingStatus } from '@shared/types'
 
 // ── The tree ───────────────────────────────────────────────────────────────────────────────────────────────────────
 
@@ -440,4 +440,23 @@ export function targetOf(status: WorkingStatus | null, path: string): { kind: 'u
   const unstaged = status.unstaged.find((f) => f.path === path)
   if (unstaged) return { kind: 'unstaged', untracked: unstaged.status === 'untracked' }
   return status.staged.some((f) => f.path === path) ? { kind: 'staged', untracked: false } : null
+}
+
+const START_FILES = 8
+
+export interface StartFile {
+  path: string
+  status?: FileStatusCode
+  at?: number
+}
+
+/** `opened` waits for the listing, which says what is still there. */
+export function startLists(changes: readonly FileChange[], times: Readonly<Record<string, number>>, opened: readonly string[], listing: FileListing | null): { changed: StartFile[]; before: StartFile[] } {
+  const there = changes.filter((f) => f.status !== 'deleted' && !f.path.endsWith('/') && !listing?.repositories.includes(f.path))
+  const changed = there.map((f): StartFile => ({ path: f.path, status: f.status, at: times[f.path] })).sort((a, b) => (b.at ?? 0) - (a.at ?? 0) || a.path.localeCompare(b.path))
+  const paths = new Set(there.map((f) => f.path))
+  const known = listing && new Set([...listing.files, ...listing.ignored])
+  const unlisted = listing ? [...listing.folders, ...listing.repositories, ...(listing.unread ?? [])] : []
+  const before = known ? opened.filter((p) => !paths.has(p) && (listing.truncated || known.has(p) || unlisted.some((dir) => p.startsWith(`${dir}/`)))) : []
+  return { changed: changed.slice(0, START_FILES), before: before.slice(0, START_FILES).map((path) => ({ path })) }
 }

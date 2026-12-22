@@ -3,7 +3,7 @@
 import { describe, expect, it } from 'vitest'
 import type { DraftInfo, FileListing } from '@shared/files'
 import type { DiffHunk, DiffLine, WorkingStatus } from '@shared/types'
-import { buildTree, changedLines, changeMarks, countLabel, detectIndent, draftRowId, findFiles, folderFor, foldersAbove, isChosen, lineOfChange, nodeAt, oddities, rowId, shownRows, targetOf, visibleRows, type ShownRow, type TreeNode } from './model'
+import { buildTree, changedLines, changeMarks, countLabel, detectIndent, draftRowId, findFiles, folderFor, foldersAbove, isChosen, lineOfChange, nodeAt, oddities, rowId, shownRows, startLists, targetOf, visibleRows, type ShownRow, type TreeNode } from './model'
 
 const listing = (over: Partial<FileListing> = {}): FileListing => ({ files: [], ignored: [], folders: [], repositories: [], empty: [], truncated: false, ...over })
 
@@ -324,5 +324,26 @@ describe('what the tree shows', () => {
     expect(folderFor(rows[1], root)).toBe('')
     expect(folderFor(undefined, root)).toBe('')
     expect(folderFor(show({ query: 'rates' })[0], root)).toBe('src/lib')
+  })
+})
+
+describe('what the Files view starts with', () => {
+  const change = (path: string, status: 'modified' | 'deleted' | 'untracked' = 'modified') => ({ path, status })
+
+  it('lists what changed, the latest first, without what is no longer there', () => {
+    const { changed } = startLists([change('a.ts'), change('gone.ts', 'deleted'), change('b.ts', 'untracked'), change('vendor/', 'untracked')], { 'a.ts': 10, 'b.ts': 20 }, [], null)
+    expect(changed).toEqual([
+      { path: 'b.ts', status: 'untracked', at: 20 },
+      { path: 'a.ts', status: 'modified', at: 10 }
+    ])
+  })
+
+  it('lists what was opened before, once and only while it is there', () => {
+    const opened = ['a.ts', 'old.ts', '.env', 'src/x.ts']
+    expect(startLists([change('a.ts')], {}, opened, listing({ files: ['a.ts', 'src/x.ts'], ignored: ['.env'] })).before.map((f) => f.path)).toEqual(['.env', 'src/x.ts'])
+    expect(startLists([], {}, opened, null).before).toEqual([])
+    expect(startLists([], {}, ['dist/a.js', 'distant.js'], listing({ folders: ['dist'] })).before.map((f) => f.path)).toEqual(['dist/a.js'])
+    expect(startLists([change('vendor/lib')], {}, [], listing({ repositories: ['vendor/lib'] })).changed).toEqual([])
+    expect(startLists([], {}, opened, listing({ truncated: true })).before).toHaveLength(4)
   })
 })

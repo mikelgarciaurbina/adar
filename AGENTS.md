@@ -415,7 +415,9 @@ private hosts). Clean-room implementation: never copy GitKraken code, assets or 
     where a new name is typed; `folderFor`: where something new goes —, `findFiles`, `detectIndent`,
     `lineOfChange`, and what changed in the file for the marks in the gutter — `changedLines`), `FileTree.tsx` (the tree: it finds and opens, shows the drafts above the files, and makes a
     file or a folder whose name is typed where it goes — New File… / New Folder… on a row's menu, on the empty
-    part of the tree and on the +; it does not rename, move or delete), `FilesView.tsx`, `EditorPane.tsx` (one
+    part of the tree and on the +; it does not rename, move or delete), `FilesView.tsx`, `FilesStart.tsx` (what it
+    shows with no file open: the changed files, last written first, and the ones opened before — `startLists`, pure;
+    `recent.ts` keeps their paths, never their text, in localStorage), `EditorPane.tsx` (one
     file, or one draft: its bar, what there is to say about it, the editor) and `CodeEditor.tsx`. While an editor has the keyboard, ⌘F, ⌘D, ⌘] and ⌘[ are its own (CodeMirror takes
     them before the menu; `IN_EDITOR` in `commands.ts` is for when the menu does), and ⌘W closes the sheet or the
     Files view before the tab.

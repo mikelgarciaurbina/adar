@@ -457,6 +457,53 @@
   gap: 8px;
   margin-top: 14px;
 }
+.ed-start {
+  width: min(480px, 100%);
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+.ed-start h2 {
+  margin: 0 0 4px;
+  padding: 0 8px;
+  font-size: var(--fs-md);
+  font-weight: 500;
+  color: var(--text-1);
+}
+.ed-start-file {
+  width: 100%;
+  height: var(--control-h);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 8px;
+  border: none;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text-0);
+  font: inherit;
+  font-size: var(--fs-md);
+  text-align: left;
+}
+.ed-start-file:hover {
+  background: var(--bg-3);
+}
+.ed-start-path {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.ed-start-dir {
+  margin-left: 8px;
+  color: var(--text-2);
+}
+.ed-start-when {
+  flex: none;
+  font-size: var(--fs-sm);
+  color: var(--text-2);
+}
 /* ── The editor ──────────────────────────────────────────────────────────────────────────────────────────────── */
 
 .ed-code {
