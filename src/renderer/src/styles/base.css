@@ -43,7 +43,7 @@ code,
 pre,
 .mono {
   font-family: var(--font-mono);
-  font-size: 12px;
+  font-size: var(--fs-sm);
 }
 
 ::selection {
@@ -56,7 +56,7 @@ pre,
 }
 ::-webkit-scrollbar-thumb {
   background: var(--scrollbar);
-  border-radius: 10px;
+  border-radius: var(--radius-full);
   border: 2px solid transparent;
   background-clip: padding-box;
 }

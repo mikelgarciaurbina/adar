@@ -262,7 +262,7 @@
   gap: 8px;
   padding: 0 10px 0 12px;
   color: var(--text-3);
-  font-size: 10px;
+  font-size: var(--fs-xs);
   letter-spacing: 0.09em;
   text-transform: uppercase;
   white-space: nowrap;
@@ -333,7 +333,7 @@
   height: 20px;
   padding: 0 5px;
   border: 0;
-  border-radius: 4px;
+  border-radius: var(--radius-sm);
   outline: 0;
   background: var(--bg-0);
   box-shadow: 0 0 0 1px var(--focus);
@@ -426,7 +426,7 @@
 .ed-badge {
   flex: none;
   padding: 1px 7px;
-  border-radius: 99px;
+  border-radius: var(--radius-full);
   background: var(--bg-4);
   color: var(--text-1);
   font-size: var(--fs-xs);
@@ -713,7 +713,7 @@
   min-width: 0;
   display: flex;
   border: 1px solid var(--border-strong);
-  border-radius: 10px;
+  border-radius: var(--radius-lg);
   background: var(--bg-0);
   box-shadow: var(--shadow-2);
   overflow: hidden;

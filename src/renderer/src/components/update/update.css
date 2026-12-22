@@ -90,10 +90,10 @@
 }
 .up-notes code {
   font-family: var(--font-mono);
-  font-size: 12px;
+  font-size: var(--fs-sm);
   background: var(--bg-3);
   padding: 1px 4px;
-  border-radius: 3px;
+  border-radius: var(--radius-xs);
 }
 @keyframes up-in {
   from {

@@ -44,7 +44,7 @@
 }
 .rv-num {
   flex: none;
-  font: 500 12px var(--font-mono);
+  font: 500 var(--fs-sm) var(--font-mono);
   color: var(--text-2);
 }
 .rv-title small {
@@ -58,7 +58,7 @@
   overflow: hidden;
 }
 .rv-title small code {
-  font: 500 11px var(--font-mono);
+  font: 500 var(--fs-xs) var(--font-mono);
   color: var(--text-2);
 }
 .rv-ai {
@@ -67,8 +67,8 @@
   gap: 4px;
   height: 17px;
   padding: 0 6px;
-  border-radius: 5px;
-  font-size: 10.5px;
+  border-radius: var(--radius-sm);
+  font-size: var(--fs-xs);
   font-weight: 600;
   color: var(--lane-4-ink);
   background: color-mix(in srgb, var(--lane-4) 13%, transparent);
@@ -109,7 +109,7 @@
   height: 26px;
   padding: 0 10px;
   border: 0;
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
   background: transparent;
   color: var(--text-2);
   font: inherit;
@@ -118,7 +118,7 @@
   cursor: pointer;
 }
 .rv-seg button span {
-  font: 500 11px var(--font-mono);
+  font: 500 var(--fs-xs) var(--font-mono);
   color: var(--text-3);
 }
 .rv-seg button[aria-pressed='true'] {
@@ -207,7 +207,7 @@
   gap: 7px;
   height: 28px;
   padding: 0 9px;
-  border-radius: 7px;
+  border-radius: var(--radius);
   background: var(--bg-input);
   box-shadow: inset 0 0 0 1px var(--border);
   color: var(--text-3);
@@ -231,7 +231,7 @@
 }
 .rv-gl {
   padding: 8px 12px 4px;
-  font-size: 10.5px;
+  font-size: var(--fs-xs);
   font-weight: 600;
   letter-spacing: 0.08em;
   text-transform: uppercase;
@@ -282,7 +282,7 @@
   text-overflow: ellipsis;
 }
 .rv-f-ch {
-  font: 500 10.5px var(--font-mono);
+  font: 500 var(--fs-xs) var(--font-mono);
   white-space: nowrap;
   color: var(--text-3);
 }
@@ -296,7 +296,7 @@
   display: inline-flex;
   align-items: center;
   gap: 2px;
-  font-size: 10.5px;
+  font-size: var(--fs-xs);
   color: var(--text-2);
 }
 .rv-f-vw {
@@ -319,7 +319,7 @@
   margin: 8px 10px 2px;
   padding: 7px 9px;
   border: 0;
-  border-radius: 7px;
+  border-radius: var(--radius);
   background: var(--bg-2);
   box-shadow: inset 0 0 0 1px var(--border);
   color: var(--text-2);
@@ -366,12 +366,12 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font: 500 12px var(--font-mono);
+  font: 500 var(--fs-sm) var(--font-mono);
   color: var(--text-0);
 }
 .rv-fh-ch {
   flex: none;
-  font: 500 11.5px var(--font-mono);
+  font: 500 var(--fs-sm) var(--font-mono);
 }
 .rv-check {
   flex: none;
@@ -391,7 +391,7 @@
 .rv-diff {
   min-width: max-content;
   padding-bottom: 40px;
-  font: 12px/20px var(--font-mono);
+  font: var(--fs-sm)/20px var(--font-mono);
 }
 .rv-hunk {
   padding: 3px 14px;
@@ -429,7 +429,7 @@
   height: 18px;
   padding: 0;
   border: 0;
-  border-radius: 5px;
+  border-radius: var(--radius-sm);
   background: var(--accent-fill);
   color: var(--accent-text);
   cursor: pointer;
@@ -470,7 +470,7 @@
   margin: 10px 14px;
   padding: 6px 10px;
   border: 0;
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
   background: var(--bg-2);
   color: var(--text-1);
   font: inherit;
@@ -484,7 +484,7 @@
 .rv-compose {
   max-width: 760px;
   margin: 6px 14px 8px 96px;
-  border-radius: 10px;
+  border-radius: var(--radius);
   background: var(--bg-2);
   box-shadow: inset 0 0 0 1px var(--border-strong);
   font-family: var(--font-ui);
@@ -563,10 +563,10 @@
 .rv-pending {
   height: 16px;
   padding: 0 5px;
-  border-radius: 4px;
+  border-radius: var(--radius-sm);
   background: var(--accent-soft);
   color: var(--accent);
-  font-size: 10px;
+  font-size: var(--fs-xs);
   font-weight: 600;
   line-height: 16px;
 }
@@ -581,17 +581,17 @@
   margin-bottom: 0;
 }
 .rv-md code {
-  font: 500 11.5px var(--font-mono);
+  font: 500 var(--fs-sm) var(--font-mono);
   color: var(--text-0);
 }
 .rv-pre,
 .rv-suggestion pre {
   margin: 6px 0;
   padding: 8px 10px;
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
   background: var(--bg-0);
   box-shadow: inset 0 0 0 1px var(--border);
-  font: 11.5px/1.5 var(--font-mono);
+  font: var(--fs-sm)/1.5 var(--font-mono);
   color: var(--text-1);
   white-space: pre-wrap;
   overflow-wrap: anywhere;
@@ -622,7 +622,7 @@
   height: 28px;
   padding: 0 10px;
   border: 0;
-  border-radius: 7px;
+  border-radius: var(--radius);
   background: var(--bg-input);
   box-shadow: inset 0 0 0 1px var(--border);
   color: var(--text-3);
@@ -642,7 +642,7 @@
   box-sizing: border-box;
   padding: 8px 10px;
   border: 0;
-  border-radius: 7px;
+  border-radius: var(--radius);
   background: var(--bg-input);
   box-shadow: inset 0 0 0 1px var(--border-strong);
   color: var(--text-0);
@@ -670,13 +670,13 @@
   color: var(--text-2);
 }
 .rv-compose-label code {
-  font: 500 11px var(--font-mono);
+  font: 500 var(--fs-xs) var(--font-mono);
   color: var(--text-1);
 }
 
 .rv-elsewhere {
   margin: 10px 14px 0;
-  border-radius: 8px;
+  border-radius: var(--radius);
   background: var(--bg-1);
   box-shadow: inset 0 0 0 1px var(--border);
 }
@@ -762,7 +762,7 @@
 }
 .rv-card {
   padding: 9px 11px;
-  border-radius: 9px;
+  border-radius: var(--radius);
   background: var(--bg-2);
   box-shadow: inset 0 0 0 1px var(--border);
 }
@@ -784,7 +784,7 @@
   text-overflow: ellipsis;
 }
 .rv-ev-commit code {
-  font: 500 11.5px var(--font-mono);
+  font: 500 var(--fs-sm) var(--font-mono);
   color: var(--accent);
 }
 .rv-conv-compose {
@@ -803,7 +803,7 @@
   height: 36px;
   padding: 0 10px;
   border: 0;
-  border-radius: 7px;
+  border-radius: var(--radius);
   background: transparent;
   color: var(--text-0);
   font: inherit;
@@ -838,7 +838,7 @@
   white-space: nowrap;
 }
 .rv-commit code {
-  font: 500 11.5px var(--font-mono);
+  font: 500 var(--fs-sm) var(--font-mono);
   color: var(--text-3);
 }
 
@@ -888,7 +888,7 @@
   display: flex;
   align-items: center;
   gap: 4px;
-  border-radius: 8px;
+  border-radius: var(--radius);
   background: var(--bg-2);
   box-shadow: inset 0 0 0 1px var(--border);
 }
@@ -907,7 +907,7 @@
   cursor: pointer;
 }
 .rv-pend-main small {
-  font: 500 10.5px var(--font-mono);
+  font: 500 var(--fs-xs) var(--font-mono);
   color: var(--text-3);
 }
 .rv-pend-main span {
@@ -922,7 +922,7 @@
   flex-direction: column;
   gap: 2px;
   padding: 3px;
-  border-radius: 9px;
+  border-radius: var(--radius);
   background: var(--bg-2);
   box-shadow: inset 0 0 0 1px var(--border);
 }
@@ -931,7 +931,7 @@
   align-items: flex-start;
   gap: 9px;
   padding: 7px 9px;
-  border-radius: 7px;
+  border-radius: var(--radius-sm);
   font-size: var(--fs-sm);
   color: var(--text-1);
   cursor: pointer;

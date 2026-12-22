@@ -321,7 +321,7 @@
   gap: 4px;
   height: 22px;
   padding: 0 6px 0 9px;
-  border-radius: 11px;
+  border-radius: var(--radius-full);
   border: 1px solid color-mix(in srgb, var(--rb-c) 55%, transparent);
   background: color-mix(in srgb, var(--rb-c) 16%, transparent);
   color: var(--rb-c);
@@ -350,7 +350,7 @@
   overflow: hidden;
   white-space: nowrap;
   color: var(--text-2);
-  font-size: 12px;
+  font-size: var(--fs-sm);
 }
 .rb-subject {
   display: flex;

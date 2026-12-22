@@ -302,10 +302,10 @@
   min-width: 18px;
   height: 16px;
   padding: 0 5px;
-  border-radius: 8px;
+  border-radius: var(--radius-full);
   background: color-mix(in srgb, var(--tb-group) 20%, transparent);
   font-family: var(--font-mono);
-  font-size: 10.5px;
+  font-size: var(--fs-xs);
   line-height: 16px;
   text-align: center;
 }
@@ -403,7 +403,7 @@
   gap: 7px;
 }
 .tb-colour-label {
-  font-size: 10.5px;
+  font-size: var(--fs-xs);
   font-weight: 600;
   letter-spacing: 0.08em;
   text-transform: uppercase;
@@ -545,7 +545,7 @@
   align-items: center;
   gap: 4px;
   border: 1px solid transparent;
-  border-radius: 999px;
+  border-radius: var(--radius-full);
   background: var(--accent-soft);
   color: var(--accent);
   font-size: var(--fs-xs);
@@ -609,7 +609,7 @@
   background: var(--bg-3);
 }
 .tb-dropdown-caption {
-  font-size: 10px;
+  font-size: var(--fs-xs);
   line-height: 12px;
   color: var(--text-3);
   letter-spacing: 0.08em;
@@ -723,18 +723,18 @@
 }
 .tb-badge {
   position: absolute;
-  top: -6px;
+  top: -7px;
   left: calc(100% - 4px);
   min-width: 16px;
-  height: 14px;
+  height: 16px;
   padding: 0 4px;
-  border-radius: 7px;
+  border-radius: var(--radius-full);
   background: var(--accent-fill);
   color: var(--accent-text);
   font-family: var(--font-mono);
-  font-size: 9.5px;
+  font-size: var(--fs-xs);
   font-weight: 700;
-  line-height: 14px;
+  line-height: 16px;
   text-align: center;
   font-variant-numeric: tabular-nums;
   box-shadow: 0 0 0 2px var(--bg-2), inset 0 0 0 1px var(--accent-edge);
@@ -846,10 +846,10 @@
   gap: 5px;
   height: 16px;
   padding: 0 6px;
-  border-radius: 8px;
+  border-radius: var(--radius-full);
   background: var(--bg-3);
   font-family: var(--font-mono);
-  font-size: 10.5px;
+  font-size: var(--fs-xs);
   font-weight: 400;
   color: var(--text-1);
 }
@@ -936,7 +936,7 @@
   display: flex;
   align-items: flex-end;
   padding: 0 12px 4px;
-  font-size: 10px;
+  font-size: var(--fs-xs);
   font-weight: 700;
   letter-spacing: 0.05em;
   text-transform: uppercase;
@@ -1048,7 +1048,7 @@
 }
 .tb-status-path {
   font-family: var(--font-mono);
-  font-size: 10.5px;
+  font-size: var(--fs-xs);
   /* Truncate from the left: the repository folder at the end is the useful part. */
   direction: rtl;
   text-align: left;
@@ -1081,7 +1081,7 @@
   height: 18px;
   padding: 0 5px;
   border: none;
-  border-radius: 3px;
+  border-radius: var(--radius-sm);
   background: transparent;
   color: inherit;
   font-size: inherit;
@@ -1224,7 +1224,7 @@
 .wl-tagline {
   margin: 4px 0 0;
   max-width: 400px;
-  font-size: 15px;
+  font-size: var(--fs-lg);
   line-height: 1.55;
   color: var(--text-1);
 }
@@ -1276,7 +1276,7 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  border-radius: 10px;
+  border-radius: var(--radius);
   background: var(--bg-3);
   color: var(--text-1);
 }
@@ -1292,7 +1292,7 @@
   gap: 2px;
 }
 .wl-action-title {
-  font-size: 14px;
+  font-size: var(--fs-lg);
   font-weight: 600;
 }
 .wl-action-desc {
@@ -1534,8 +1534,8 @@
   height: 16px;
   margin-left: 6px;
   padding: 0 5px;
-  border-radius: 4px;
-  font: 500 10px / 1 var(--font-mono);
+  border-radius: var(--radius-sm);
+  font: 500 var(--fs-xs) / 1 var(--font-mono);
   color: var(--lane-3-ink);
   background: color-mix(in srgb, var(--lane-3) 14%, transparent);
 }

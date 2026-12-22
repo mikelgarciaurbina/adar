@@ -267,7 +267,7 @@
   border: 1px solid color-mix(in srgb, var(--det-ref-c) 40%, transparent);
   background: color-mix(in srgb, var(--det-ref-c) 14%, transparent);
   color: var(--det-lane-ink, var(--text-0));
-  font-size: 11.5px;
+  font-size: var(--fs-sm);
   font-weight: 500;
 }
 .det-ref svg {
@@ -499,10 +499,10 @@
   justify-content: center;
   width: 16px;
   height: 16px;
-  border-radius: 4px;
+  border-radius: var(--radius-sm);
   background: color-mix(in srgb, currentColor 16%, transparent);
   font-family: var(--font-mono);
-  font-size: 10px;
+  font-size: var(--fs-xs);
   font-weight: 600;
   line-height: 1;
 }
@@ -583,7 +583,7 @@
   font-variant-numeric: tabular-nums;
 }
 .det-row-bin {
-  font-size: 10px;
+  font-size: var(--fs-xs);
   font-weight: 700;
   color: var(--text-3);
   letter-spacing: 0.04em;
@@ -936,12 +936,12 @@
 .det-commit-btn {
   width: 100%;
   height: 36px;
-  border-radius: 10px;
+  border-radius: var(--radius);
 }
 .det-commit-kbd {
   margin-left: 9px;
   padding: 1px 5px;
-  border-radius: 4px;
+  border-radius: var(--radius-sm);
   background: color-mix(in srgb, currentColor 12%, transparent);
   font-family: var(--font-mono);
   font-size: var(--fs-xs);
