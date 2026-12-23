@@ -20,7 +20,8 @@
 - A calmer look: neutral greys, the colour of the project in front as the accent, and no status bar.
 - Terminal tabs are in the toolbar, and a tab group opens from its label.
 - Branches and tags go before the commit's message, and its author is a picture. Widen the column to see the names.
-- Settings are four sections: General, Terminal, Git and Accounts.
+- Settings are four sections: General, Terminal, Git and Accounts. The options no longer there work as they did by
+  default; Adar's zsh integration can still be turned off.
 - The left panel folds in a narrow window.
 
 ### Fixed

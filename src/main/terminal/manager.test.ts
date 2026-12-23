@@ -256,7 +256,7 @@ describe.skipIf(process.platform === 'win32')('TerminalManager', () => {
     }
   })
 
-  function start(launchers = DEFAULT_SETTINGS.terminalLaunchers, shell = '/bin/sh') {
+  function start(launchers = DEFAULT_SETTINGS.terminalLaunchers, shell = '/bin/sh', terminalShellIntegration = true) {
     // A plain shell: the developer's own start-up files would make the output theirs.
     process.env.SHELL = shell
     const dir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'adar-term-')))
@@ -267,7 +267,7 @@ describe.skipIf(process.platform === 'win32')('TerminalManager', () => {
         events.push(e)
         if (e.type === 'terminal-exit') exited.push(e.id)
       },
-      settings: async () => ({ terminalLaunchers: launchers }),
+      settings: async () => ({ terminalLaunchers: launchers, terminalShellIntegration }),
       userDataDir: dir,
       appVersion: '0.0.0-test',
       flushMs: 1,
@@ -400,6 +400,29 @@ describe.skipIf(process.platform === 'win32')('TerminalManager', () => {
     await vi.waitFor(() => expect(output(info.id).split('cd adar').pop()).toContain('Web'), { timeout: 15000 })
     manager.write(info.id, '\r')
     await vi.waitFor(() => expect(infos(info.id).at(-1)?.cwd).toBe(path.join(dir, 'Adar Web')), { timeout: 15000 })
+  })
+
+  it.skipIf(!fs.existsSync('/bin/zsh'))('leaves zsh alone with its integration off, and a launcher’s agent still says what it does', async () => {
+    const home = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'adar-zsh-home-')))
+    dirs.push(home)
+    const bin = path.join(home, 'bin')
+    fs.mkdirSync(bin)
+    fs.writeFileSync(path.join(bin, 'claude'), '#!/bin/sh\necho "args=$*"\n', { mode: 0o755 })
+    fs.writeFileSync(path.join(home, '.zshrc'), `PS1='%% '\nunsetopt beep\npath=(${bin} $path)\n`)
+    process.env.ZDOTDIR = home
+    const { manager, dir, output, infos } = start(DEFAULT_SETTINGS.terminalLaunchers, '/bin/zsh', false)
+    const info = await manager.open({ owner: dir, cwd: dir, cols: 200, rows: 30 })
+    manager.attach(info.id)
+    manager.write(info.id, 'echo "z=$ZDOTDIR a=${ADAR_ZDOTDIR:-none} p=${path[1]}"; whence -w claude; claude by hand\r')
+    await vi.waitFor(() => expect(output(info.id)).toContain('args=by hand'), { timeout: 15000 })
+    expect(output(info.id)).toContain(`z=${home} a=none p=${bin}`)
+    expect(output(info.id)).toContain('claude: command')
+    expect(fs.existsSync(path.join(dir, 'terminal', 'zsh'))).toBe(false)
+    expect(infos(info.id).every((i) => i.command === '')).toBe(true)
+
+    const launched = await manager.open({ owner: dir, cwd: dir, cols: 200, rows: 30, launcher: 'claude' })
+    manager.attach(launched.id)
+    await vi.waitFor(() => expect(output(launched.id)).toContain('args=--settings'), { timeout: 15000 })
   })
 
   it.skipIf(!fs.existsSync('/bin/zsh'))('hears from zsh what it runs, and calls an agent typed by hand by its name', async () => {
@@ -589,6 +612,7 @@ describe.skipIf(process.platform === 'win32')('TerminalManager, with a stand-in 
     const m = new TerminalManager({
       emit: (e) => void events.push(e),
       settings: async () => ({
+        terminalShellIntegration: true,
         terminalLaunchers: [
           { id: 'codex', name: 'Codex', command: 'codex' },
           { id: 'gemini', name: 'Gemini CLI', command: 'gemini' }
@@ -686,6 +710,7 @@ describe.skipIf(process.platform === 'win32')('TerminalManager, with a stand-in 
       const m = new TerminalManager({
         emit: (e) => void events.push(e.type),
         settings: async () => ({
+          terminalShellIntegration: true,
           terminalLaunchers: [
             { id: 'claude', name: 'Claude Code', command: 'claude --model opus' },
             { id: 'codex', name: 'Codex', command: 'codex' },

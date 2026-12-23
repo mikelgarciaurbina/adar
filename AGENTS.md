@@ -86,7 +86,7 @@ private hosts). Clean-room implementation: never copy GitKraken code, assets or 
     the shell runs (`OSC 7717;adar;command;…`, and `prompt;<status>` when it ended: shown without the variables set in front of it, and never a line that
     starts with a space), complete file and folder names in any case and start `claude` and `codex` typed by hand the way a launcher does (functions of the user's
     own win, and the `command claude` in them finds Adar's first on the PATH, `agentShims`: without its hooks an agent never says anything); history, key
-    bindings and prompt stay the user's), `files.ts` (the files a terminal links to: a picture read to show it,
+    bindings and prompt stay the user's; `settings.terminalShellIntegration` off adds none of it), `files.ts` (the files a terminal links to: a picture read to show it,
     `terminalImage`, and `terminalOpenFile` — pictures, web pages and PDFs only, by the type of the real file behind
     any link, never a program or a script), `programs.ts` (`missingLaunchers`: which agents are on this computer, asked
     of the user's interactive login shell, since a program may be a function of theirs; names go as arguments, and a

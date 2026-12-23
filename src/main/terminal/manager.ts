@@ -50,7 +50,7 @@ type Pty = typeof import('node-pty')
 export interface TerminalDeps {
   emit(event: AdarEvent): void
   settings(): Promise<
-    Pick<AppSettings, 'terminalLaunchers'> & Partial<Pick<AppSettings, 'terminalReopen' | 'openTabs' | 'tabGroups'>>
+    Pick<AppSettings, 'terminalLaunchers' | 'terminalShellIntegration'> & Partial<Pick<AppSettings, 'terminalReopen' | 'openTabs' | 'tabGroups'>>
   >
   /** Where the agents' settings file is kept. */
   userDataDir: string
@@ -472,7 +472,7 @@ export class TerminalManager {
     }
     const shell = process.env.SHELL || ''
     let integrated = false
-    if (integrates(shell)) {
+    if (settings.terminalShellIntegration && integrates(shell)) {
       const env = await shellIntegration(this.deps.userDataDir, { userZdotdir: process.env.ZDOTDIR })
       if (env) {
         Object.assign(extra, env)

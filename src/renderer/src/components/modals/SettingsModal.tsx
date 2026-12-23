@@ -213,6 +213,9 @@ function TerminalSection() {
         {mac && <SwitchRow label="Hold a key for its accents" description="Off, a held key repeats, as vim expects." of="terminalPressAndHold" />}
         <SwitchRow label="Copy on select" of="terminalCopyOnSelect" />
         {appInfo?.platform !== 'win32' && (
+          <SwitchRow label="zsh integration" description="Tabs say what runs, agents typed by hand included, and file names complete in any case. New terminals." of="terminalShellIntegration" />
+        )}
+        {appInfo?.platform !== 'win32' && (
           <SwitchRow label="Reopen terminals when Adar opens" description="Claude Code and Codex go back to their conversations; nothing else runs again." of="terminalReopen" />
         )}
         <SwitchRow label="Show what changes while an agent works" of="terminalActivity" />

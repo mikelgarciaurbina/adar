@@ -648,6 +648,8 @@ export interface AppSettings {
   /** macOS: holding a letter offers its accents, as in the Mac's text fields (while the Mac's own is on); off, it repeats. */
   terminalPressAndHold: boolean
   terminalCopyOnSelect: boolean
+  /** Start zsh with Adar's own start-up files after the user's (src/main/terminal/shell.ts); off, zsh starts as in any other terminal. */
+  terminalShellIntegration: boolean
   /** Ask before closing a terminal with a program running in it. */
   terminalConfirmClose: boolean
   /** What changes in the repository while an agent works, over its terminal. */
@@ -762,6 +764,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   terminalOptionAsMeta: true,
   terminalPressAndHold: true,
   terminalCopyOnSelect: false,
+  terminalShellIntegration: true,
   terminalConfirmClose: true,
   terminalActivity: true,
   terminalReopen: true,
