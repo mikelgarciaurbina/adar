@@ -910,6 +910,10 @@ export type AdarEvent =
       type: 'menubar-shown'
     }
   | {
+      type: 'menubar-terminals'
+      terminals: TerminalInfo[]
+    }
+  | {
       /** A pull request notification was clicked: show the pull request (its review or conversation) or the inbox. */
       type: 'open-pull'
       repo: string

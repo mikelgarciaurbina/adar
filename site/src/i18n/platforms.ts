@@ -77,9 +77,9 @@ export const linux: Record<Locale, Guide> = {
 export const mac: Record<Locale, Guide> = {
   en: {
     title: 'Free Git client for Mac with Apple silicon | Adar',
-    description: 'Install Adar on an Apple silicon Mac, open a Git repository from Terminal and check incoming commits from the macOS menu bar.',
+    description: 'Install Adar on an Apple silicon Mac, open a Git repository from Terminal and see from the macOS menu bar which agent needs you and what is left to push.',
     heading: 'A visual Git client for Mac.',
-    intro: 'Adar is a free, open-source Git client for Macs with Apple silicon, from M1 onwards. Open a clone with your existing Git credentials, follow a branch in the graph and check for incoming commits from the macOS menu bar.',
+    intro: 'Adar is a free, open-source Git client for Macs with Apple silicon, from M1 onwards. Open a clone with your existing Git credentials, follow a branch in the graph and see from the macOS menu bar which agent needs you and what is left to push or pull.',
     jump: 'Set up your Mac',
     alt: 'Adar in its light theme: local branches on the left, the commit graph in the middle and the files ready to stage on the right.',
     caption: 'Adar follows the appearance of your Mac, or stays in the theme you choose. The branch labels show where local and remote history diverge.',
@@ -87,7 +87,7 @@ export const mac: Record<Locale, Guide> = {
     steps: [
       ['Check your Mac', 'Adar requires Apple Silicon, macOS 13 Ventura or later and Git 2.26+. Check the chip and macOS version in <i>Apple menu → About This Mac</i>. Run <code>git --version</code> in Terminal to check Git.', 'git --version'],
       ['Install and open a project', 'Open the DMG in Finder and drag Adar into Applications. Launch it and select the folder of your existing clone with <i>File → Open Folder…</i>.', 'Open Folder…'],
-      ['Watch for new commits', 'Select <i>Fetch All</i>. The antlers in the menu bar light up during the fetch. Click the icon to see the active branch and recent commits, or switch projects from the panel.', 'Fetch All'],
+      ['Keep an eye on it from the menu bar', 'Select <i>Fetch All</i>. The antlers in the menu bar light up during the fetch. Click them to see your agents, the ones that need you first, and the projects with commits to push or pull.', 'Fetch All'],
     ],
     related: ['githubDesktop', 'Compare the review workflow with GitHub Desktop'],
     questions: [
@@ -100,9 +100,9 @@ export const mac: Record<Locale, Guide> = {
   },
   es: {
     title: 'Cliente Git gratis para Mac con Apple Silicon | Adar',
-    description: 'Instala Adar en un Mac con Apple Silicon, abre un repositorio de Git desde Terminal y consulta los commits nuevos en la barra de menús de macOS.',
+    description: 'Instala Adar en un Mac con Apple Silicon, abre un repositorio de Git desde Terminal y mira en la barra de menús de macOS qué agente te espera y qué queda por subir.',
     heading: 'Un cliente visual de Git para Mac.',
-    intro: 'Adar es un cliente Git gratuito y de código abierto para Mac con Apple Silicon, desde el M1 en adelante. Abre tu clon con las credenciales de Git que ya utilizas, sigue una rama en el grafo y consulta los commits nuevos desde la barra de menús de macOS.',
+    intro: 'Adar es un cliente Git gratuito y de código abierto para Mac con Apple Silicon, desde el M1 en adelante. Abre tu clon con las credenciales de Git que ya utilizas, sigue una rama en el grafo y mira en la barra de menús de macOS qué agente te espera y qué queda por subir o traer.',
     jump: 'Preparar mi Mac',
     alt: 'Adar con el tema claro: las ramas locales a la izquierda, el grafo de commits en el centro y los archivos que puedes preparar a la derecha.',
     caption: 'Adar sigue el aspecto de tu Mac o se queda con el tema que elijas. Las etiquetas de las ramas indican dónde se separan el historial local y el remoto.',
@@ -110,7 +110,7 @@ export const mac: Record<Locale, Guide> = {
     steps: [
       ['Comprueba tu Mac', 'Adar requiere Apple Silicon, macOS 13 Ventura o posterior y Git 2.26+. Consulta el chip y la versión de macOS en <i>Menú Apple → Acerca de este Mac</i>. Para ver la versión de Git, ejecuta <code>git --version</code> en Terminal.', 'git --version'],
       ['Instala y abre el proyecto', 'Abre el DMG en Finder y arrastra Adar a Aplicaciones. Inicia la aplicación y selecciona la carpeta de tu clon desde <i>File → Open Folder…</i>.', 'Open Folder…'],
-      ['Consulta los commits nuevos', 'Pulsa <i>Fetch All</i>. El icono de las astas se ilumina durante la consulta. Haz clic en él para ver la rama activa, leer los últimos commits o cambiar de proyecto desde la barra de menús.', 'Fetch All'],
+      ['Síguelo desde la barra de menús', 'Pulsa <i>Fetch All</i>. El icono de las astas se ilumina durante la consulta. Haz clic en él para ver tus agentes, primero los que te esperan, y los proyectos con commits por subir o traer.', 'Fetch All'],
     ],
     related: ['githubDesktop', 'Comparar la revisión de cambios con GitHub Desktop'],
     questions: [
@@ -123,9 +123,9 @@ export const mac: Record<Locale, Guide> = {
   },
   eu: {
     title: 'Doako Git bezeroa Apple Silicon duten Macetarako | Adar',
-    description: 'Instalatu Adar Apple Silicon duen Mac batean, ireki Git biltegi bat Terminal bidez eta ikusi commit berriak macOSeko menu-barran.',
+    description: 'Instalatu Adar Apple Silicon duen Mac batean, ireki Git biltegi bat Terminal bidez eta ikusi macOSeko menu-barran zein agente dagoen zure zain eta zer dagoen igotzeko.',
     heading: 'Ikusizko Git bezeroa Macerako.',
-    intro: 'Adar doako eta kode irekiko Git bezeroa da Apple Silicon duten Macetarako, M1etik aurrera. Ireki zure klona ohiko Git kredentzialekin, jarraitu adar bati grafoan eta ikusi commit berriak macOSeko menu-barran.',
+    intro: 'Adar doako eta kode irekiko Git bezeroa da Apple Silicon duten Macetarako, M1etik aurrera. Ireki zure klona ohiko Git kredentzialekin, jarraitu adar bati grafoan eta ikusi macOSeko menu-barran zein agente dagoen zure zain eta zer dagoen igotzeko edo jasotzeko.',
     jump: 'Prestatu Maca',
     alt: 'Adar gai argiarekin: tokiko adarrak ezkerrean, commit-grafoa erdian eta prestatzeko fitxategiak eskuinean.',
     caption: 'Adarrek zure Macaren itxurari jarraitzen dio, edo aukeratzen duzun gaiarekin geratzen da. Adarren etiketek tokiko eta urruneko historiak non bereizten diren erakusten dute.',
@@ -133,7 +133,7 @@ export const mac: Record<Locale, Guide> = {
     steps: [
       ['Egiaztatu Maca', 'Adarrek Apple Silicon txipa, macOS 13 Ventura edo berriagoa eta Git 2.26+ behar ditu. Txipa eta macOS bertsioa ikusteko, ireki <i>About This Mac</i> Apple menuan. Giten bertsioa ikusteko, exekutatu <code>git --version</code> Terminal aplikazioan.', 'git --version'],
       ['Instalatu eta ireki proiektua', 'Ireki DMG fitxategia Finder aplikazioan eta arrastatu Adar Applications karpetara. Abiarazi aplikazioa eta hautatu zure klonaren karpeta <i>File → Open Folder…</i> aukerarekin.', 'Open Folder…'],
-      ['Ikusi commit berriak', 'Sakatu <i>Fetch All</i>. Menu-barrako adarren ikonoa piztuko da datuak jaso bitartean. Egin klik ikonoan uneko adarra eta azken commitak ikusteko edo proiektuz aldatzeko.', 'Fetch All'],
+      ['Jarraitu menu-barratik', 'Sakatu <i>Fetch All</i>. Menu-barrako adarren ikonoa piztuko da datuak jaso bitartean. Egin klik ikonoan zure agenteak ikusteko, zure zain daudenak lehenengo, eta commitak igotzeko edo jasotzeko dituzten proiektuak.', 'Fetch All'],
     ],
     related: ['githubDesktop', 'Alderatu aldaketen berrikuspena GitHub Desktop aplikazioarekin'],
     questions: [

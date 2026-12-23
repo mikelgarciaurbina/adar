@@ -25,8 +25,8 @@ tab groups (a project's repositories together, reopened in one click) · the Bas
 and day themes, six lane colours, tab groups as trays) · Fetch All for a tab group · branches keep their lane colour in
 the left panel · change markers on the diff's scrollbar · tabs shrink to share the bar · Windows and Linux builds
 (beta since 0.6.0: x64 installer, AppImage and .deb), with the tests run on macOS, Windows and Linux · the macOS app
-signed with an Apple Developer ID and notarized (since 0.6.1) · the antlers in the macOS menu bar: a panel with one
-project's branch and latest commits on their lanes, Pull and Push, and a project switcher · notifications when a fetch
+signed with an Apple Developer ID and notarized (since 0.6.1) · the antlers in the macOS menu bar: a panel with the
+agents, the ones that need you first, and the projects with commits to push or pull · notifications when a fetch
 brings new commits to the checked-out branch · a "What's new" panel with the release notes after each update · GitHub
 pull requests (opt-in, signed in through the GitHub CLI or a token): on branch labels and in the left panel with their
 checks and reviews, created from a branch (pushed first), checked out (forks too), merged and cleaned up · the same for

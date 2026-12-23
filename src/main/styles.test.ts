@@ -136,8 +136,7 @@ describe('selection', () => {
     'modals.css .md-settings-nav-item.md-active',
     'palette.css .pal-item.pal-active',
     'common.css .ui-menu-item.ui-active',
-    'layout.css .tb-popover-item.tb-active',
-    'menubar.css .mb-option-selected'
+    'layout.css .tb-popover-item.tb-active'
   ]
 
   it.each(chosen)('fills %s with --bg-4 and nothing else', (where) => {
@@ -177,7 +176,7 @@ describe('shared pieces', () => {
   })
 
   it('gives search and filter fields one height and edge', () => {
-    for (const where of ['sidebar.css .sb-filter-box', 'graph.css .gr-search', 'layout.css .wl-filter', 'review.css .rv-filter', 'menubar.css .mb-search'])
+    for (const where of ['sidebar.css .sb-filter-box', 'graph.css .gr-search', 'layout.css .wl-filter', 'review.css .rv-filter'])
       expect(values(rules.find((r) => r.where === where)!), where).toMatchObject({ height: 'var(--field-h)', border: '1px solid var(--border-strong)', background: 'var(--bg-input)' })
   })
 })
@@ -255,7 +254,7 @@ describe('contrast', () => {
     for (const color of TAB_GROUP_COLORS) expect(token('danger'), color).not.toBe(token(`group-${color}`))
     for (const color of TAB_GROUP_COLORS) expect(ratio(token('on-lane'), token(name === 'light' ? `group-${color}-ink` : `group-${color}`)), `the current branch in ${color}`).toBeGreaterThanOrEqual(4.5)
 
-    for (const [where, surface] of [['sidebar.css .sb-row.sb-head .sb-ab', 'bg-4'], ['menubar.css .mb-ahead', 'bg-3']]) {
+    for (const [where, surface] of [['sidebar.css .sb-row.sb-head .sb-ab', 'bg-4']]) {
       const kept = Number(/--ref-head\) (\d+)%, var\(--text-0\)\)$/.exec(rules.find((r) => r.where === where)!.values.find((v) => v.name === 'color')!.value)![1]) / 100
       for (const color of TAB_GROUP_COLORS) expect(ratio(mix(token(`group-${color}-ink`), token('text-0'), kept), token(surface)), `${color} on ${where}`).toBeGreaterThanOrEqual(4.5)
     }

@@ -7,7 +7,7 @@ import type { AppSettings, MenuCommand, AdarEvent, RepoInfo } from '@shared/type
 import { UPDATE_METHODS, type UpdateMethod } from '@shared/update'
 import { CLI_METHODS, parseOpenRepoArgs, type CliMethod } from '@shared/cli'
 import { parsePathArgs } from '@shared/files'
-import { AGENT_KINDS, AGENT_NAMES, TERMINAL_WINDOW_METHODS } from '@shared/terminal'
+import { agentIn, AGENT_KINDS, AGENT_NAMES, TERMINAL_WINDOW_METHODS } from '@shared/terminal'
 import { toErrorPayload } from '@shared/errors'
 import { createBackend, type Backend } from './backend'
 import { dispatch } from './dispatch'
@@ -180,6 +180,7 @@ function emit(event: AdarEvent): void {
     mainWindow.webContents.send(IPC_EVENT_CHANNEL, event)
   }
   if (event.type === 'repo-changed') menuBar?.sendToPanel(event)
+  if (event.type === 'terminal-info' || event.type === 'terminal-exit') menuBar?.terminalsChanged()
 }
 
 /** The renderer is listening again (it asked for the open requests): deliver what waited for it. */
@@ -705,6 +706,9 @@ app.whenReady().then(() => {
     openInAdar,
     notify: (notice, repo) => showNotice(notice, { kind: 'repo', repo }),
     sendMenu,
+    terminals: () => (b.terminals?.list() ?? []).filter((t) => agentIn(t)),
+    openTerminal: (owner, id) => openNotice({ kind: 'terminal', owner, id }),
+    mark: app.isPackaged ? undefined : 'dev',
     emit
   })
   setTheme = followTheme(nativeTheme, () => mainWindow)
@@ -726,7 +730,7 @@ app.whenReady().then(() => {
         return menuBar.handle(method as MenuBarMethod, a).then((value) => ({ ok: true, value: value ?? null }), (err) => ({ ok: false, error: toErrorPayload(err) }))
       }
       if (typeof method === 'string' && PANEL_API_SET.has(method)) {
-        if (method !== 'getSettings' && method !== 'getRecentRepos' && !menuBar.isAdmitted(a[0])) {
+        if (method !== 'getSettings' && !menuBar.isAdmitted(a[0])) {
           return { ok: false, error: { message: 'Adar has not opened this repository', code: 'INVALID_ARGUMENT' } }
         }
         return invokeBackend(method, args, true)
