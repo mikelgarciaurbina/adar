@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 
-const file = (name: string) => readFileSync(join(__dirname, '../..', name), 'utf8')
+const file = (name: string) => readFileSync(join(__dirname, '../..', name), 'utf8').replace(/\r\n/g, '\n')
 const all = (text: string) => [...text.matchAll(/ d="(M[^"]+)"/g)].map((m) => m[1])
 const word = (text: string) => all(text).find((d) => d.length > 400)
 const mark = (text: string) => ({ paths: all(text).filter((d) => d.length <= 400), stroke: /stroke-?width="([\d.]+)"/i.exec(text)?.[1] })
