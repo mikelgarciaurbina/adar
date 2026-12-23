@@ -92,7 +92,9 @@ first: Terminal, Graph and Files are the views of a project's tab, and any folde
 repository · an agent answered, and its changes read and committed, from its terminal, and asked about a line of them ·
 from one command to another in the terminal · conflicts resolved in the text itself · a commit's changes under the
 graph · pictures in the Files view · uncommitted changes in one list, or in Changes and Staged · a stash of only what
-is staged.
+is staged · a finder for projects and groups, the project just closed opened again, and the projects by when they were
+last used · the next agent that needs an answer, one key away · tabs, groups and terminal tabs that move as they are
+dragged, and folders dropped on the tab bar.
 
 ---
 
