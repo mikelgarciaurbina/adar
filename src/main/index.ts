@@ -563,8 +563,8 @@ function buildMenu(): void {
         { type: 'separator' },
         item('Close Tab', 'close-tab'),
         item('Reopen the Last Closed Project', 'reopen-tab'),
-        item('Next Tab', 'next-tab'),
-        item('Previous Tab', 'prev-tab'),
+        item('Last Project Used', 'next-tab'),
+        item('Project Used Longest Ago', 'prev-tab'),
         ...(isMac ? [] : [{ type: 'separator' } as const, item('Settings…', 'settings'), { role: 'quit' } as const])
       ]
     },

@@ -16,6 +16,7 @@ import { closeMarkdown, useMarkdown } from '@renderer/components/markdown/markdo
 import { openBranchCleanup, openKeptBranches } from '@renderer/actions/cleanup'
 import { toggleAgents } from '@renderer/actions/agents'
 import { closeProject, openProjects, reopenProject } from '@renderer/actions/projects'
+import { stepProject } from '@renderer/store/recentTabs'
 import { openReflog } from '@renderer/actions/reflog'
 import { openWorkReview } from '@renderer/actions/workReview'
 import { newWorktree } from '@renderer/actions/worktrees'
@@ -108,13 +109,6 @@ function zoom(dir: 1 | -1 | 0) {
   void s.updateSettings({ zoom: next })
 }
 
-function cycleTab(dir: 1 | -1) {
-  const s = useApp.getState()
-  if (!s.tabs.length) return
-  const i = s.tabs.findIndex((t) => t.path === s.activePath)
-  s.setActive(s.tabs[(i + dir + s.tabs.length) % s.tabs.length].path)
-}
-
 export const COMMANDS: Command[] = [
   { id: 'open-repo', label: 'Open Project…', group: 'App', run: () => openProjects() },
   { id: 'open-repo-wsl', label: 'Open Repository in WSL…', group: 'App', when: () => isElectron && platform === 'win32', run: () => git.openWslRepoDialog() },
@@ -127,8 +121,8 @@ export const COMMANDS: Command[] = [
   { id: 'open-file', label: 'Open File…', group: 'App', when: () => isElectron, run: () => openFileDialog() },
   { id: 'open-markdown', label: 'Open Markdown File…', group: 'App', unlisted: true, when: () => isElectron, run: () => openMarkdownDialog() },
   { id: 'markdown-default-app', label: 'Open Markdown Files with Adar by Default…', group: 'App', unlisted: true, when: () => isElectron && platform === 'darwin', run: () => openMarkdownWithAdar() },
-  { id: 'next-tab', label: 'Next Tab', group: 'App', run: () => cycleTab(1) },
-  { id: 'prev-tab', label: 'Previous Tab', group: 'App', run: () => cycleTab(-1) },
+  { id: 'next-tab', label: 'Last Project Used', group: 'App', run: () => stepProject(1) },
+  { id: 'prev-tab', label: 'Project Used Longest Ago', group: 'App', run: () => stepProject(-1) },
   { id: 'settings', label: 'Settings…', group: 'App', run: () => useApp.getState().openModal({ kind: 'settings' }) },
   { id: 'shortcuts', label: 'Keyboard Shortcuts', group: 'App', run: () => useApp.getState().openModal({ kind: 'shortcuts' }) },
   { id: 'about', label: 'About Adar', group: 'App', run: () => useApp.getState().openModal({ kind: 'about' }) },

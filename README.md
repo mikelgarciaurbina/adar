@@ -172,6 +172,7 @@ or on its tab bar; on a tab group there, it joins the group.
 | Command palette | ⌘P |
 | Find in the graph, the terminal or the file in front | ⌘F |
 | Open a project (twice: the system's dialog) | ⌘O |
+| Last project used (hold ⌃ for the list) | ⌃Tab |
 | Reopen the project just closed | ⇧⌘T |
 | Fetch / pull / push | ⇧⌘F / ⇧⌘↓ / ⇧⌘↑ |
 | Create branch | ⌘B |

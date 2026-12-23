@@ -136,7 +136,8 @@ describe('selection', () => {
     'modals.css .md-settings-nav-item.md-active',
     'palette.css .pal-item.pal-active',
     'common.css .ui-menu-item.ui-active',
-    'layout.css .tb-popover-item.tb-active'
+    'layout.css .tb-popover-item.tb-active',
+    "layout.css .tb-switcher-row[aria-selected='true']"
   ]
 
   it.each(chosen)('fills %s with --bg-4 and nothing else', (where) => {
