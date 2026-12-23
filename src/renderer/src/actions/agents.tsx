@@ -48,7 +48,7 @@ export async function showActivity(turn: Turn, item: Item): Promise<void> {
   openDiff(repo, { kind: unstaged?.some((f) => f.path === item.path) ? 'unstaged' : 'staged', path: item.path })
 }
 
-let round: { from: { path: string | null; groupView: string | null; view: TerminalViewMode | null; terminal: string | null }; seen: string[]; at: { id: string; owner: string } } | null = null
+let round: { from: { path: string | null; groupView: string | null; view: TerminalViewMode | null; terminal: string | null }; seen: { id: string; since: number }[]; at: { id: string; owner: string } } | null = null
 
 /** ⌘⇧J: through the terminals of the agents that wait, the one that has waited longest first, and back to where it was first pressed. */
 export function nextAgent(): void {
@@ -56,10 +56,14 @@ export function nextAgent(): void {
   const { tabs, settings, activePath, groupView } = store()
   // Gone somewhere else meanwhile: a new round starts from there.
   if (round && (groupView ?? activePath) !== round.at.owner) round = null
-  const next = nextWaiting(buildBoard(infos, tabs, settings.tabGroups), [...(round?.seen ?? []), ...(focus ? [focus] : [])])
+  // Answered since, it may ask again: only the question already seen is passed over.
+  const board = buildBoard(infos, tabs, settings.tabGroups)
+  const waits = board.lanes.find((l) => l.lane === 'needs-you')?.rows ?? []
+  const seen = round?.seen.filter((s) => waits.some((r) => r.id === s.id && r.since === s.since)) ?? []
+  const next = nextWaiting(board, [...seen.map((s) => s.id), ...(focus ? [focus] : [])])
   if (next) {
     const from = round?.from ?? { path: activePath, groupView, view: activePath ? viewOf(activePath) : null, terminal: focus }
-    round = { from, seen: [...(round?.seen ?? []), next.id], at: { id: next.id, owner: next.owner } }
+    round = { from, seen: [...seen, { id: next.id, since: next.since }], at: { id: next.id, owner: next.owner } }
     return showTerminal(next.owner, next.id)
   }
   if (!round) return void toast.info(focus && infos[focus]?.state === 'needs-you' ? 'No other agent needs you' : 'No agent needs you')

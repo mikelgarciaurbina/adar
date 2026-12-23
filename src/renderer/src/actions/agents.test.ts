@@ -75,3 +75,16 @@ it('does not say that nobody waits from the one that does', () => {
   nextAgent()
   expect(said).toHaveBeenCalledWith('No other agent needs you')
 })
+
+it('goes back to one it was at when that one asks again, and not to a question already seen', () => {
+  nextAgent()
+  const { b, w } = useTerminals.getState().infos
+  useTerminals.setState({ infos: { b, w, a: agent('a', '/a', 30, 'working') } })
+  useTerminals.setState({ infos: { b: agent('b', '/b', 20, 'working'), w, a: agent('a', '/a', 40) } })
+  useApp.setState((s) => ({ settings: { ...s.settings, terminalViews: { '/home': 'graph', '/a': 'graph' } } }))
+  nextAgent()
+  expect(where()).toBe('/a')
+  expect(useApp.getState().settings.terminalViews['/a']).toBe('terminal')
+  nextAgent()
+  expect(where()).toBe('/home')
+})
