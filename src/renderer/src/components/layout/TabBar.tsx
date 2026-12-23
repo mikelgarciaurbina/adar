@@ -21,7 +21,7 @@ import { isMod, shortcutLabel } from '@renderer/lib/keys'
 import { arrangeTabs, groupOf, tabSegments } from '@renderer/lib/tabGroups'
 import { placed } from '@renderer/lib/stripPlace'
 import { useStripDrag } from '@renderer/components/common/useStripDrag'
-import { openProjects } from '@renderer/actions/projects'
+import { closeProject, openProjects } from '@renderer/actions/projects'
 import { ProjectIcon } from '@renderer/components/palette/projects'
 import { useApp } from '@renderer/store/appStore'
 import { TAB_GROUP_COLORS, type GroupColor, type TabGroup } from '@shared/types'
@@ -236,7 +236,7 @@ export function TabBar() {
     return () => window.removeEventListener('keydown', onKey)
   }, [])
 
-  const close = (path: string) => void useApp.getState().closeTab(path)
+  const close = (path: string) => void closeProject(path)
 
   const closeOthers = (path: string) => {
     for (const t of useApp.getState().tabs) if (t.path !== path) void useApp.getState().closeTab(t.path)

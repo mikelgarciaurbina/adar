@@ -6,6 +6,8 @@ type Keys = string | { mac?: string; other?: string }
 const KEYS = {
   'open-repo': 'Mod+O',
   'close-tab': 'Mod+W',
+  // Elsewhere Ctrl+Shift+T opens a terminal.
+  'reopen-tab': { mac: 'Mod+Shift+T' },
   'new-draft': 'Mod+N',
   'next-tab': 'Ctrl+Tab',
   'prev-tab': 'Ctrl+Shift+Tab',

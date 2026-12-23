@@ -562,6 +562,7 @@ function buildMenu(): void {
         item('Open Markdown File…', 'open-markdown'),
         { type: 'separator' },
         item('Close Tab', 'close-tab'),
+        item('Reopen the Last Closed Project', 'reopen-tab'),
         item('Next Tab', 'next-tab'),
         item('Previous Tab', 'prev-tab'),
         ...(isMac ? [] : [{ type: 'separator' } as const, item('Settings…', 'settings'), { role: 'quit' } as const])

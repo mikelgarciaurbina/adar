@@ -961,6 +961,7 @@ export const MENU_COMMANDS = [
   'clone-repo',
   'init-repo',
   'close-tab',
+  'reopen-tab',
   'next-tab',
   'prev-tab',
   'settings',

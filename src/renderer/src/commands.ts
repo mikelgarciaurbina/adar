@@ -15,7 +15,7 @@ import { editorKey, useEditor } from '@renderer/components/editor/editorStore'
 import { closeMarkdown, useMarkdown } from '@renderer/components/markdown/markdownStore'
 import { openBranchCleanup, openKeptBranches } from '@renderer/actions/cleanup'
 import { toggleAgents } from '@renderer/actions/agents'
-import { openProjects } from '@renderer/actions/projects'
+import { closeProject, openProjects, reopenProject } from '@renderer/actions/projects'
 import { openReflog } from '@renderer/actions/reflog'
 import { openWorkReview } from '@renderer/actions/workReview'
 import { newWorktree } from '@renderer/actions/worktrees'
@@ -121,7 +121,8 @@ export const COMMANDS: Command[] = [
   { id: 'clone-repo', label: 'Clone Repository…', group: 'App', run: () => useApp.getState().openModal({ kind: 'clone' }) },
   { id: 'init-repo', label: 'Init Repository…', group: 'App', run: () => useApp.getState().openModal({ kind: 'init' }) },
   { id: 'init-here', label: 'Create a Git Repository Here', group: 'App', when: () => !!getActiveTab()?.info?.plain, run: withRepo((r) => git.initRepoAt(r)) },
-  { id: 'close-tab', label: 'Close Tab', group: 'App', when: hasTab, run: withRepo((r) => useApp.getState().closeTab(r)) },
+  { id: 'close-tab', label: 'Close Tab', group: 'App', when: hasTab, run: withRepo((r) => closeProject(r)) },
+  { id: 'reopen-tab', label: 'Reopen the Last Closed Project', group: 'App', when: () => useApp.getState().closed.length > 0, run: () => reopenProject() },
   { id: 'new-draft', label: 'New Draft', group: 'App', when: () => isElectron && hasTab(), run: withRepo((r) => newDraft(r)) },
   { id: 'open-file', label: 'Open File…', group: 'App', when: () => isElectron, run: () => openFileDialog() },
   { id: 'open-markdown', label: 'Open Markdown File…', group: 'App', unlisted: true, when: () => isElectron, run: () => openMarkdownDialog() },

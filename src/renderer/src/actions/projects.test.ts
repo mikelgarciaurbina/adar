@@ -17,12 +17,13 @@ vi.stubGlobal('window', { location: { hash: '' }, addEventListener: () => undefi
 vi.stubGlobal('document', { querySelector: () => null })
 
 const { useApp } = await import('@renderer/store/appStore')
-const { openProjects } = await import('./projects')
+const { closeProject, openProjects, reopenProject } = await import('./projects')
 const { findProjects, projectEntries } = await import('@renderer/components/palette/projects')
 type RepoTab = ReturnType<typeof useApp.getState>['tabs'][number]
 
 const group: TabGroup = { id: 'g', name: 'shop', color: 'ember', repos: ['/web', '/pay', '/old'], collapsed: false }
 const recent = (name: string, lastOpened: number): RecentRepo => ({ path: `/${name}`, name, lastOpened })
+const paths = () => useApp.getState().tabs.map((t) => t.path)
 
 beforeEach(() => {
   calls.pickDirectory.mockClear()
@@ -32,8 +33,37 @@ beforeEach(() => {
     tabs: ['/web', '/pay', '/x'].map((path) => ({ path, name: path.slice(1), center: { kind: 'graph' }, commits: [], loading: {} }) as unknown as RepoTab),
     activePath: '/web',
     groupView: null,
-    paletteOpen: false
+    paletteOpen: false,
+    closed: []
   })
+})
+
+it('opens a closed project again where it was, in its group and on the view it had', async () => {
+  await closeProject('/pay')
+  expect(paths()).toEqual(['/web', '/x'])
+  void useApp.getState().updateSettings({ terminalViews: { '/pay': 'terminal' } })
+  await reopenProject()
+  expect(paths()).toEqual(['/web', '/pay', '/x'])
+  expect(useApp.getState().activePath).toBe('/pay')
+  expect(useApp.getState().settings.tabGroups[0].repos).toContain('/pay')
+  expect(useApp.getState().settings.terminalViews['/pay']).toBe('graph')
+  await reopenProject()
+  expect(paths()).toEqual(['/web', '/pay', '/x'])
+})
+
+it('shows a reopened project in its place at once, and can try again when it does not open', async () => {
+  await closeProject('/pay')
+  let places: string[][] = []
+  const off = useApp.subscribe((s, was) => void (s.tabs !== was.tabs && places.push(s.tabs.map((t) => t.path))))
+  await reopenProject()
+  off()
+  expect(places.every((p) => p.join() === '/web,/pay,/x')).toBe(true)
+  await closeProject('/pay')
+  calls.openRepo.mockRejectedValueOnce(new Error('no disk'))
+  await reopenProject()
+  expect(paths()).toEqual(['/web', '/x'])
+  await reopenProject()
+  expect(paths()).toEqual(['/web', '/pay', '/x'])
 })
 
 it('opens Adar’s projects first and the system’s dialog when asked again', () => {

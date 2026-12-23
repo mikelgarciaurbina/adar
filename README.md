@@ -171,6 +171,7 @@ already running the repository opens in a new tab. You can also drop a folder on
 | Command palette | ⌘P |
 | Find in the graph, the terminal or the file in front | ⌘F |
 | Open a project (twice: the system's dialog) | ⌘O |
+| Reopen the project just closed | ⇧⌘T |
 | Fetch / pull / push | ⇧⌘F / ⇧⌘↓ / ⇧⌘↑ |
 | Create branch | ⌘B |
 | Stash / pop | ⇧⌘S / ⌥⌘S |
