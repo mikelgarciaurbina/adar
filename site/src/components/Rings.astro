@@ -30,7 +30,7 @@ const rings = widths.map((w, i) => {
 });
 
 const releaseRings = chrono.slice(-N).map((r, j, list) => ({ release: r, index: N - list.length + j }));
-const labelled = releaseRings.slice().reverse(); // latest first, at the top
+const labelled = releaseRings.slice(-7).reverse(); // latest first, at the top
 const labels = labelled.map((item, j) => {
   const ring = rings[item.index];
   const y = labelled.length === 1 ? C : 168 + (j * 264) / (labelled.length - 1);

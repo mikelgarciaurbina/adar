@@ -26,8 +26,8 @@ const downloadHref = page === 'home' ? `#${anchor('download', lang)}` : download
     </nav>
     <div class="nav__cta" id="site-actions">
       <LanguageSwitch lang={lang} page={page} />
-      <a class="btn btn--ghost gh-stars" href={REPO_URL} aria-label={t.github}>
-        <Icon name="star" /><span>GitHub</span><span class="btn__meta" data-gh="stars"></span>
+      <a class="btn btn--ghost" href={REPO_URL} aria-label={t.github}>
+        GitHub
       </a>
       <a class="btn btn--primary" href={downloadHref}><Icon name="download" />{t.download}</a>
     </div>

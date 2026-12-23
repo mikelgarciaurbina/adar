@@ -7,7 +7,7 @@ export const since: Tutorial = {
   related: ['inbox', 'aiReview', 'history'],
   copy: {
     en: {
-      alt: 'Adar reviewing a pull request co-written by Claude: only the two commits pushed since the last review, a comment thread answered by the author, and the review panel on the right.',
+      alt: 'Adar reviewing pull request #42: only the two commits pushed since the last review, a comment thread answered by the author, and the review panel on the right.',
       title: 'See PR changes since your last review, even after rebase | Adar',
       description: 'Compare the revision you reviewed with the latest pull request. Tell a new fix from a rebase, a merge from main or a rewritten branch.',
       question: 'How do I see only what changed since my last PR review?',
@@ -19,7 +19,7 @@ export const since: Tutorial = {
         ['#42  ·  force push', 'The previous tip may still be available locally or from the service. If it is gone, review the whole PR and establish a new baseline.'],
       ],
       steps: [
-        ['Find the right baseline', 'Open Reviews and the pull request. Check the label. Since your review, Since your comment and Since you looked can start at different commits. Check that the available starting point matches your last pass.'],
+        ['Find the right baseline', 'Open Pull Requests and the pull request. Check the label. Since your review, Since your comment and Since you looked can start at different commits. Check that the available starting point matches your last pass.'],
         ['Read the summary', 'A merge from main may bring unrelated changes. Adar checks whether only merges were added and can compare a rewritten series with Git range-diff. Read the notice before trusting the file count.'],
         ['Check what the fix affects', 'Open the changed lines and the surrounding code. If validation moved into a helper, inspect the callers too. Switch back to the full change for context and check open threads.'],
         ['Close the loop', 'Run the relevant test on the current tip. Mark files as viewed and send your review. If the author pushes while you are reading, refresh and check the new tip before approving.'],
@@ -34,7 +34,7 @@ export const since: Tutorial = {
       cta: 'Open your next review in Adar',
     },
     es: {
-      alt: 'Adar revisando un pull request escrito con Claude: solo los dos commits subidos desde la última revisión, un hilo de comentarios respondido por la autora y el panel de revisión a la derecha.',
+      alt: 'Adar revisando la pull request 42: solo los dos commits subidos desde la última revisión, un hilo de comentarios respondido por la autora y el panel de revisión a la derecha.',
       title: 'Ver cambios de una PR desde tu última revisión | Adar',
       description: 'Compara la versión revisada con la PR actual. Distingue una corrección nueva de un rebase, un merge de main o una rama reescrita.',
       question: '¿Cómo veo solo lo que ha cambiado desde mi última revisión de una PR?',
@@ -46,7 +46,7 @@ export const since: Tutorial = {
         ['#42  ·  force push', 'Es posible que el commit anterior siga disponible en tu equipo o en el servicio. Si ha desaparecido, revisa la PR completa y fija una nueva referencia.'],
       ],
       steps: [
-        ['Encuentra el punto de partida', 'Abre Reviews y la pull request. Lee la etiqueta. Since your review, Since your comment y Since you looked pueden partir de commits distintos. Comprueba que corresponde a la última vez que revisaste el código.'],
+        ['Encuentra el punto de partida', 'Abre Pull Requests y la pull request. Lee la etiqueta. Since your review, Since your comment y Since you looked pueden partir de commits distintos. Comprueba que corresponde a la última vez que revisaste el código.'],
         ['Lee el resumen', 'Un merge de main puede traer cambios ajenos. Adar comprueba si solo se añadieron merges y puede comparar una serie reescrita con `git range-diff`. Lee el aviso antes de interpretar el número de archivos.'],
         ['Comprueba el alcance', 'Abre las líneas modificadas y su contexto. Si la validación se ha movido a otra función, mira también dónde se usa. Vuelve al cambio completo para revisar el contexto y los hilos abiertos.'],
         ['Cierra la revisión', 'Ejecuta la prueba correspondiente sobre la versión actual. Marca los archivos vistos y envía la revisión. Si el autor hace push mientras lees, actualiza y comprueba la nueva versión antes de aprobar.'],
@@ -61,7 +61,7 @@ export const since: Tutorial = {
       cta: 'Abre tu próxima revisión en Adar',
     },
     eu: {
-      alt: 'Adar Claudekin idatzitako pull request bat berrikusten: azken berrikuspenetik igotako bi commitak bakarrik, egileak erantzundako iruzkin-hari bat eta berrikuspen-panela eskuinean.',
+      alt: 'Adar 42. pull requesta berrikusten: azken berrikuspenetik igotako bi commitak bakarrik, egileak erantzundako iruzkin-hari bat eta berrikuspen-panela eskuinean.',
       title: 'Zer aldatu da PR batean azken berrikuspenetik? | Adar',
       description: 'Alderatu berrikusitako bertsioa oraingo pull requestarekin. Bereizi zuzenketak, rebaseak, main adarreko bateratzeak eta historia berridatzia.',
       question: 'Nola ikusi PR batean azken berrikuspenetik aldatu dena bakarrik?',
@@ -73,7 +73,7 @@ export const since: Tutorial = {
         ['#42  ·  force push', 'Aurreko commita ordenagailuan edo zerbitzuan egon daiteke oraindik. Desagertu bada, berrikusi PR osoa eta ezarri abiapuntu berria.'],
       ],
       steps: [
-        ['Aurkitu abiapuntua', 'Ireki Reviews eta pull requesta. Begiratu etiketa. Since your review, Since your comment eta Since you looked puntu desberdinetan has daitezke. Egiaztatu kodea azken aldiz irakurri zenuen uneari dagokiola.'],
+        ['Aurkitu abiapuntua', 'Ireki Pull Requests eta pull requesta. Begiratu etiketa. Since your review, Since your comment eta Since you looked puntu desberdinetan has daitezke. Egiaztatu kodea azken aldiz irakurri zenuen uneari dagokiola.'],
         ['Irakurri laburpena', 'Main adarra bateratzeak bestelako aldaketak ekar ditzake. Adarrek egiaztatzen du bateratzeak soilik gehitu diren eta berridatzitako serieak `git range-diff` bidez aldera ditzake. Irakurri oharra fitxategi kopurua interpretatu aurretik.'],
         ['Aztertu eragina', 'Ireki aldatutako lerroak eta inguruko kodea. Baliozkotzea beste funtzio batera mugitu bada, ikusi deitzen diotenak ere. Itzuli ikuspegi osora testuingurua eta irekitako hariak aztertzeko.'],
         ['Amaitu berrikuspena', 'Egin dagokion proba uneko bertsioan. Markatu ikusitako fitxategiak eta bidali berrikuspena. Egileak bitartean push egiten badu, freskatu eta egiaztatu azken bertsioa onartu aurretik.'],

@@ -32,12 +32,6 @@
   .guide .ag-hero__lede { font-size: var(--text-md); }
   .guide .btn--lg { min-height: 48px; font-size: var(--text-sm); padding-inline: 16px; }
   .guide .term__body { font-size: 13px; padding: 20px 16px; }
-  /* Frame the dialog and the lost commit list on small screens. Tap for the full 1440 × 880 shot. */
-  .guide .shot--worktrees picture, .guide [data-shot-for="recovery"] picture { overflow: hidden; position: relative; }
-  .guide .shot--worktrees picture { aspect-ratio: 640 / 464; }
-  .guide .shot--worktrees img { position: absolute; max-width: none; width: 225%; left: -62.5%; top: -15%; }
-  .guide [data-shot-for="recovery"] picture { aspect-ratio: 800 / 512; }
-  .guide [data-shot-for="recovery"] img { position: absolute; max-width: none; width: 180%; left: -32.5%; top: -18%; }
 }
 
 /* Start with the decision. Put the screenshot beside the task it illustrates. */
@@ -155,12 +149,11 @@
   .directory-links a { justify-content: space-between; }
 }
 @media (max-width: 460px) {
-  .guide--compare .ag-hero__ctas { width: 100%; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
-  .guide--compare .ag-hero__ctas .btn { padding: 8px; gap: 5px; }
+
   .guide-compare tr { grid-template-columns: 1fr; padding: 18px; gap: 12px; }
   .guide-compare tbody th, .guide-compare td { padding: 0; }
 }
 @media (max-width: 355px) {
-  .guide--compare .ag-hero__ctas { grid-template-columns: minmax(0, 1fr); }
+
   .directory-filters fieldset span { font-size: var(--text-xs); }
 }

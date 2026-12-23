@@ -34,7 +34,7 @@ const graphs = ['A ─ B ← HEAD   ·   C → index', 'A ─ B ← HEAD   ·   
 </>}
 {page === 'inbox' && <div class="guide-auth">{providers(lang).map(([name, how], i) =>
   <details open={i === 0}><summary>{name}</summary><p>{how}</p></details>)}</div>}
-{page !== 'inbox' && page !== 'cleanup' && <div class="guide-demo" data-demo={page} hidden>
+{!['inbox', 'cleanup', 'terminals', 'notify'].includes(page) && <div class="guide-demo" data-demo={page} hidden>
   <div class="demo-head"><span>{w('demo')}</span><button type="button" data-reset>{w('again')}</button></div>
   {page === 'undo' && <>
     {(['shared', 'message', 'keep'] as const).map((question, i) => <fieldset hidden={i !== 0}>

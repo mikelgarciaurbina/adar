@@ -23,9 +23,8 @@ export type Tutorial = {
   icon: string;
   commands: string[];
   docs: string[];
-  related: Related[];
+  related: Topic[];
   copy: Record<Locale, Lesson>;
 };
 
-export type Topic = TutorialKey | 'terminal' | 'worktrees' | 'recovery';
-export type Related = Topic | 'agents';
+export type Topic = TutorialKey | 'agents' | 'worktrees' | 'recovery';

@@ -1,7 +1,7 @@
 import { LOCALES, ROUTES, TUTORIAL_KEYS } from '../src/i18n/routes.ts';
 import { installers, sources } from '../src/lib/metrics.js';
 
-const guides = new Set([...TUTORIAL_KEYS, 'terminal', 'worktrees', 'recovery']);
+const guides = new Set([...TUTORIAL_KEYS, 'agents', 'worktrees', 'recovery']);
 const exercises = new Set(['undo', 'parallel', 'aiReview', 'cleanup', 'partial', 'conflicts']);
 const site = 'https://adargit.com';
 const reply = (status) => new Response(null, { status, headers: { 'Cache-Control': 'no-store' } });

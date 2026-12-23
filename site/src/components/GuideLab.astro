@@ -1,12 +1,11 @@
 ---
-import { type Locale, isTutorial, anchor, downloadUrl } from '../i18n/config';
+import { type Locale, isTutorial, anchor } from '../i18n/config';
 import type { Topic } from '../i18n/tutorials/types';
 import { field } from '../i18n/tutorials/field';
 import { words } from '../i18n/tutorials/labels';
 import { lab } from '../i18n/tutorials/lab';
 import { library, references, tutorials } from '../i18n/tutorials';
 import { extras } from '../i18n/tutorials/extras';
-import { home } from '../i18n/home';
 import { url } from '../lib/url';
 import GuideDemo from './GuideDemo.astro';
 import GuideCommands from './GuideCommands.astro';
@@ -42,10 +41,4 @@ const { commands, scenario, sample } = lab(page, lang);
     <GuideCommands lang={lang} commands={commands}/>
   </div>}
   <div class="learn-refs"><strong>{library[lang].refs}</strong>{evidence.map(([label, href]) => <a href={href}>{label}</a>)}</div>
-  <div class="lab-next">
-    <div><strong>{t.cta}</strong><p>{w('free')}</p>
-      {['parallel','aiReview','since','terminal','inbox','cleanup'].includes(page) && <p>{w('accounts')}</p>}
-    </div>
-    <a class="btn btn--primary" href={downloadUrl(page,lang)}><Icon name="download"/>{home[lang].hero.download}</a>
-  </div>
 </section>

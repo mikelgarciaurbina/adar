@@ -1,5 +1,6 @@
 import { PRODUCT_KEYS, absoluteUrl, anchor, downloadUrl, formatDateIn, pageUrl, type Locale, type ProductKey } from '../i18n/config';
 import { identity, product, reviewed } from '../i18n/product';
+import { everything } from '../i18n/product/features';
 import type { Destination } from '../i18n/product/types';
 import { library, topicInfo } from '../i18n/tutorials';
 import { ui } from '../i18n/ui';
@@ -15,7 +16,8 @@ export const contributing = REPO_URL + '/blob/main/CONTRIBUTING.md';
 // The homepage and product pages describe one application with the same identifier.
 export const application = {
   '@type': 'SoftwareApplication', '@id': SITE_URL + '#adar', name: 'Adar',
-  applicationCategory: 'DeveloperApplication', applicationSubCategory: 'Git GUI',
+  applicationCategory: 'DeveloperApplication', applicationSubCategory: 'Terminal and Git client',
+  featureList: ['Terminal for Claude Code, Codex, Gemini CLI and Grok', 'Every running agent in one view', 'What changed since you asked an agent', 'Commit graph', 'Line staging', 'Pull request review', 'Git worktrees', 'File editor'],
   operatingSystem: ['macOS (Apple Silicon)', 'Windows (x64)', 'Linux (x64)'],
   isAccessibleForFree: true, license, sameAs: [REPO_URL],
 };
@@ -68,6 +70,7 @@ export function productData(page: ProductKey, lang: Locale) {
 // The text edition is built from the same material as the visible page.
 export function productText(page: ProductKey, lang: Locale) {
   const { t, l, sources, canonical, sections, download, questionId } = productData(page, lang);
+  const all = everything[lang];
   const link = (name: string, href: string) => '[' + name + '](' + new URL(href, SITE_URL).href + ')';
   const row = (cells: string[]) => '| ' + cells.join(' | ') + ' |';
   return [
@@ -79,6 +82,8 @@ export function productText(page: ProductKey, lang: Locale) {
       row([a, page === 'about' ? link(b, commitLink(b)) : b, c]))].join('\n'),
     '## ' + t.detailTitle,
     ...sections.flatMap(s => ['### ' + s.title, s.body, link(s.label, s.href)]),
+    ...(page === 'features' ? ['## ' + all.title, ...all.items.flatMap(([name, body]) => ['### ' + name, body]),
+      all.more.map(name => '- ' + name).join('\n')] : []),
     ...(page === 'security' ? ['## ' + l.report, l.reportBody, link(l.advisory, advisory)] : []),
     '## ' + library[lang].faq,
     ...t.faq.flatMap(([q, a], i) => ['### ' + q, a, link('↗', canonical + '#' + questionId + '-' + (i + 1))]),

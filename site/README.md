@@ -2,6 +2,10 @@
 
 Astro builds the site in `dist`. Cloudflare Pages deploys the `site` directory of this repository. Use Node 22.18+ and run `npm ci`, `npm run build` and `npm test` here. `npm run dev` serves the website without production analytics.
 
+## Addresses that moved
+
+`public/_redirects` sends each retired address, and its Markdown edition, to the page that took its place. Keep it in step with `MOVED` in `src/i18n/routes.ts`.
+
 ## Practice repository
 
 Run `sh scripts/guide-repository.sh` from `site/` to regenerate the synthetic Git bundle. The script constructs all refs in a disposable repository. Keep the hashes, terminal samples and tests in sync. The bundle contains example TypeScript files and local tags. It has no hosting service, live reviews or agent sessions.
@@ -79,6 +83,6 @@ The wildcard in `robots.txt` allows search crawlers to read the public site and 
 
 ### Practical Git guides
 
-The [guide index](https://adargit.com/guides) links each task to a tutorial or to a section of the worktree, recovery or terminal page. Keep the localized slugs in `src/i18n/routes.ts`. Static paths for the index and tutorials come from `src/pages/[...lesson].astro`. The tutorial modules in `src/i18n/tutorials/` supply the article, case study, questions, related links and references. In prose, backticks mark inline code. The optional exercises live in `practice.ts`. The sample branch exercise is local to the page and never runs Git.
+The [guide index](https://adargit.com/guides) links each task to a tutorial or to a section of the worktree, recovery or agents page. Keep the localized slugs in `src/i18n/routes.ts`. Static paths for the index and tutorials come from `src/pages/[...lesson].astro`. The tutorial modules in `src/i18n/tutorials/` supply the article, case study, questions, related links and references. In prose, backticks mark inline code. The optional exercises live in `practice.ts`. The sample branch exercise is local to the page and never runs Git.
 
 Use a separate demo repository for screenshots. Before marking a tutorial reviewed, verify commands against the intended starting state and check the visible labels in the desktop app. The Markdown editions use the same material through `src/lib/tutorial-text.ts`. Build before running the tests so that the link, language, structured data and text comparisons read the latest output.

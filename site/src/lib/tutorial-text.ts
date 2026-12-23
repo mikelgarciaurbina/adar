@@ -4,7 +4,7 @@ import { lab, outcomes, providers } from '../i18n/tutorials/lab';
 import { describeCommand, undoCommands } from '../i18n/tutorials/commands';
 import { examples, guides } from '../i18n/guides';
 import { isTutorial, anchor } from '../i18n/config';
-import type { Topic, Related } from '../i18n/tutorials/types';
+import type { Topic } from '../i18n/tutorials/types';
 // The same questions, choices, commands and checks as the static HTML.
 import { absoluteUrl, downloadUrl, formatDateIn, type Locale, type PageKey, type TutorialKey } from '../i18n/config';
 import { SITE_URL } from './url';
@@ -13,7 +13,7 @@ import { practice } from '../i18n/tutorials/practice';
 import { extras } from '../i18n/tutorials/extras';
 import { home } from '../i18n/home';
 import { ui } from '../i18n/ui';
-import { terminal } from '../i18n/terminal';
+import { agents } from '../i18n/agents';
 import { plainText } from '../i18n/guides';
 
 const link = (label: string, url: string) => `[${plainText(label)}](${url})`;
@@ -22,12 +22,12 @@ const list = (pairs: string[][]) => pairs.map(([label, url]) => '- ' + link(labe
 const answers = (rows: string[][]) => rows.map(([q, a]) => '### ' + q + '\n\n' + a);
 const steps = (rows: string[][]) => rows.map(([name, text], i) => `${i + 1}. **${name}** ${plainText(text)}`).join('\n');
 const download = (page: PageKey, lang: Locale) => link(home[lang].hero.download, new URL(downloadUrl(page, lang), SITE_URL).href);
-const questionLinks = (pages: Related[], lang: Locale) => list(pages.map(page => {
+const questionLinks = (pages: Topic[], lang: Locale) => list(pages.map(page => {
   const { question, url } = topicInfo(page, lang);
   return [question, url];
 }));
 
-function further(lang: Locale, docs: string[], related: Related[]) {
+function further(lang: Locale, docs: string[], related: Topic[]) {
   const l = library[lang];
   return ['## ' + l.refs, list(references(docs, lang)), '## ' + l.related, questionLinks(related, lang),
     link(l.all, absoluteUrl('library', lang))];
@@ -39,7 +39,7 @@ export function libraryText(lang: Locale) {
   return [
     heading('library', lang, l.heading), l.intro,
     ...groups.flatMap((group, i) => ['## ' + l.groups[i], questionLinks(group, lang)]),
-    '## ' + l.resources, list(resources.map(k => [k === 'agents' || k === 'terminal' ? text.footer[k] : text.guides[k], absoluteUrl(k, lang)])),
+    '## ' + l.resources, list(resources.map(k => [k === 'agents' ? text.nav.agents : text.guides[k], absoluteUrl(k, lang)])),
     '## ' + l.links, list(clients.map(k => [text.guides[k], absoluteUrl(k, lang)])),
   ];
 }
@@ -85,7 +85,7 @@ function faqText(page: Topic, lang: Locale, questions: string[][]) {
 
 export function readingMinutes(page: Topic, lang: Locale) {
   const parts = isTutorial(page) ? tutorialText(page, lang)
-    : page === 'terminal' ? terminalText(lang)
+    : page === 'agents' ? agentsText(lang)
     : [guides[page][lang].intro, ...guides[page][lang].steps.flat(), ...guides[page][lang].questions.flat(),
        ...commandText(examples[page].commands, lang), ...extraText(page, lang)];
   return Math.max(1, Math.ceil(parts.join(' ').replace(/\]\([^)]+\)/g, '').split(/\s+/).length / 200));
@@ -116,17 +116,19 @@ export function extraText(page: keyof typeof extras, lang: Locale) {
   const { copy, docs, related } = extras[page];
   const t = copy[lang];
   return ['## ' + t.prompt, t.before, ...answers(t.rows), t.after, ...fieldText(page, lang),
-    ...(page === 'terminal' ? ['## ' + library[lang].faq, ...faqText(page, lang, field(page, lang).questions)] : []),
+    ...(page === 'agents' ? ['## ' + library[lang].faq, ...faqText(page, lang, field(page, lang).questions)] : []),
     ...further(lang, docs, related)];
 }
 
-export function terminalText(lang: Locale) {
-  const t = terminal[lang];
+export function agentsText(lang: Locale) {
+  const t = agents[lang];
+  const part = (p: { title: string; text: string; items: string[][] }) => ['## ' + p.title, p.text,
+    p.items.map(([name, text]) => `- **${name}** ${plainText(text)}`).join('\n')];
   return [
-    heading('terminal', lang, t.hero.title), t.hero.lede, '## ' + plainText(t.steps.title), steps(t.steps.items),
-    ...extraText('terminal', lang),
-    '## ' + plainText(t.reminders.title), t.reminders.text, t.reminders.ticks.map(s => '- ' + plainText(s)).join('\n'),
-    plainText(t.reminders.note), '## ' + plainText(t.editor.title), t.editor.text, steps(t.editor.items),
-    '## ' + plainText(t.review.title), t.review.text, t.review.ticks.map(s => '- ' + s).join('\n'), download('terminal', lang),
+    heading('agents', lang, t.hero.title), t.hero.lede, ...part(t.run),
+    '## ' + t.reminders.title, t.reminders.text, t.reminders.ticks.map(s => '- ' + plainText(s)).join('\n'), plainText(t.reminders.note),
+    ...part(t.read), ...part(t.editor), ...part(t.ship),
+    '## ' + t.yours.title, t.yours.text, t.yours.ticks.map(s => '- ' + s).join('\n'),
+    ...extraText('agents', lang), download('agents', lang), t.legal,
   ];
 }

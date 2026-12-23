@@ -1,21 +1,17 @@
 ---
 import { url, REPO_URL } from '../lib/url';
-import { GUIDE_KEYS, pageUrl, downloadUrl, anchor, type Locale, type PageKey, type AnchorKey } from '../i18n/config';
+import { anchor, pageUrl, type Locale, type PageKey } from '../i18n/config';
 import { identity } from '../i18n/product/identity';
 import { ui } from '../i18n/ui';
 
 interface Props { lang: Locale; page: PageKey }
 const { lang, page } = Astro.props;
 const names = identity[lang];
-const f = ui[lang].footer;
-const guides = ui[lang].guides;
-// Same-page links stay anchors; the rest go to the page in this language.
-const to = (target: PageKey, section?: AnchorKey) => (target === page && section ? `#${anchor(section, lang)}` : pageUrl(target, lang, section));
+const { nav, footer: f, guides } = ui[lang];
 const columns: [string, [string, string][]][] = [
-  [f.product, [[names.features, pageUrl('features', lang)], [names.pricing, pageUrl('pricing', lang)], [f.agents, pageUrl('agents', lang)], [f.terminal, pageUrl('terminal', lang)], [f.download, page === 'home' ? to('home', 'download') : downloadUrl(page, lang)], [f.changelog, to('roadmap', 'changelog')], [f.roadmap, pageUrl('roadmap', lang)]]],
-  [guides.title, [[guides.title, pageUrl('library', lang)], ...GUIDE_KEYS.map((key): [string, string] => [guides[key], pageUrl(key, lang)])]],
-  [f.project, [[names.about, pageUrl('about', lang)], [names.security, pageUrl('security', lang)], [f.github, REPO_URL], [f.issues, `${REPO_URL}/issues`], [f.contributing, `${REPO_URL}/blob/main/CONTRIBUTING.md`]]],
-  [f.brand, [[f.design, pageUrl('design', lang)], [f.logo, to('design', 'logo')], [f.colour, to('design', 'color')], [f.license, `${REPO_URL}/blob/main/LICENSE`]]],
+  [f.product, [[names.features, pageUrl('features', lang)], [names.pricing, pageUrl('pricing', lang)], [nav.agents, pageUrl('agents', lang)], [guides.title, pageUrl('library', lang)]]],
+  [f.project, [[nav.changelog, page === 'roadmap' ? `#${anchor('changelog', lang)}` : pageUrl('roadmap', lang, 'changelog')], [nav.roadmap, pageUrl('roadmap', lang)], [names.about, pageUrl('about', lang)], [names.security, pageUrl('security', lang)]]],
+  [f.openSource, [[f.github, REPO_URL], [f.contributing, `${REPO_URL}/blob/main/CONTRIBUTING.md`], [f.license, `${REPO_URL}/blob/main/LICENSE`], [f.design, pageUrl('design', lang)]]],
 ];
 ---
 <footer class="footer">
@@ -23,8 +19,7 @@ const columns: [string, [string, string][]][] = [
     <div class="footer__grid">
       <div class="footer__brand">
         <img src={url('assets/adar-lockup.svg')} width="132" height="40" alt="Adar">
-        <p>{f.about}</p>
-        <p>{f.metrics}</p>
+        <p data-summary>{names.summary}</p>
       </div>
       {columns.map(([title, items]) => (
         <div><h2 class="footer__title">{title}</h2><ul>{items.map(([label, href]) => <li><a href={href}>{label}</a></li>)}</ul></div>
@@ -32,7 +27,8 @@ const columns: [string, [string, string][]][] = [
     </div>
     <div class="footer__base">
       <span>© {new Date().getFullYear()} {f.legal}</span>
-      <span><span class="serif" lang="eu">Ez dizugu adarrik jotzen</span> {f.joke}</span>
+      <span>{f.metrics}</span>
+      <span>{f.free}</span>
     </div>
   </div>
 </footer>

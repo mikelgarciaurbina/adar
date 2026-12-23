@@ -4,8 +4,10 @@
 import Base from '../layouts/Base.astro';
 import Icon from '../components/Icon.astro';
 import { Picture, getImage } from 'astro:assets';
-import screenshot from '../assets/screenshot.png';
-import Chapter from '../components/Chapter.astro';
+import viewGraph from '../assets/screenshot.png';
+import viewTerminal from '../assets/terminal.png';
+import viewFiles from '../assets/files.png';
+import board from '../assets/board.png';
 import Fireflies from '../components/Fireflies.astro';
 import Rail from '../components/Rail.astro';
 import Sky from '../components/Sky.astro';
@@ -26,7 +28,13 @@ interface Props { lang: Locale }
 const { lang } = Astro.props;
 const t = home[lang];
 const C = chaptersFor(lang);
+const views = [['terminal', viewTerminal], ['graph', viewGraph], ['files', viewFiles]] as const;
 const at = (i: number) => `#${C[i].id}`;
+const NOTES: Record<string, [number, number, 'end'?][]> = {
+  terminal: [[8, -3.4], [18, 61.6], [51, 21.8, 'end'], [53, 88]],
+  graph: [[47.5, 25.2], [2, 45, 'end']],
+  files: [[38, 47.2], [42, 79]],
+};
 
 const releases = await getReleases();
 const latest = await getLatest();
@@ -61,14 +69,14 @@ if (appImage || deb) builds.push({
 const several = builds.length > 1;
 const sums = builds.flatMap((b) => b.files.flatMap(({ asset }) => asset.sha256 ? [{ os: b.os, asset }] : []));
 // The app screenshot is served as AVIF/WebP in a few widths; structured data points at the WebP.
-const screenshotWebp = await getImage({ src: screenshot, format: 'webp', width: 1440 });
+const screenshotWebp = await getImage({ src: viewTerminal, format: 'webp', width: 1440 });
 const self = absoluteUrl('home', lang);
 // Structured data for search engines: Adar as a free developer application for the systems it has builds for.
 const jsonLd = JSON.stringify({
   '@context': 'https://schema.org',
   ...application,
   mainEntityOfPage: self,
-  description: t.hero.lede,
+  description: identity[lang].summary,
   url: self,
   image: new URL('assets/og.jpg', SITE_URL).href,
   screenshot: new URL(screenshotWebp.src, self).href,
@@ -93,188 +101,88 @@ const jsonLd = JSON.stringify({
   <div class="scene-fallback" aria-hidden="true"><img src={url('assets/adar-mark.svg')} width="64" height="64" alt=""></div>
 
   <main id="main" tabindex="-1" class="story">
-    <div id="zone">
-      <!-- 0 · Gaua -->
-      <section class="hero" id={C[0].id} aria-labelledby="hero-title">
-        <div class="wrap hero__inner">
-          <a class="chip chip--accent hero__news rise" href={pageUrl('roadmap', lang, 'changelog')}>
-            <span class="dot"></span>{latest ? <>{t.hero.newIn} {latest.version}</> : t.hero.latest}<span class="hero__news-sep"></span><span class="hero__news-cta">{t.hero.whatsNew}</span>
-            <Icon name="arrow-right" size={14} />
+    <section class="hero" id={C[0].id} aria-labelledby="hero-title">
+      <div class="wrap hero__inner">
+        <a class="chip chip--accent hero__news rise" href={pageUrl('roadmap', lang, 'changelog')}>
+          <span class="dot"></span>{latest ? <>{t.hero.newIn} {latest.version}</> : t.hero.latest}<span class="hero__news-sep"></span><span class="hero__news-cta">{t.hero.whatsNew}</span>
+          <Icon name="arrow-right" size={14} />
+        </a>
+        <h1 class="hero__title" id="hero-title" set:html={t.hero.title} />
+        <p class="hero__lede">{t.hero.lede}</p>
+        <div class="hero__ctas rise" style="--delay:240ms">
+          <a class="btn btn--primary btn--lg" href={at(7)}>
+            <Icon name="download" />{t.hero.download}<span class="btn__meta">macOS · Windows · Linux</span>
           </a>
-          <h1 class="hero__title" id="hero-title" set:html={t.hero.title} />
-          <p class="hero__lede">{t.hero.lede}</p>
-          <div class="hero__ctas rise" style="--delay:240ms">
-            <a class="btn btn--primary btn--lg" href={at(6)}>
-              <Icon name="download" />{t.hero.download}<span class="btn__meta">macOS · Windows · Linux</span>
-            </a>
-            <a class="btn btn--ghost btn--lg" href={REPO_URL}>
-              <Icon name="star" />{t.hero.star}<span class="btn__meta" data-gh="stars"></span>
-            </a>
-          </div>
-          <a class="hero__agents rise" style="--delay:300ms" href={pageUrl('agents', lang)}><Icon name="sparkle" />{t.hero.agents}<Icon name="arrow-right" size={14} /></a>
-          <p class="hero__fine rise" style="--delay:340ms" set:html={t.hero.fine} />
+          <a class="btn btn--ghost btn--lg" href={REPO_URL}>
+            {t.hero.star}
+          </a>
         </div>
-        <p class="fig hero__fig mono" aria-hidden="true" set:html={t.hero.fig} />
-        <a class="hero__scroll" href={at(1)}><span>{t.hero.scroll}</span><Icon name="arrow-down" size={16} /></a>
-      </section>
+        <a class="hero__agents rise" style="--delay:300ms" href={pageUrl('agents', lang)}><Icon name="sparkle" />{t.hero.agents}<Icon name="arrow-right" size={14} /></a>
+        <p class="hero__fine rise" style="--delay:340ms" set:html={t.hero.fine} />
+      </div>
+      <p class="fig hero__fig mono" aria-hidden="true" set:html={t.hero.fig} />
+      <a class="hero__scroll" href={at(1)}><span>{t.hero.scroll}</span><Icon name="arrow-down" size={16} /></a>
+    </section>
 
-      <!-- I · Adar -->
-      <section class="name" id={C[1].id} aria-labelledby="name-title" data-name-section>
-        <div class="name__sticky">
-          <div class="wrap name__inner">
-            <div class="name__copy">
-              <p class="chapter__mark name__mark"><span class="chapter__n">I</span><span class="chapter__en">{t.name.mark}</span></p>
-              <article class="dict" aria-labelledby="name-title">
-                <header class="dict__head">
-                  <h2 class="dict__word" id="name-title" lang="eu">adar</h2>
-                  <p class="dict__meta"><span>a·dar</span><span set:html={t.name.meta} /></p>
-                </header>
-                <ol class="dict__senses">
-                  {t.name.senses.map((s, i) => (
-                    <li class={i === 0 ? 'is-active' : undefined} data-sense={i}><span class="dict__n" aria-hidden="true">{i + 1}</span><p set:html={s} /></li>
-                  ))}
-                </ol>
-              </article>
-              <p class="name__lede" set:html={t.name.lede} />
+    <section class="win" id={C[1].id} aria-labelledby="win-title" data-win>
+      <div class="win__sticky">
+        <div class="wrap land__inner">
+          <header class="land__head">
+            <h2 class="land__title" id="win-title">{t.trunk.title}</h2>
+            <div class="land__switch" role="group" aria-label={t.trunk.aria}>
+              {views.map(([k], i) => <button type="button" data-view={k} aria-pressed={i === 0}>{t.trunk.views[k][0]}</button>)}
             </div>
+            <div class="land__say">{views.map(([k], i) => <p data-say={k} class={i === 0 ? 'is-on' : undefined}>{t.trunk.views[k][1]}</p>)}</div>
+          </header>
+          <div class="land__frame">
+            <div class="land__win">
+              {views.map(([k, src], i) => (
+                <Picture src={src} formats={['avif', 'webp']} widths={[720, 1080, 1440, 2160]} sizes="(max-width: 1240px) calc(100vw - 32px), 1180px" loading={i ? 'lazy' : 'eager'} decoding="async"
+                  pictureAttributes={{ 'data-pic': k, class: i === 0 ? 'is-on' : '' }} alt={t.trunk.views[k][2]} />
+              ))}
+            </div>
+            {views.map(([k], i) => (
+              <ul class:list={['land__notes', { 'is-on': i === 0 }]} data-note={k}>
+                {t.trunk.notes[k].map((note, n) => <li class={NOTES[k][n][2] ? 'is-end' : undefined} style={`--x:${NOTES[k][n][0]}%;--y:${NOTES[k][n][1]}%;--i:${n}`}>{note}</li>)}
+              </ul>
+            ))}
           </div>
-          <p class="fig name__fig mono" aria-hidden="true" data-fig>{t.name.figs[0]}</p>
-          <div class="name__steps" aria-hidden="true"><span class="is-active"></span><span></span><span></span></div>
         </div>
-      </section>
-    </div>
-
-    <!-- II · Enborra -->
-    <section class="section showcase" id={C[2].id} aria-labelledby="showcase-title">
-      <div class="fog fog--top" aria-hidden="true"></div>
-      <div class="wrap">
-        <Chapter n={C[2].n} eu={C[2].eu} en={C[2].en} story={t.trunk.story} center>
-          <h2 id="showcase-title" set:html={t.trunk.title} />
-          <p set:html={t.trunk.text} />
-        </Chapter>
-        <figure class="shot" data-shot>
-          <div class="shot__glow" aria-hidden="true"></div>
-          <div class="shot__frame">
-            <div class="shot__bar" aria-hidden="true"><i></i><i></i><i></i><span>booking-web — main</span></div>
-            <Picture src={screenshot} formats={['avif', 'webp']} widths={[720, 1080, 1440, 2160]} sizes="(max-width: 1240px) calc(100vw - 32px), 1180px"
-              loading="lazy" decoding="async" alt={t.trunk.alt} />
-          </div>
-          <figcaption class="shot__notes">
-            <span class="shot__note" style="--x:1.4%;--y:74%" set:html={t.trunk.notes[0]} />
-            <span class="shot__note" style="--x:54%;--y:13.2%" set:html={t.trunk.notes[1]} />
-            <span class="shot__note" style="--x:17%;--y:41%" set:html={t.trunk.notes[2]} />
-            <span class="shot__note shot__note--r" style="--x:98%;--y:36%" set:html={t.trunk.notes[3]} />
-          </figcaption>
-        </figure>
       </div>
     </section>
 
-    <!-- III · Adarrak (the illustrations show the app, whose interface is English) -->
-    <section class="section features" id={C[3].id} aria-labelledby="features-title">
+    <section class="section leaves" id={C[2].id} aria-labelledby="agents-title">
       <div class="wrap">
-        <Chapter n={C[3].n} eu={C[3].eu} en={C[3].en} story={t.branches.story}>
-          <h2 id="features-title" set:html={t.branches.title} />
-          <p>{t.branches.text}</p>
-        </Chapter>
-
-        <div class="bento">
-          <article class="feat feat--graph card tilt spotlight reveal" data-animate>
-            <div class="feat__art" aria-hidden="true" data-nosnippet>
-              <svg class="mini-graph" viewBox="0 0 520 300">
-                <g class="mg-lanes" fill="none" stroke-width="2.5" stroke-linecap="round">
-                  <path class="mg-l" style="--c:var(--lane-1);--d:0s" d="M40 60 V284"/>
-                  <path class="mg-l mg-wip" style="--c:var(--lane-1)" d="M40 28 V60"/>
-                  <path class="mg-l" style="--c:var(--lane-2);--d:.35s" d="M40 188 C40 170 72 176 72 156 V92"/>
-                  <path class="mg-l" style="--c:var(--lane-4);--d:.55s" d="M40 220 C40 202 104 208 104 188 V156"/>
-                  <path class="mg-l" style="--c:var(--lane-3);--d:.2s" d="M40 284 C40 266 72 272 72 252 C72 234 40 240 40 220"/>
-                </g>
-                <g class="mg-nodes">
-                  <circle class="mg-n mg-n--wip" cx="40" cy="28" r="8"/>
-                  <circle class="mg-n" style="--c:var(--lane-1);--i:1" cx="40" cy="60" r="8"/>
-                  <circle class="mg-n" style="--c:var(--lane-2);--i:2" cx="72" cy="92" r="8"/>
-                  <circle class="mg-n" style="--c:var(--lane-2);--i:3" cx="72" cy="124" r="8"/>
-                  <circle class="mg-n" style="--c:var(--lane-4);--i:4" cx="104" cy="156" r="8"/>
-                  <circle class="mg-n" style="--c:var(--lane-1);--i:5" cx="40" cy="188" r="8"/>
-                  <circle class="mg-n" style="--c:var(--lane-1);--i:6" cx="40" cy="220" r="5"/>
-                  <circle class="mg-n" style="--c:var(--lane-3);--i:7" cx="72" cy="252" r="8"/>
-                  <circle class="mg-n" style="--c:var(--lane-1);--i:8" cx="40" cy="284" r="8"/>
-                </g>
-                <g class="mg-text">
-                  <text x="136" y="33" class="mg-wip-t">3 uncommitted changes</text>
-                  <text x="136" y="65">Add value v8</text>
-                  <text x="136" y="97">Graph work part 3</text>
-                  <text x="136" y="129">Graph work part 2</text>
-                  <text x="136" y="161">Try an experimental idea</text>
-                  <text x="136" y="193">Add value v7</text>
-                  <text x="136" y="225" class="mg-dim">Merge branch ’feature/login’</text>
-                  <text x="136" y="257">Add login function</text>
-                  <text x="136" y="289">Initial commit</text>
-                </g>
-                <g class="mg-refs">
-                  <g style="--c:var(--lane-1)" transform="translate(392 50)"><rect width="56" height="20" rx="5"/><text x="28" y="14">main</text></g>
-                  <g style="--c:var(--lane-2)" transform="translate(392 82)"><rect width="110" height="20" rx="5"/><text x="55" y="14">feature/graph</text></g>
-                  <g style="--c:var(--lane-4)" transform="translate(392 146)"><rect width="110" height="20" rx="5"/><text x="55" y="14">origin/experiment</text></g>
-                  <g style="--c:var(--lane-1)" transform="translate(392 178)"><rect width="92" height="20" rx="5"/><text x="46" y="14">origin/main</text></g>
-                  <g style="--c:var(--lane-6)" transform="translate(392 274)"><rect width="56" height="20" rx="5"/><text x="28" y="14">v0.1.0</text></g>
-                </g>
-              </svg>
-            </div>
-            <div class="feat__body">
-              <h3><Icon name="branch" /><Fragment set:html={t.branches.graph[0]} /></h3>
-              <p set:html={t.branches.graph[1]} />
-              <a class="feat__link" href={pageUrl('comparison', lang)}>{t.branches.compareLink}<Icon name="arrow-right" size={16} /></a>
-            </div>
-          </article>
-
-          <article class="feat feat--drag card tilt spotlight reveal" data-animate style="--delay:60ms">
-            <div class="feat__art" aria-hidden="true" data-nosnippet>
-              <div class="dd">
-                <span class="ref dd__target" style="--ref:var(--lane-1)"><Icon name="laptop" />main</span>
-                <span class="ref dd__drag" style="--ref:var(--lane-3)"><Icon name="laptop" />feature/login</span>
-                <div class="dd__menu">
-                  <span class="is-hot"><Icon name="merge" /><em>Merge <b>feature/login</b> into <b>main</b></em></span>
-                  <span><Icon name="layers" /><em>Rebase <b>feature/login</b> onto <b>main</b></em></span>
-                  <span><Icon name="arrow-up-right" /><em>Fast-forward <b>main</b></em></span>
-                </div>
-              </div>
-            </div>
-            <div class="feat__body">
-              <h3><Icon name="merge" /><Fragment set:html={t.branches.drag[0]} /></h3>
-              <p set:html={t.branches.drag[1]} />
-            </div>
-          </article>
-
-          <article class="feat feat--stage card tilt spotlight reveal" data-animate style="--delay:120ms">
-            <div class="feat__art" aria-hidden="true" data-nosnippet>
-              <div class="diffbox">
-                <div class="dl-row"><i></i><span class="ln">12</span><code>export function grow(tree) {'{'}</code></div>
-                <div class="dl-row dl-del"><i></i><span class="ln">13</span><code>-  return tree.branches</code></div>
-                <div class="dl-row dl-add pick" style="--i:0"><i></i><span class="ln">13</span><code>+  const tips = tree.branches</code></div>
-                <div class="dl-row dl-add pick" style="--i:1"><i></i><span class="ln">14</span><code>+    .filter(isAlive)</code></div>
-                <div class="dl-row dl-add"><i></i><span class="ln">15</span><code>+  console.log(tips)</code></div>
-                <div class="dl-row"><i></i><span class="ln">16</span><code>{'}'}</code></div>
-                <div class="diffbox__bar"><span>2 lines selected</span><b>Stage lines</b></div>
-              </div>
-            </div>
-            <div class="feat__body">
-              <h3><Icon name="check" /><Fragment set:html={t.branches.stage[0]} /></h3>
-              <p set:html={t.branches.stage[1]} />
-            </div>
-          </article>
-
+        <header class="part reveal">
+          <h2 class="big" id="agents-title">{t.agents.title}</h2>
+          <p>{t.agents.lead}</p>
+        </header>
+        <div class="board reveal">
+          <Picture src={board} formats={['avif', 'webp']} widths={[720, 1200, 1800, 2400]} sizes="(max-width: 1240px) calc(100vw - 32px), 1180px" loading="lazy" decoding="async" alt={t.agents.boardAlt} />
+        </div>
+        <div class="why">
+          <header class="reveal"><h3>{t.agents.why}</h3><p>{t.agents.whyLead}</p></header>
+          <ol class="why__list">
+            {t.agents.reasons.map(([title, text], i) => <li class="reveal" style={`--delay:${i * 80}ms`}><Icon name={['bell', 'eye', 'history'][i]} /><h4>{title}</h4><p>{text}</p></li>)}
+          </ol>
+          <p class="why__note">{t.agents.note}</p>
+          <a class="feat__link" href={pageUrl('terminals', lang)}>{t.agents.whyLink}<Icon name="arrow-right" size={16} /></a>
+        </div>
+        <div class="grp grp--agents">
+          <div class="bento">
           <article class="feat feat--terminal card tilt spotlight reveal" data-animate>
             <div class="feat__art" aria-hidden="true" data-nosnippet>
               <div class="tmx">
                 <div class="tmx__tabs">
                   <span class="tabs__group"><i></i>shop</span>
-                  <span class="tmx__tab"><b class="st st--working"></b>api</span>
+                  <span class="tmx__tab">api</span>
                   <span class="tmx__tab is-active"><b class="st st--needs"></b>landing</span>
                   <span class="tmx__tab"><b class="st st--done"></b>app</span>
                   <span class="tmx__switch"><span class="is-on">Terminal</span><span>Graph</span><span>Files</span></span>
                 </div>
                 <div class="tmx__panes">
                   <div class="tmx__pane">
-                    <div class="tmx__head"><b class="st st--needs"></b><strong>Claude Code</strong><em>~/shop/landing</em></div>
+                    <div class="tmx__head"><strong>Claude Code</strong><b class="st st--needs"></b><em>1 file</em></div>
                     <div class="tmx__out">
                       <p style="--i:0"><span class="p">›</span> Add a pricing section to the home page</p>
                       <p style="--i:1" class="dim">Edited src/pages/index.astro <span class="add">+42</span> <span class="del">−3</span></p>
@@ -283,7 +191,7 @@ const jsonLd = JSON.stringify({
                     </div>
                   </div>
                   <div class="tmx__pane">
-                    <div class="tmx__head"><strong>zsh</strong><em>~/shop/landing</em></div>
+                    <div class="tmx__head"><strong>zsh</strong></div>
                     <div class="tmx__out">
                       <p style="--i:0"><span class="p">%</span> git status -sb</p>
                       <p style="--i:1" class="dim">## feature/pricing</p>
@@ -303,143 +211,59 @@ const jsonLd = JSON.stringify({
                 {['working', 'needs', 'done'].map((state, i) => <li><b class={`st st--${state}`}></b>{t.branches.terminalStates[i]}</li>)}
               </ul>
               <p class="tmx-note">{t.branches.terminalNote}</p>
-              <a class="feat__link" href={pageUrl('terminal', lang)}>{t.branches.terminalLink}<Icon name="arrow-right" size={16} /></a>
+              <a class="feat__link" href={pageUrl('agents', lang)}>{t.branches.terminalLink}<Icon name="arrow-right" size={16} /></a>
             </div>
           </article>
-
-          <article class="feat feat--rebase card tilt spotlight reveal" data-animate>
+          <article class="feat feat--worktrees card tilt spotlight reveal" data-animate>
             <div class="feat__art" aria-hidden="true" data-nosnippet>
-              <ol class="rb">
-                <li class="rb__row"><Icon name="grip" /><span class="rb__act">pick</span>Add login form</li>
-                <li class="rb__row rb__row--move"><Icon name="grip" /><span class="rb__act rb__act--sq">squash</span>Fix typo in form</li>
-                <li class="rb__row rb__row--swap"><Icon name="grip" /><span class="rb__act rb__act--rw">reword</span>wip</li>
-                <li class="rb__row rb__row--drop"><Icon name="grip" /><span class="rb__act rb__act--dr">drop</span>Debug logs</li>
-              </ol>
+              <ul class="wts">
+                <li style="--i:0"><Icon name="folder" /><em>booking-web</em><span class="ref" style="--ref:var(--lane-1)">main</span></li>
+                <li style="--i:1"><Icon name="folder" /><em>booking-web-rooms</em><span class="ref" style="--ref:var(--lane-2)">claude/rooms</span></li>
+                <li style="--i:2"><Icon name="folder" /><em>booking-web-rates</em><span class="ref" style="--ref:var(--lane-4)">codex/rates</span></li>
+              </ul>
             </div>
             <div class="feat__body">
-              <h3><Icon name="list" /><Fragment set:html={t.branches.rebase[0]} /></h3>
-              <p set:html={t.branches.rebase[1]} />
+              <h3><Icon name="folder" /><Fragment set:html={t.branches.worktrees[0]} /></h3>
+              <p set:html={t.branches.worktrees[1]} />
+              <a class="feat__link" href={pageUrl('worktrees', lang)}>{t.branches.worktreeLink}<Icon name="arrow-right" size={16} /></a>
             </div>
           </article>
-
-          <article class="feat feat--conflict card tilt spotlight reveal" data-animate style="--delay:120ms">
-            <div class="feat__art" aria-hidden="true" data-nosnippet>
-              <div class="cfx">
-                <div class="cfx__col"><b>A · main</b><i style="--w:70%"></i><i class="a" style="--w:84%"></i><i style="--w:52%"></i></div>
-                <div class="cfx__col"><b>B · feature</b><i style="--w:70%"></i><i class="b" style="--w:62%"></i><i style="--w:52%"></i></div>
-                <div class="cfx__col cfx__out"><b>Output</b><i style="--w:70%"></i><i class="a pick" style="--w:84%"></i><i class="b pick2" style="--w:62%"></i><i style="--w:52%"></i></div>
-              </div>
-            </div>
-            <div class="feat__body">
-              <h3><Icon name="conflict" /><Fragment set:html={t.branches.conflict[0]} /></h3>
-              <p set:html={t.branches.conflict[1]} />
-            </div>
-          </article>
-
-          <article class="feat feat--palette card tilt spotlight reveal" data-animate>
-            <div class="feat__art" aria-hidden="true" data-nosnippet>
-              <div class="pal">
-                <div class="pal__input"><Icon name="search" /><span class="pal__typed" data-type="rebase onto"></span><span class="pal__caret"></span><span class="kbd">⌘P</span></div>
-                <ul>
-                  <li class="is-hot"><Icon name="layers" /><em>Rebase <b>feature/graph</b> onto…</em><span class="kbd">↩</span></li>
-                  <li><Icon name="merge" />Merge into current branch…</li>
-                  <li><Icon name="terminal" />New terminal<span class="kbd">⌘T</span></li>
-                </ul>
-              </div>
-            </div>
-            <div class="feat__body">
-              <h3><Icon name="command" /><Fragment set:html={t.branches.palette[0]} /></h3>
-              <p set:html={t.branches.palette[1]} />
-            </div>
-          </article>
-
-          <article class="feat feat--pulls card tilt spotlight reveal" data-animate>
-            <div class="feat__art" aria-hidden="true" data-nosnippet>
-              <div class="prs">
-                <ul class="prs__list">
-                  <li class="prs__row" style="--c:var(--lane-1);--i:0"><span class="prs__host">GitHub</span><span class="prs__num">#42</span><em>Workspaces: a dashboard per tab group</em><span class="prs__st prs__st--ok"><Icon name="check" />4 checks</span></li>
-                  <li class="prs__row is-hot" style="--c:var(--lane-5);--i:1"><span class="prs__host">GitLab</span><span class="prs__num">!12</span><em>Rates: round prices per currency</em><span class="prs__st prs__st--run"><i></i>2 of 3 jobs</span></li>
-                  <li class="prs__row" style="--c:var(--lane-3);--i:2"><span class="prs__host">Bitbucket</span><span class="prs__num">#128</span><em>Booking: pay with saved cards</em><span class="prs__st prs__st--review">Review</span></li>
-                </ul>
-                <div class="prs__bar"><span><Icon name="check" />Approved by ane · no conflicts</span><b><Icon name="merge" />Squash and merge</b></div>
-              </div>
-            </div>
-            <div class="feat__body">
-              <h3><Icon name="pull-request" /><Fragment set:html={t.branches.pulls[0]} /></h3>
-              <p set:html={t.branches.pulls[1]} />
-            </div>
-          </article>
-
-          <article class="feat feat--groups card tilt spotlight reveal" data-animate style="--delay:60ms">
-            <div class="feat__art" aria-hidden="true" data-nosnippet>
-              <div class="tabs">
-                <span class="tabs__group"><i></i>shop</span>
-                <span class="tabs__tab is-active"><Icon name="folder" />api</span>
-                <span class="tabs__tab"><Icon name="folder" />app</span>
-                <span class="tabs__tab"><Icon name="folder" />landing</span>
-                <span class="tabs__tab tabs__tab--solo"><Icon name="folder" />dotfiles</span>
-              </div>
-            </div>
-            <div class="feat__body">
-              <h3><Icon name="layers" /><Fragment set:html={t.branches.groups[0]} /></h3>
-              <p set:html={t.branches.groups[1]} />
-            </div>
-          </article>
-
           <article class="feat feat--review card tilt spotlight reveal" data-animate>
             <div class="feat__art" aria-hidden="true" data-nosnippet>
               <div class="rvw">
                 <div class="rvw__bar">
-                  <span class="rvw__seg"><span>All changes <i>5</i></span><span class="is-on">Since your review <i>2</i></span></span>
-                  <span class="rvw__ai"><Icon name="sparkle" />Claude</span>
+                  <span class="rvw__seg"><span>All changes</span><span class="is-on">Since your review</span></span>
+                  <span class="rvw__branch">claude/rooms</span>
                 </div>
                 <div class="rvw__diff">
                   <div class="dl-row dl-del"><i></i><span class="ln">8</span><code>-  status={'{'}readStatus(t.path){'}'}</code></div>
                   <div class="dl-row dl-add"><i></i><span class="ln">8</span><code>+  status={'{'}useTabStatus(t.path){'}'}</code></div>
                 </div>
                 <div class="rvw__thread">
-                  <p><b>You</b> Each row asks git again here.</p>
-                  <p><b>ane</b> Done in <code>d8d6b21</code>, reads the tab’s status.</p>
+                  <p><b>For the agent</b> Each row asks git again here. Read the tab’s status.</p>
                 </div>
-                <div class="rvw__foot"><span><Icon name="check" />2 of 5 viewed</span><b>Request changes</b></div>
+                <div class="rvw__foot"><b>Copy for the agent</b></div>
               </div>
             </div>
             <div class="feat__body">
               <h3><Icon name="eye" /><Fragment set:html={t.branches.review[0]} /></h3>
               <p set:html={t.branches.review[1]} />
+              <a class="feat__link" href={pageUrl('agents', lang)}>{t.branches.reviewLink}<Icon name="arrow-right" size={16} /></a>
             </div>
           </article>
-
-          <article class="feat feat--inbox card tilt spotlight reveal" data-animate style="--delay:60ms">
-            <div class="feat__art" aria-hidden="true" data-nosnippet>
-              <div class="ibx">
-                <ul>
-                  <li class="is-new" style="--i:0"><span class="ibx__n">#42</span><em>Workspaces per tab group</em><span class="ibx__pill">2 new</span></li>
-                  <li class="is-new" style="--i:1"><span class="ibx__n">#44</span><em>Hold rooms while paying</em><span class="ibx__pill">replied</span></li>
-                  <li style="--i:2"><span class="ibx__n">#45</span><em>Remember the last card</em><span class="ibx__pill ibx__pill--ok">ready</span></li>
-                </ul>
-                <div class="ibx__toast"><Icon name="bell" /><span><b>#42 · 2 new commits</b>ane pushed after your review</span></div>
-              </div>
-            </div>
-            <div class="feat__body">
-              <h3><Icon name="inbox" /><Fragment set:html={t.branches.inbox[0]} /></h3>
-              <p set:html={t.branches.inbox[1]} />
-            </div>
-          </article>
-
           <article class="feat feat--editor card tilt spotlight reveal" data-animate>
             <div class="feat__art" aria-hidden="true" data-nosnippet>
               <div class="edx">
                 <div class="edx__bar">
                   <b class="edx__dot"></b>
                   <span class="edx__path">src/lib/<strong>rates.ts</strong></span>
-                  <span class="edx__save">Save<kbd>⌘S</kbd></span>
+                  <span class="edx__save">Save</span>
                 </div>
                 <div class="edx__main">
                   <ul class="edx__tree">
                     <li><Icon name="folder" />src</li>
                     <li style="--d:1"><Icon name="folder" />lib</li>
-                    <li style="--d:2" class="is-on"><i class="edx__file"></i>rates.ts<b>M</b></li>
+                    <li style="--d:2" class="is-on"><i class="edx__file"></i>rates.ts</li>
                     <li style="--d:2"><i class="edx__file"></i>rooms.ts</li>
                     <li style="--d:1"><i class="edx__file"></i>main.ts</li>
                     <li class="is-ignored"><i class="edx__file"></i>.env</li>
@@ -465,67 +289,174 @@ const jsonLd = JSON.stringify({
                 {t.branches.editorWays.map((way) => <li set:html={way} />)}
               </ul>
               <p class="edx-note">{t.branches.editorNote}</p>
-              <a class="feat__link" href={pageUrl('terminal', lang, 'editor')}>{t.branches.editorLink}<Icon name="arrow-right" size={16} /></a>
+              <a class="feat__link" href={pageUrl('agents', lang, 'editor')}>{t.branches.editorLink}<Icon name="arrow-right" size={16} /></a>
             </div>
           </article>
-
-          <article class="feat feat--worktrees card tilt spotlight reveal" data-animate>
-            <div class="feat__art" aria-hidden="true" data-nosnippet>
-              <ul class="wts">
-                <li style="--i:0"><Icon name="folder" /><em>booking-web</em><span class="ref" style="--ref:var(--lane-1)">main</span></li>
-                <li style="--i:1"><Icon name="folder" /><em>booking-web-rooms</em><span class="ref" style="--ref:var(--lane-2)">claude/rooms</span></li>
-                <li style="--i:2"><Icon name="folder" /><em>booking-web-rates</em><span class="ref" style="--ref:var(--lane-4)">codex/rates</span></li>
-              </ul>
-            </div>
-            <div class="feat__body">
-              <h3><Icon name="folder" /><Fragment set:html={t.branches.worktrees[0]} /></h3>
-              <p set:html={t.branches.worktrees[1]} />
-              <a class="feat__link" href={pageUrl('worktrees', lang)}>{t.branches.worktreeLink}<Icon name="arrow-right" size={16} /></a>
-            </div>
-          </article>
-
-          <article class="feat feat--recover card tilt spotlight reveal" data-animate style="--delay:60ms">
-            <div class="feat__art" aria-hidden="true" data-nosnippet>
-              <div class="rcv">
-                <div class="rcv__head"><Icon name="history" /><span><b>main</b> was reset · 3 commits left behind</span></div>
-                <ul>
-                  <li><code>a91c2e0</code>Hold rooms on the server</li>
-                  <li><code>7be04d1</code>Release the hold after paying</li>
-                  <li><code>3f2a91c</code>Count only visible tabs</li>
-                </ul>
-                <div class="rcv__foot"><b><Icon name="undo" />Move main back</b><span>or a new branch</span></div>
-              </div>
-            </div>
-            <div class="feat__body">
-              <h3><Icon name="history" /><Fragment set:html={t.branches.recover[0]} /></h3>
-              <p set:html={t.branches.recover[1]} />
-              <a class="feat__link" href={pageUrl('recovery', lang)}>{t.branches.recoverLink}<Icon name="arrow-right" size={16} /></a>
-            </div>
-          </article>
+          </div>
         </div>
-
-        <ul class="more-feats reveal" aria-label={t.branches.moreAria}>
-          {t.branches.more.map((m) => <li set:html={m} />)}
-        </ul>
-
-        <a class="agents-band card reveal" href={pageUrl('agents', lang)}>
-          <span class="agents-band__mark" aria-hidden="true"><Icon name="sparkle" /></span>
-          <span class="agents-band__copy">
-            <b set:html={t.branches.agents.title} />
-            <span>{t.branches.agents.text}</span>
-          </span>
-          <span class="agents-band__cta">{t.branches.agents.link}<Icon name="arrow-right" size={16} /></span>
-        </a>
       </div>
     </section>
 
-    <!-- IV · Eraztunak -->
-    <section class="section rings-section" id={C[4].id} aria-labelledby="rings-title-h">
+    <section class="name" id={C[3].id} aria-labelledby="name-title" data-name-section>
+      <div class="name__sticky">
+        <div class="wrap name__inner">
+          <div class="name__copy">
+            <article class="dict" aria-labelledby="name-title">
+              <header class="dict__head">
+                <h2 class="dict__word" id="name-title" lang="eu">adar</h2>
+                <p class="dict__meta"><span>a·dar</span><span set:html={t.name.meta} /></p>
+              </header>
+              <ol class="dict__senses">
+                {t.name.senses.map((s, i) => (
+                  <li class={i === 0 ? 'is-active' : undefined} data-sense={i}><span class="dict__n" aria-hidden="true">{i + 1}</span><p set:html={s} /></li>
+                ))}
+              </ol>
+            </article>
+            <p class="name__lede" set:html={t.name.lede} />
+          </div>
+        </div>
+        <p class="fig name__fig mono" aria-hidden="true" data-fig>{t.name.figs[0]}</p>
+        <div class="name__steps" aria-hidden="true"><span class="is-active"></span><span></span><span></span></div>
+      </div>
+    </section>
+
+    <section class="section features" id={C[4].id} aria-labelledby="branches-title">
       <div class="wrap">
-        <Chapter n={C[4].n} eu={C[4].eu} en={C[4].en} story={t.rings.story}>
-          <h2 id="rings-title-h" set:html={t.rings.title} />
-          <p>{t.rings.text}</p>
-        </Chapter>
+        <header class="part reveal">
+          <h2 class="big" id="branches-title">{t.branches.title}</h2>
+          <p set:html={t.branches.lead} />
+        </header>
+        <div class="grp grp--daily">
+          <header class="grp__head reveal"><h3>{t.branches.groups.daily[0]}</h3><p>{t.branches.groups.daily[1]}</p></header>
+          <div class="bento">
+          <article class="feat feat--many card tilt spotlight reveal" data-animate>
+            <div class="feat__art" aria-hidden="true" data-nosnippet>
+              <div class="pal">
+                <div class="pal__input"><Icon name="search" /><span class="pal__typed" data-type="rooms"></span><span class="pal__caret"></span></div>
+                <ul>
+                  <li class="is-hot"><Icon name="merge" /><em>claude/<b>rooms</b>-by-floor</em><span class="kbd">↩</span></li>
+                  <li><Icon name="code" /><em>src/<b>rooms</b>/price.ts</em></li>
+                  <li><Icon name="code" /><em>src/<b>rooms</b>/floors.ts</em></li>
+                </ul>
+              </div>
+            </div>
+            <div class="feat__body">
+              <h3><Icon name="command" />{t.branches.many[0]}</h3>
+              <p>{t.branches.many[1]}</p>
+            </div>
+          </article>
+          <article class="feat feat--drag card tilt spotlight reveal" data-animate style="--delay:60ms">
+            <div class="feat__art" aria-hidden="true" data-nosnippet>
+              <div class="dd">
+                <span class="ref dd__target" style="--ref:var(--lane-1)"><Icon name="laptop" />main</span>
+                <span class="ref dd__drag" style="--ref:var(--lane-3)"><Icon name="laptop" />feature/login</span>
+                <div class="dd__menu">
+                  <span class="is-hot"><Icon name="merge" /><em>Merge <b>feature/login</b> into <b>main</b></em></span>
+                  <span><Icon name="layers" /><em>Rebase <b>feature/login</b> onto <b>main</b></em></span>
+                  <span><Icon name="arrow-up-right" /><em>Fast-forward <b>main</b></em></span>
+                </div>
+              </div>
+            </div>
+            <div class="feat__body">
+              <h3><Icon name="merge" /><Fragment set:html={t.branches.drag[0]} /></h3>
+              <p set:html={t.branches.drag[1]} />
+            </div>
+          </article>
+          <article class="feat feat--stage card tilt spotlight reveal" data-animate style="--delay:120ms">
+            <div class="feat__art" aria-hidden="true" data-nosnippet>
+              <div class="diffbox">
+                <div class="dl-row"><i></i><span class="ln">12</span><code>export function grow(tree) {'{'}</code></div>
+                <div class="dl-row dl-del"><i></i><span class="ln">13</span><code>-  return tree.branches</code></div>
+                <div class="dl-row dl-add pick" style="--i:0"><i></i><span class="ln">13</span><code>+  const tips = tree.branches</code></div>
+                <div class="dl-row dl-add pick" style="--i:1"><i></i><span class="ln">14</span><code>+    .filter(isAlive)</code></div>
+                <div class="dl-row dl-add"><i></i><span class="ln">15</span><code>+  console.log(tips)</code></div>
+                <div class="dl-row"><i></i><span class="ln">16</span><code>{'}'}</code></div>
+                <div class="diffbox__bar"><span>2 lines selected</span><b>Stage</b></div>
+              </div>
+            </div>
+            <div class="feat__body">
+              <h3><Icon name="check" /><Fragment set:html={t.branches.stage[0]} /></h3>
+              <p set:html={t.branches.stage[1]} />
+            </div>
+          </article>
+          <article class="feat feat--rebase card tilt spotlight reveal" data-animate>
+            <div class="feat__art" aria-hidden="true" data-nosnippet>
+              <ol class="rb">
+                <li class="rb__row"><Icon name="grip" /><span class="rb__act">pick</span>Add login form</li>
+                <li class="rb__row rb__row--move"><Icon name="grip" /><span class="rb__act rb__act--sq">squash</span>Fix typo in form</li>
+                <li class="rb__row rb__row--swap"><Icon name="grip" /><span class="rb__act rb__act--rw">reword</span>wip</li>
+                <li class="rb__row rb__row--drop"><Icon name="grip" /><span class="rb__act rb__act--dr">drop</span>Debug logs</li>
+              </ol>
+            </div>
+            <div class="feat__body">
+              <h3><Icon name="list" /><Fragment set:html={t.branches.rebase[0]} /></h3>
+              <p set:html={t.branches.rebase[1]} />
+            </div>
+          </article>
+          <article class="feat feat--conflict card tilt spotlight reveal" data-animate style="--delay:120ms">
+            <div class="feat__art" aria-hidden="true" data-nosnippet>
+              <div class="cfx">
+                <i style="--w:46%"></i><i style="--w:62%"></i>
+                <div class="cfx__bar"><span>Use main</span><span>Use feature/login</span><span>Use both</span></div>
+                <p class="cfx__side cfx__side--a"><i style="--w:58%"></i><b>main</b></p>
+                <p class="cfx__side cfx__side--b"><i style="--w:44%"></i><b>feature/login</b></p>
+                <i style="--w:52%"></i><i style="--w:30%"></i>
+              </div>
+            </div>
+            <div class="feat__body">
+              <h3><Icon name="conflict" /><Fragment set:html={t.branches.conflict[0]} /></h3>
+              <p>{t.branches.conflict[1]}</p>
+            </div>
+          </article>
+          </div>
+        </div>
+        <div class="grp grp--team">
+          <header class="grp__head reveal"><h3>{t.branches.groups.team[0]}</h3><p>{t.branches.groups.team[1]}</p></header>
+          <div class="bento">
+          <article class="feat feat--pulls card tilt spotlight reveal" data-animate>
+            <div class="feat__art" aria-hidden="true" data-nosnippet>
+              <div class="prs">
+                <ul class="prs__list">
+                  <li class="prs__row" style="--c:var(--lane-1);--i:0"><span class="prs__host">GitHub</span><span class="prs__num">#42</span><em>Workspaces: a dashboard per tab group</em><span class="prs__st prs__st--ok"><Icon name="check" />4 checks</span></li>
+                  <li class="prs__row is-hot" style="--c:var(--lane-5);--i:1"><span class="prs__host">GitLab</span><span class="prs__num">!12</span><em>Rates: round prices per currency</em><span class="prs__st prs__st--run"><i></i>2 of 3 jobs</span></li>
+                  <li class="prs__row" style="--c:var(--lane-3);--i:2"><span class="prs__host">Bitbucket</span><span class="prs__num">#128</span><em>Booking: pay with saved cards</em><span class="prs__st prs__st--review">Review</span></li>
+                </ul>
+                <div class="prs__bar"><span><Icon name="check" />Approved by ane · no conflicts</span><b><Icon name="merge" />Squash and merge</b></div>
+              </div>
+            </div>
+            <div class="feat__body">
+              <h3><Icon name="pull-request" /><Fragment set:html={t.branches.pulls[0]} /></h3>
+              <p set:html={t.branches.pulls[1]} />
+            </div>
+          </article>
+          <article class="feat feat--inbox card tilt spotlight reveal" data-animate style="--delay:60ms">
+            <div class="feat__art" aria-hidden="true" data-nosnippet>
+              <div class="ibx">
+                <ul>
+                  <li class="is-new" style="--i:0"><span class="ibx__n">#42</span><em>Workspaces per tab group</em><span class="ibx__pill">2 new</span></li>
+                  <li class="is-new" style="--i:1"><span class="ibx__n">#44</span><em>Hold rooms while paying</em><span class="ibx__pill">replied</span></li>
+                  <li style="--i:2"><span class="ibx__n">#45</span><em>Remember the last card</em><span class="ibx__pill ibx__pill--ok">ready</span></li>
+                </ul>
+                <div class="ibx__toast"><Icon name="bell" /><span><b>#42 · 2 new commits</b>ane pushed after your review</span></div>
+              </div>
+            </div>
+            <div class="feat__body">
+              <h3><Icon name="inbox" /><Fragment set:html={t.branches.inbox[0]} /></h3>
+              <p set:html={t.branches.inbox[1]} />
+            </div>
+          </article>
+          </div>
+        </div>
+        <p class="allfeats reveal"><a class="link" href={pageUrl('features', lang, 'features')}>{t.branches.all}</a></p>
+      </div>
+    </section>
+
+    <section class="section rings-section" id={C[5].id} aria-labelledby="rings-title-h">
+      <div class="wrap">
+        <header class="part reveal">
+          <h2 class="big" id="rings-title-h">{t.rings.title}</h2>
+          <p set:html={t.rings.lead} />
+        </header>
         <div class="history">
           <Rings releases={releases} lang={lang} />
           <ul class="history__list">
@@ -534,7 +465,6 @@ const jsonLd = JSON.stringify({
               <div>
                 <h3 set:html={t.rings.undo[0]} />
                 <p>{t.rings.undo[1]}</p>
-                <div class="history__keys" role="group" aria-label={t.rings.shortcuts}><span class="kbd">⌘</span><span class="kbd">Z</span><span class="kbd">⇧⌘Z</span></div>
               </div>
             </li>
             <li class="history__item card reveal" style="--delay:80ms">
@@ -542,23 +472,20 @@ const jsonLd = JSON.stringify({
               <div><h3 set:html={t.rings.history[0]} /><p>{t.rings.history[1]}</p></div>
             </li>
             <li class="history__item card reveal" style="--delay:160ms">
-              <Icon name="commit" />
-              <div><h3>{t.rings.edit[0]}</h3><p>{t.rings.edit[1]}</p></div>
+              <Icon name="history" />
+              <div><h3 set:html={t.branches.recover[0]} /><p>{t.branches.recover[1]}</p><a class="feat__link" href={pageUrl('recovery', lang)}>{t.branches.recoverLink}<Icon name="arrow-right" size={16} /></a></div>
             </li>
           </ul>
         </div>
       </div>
     </section>
 
-    <!-- V · Sustraiak -->
-    <section class="section yours" id={C[5].id} aria-labelledby="yours-title">
+    <section class="section yours" id={C[6].id} aria-labelledby="yours-title">
       <Fireflies count={18} />
       <div class="wrap yours__grid">
-        <div class="yours__copy chapter reveal">
-          <p class="chapter__mark"><span class="chapter__n">{C[5].n}</span><span class="chapter__eu" lang="eu">{C[5].eu}</span><span class="chapter__en">{C[5].en}</span></p>
-          <p class="chapter__story">{t.roots.story}</p>
-          <h2 id="yours-title" set:html={t.roots.title} />
-          <p set:html={t.roots.text} />
+        <div class="yours__copy reveal">
+          <h2 class="big" id="yours-title">{t.roots.title}</h2>
+          <p class="yours__say" set:html={t.roots.lead} />
           <ul class="ticks">
             {['key', 'shield', 'terminal', 'layers'].map((icon, i) => <li><Icon name={icon} /><Fragment set:html={t.roots.ticks[i]} /></li>)}
           </ul>
@@ -572,8 +499,8 @@ const jsonLd = JSON.stringify({
         </div>
       </div>
       <div class="wrap pillars">
-        {[['user-off', 0], ['eye-off', 80], ['shield', 160]].map(([icon, delay], i) => (
-          <article class="pillar card reveal" style={`--delay:${delay}ms`}><Icon name={String(icon)} /><h3>{t.roots.pillars[i][0]}</h3><p>{t.roots.pillars[i][1]}</p></article>
+        {t.roots.pillars.map(([title, text], i) => (
+          <article class="pillar reveal" style={`--delay:${i * 80}ms`}><h3>{title}</h3><p>{text}</p></article>
         ))}
       </div>
     </section>
@@ -587,30 +514,22 @@ const jsonLd = JSON.stringify({
 $ adar ~/code/shop</code></pre>
         </figure>
         <div class="cli__copy reveal" style="--delay:80ms">
-          <p class="eyebrow">{t.roots.cli.eyebrow}</p>
           <h2 id="cli-title" set:html={t.roots.cli.title} />
           <p set:html={t.roots.cli.text} />
-          <dl class="keys">
-            {[['⌘', 'P'], ['⇧⌘F', '⇧⌘↓', '⇧⌘↑'], ['⌘', 'Z'], ['N', 'P'], ['⌘', 'E']].map((keys, i) => (
-              <div><dt>{t.roots.cli.keys[i]}</dt><dd>{keys.map((k) => <span class="kbd">{k}</span>)}</dd></div>
-            ))}
-          </dl>
         </div>
       </div>
     </section>
 
-    <!-- VI · Egunsentia -->
-    <section class="section download" id={C[6].id} aria-labelledby="dawn-title" data-dawn>
+    <section class="section download" id={C[7].id} aria-labelledby="dawn-title" data-dawn>
       <div class="wrap">
-        <Chapter n={C[6].n} eu={C[6].eu} en={C[6].en} story={t.dawn.story} center>
-          <h2 id="dawn-title" set:html={t.dawn.title} />
-          <p>{t.dawn.text}</p>
-        </Chapter>
+        <header class="part part--center reveal">
+          <h2 class="big" id="dawn-title">{t.dawn.title}</h2>
+          <p set:html={t.dawn.lead} />
+        </header>
         <Antlers releases={releases} latest={latest} lang={lang} label={t.dawn.antlersAria} />
         <div class="dl reveal">
           <div class="dl__main">
             <div class="dl__icon" aria-hidden="true"><img src={url('assets/adar-tile.svg')} width="96" height="96" alt=""></div>
-            <p class="eyebrow">{t.dawn.eyebrow}</p>
             {!builds.length && <a class="btn btn--primary" href={latestReleaseUrl}><Icon name="download" />{t.dawn.releasesLink}</a>}
             {builds.map((b) => <h3 data-os={b.os} set:html={t.dawn.card[b.os]} />)}
             <p class="dl__meta">{latest ? <><span>Adar {latest.version}</span><span>{formatDateIn(latest.date, lang)}</span></> : <span>{t.dawn.latest}</span>}</p>
@@ -658,61 +577,10 @@ $ adar ~/code/shop</code></pre>
           </div>
         </div>
 
-        <div class="dl-more">
-          <article class="card dl-more__card reveal">
-            <h3><Icon name="code" />{t.dawn.build[0]}</h3>
-            <pre class="code code--block" tabindex="0" role="region" aria-label={t.dawn.build[1]}><code><span class="prompt">$</span>git clone https://github.com/mikelgarciaurbina/adar.git
-<span class="prompt">$</span>cd adar &amp;&amp; npm install
-<span class="prompt">$</span>npm run dev</code></pre>
-            <p class="muted" set:html={t.dawn.build[2]} />
-          </article>
-          <article class="card dl-more__card reveal" style="--delay:80ms">
-            <h3><Icon name="tag" />{t.dawn.releases[0]}</h3>
-            <p class="muted">{t.dawn.releases[1]}</p>
-            <div class="dl-more__links">
-              <a class="btn btn--ghost" href={`${REPO_URL}/releases`}>{t.dawn.releases[2]}<Icon name="arrow-up-right" /></a>
-              <a class="btn btn--ghost" href={pageUrl('roadmap', lang, 'changelog')}>{t.dawn.releases[3]}<Icon name="arrow-right" /></a>
-            </div>
-          </article>
-        </div>
-      </div>
-    </section>
-
-    <!-- VII · Auzolana -->
-    <section class="section oss" id={C[7].id} aria-labelledby="oss-title">
-      <div class="wrap">
-        <div class="oss__inner chapter reveal">
-          <p class="chapter__mark"><span class="chapter__n">{C[7].n}</span><span class="chapter__eu" lang="eu">{C[7].eu}</span><span class="chapter__en">{C[7].en}</span></p>
-          <p class="chapter__story" set:html={t.together.story} />
-          <h2 id="oss-title" set:html={t.together.title} />
-          <p>{t.together.text}</p>
-          <nav class="oss__product" aria-label={identity[lang].more}>
-            {(['about', 'features', 'pricing', 'security'] as const).map(key =>
-              <a class="link" href={pageUrl(key, lang)}>{identity[lang][key]}<Icon name="arrow-right" size={14}/></a>)}
-          </nav>
-          <dl class="oss__stats">
-            <div><dt>{t.together.stats[0]}</dt><dd>{latest?.version ?? '—'}</dd></div>
-            <div><dt>{t.together.stats[1]}</dt><dd>{releases.length || '—'}</dd></div>
-            <div><dt>{t.together.stats[2]}</dt><dd>MIT</dd></div>
-            <div><dt>{t.together.stats[3]}</dt><dd>{t.together.stats[4]}</dd></div>
-          </dl>
-        </div>
-        <div class="oss__links">
-          <a class="oss__card card tilt spotlight reveal" href={pageUrl('roadmap', lang)}>
-            <Icon name="map" />
-            <h3>{t.together.roadmap[0]}</h3><p>{t.together.roadmap[1]}</p>
-            <span class="oss__go">{t.together.roadmap[2]}<Icon name="arrow-right" /></span>
-          </a>
-          <a class="oss__card card tilt spotlight reveal" href={pageUrl('design', lang)} style="--delay:80ms">
-            <Icon name="palette" />
-            <h3>{t.together.design[0]}</h3><p>{t.together.design[1]}</p>
-            <span class="oss__go">{t.together.design[2]}<Icon name="arrow-right" /></span>
-          </a>
-          <a class="oss__card card tilt spotlight reveal" href="https://github.com/mikelgarciaurbina/adar/blob/main/CONTRIBUTING.md" style="--delay:160ms">
-            <Icon name="heart" />
-            <h3>{t.together.contribute[0]}</h3><p>{t.together.contribute[1]}</p>
-            <span class="oss__go">{t.together.contribute[2]}<Icon name="arrow-up-right" /></span>
-          </a>
+        <div class="auzo reveal" id={C[8].id}>
+          <h2 class="big">{t.together.title}</h2>
+          <p set:html={t.together.lead} />
+          <p class="auzo__links"><a class="link" href={REPO_URL}>GitHub</a><a class="link" href={pageUrl('roadmap', lang)}>{t.together.links.roadmap}</a><a class="link" href={`${REPO_URL}/blob/main/CONTRIBUTING.md`}>{t.together.links.contribute}</a><a class="link" href={pageUrl('design', lang)}>{t.together.links.design}</a></p>
         </div>
       </div>
     </section>

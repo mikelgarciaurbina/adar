@@ -1,0 +1,26 @@
+---
+import Icon from './Icon.astro';
+import { render } from '../lib/markdown.js';
+import { withoutInstall, type Release } from '../lib/releases';
+import { formatDateIn, type Locale } from '../i18n/config';
+import { roadmap } from '../i18n/roadmap';
+
+interface Props { release: Release; lang: Locale; latest: boolean; folded?: boolean }
+const { release: r, lang, latest, folded = false } = Astro.props;
+const t = roadmap[lang].changelog;
+---
+<div class:list={['release', { 'is-latest': latest }]}>
+  {!folded && (
+    <>
+      <div class="release__head">
+        <span class="ref" style="--ref:var(--lane-6)"><Icon name="tag" />{r.tag}</span>
+        {latest && <span class="chip chip--accent"><span class="dot"></span>{t.latest}</span>}
+        {r.prerelease && <span class="chip">{t.prerelease}</span>}
+        <time class="mono" datetime={r.date}>{formatDateIn(r.date, lang)}</time>
+      </div>
+      <h3 lang="en">{r.name}</h3>
+    </>
+  )}
+  <div class="release__body md" lang="en" set:html={render(withoutInstall(r.body))} />
+  <a class="release__link" href={r.url}><Fragment set:html={t.link} /> <span class="mono">{r.tag}</span><Icon name="arrow-up-right" /></a>
+</div>

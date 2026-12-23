@@ -1,5 +1,6 @@
 ---
 import GuideLab from './GuideLab.astro';
+import GuideMeta from './GuideMeta.astro';
 import GuideFAQ from './GuideFAQ.astro';
 import { field } from '../i18n/tutorials/field';
 import GuideText from './GuideText.astro';
@@ -7,16 +8,14 @@ import GuideCase from './GuideCase.astro';
 import GuideLinks from './GuideLinks.astro';
 import { anchor, type Locale } from '../i18n/config';
 import { extras } from '../i18n/tutorials/extras';
-import { library } from '../i18n/tutorials';
 
 interface Props { lang: Locale; page: keyof typeof extras }
 const { lang, page } = Astro.props;
 const { copy, icon, related } = extras[page];
 const t = copy[lang];
 ---
-<section class="wrap learn-extra" id={anchor(page === 'terminal' ? 'notifications' : 'example', lang)}>
+<section class="wrap learn-extra" id={anchor(page === 'agents' ? 'notifications' : 'example', lang)}>
   <div class="learn-extra__copy">
-    <p class="eyebrow">{library[lang].example}</p>
     <h2>{t.prompt}</h2>
     <p><GuideText text={t.before} /></p>
   </div>
@@ -27,6 +26,7 @@ const t = copy[lang];
 </section>
 <div class="wrap guide-support">
   <GuideLab page={page} lang={lang}/>
-  {page === 'terminal' && <GuideFAQ lang={lang} questions={field(page,lang).questions}/>}
+  {page === 'agents' && <GuideFAQ lang={lang} questions={field(page,lang).questions}/>}
+  {page === 'agents' && <GuideMeta page={page} lang={lang}/>}
 </div>
 <GuideLinks lang={lang} pages={related} />

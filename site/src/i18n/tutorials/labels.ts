@@ -70,7 +70,7 @@ const labels = {
   "fixed": ["Corrected patch","Parche corregido","Zuzendutako adabakia"],
   "weekday": ["Wednesday","Miércoles","Asteazkena"],
   "weekend": ["Saturday","Sábado","Larunbata"],
-  "connect": ["Settings → Integrations","Settings → Integrations","Settings → Integrations"],
+  "connect": ["Settings → Accounts","Settings → Accounts","Settings → Accounts"],
   "answer": ["Show the example result","Ver el resultado del ejemplo","Ikusi adibidearen emaitza"],
   "task": ["Working tree","Copia de trabajo","Laneko kopia"],
   "partialWarn": ["Select the removal and the replacement together. Leave the log out.","Marca la eliminación y la sustitución juntas. Deja el registro fuera.","Hautatu ezabaketa eta ordezkoa batera. Utzi erregistroa kanpoan."],

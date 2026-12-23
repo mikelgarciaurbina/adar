@@ -1,7 +1,7 @@
 ---
 import { Picture } from 'astro:assets';
 import graph from '../assets/screenshot.png';
-import worktrees from '../assets/worktrees.png';
+import worktrees from '../assets/tree.png';
 import review from '../assets/review.png';
 import terminal from '../assets/terminal.png';
 import { type Locale, type ProductKey } from '../i18n/routes';
@@ -14,7 +14,7 @@ interface Props { lang: Locale; page: ProductKey }
 const { lang, page } = Astro.props;
 const t = product[page][lang];
 const l = identity[lang];
-const shots = [graph, worktrees, review, terminal];
+const shots = [terminal, graph, worktrees, review];
 const links = [creator, commitLink('71e9cdb'), license];
 ---
 <div class:list={['product-visual', 'visual-' + page]}>

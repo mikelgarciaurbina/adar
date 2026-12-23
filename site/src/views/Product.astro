@@ -6,6 +6,7 @@ import GuideFAQ from '../components/GuideFAQ.astro';
 import { home } from '../i18n/home';
 import { ui } from '../i18n/ui';
 import { reviewed } from '../i18n/product';
+import { everything } from '../i18n/product/features';
 import { library } from '../i18n/tutorials';
 import { absoluteUrl, anchor, formatDateIn, markdownUrl, pageUrl, PRODUCT_KEYS, type Locale, type ProductKey } from '../i18n/config';
 import { advisory, application, author, commitLink, contributing, license, offer, productData } from '../lib/product';
@@ -17,6 +18,7 @@ import '../styles/product.css';
 interface Props { lang: Locale; page: ProductKey }
 const { lang, page } = Astro.props;
 const { t, l, sources, canonical, sections, download, questionId } = productData(page, lang);
+const all = everything[lang];
 const text = home[lang].hero;
 const markdown = markdownUrl(page, lang);
 const details = anchor('details', lang);
@@ -33,7 +35,7 @@ const schema = JSON.stringify({
     ...application, url: absoluteUrl('home', lang),
     ...(page === 'pricing' && { offers: offer(lang) }),
     ...(page === 'about' && { author, description: l.summary }),
-    ...(page === 'features' && { featureList: sections.map(s => s.title) }),
+    ...(page === 'features' && { featureList: [...sections.map(s => s.title), ...all.items.map(([title]) => title)] }),
   },
   citation: sources.map(([, href]) => new URL(href, SITE_URL).href),
   hasPart: answerSchema(t.faq, canonical, lang),
@@ -50,11 +52,9 @@ const schema = JSON.stringify({
       </nav>
       <header class="product-hero">
         <div class="product-intro">
-          <div class="product-kicker"><span></span>Adar / {l[page]}</div>
           <h1>{t.heading}</h1>
           <p>{t.answer}</p>
           <div class="product-buttons">
-            <a class="btn btn--primary" href={download}><Icon name="download"/>{text.download}</a>
             <a class="btn btn--ghost" href={secondary[1]}>{secondary[0]}<Icon name={page === 'features' ? 'arrow-right' : 'arrow-up-right'}/></a>
           </div>
         </div>
@@ -86,6 +86,11 @@ const schema = JSON.stringify({
             <a href={href}>{label}<Icon name="arrow-right" size={16}/></a>
           </article>)}</div>
       </section>
+      {page === 'features' && <section id={anchor('features', lang)} class="product-all">
+        <h2>{all.title}</h2>
+        <div>{all.items.map(([title, body]) => <article><h3>{title}</h3><p>{body}</p></article>)}</div>
+        <ul>{all.more.map(name => <li>{name}</li>)}</ul>
+      </section>}
       {page === 'security' && <section class="product-report">
         <Icon name="shield" size={31}/>
         <div><h2>{l.report}</h2><p>{l.reportBody}</p></div>

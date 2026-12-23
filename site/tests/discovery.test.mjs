@@ -67,7 +67,7 @@ test('every platform guide points to the right localized installer selector', ()
       const path = ROUTES[os][lang];
       const href = new URL(ROUTES.home[lang] + '?os=' + os + '#' + anchors[lang], site);
       const page = html(path);
-      assert.equal(page.split('href="' + href.pathname + href.search + href.hash + '"').length - 1, 5, path);
+      assert.equal(page.split('href="' + href.pathname + href.search + href.hash + '"').length - 1, 3, path);
       assert.ok(read('markdown/' + path + '.md').includes('(' + href.href + ')'));
       assert.ok(html(ROUTES.home[lang]).includes('id="' + anchors[lang] + '"'));
     }

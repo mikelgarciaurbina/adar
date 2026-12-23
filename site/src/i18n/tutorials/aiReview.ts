@@ -7,7 +7,7 @@ export const aiReview: Tutorial = {
   related: ['parallel', 'since', 'partial'],
   copy: {
     en: {
-      alt: 'Review of two uncommitted files on agent/weekends in Adar. The reviewer asks for a weekday regression test with Copy for the agent.',
+      alt: 'Review of two uncommitted files on agent/weekends in Adar. A note on a line asks for a weekday test, and Copy for the agent takes it to the chat.',
       title: 'Review AI-generated code before committing | Adar',
       description: 'Check a coding agent’s committed, staged and untracked changes. Leave line notes before opening a PR and verify the next revision against your feedback.',
       question: 'How do I review AI-generated code before committing?',
@@ -34,7 +34,7 @@ export const aiReview: Tutorial = {
       cta: 'Review the next change in Adar',
     },
     es: {
-      alt: 'Revisión de dos archivos sin commit en agent/weekends. La nota de Copy for the agent pide una prueba de regresión para un día entre semana.',
+      alt: 'Revisión de dos archivos sin commit en agent/weekends. Una nota en una línea pide una prueba para un día entre semana y Copy for the agent la lleva al chat.',
       title: 'Revisar código generado por IA antes del commit | Adar',
       description: 'Comprueba los cambios de un agente, incluidos los archivos nuevos y los que aún no tienen commit. Deja notas por línea y verifica la siguiente versión.',
       question: '¿Cómo reviso el código generado por IA antes del commit?',
@@ -61,7 +61,7 @@ export const aiReview: Tutorial = {
       cta: 'Revisa el siguiente cambio en Adar',
     },
     eu: {
-      alt: 'Commitik gabeko bi fitxategiren berrikuspena agent/weekends adarrean. Copy for the agent oharrean astegun baterako erregresio-proba eskatu da.',
+      alt: 'Commitik gabeko bi fitxategiren berrikuspena agent/weekends adarrean. Lerro bateko oharrak astegun baterako proba eskatzen du, eta Copy for the agent aukerak txatera eramaten du.',
       title: 'AAk sortutako kodea commit aurretik berrikusi | Adar',
       description: 'Aztertu agentearen aldaketak, fitxategi berriak eta commitik gabekoak barne. Utzi oharrak lerroetan eta egiaztatu hurrengo bertsioa.',
       question: 'Nola berrikusi AAk sortutako kodea commita egin aurretik?',

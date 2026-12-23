@@ -18,9 +18,11 @@ import conflicts from '../assets/conflicts.png';
 import history from '../assets/history.png';
 import partial from '../assets/partial.png';
 import undo from '../assets/undo.png';
-import review from '../assets/review.png';
+import since from '../assets/since.png';
 import inbox from '../assets/inbox.png';
-import term from '../assets/terminal.png';
+import terminals from '../assets/both.png';
+import notify from '../assets/notify.png';
+import parallel from '../assets/parallel.png';
 import { SITE_URL } from '../lib/url';
 import { absoluteUrl, anchor, downloadUrl, markdownUrl, pageUrl, type Locale, type TutorialKey } from '../i18n/config';
 import { groups, library, references, reviewed, tutorials } from '../i18n/tutorials';
@@ -43,7 +45,7 @@ const w = words(lang);
 const f = field(page, lang);
 const faq = [...t.faq, ...f.questions];
 const sections = [['practice', w('practice')], ['steps', l.steps], ['commands', commands], ['questions', l.faq]] as const;
-const image = { parallel: term, since: review, inbox, aiReview, cleanup, conflicts, history, partial, undo }[page];
+const image = { terminals, notify, parallel, since, inbox, aiReview, cleanup, conflicts, history, partial, undo }[page];
 const article = JSON.stringify({
   '@context': 'https://schema.org', '@type': 'TechArticle', '@id': canonical + '#article',
   headline: t.question, description: t.description, abstract: t.answer.replaceAll('`', ''),
@@ -72,7 +74,6 @@ const crumbs = JSON.stringify({
           <div class="learn-crumb"><a href={pageUrl('home', lang)}>Adar</a> / <a href={index}>{ui[lang].guides.title}</a> / <span>{group}</span></div>
           <h1>{t.question}</h1>
           <p><GuideText text={t.answer} /></p>
-          <GuideMeta page={page} lang={lang}/>
           <nav aria-label={l.contents}>{sections.map(([key, title]) =>
             <a href={`#${anchor(key, lang)}`}>{title}<Icon name="arrow-down" size={14} /></a>)}
           </nav>
@@ -92,7 +93,6 @@ const crumbs = JSON.stringify({
               sizes="(max-width: 880px) 100vw, 46vw" loading="lazy" decoding="async" alt={t.alt} />
             <span>{l.shot}<Icon name="arrow-up-right" size={16} /></span>
           </a>
-          <a href={download} class="btn btn--primary"><Icon name="download"/>{home[lang].hero.download}</a>
         </div>
       </section>
       <section class="learn-command" id={anchor('commands', lang)}>
@@ -105,6 +105,7 @@ const crumbs = JSON.stringify({
         <div class="learn-result"><h3><Icon name="check" size={20}/>{l.check}</h3><p><GuideText text={t.after} /></p></div>
       </section>
       <GuideFAQ lang={lang} questions={faq}/>
+      <GuideMeta page={page} lang={lang}/>
       <div class="learn-cta">
         <div><h2>{t.cta}</h2><p>{w('free')}</p></div>
         <a href={download} class="btn btn--primary btn--lg"><Icon name="download"/>{home[lang].hero.download}</a>

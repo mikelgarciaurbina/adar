@@ -367,7 +367,7 @@ export function createScene(canvas, opts = {}) {
   });
   if (!gl) return null;
   const reduced = opts.reducedMotion ?? matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const small = Math.min(screen.width, screen.height) < 700 || (navigator.hardwareConcurrency || 8) <= 4;
+  const small = Math.min(screen.width, screen.height) < 700;
   const N = opts.count ?? (small ? 17000 : 38000);
   const nDust = Math.round(N * 0.1), nNode = Math.round(N * 0.16), nStrand = N - nDust - nNode;
   const names = opts.forms ?? ['antlers', 'tree', 'graph'];

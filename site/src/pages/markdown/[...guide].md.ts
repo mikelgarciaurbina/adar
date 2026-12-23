@@ -7,7 +7,7 @@ import { ui } from '../../i18n/ui';
 import { examples, guides, guideUI, plainText } from '../../i18n/guides';
 import { home } from '../../i18n/home';
 import { field } from '../../i18n/tutorials/field';
-import { commandText, extraText, tutorialText, libraryText, terminalText } from '../../lib/tutorial-text';
+import { commandText, extraText, tutorialText, libraryText, agentsText } from '../../lib/tutorial-text';
 import { SITE_URL } from '../../lib/url';
 
 interface Props { page: Edition; lang: Locale }
@@ -24,7 +24,7 @@ const inline = (s: string) => plainText(s.replace(/<\/?code>/g, '`').replace(/<\
 export function GET({ props: { page, lang } }: { props: Props }) {
   const parts = isProduct(page) ? productText(page, lang)
     : page === 'library' ? libraryText(lang)
-    : page === 'terminal' ? terminalText(lang)
+    : page === 'agents' ? agentsText(lang)
     : isTutorial(page) ? tutorialText(page, lang) : guideText(page, lang);
   return new Response(parts.join('\n\n') + '\n', { headers: { 'Content-Type': 'text/markdown; charset=utf-8' } });
 }
@@ -39,6 +39,7 @@ function guideText(page: GuideKey, lang: Locale) {
     for (const id of ids) {
       parts.push(`**${names[id]}**\n` + links[id].map(([label, href]) => `- [${label}](${href})`).join('\n'));
     }
+    parts.push(copy.notice);
   };
 
   if ('table' in t) {
@@ -64,7 +65,7 @@ function guideText(page: GuideKey, lang: Locale) {
     sources(clients);
   }
 
-  parts.push(t.caption);
+  parts.push(inline(t.caption));
   parts.push('## ' + plainText(t.stepsTitle),
     t.steps.map(([title, text], i) => `${i + 1}. **${title}** ${inline(text)}`).join('\n'));
 

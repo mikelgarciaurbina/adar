@@ -28,7 +28,7 @@ const bare = !page;
 // Scripts are bundled files (no inline scripts); styles may use inline style attributes for per-element variables.
 const csp = [
   "default-src 'self'", "script-src 'self'", "style-src 'self' 'unsafe-inline'", "img-src 'self' data:", "font-src 'self'",
-  "connect-src 'self' https://api.github.com", "object-src 'none'", "base-uri 'none'", "form-action 'none'",
+  "connect-src 'self'", "object-src 'none'", "base-uri 'none'", "form-action 'none'",
 ].join('; ');
 const strings = JSON.stringify({ ...t.client, ...client }).replace(/</g, '\\u003c');
 ---

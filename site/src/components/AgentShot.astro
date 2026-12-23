@@ -1,0 +1,14 @@
+---
+import { Picture } from 'astro:assets';
+
+interface Props { image: ImageMetadata; alt: string; bar: string; caption?: string; eager?: boolean }
+const { image, alt, bar, caption, eager = false } = Astro.props;
+---
+<figure class:list={['shot ag-shot', eager ? 'is-flat rise' : 'reveal']} style={eager ? '--delay:240ms' : undefined}>
+  <div class="shot__frame">
+    <div class="shot__bar" aria-hidden="true"><i></i><i></i><i></i><span>{bar}</span></div>
+    <Picture src={image} formats={['avif', 'webp']} widths={[720, 1080, 1440]} sizes="(max-width: 1240px) calc(100vw - 32px), 1180px"
+      loading={eager ? 'eager' : 'lazy'} fetchpriority={eager ? 'high' : 'auto'} decoding="async" alt={alt} />
+  </div>
+  {caption && <figcaption class="ag-caption" set:html={caption} />}
+</figure>

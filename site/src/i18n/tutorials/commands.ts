@@ -63,9 +63,9 @@ const notes: Record<string, Note> = {
     ["read","-L restricts attribution to line one. Adjust both numbers for your file.","-L limita la búsqueda a la primera línea. Ajusta ambos números a tu archivo.","-L aukerak lehen lerrora mugatzen du bilaketa. Egokitu bi zenbakiak zure fitxategira."],
   "git reflog show HEAD":
     ["read","Inspect local HEAD movements in this worktree. Find the entry just before the loss.","Consulta los movimientos locales de HEAD en este worktree. Busca la entrada previa a la pérdida.","Begiratu HEADen tokiko mugimenduak worktree honetan. Bilatu galdu aurreko sarrera."],
-  "git show 56cfd96":
+  "git show 437a873":
     ["read","Replace the example ID with the candidate from your reflog. Check its patch.","Sustituye el identificador de ejemplo por el de tu reflog y verifica el parche.","Ordeztu adibideko identifikatzailea zure reflogekoarekin eta egiaztatu adabakia."],
-  "git branch recovered/checkout 56cfd96":
+  "git branch recovered/checkout 437a873":
     ["refs","Use the verified ID and an unused branch name. HEAD stays put.","Usa el identificador verificado y un nombre de rama libre. HEAD no se mueve.","Erabili egiaztatutako identifikatzailea eta erabili gabeko izen bat. HEAD ez da mugitzen."],
   "git clone -b main adar-lab.bundle adar-lab":
     ["folder","Create an offline copy on main. Choose a location without an existing adar-lab folder.","Crea una copia local en main. Elige una ubicación donde no exista adar-lab.","Sortu tokiko kopia main adarrean. Hautatu adar-lab karpetarik gabeko kokalekua."],
@@ -101,6 +101,10 @@ const notes: Record<string, Note> = {
     ["agent","Alternative from the original project with Claude Code installed. Creates a worktree for login. Use a distinct name per task and check the base.","Alternativa desde el proyecto original con Claude Code instalado. Crea un worktree para login. Usa un nombre distinto por tarea y comprueba la base.","Beste aukera bat jatorrizko proiektutik Claude Code instalatuta. Worktree bat sortzen du login egiteko. Erabili izen desberdina zeregin bakoitzeko eta egiaztatu oinarria."],
   "claude --version":
     ["read","Check Claude Code is available in this shell before starting a session.","Comprueba que esta terminal encuentra Claude Code antes de iniciar la sesión.","Egiaztatu terminalak Claude Code aurkitzen duela saioa hasi aurretik."],
+  "claude --resume":
+    ["agent","Lists earlier Claude Code conversations of this folder and continues the one you pick.","Muestra las conversaciones anteriores de Claude Code en esta carpeta y continúa la que elijas.","Karpeta honetako Claude Coderen aurreko elkarrizketak erakusten ditu eta aukeratzen duzunarekin jarraitzen du."],
+  "printf '\\a'":
+    ["read","Rings the terminal’s bell, the same signal Claude Code sends with terminal_bell.","Hace sonar la campana de la terminal, la misma señal que envía Claude Code con terminal_bell.","Terminalaren kanpaia jotzen du, Claude Codek terminal_bell aukerarekin bidaltzen duen seinale bera."],
   "codex --version":
     ["read","Check which Codex version the terminal finds on your PATH.","Comprueba qué versión de Codex encuentra la terminal en tu PATH.","Egiaztatu terminalak zure PATH bidean zer Codex bertsio aurkitzen duen."],
 };

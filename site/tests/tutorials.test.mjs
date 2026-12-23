@@ -9,7 +9,7 @@ const read = path => readFileSync(file(path), 'utf8');
 const schemas = html => Array.from(html.matchAll(/<script[^>]+application\/ld\+json[^>]*>(.*?)<\/script>/gs), m => JSON.parse(m[1]));
 const text = s => s.replace(/<[^>]*>/g, '').replaceAll('&amp;', '&').replaceAll('&lt;', '<')
   .replaceAll('&gt;', '>').replaceAll('&#39;', "'").replaceAll('&quot;', '"').trim();
-const topics = [...TUTORIAL_KEYS, 'terminal', 'worktrees', 'recovery'];
+const topics = [...TUTORIAL_KEYS, 'agents', 'worktrees', 'recovery'];
 
 test('the localized guide index links each question to the actual answer, including in-page sections', () => {
   for (const lang of LOCALES) {
@@ -20,7 +20,7 @@ test('the localized guide index links each question to the actual answer, includ
     assert.equal(library['@type'], 'CollectionPage');
     assert.equal(library.url, site + path);
     const items = library.mainEntity.itemListElement;
-    assert.equal(items.length, 12);
+    assert.equal(items.length, topics.length);
     assert.equal(html.match(/<h1\b/g)?.length, 1);
     assert.equal(new Set(items.map(item => item.name)).size, topics.length);
     assert.equal(new Set(items.map(item => item.url.split('#')[0])).size, topics.length);
@@ -78,7 +78,7 @@ test('each practical guide has matching examples and references in HTML and Mark
       }
       const faqs = [...page.matchAll(/<dt><a href="#([^"]+)">(.*?)<\/a><\/dt>\s*<dd>(.*?)<\/dd>/gs)];
       assert.equal(faqs.length, article.hasPart.length, path);
-      assert.ok(faqs.length >= (key === 'terminal' ? 2 : 5), path);
+      assert.ok(faqs.length >= (key === 'agents' ? 2 : 5), path);
       for (const [i, [, id, q, a]] of faqs.entries()) {
         assert.equal(article.hasPart[i].url, article.url + '#' + id);
         assert.equal(article.hasPart[i].name, text(q));
@@ -112,7 +112,7 @@ test('each practical guide has matching examples and references in HTML and Mark
 test('every internal guide and product page link or fragment resolves within its own language', () => {
   for (const lang of LOCALES) {
     const routes = new Map(Object.values(ROUTES).map(r => [new URL(r[lang], site).pathname, r[lang]]));
-    for (const key of ['library', 'agents', ...topics, ...PRODUCT_KEYS]) {
+    for (const key of ['library', ...topics, ...PRODUCT_KEYS]) {
       const path = ROUTES[key][lang];
       const page = read(path + '.html');
       const body = page.match(/<main\b.*?<\/main>/s)[0];

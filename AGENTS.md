@@ -484,16 +484,17 @@ private hosts). Clean-room implementation: never copy GitKraken code, assets or 
 - `site/` — the project website (https://adargit.com): a separate npm project (Astro, static output) deployed by
   Cloudflare Pages from this repository (root directory `site`, `npm run build`, output `dist`), and rebuilt after each
   release through the deploy hook in `release.yml` (secret `CLOUDFLARE_DEPLOY_HOOK`). `src/views/` has the landing
-  (`Home.astro`; the 3D scene is hand-written WebGL2 in `src/scripts/branches.js`), `Agents.astro` (working with AI
-  coding agents and Adar, step by step, with screenshots of the review view and the inbox from `src/assets`; only
-  what Adar already does), `Terminal.astro` (running Claude Code and Codex in Adar's terminal, the reminders Claude
-  Code sets there and the editor for the small fix: `/claude-code-and-codex`, `/es/claude-code-y-codex`,
-  `/eu/claude-code-eta-codex`; made of the agents page's parts, with two screenshots of the app and, for the
-  reminders, a terminal drawn as the landing's cards are — `.tmx` — with the app's own words), `Roadmap.astro` (renders the
-  repository's `ROADMAP.md` and the GitHub Releases at build time — `src/lib/roadmap.ts`, `src/lib/releases.ts`) and
+  (`Home.astro`, in this order: the hero, the app's window — terminal, graph, files —, the agents and why not another
+  terminal, what the name means, the rest of Git; the 3D scene, for the hero and the name, is hand-written WebGL2 in
+  `src/scripts/branches.js`), `Agents.astro` (running AI
+  coding agents in Adar's terminal, the reminders Claude Code sets there, reading their work, the editor for the small
+  fix and the pull request, in that order; only what Adar already does. For the reminders, a terminal drawn as the
+  landing's cards are — `.tmx` — with the app's own words), `Roadmap.astro` (renders the repository's `ROADMAP.md`, what
+  comes next first, and the GitHub Releases at build time, folded but the last — `src/lib/roadmap.ts`,
+  `src/lib/releases.ts`) and
   `Design.astro` (the Basoa design system; `src/lib/appTokens.ts` reads the app's own tokens from its `theme.css`); `src/pages/404.astro` is the trilingual not-found page. Shared layout/nav/footer/icon in `src/layouts` and
   `src/components`; tokens in `src/styles/tokens.css` (also published as `/tokens.css`); fonts self-hosted; build
-  telemetry off; the browser calls the GitHub API for the star count. The website counts views and download clicks
+  telemetry off; a page makes no request to anyone else. The website counts views and download clicks
   without cookies (`site/src/scripts/metrics.js`, `site/functions/metrics.js`, production-only Analytics Engine binding,
   `site/README.md`). Keep all other routes static. In `site/` run `npm run build` then `npm test`. On Cloudflare Pages (`CF_PAGES=1`) a build that
   cannot read the releases fails, so the live site keeps its downloads (`src/lib/releases.ts`; a `GITHUB_TOKEN` variable in
@@ -501,7 +502,15 @@ private hosts). Clean-room implementation: never copy GitKraken code, assets or 
   Always link with `url()` from `src/lib/url.ts` (respects the base).
   The site is in English (root), Spanish (`/es`) and Basque (`/eu`) with localized slugs and anchors (`src/i18n/config.ts`:
   routes from `routes.ts`, anchors, `pageUrl()`). Pages in `src/pages/` are thin wrappers around the templates in `src/views/`; all copy lives
-  in `src/i18n/` (`ui.ts` shared, `home.ts`, `agents.ts`, `terminal.ts`, `guides.ts`, `clients.ts`, `platforms.ts`, `roadmap.ts`, `design.ts`).
+  in `src/i18n/` (`ui.ts` shared, `home.ts`, `agents.ts`, `guides.ts`, `alternatives.ts`, `comparisons.ts`, `clients.ts`, `platforms.ts`, `roadmap.ts`, `design.ts`).
+  An address that goes away is redirected: `MOVED` in `routes.ts` and `public/_redirects` say the same.
+  Adar is presented as a terminal for working with AI agents with a Git client and a file editor inside, in that order;
+  only the pages people reach looking for a Git client keep that name for it. Do not say that other terminals lack what
+  they have (iTerm2 and Warp also show an agent's state): check their documentation, as `tutorials/terminals.ts` cites it.
+  What the site keeps to, checked by `tests/structure.test.mjs`: one language per page (in English and Spanish, Basque
+  is only where the home page explains the name, translated, and in the design system's own names), the serif only for Basque words (`lang="eu"`) and the end of the home page's title, no small
+  headings in capitals over a title, one button to download in a page besides the bar's, a screenshot of its own for each
+  guide, twelve links in the footer, and GitKraken named only where products are compared, with the notice about trademarks.
   Guide copy also feeds the static Markdown editions under `/markdown/` and the experimental `/llms.txt` index.
   Strings for scripts reach the views through the
   layout's `#i18n` JSON (`t()` in `site.js`). Add every new string in all three languages. Illustrations of the app stay in
@@ -641,15 +650,16 @@ private hosts). Clean-room implementation: never copy GitKraken code, assets or 
   `node scripts/make-big-repo.mjs <dir> [commits] [branches]` (performance).
 - Website: `cd site && npm install && npm run dev` (http://localhost:4321/), or `npm run build && npm run preview`
   to check the static output. Add `?capture` to a URL to keep WebGL frames readable by screenshot tools.
-- The website's screenshots of the app (`site/src/assets`, 1440 x 880 at double resolution; `docs/screenshot.png` is
-  the same file as `screenshot.png`) are the real app in a scripted run on a demo repository: run `scripts/e2e.sh`
-  with `HOME=<workdir>/home` and the repository at `<workdir>/home/Projects/<name>`, so the status bar says
-  `~/Projects/<name>` (a terminal's header shortens only `/Users/…` and `/home/…`: tidy its text in a step), a
-  `.zshrc` there for a short prompt and `E2E_OPEN=--force-device-scale-factor=2`, so they are 2880 x 1760 on any
-  screen. Agents in them are stand-ins: `terminalLaunchers` in the seeded settings pointing at scripts named
-  `claude` and `codex` that print a session, set the terminal's title and append `"$ADAR_TERMINAL" working` or
-  `asks <text>` to `"$ADAR_SIGNALS"`, then wait (`exec cat`). Never the real programs. The notes over them (`NOTES`
-  in `Terminal.astro` and `Agents.astro`, `--x`/`--y` in `Home.astro`) are placed by hand: look at them after.
+- The website's screenshots of the app (`site/src/assets`, at double resolution; `docs/screenshot.png` is the same file
+  as `terminal.png`) are the real app in a scripted run on a demo repository: run `scripts/e2e.sh` with
+  `HOME=<workdir>/home`, the repository at `<workdir>/home/Projects/<name>`, a `.zshrc` there for a short prompt and
+  `E2E_OPEN=--force-device-scale-factor=2`. `screenshot.png`, `terminal.png` and `files.png` are the three views of the
+  home page's window and share one size, 1440 x 880 and several projects open, in groups,
+  each view from a project of another colour; the notes over them are placed by `NOTES` in `Home.astro`, so look at
+  them after taking one again. `public/assets/og.jpg` (1200 x 630) shows `board.png`, the agents view. Any other is taken in a window of the size its subject needs
+  (`{"size":[1200,700]}`), or cut to the dialog it shows. Agents in them are stand-ins: `terminalLaunchers` in the seeded
+  settings pointing at scripts named `claude` and `codex` that print a session, set the terminal's title and append
+  `"$ADAR_TERMINAL" working` or `asks <text>` to `"$ADAR_SIGNALS"`, then wait (`exec cat`). Never the real programs.
 - Pull requests without touching GitHub, GitLab, Bitbucket or Azure DevOps: unpackaged builds send API calls to
   `ADAR_GITHUB_API=http://127.0.0.1:<port>` / `ADAR_BITBUCKET_API=http://127.0.0.1:<port>` / `ADAR_GITLAB_URL=http://127.0.0.1:<port>`
   (gitlab.com's stand-in; its API under `/api/v4`) / `ADAR_AZURE_URL=http://127.0.0.1:<port>` (dev.azure.com's stand-in;

@@ -22,6 +22,7 @@ export const ANCHORS = {
   later: { en: 'later', es: 'mas-adelante', eu: 'geroago' },
   shipped: { en: 'shipped', es: 'publicado', eu: 'argitaratua' },
   loop: { en: 'loop', es: 'ciclo', eu: 'zikloa' },
+  merge: { en: 'merge', es: 'fusion', eu: 'bateratzea' },
   how: { en: 'how-it-works', es: 'como-funciona', eu: 'nola-dabilen' },
   compare: { en: 'comparison', es: 'comparativa', eu: 'alderaketa' },
   example: { en: 'example', es: 'ejemplo', eu: 'adibidea' },
