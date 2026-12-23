@@ -120,6 +120,11 @@
   text-align: left;
   font-size: var(--fs-sm);
 }
+.pal-item-aside {
+  flex: none;
+  font-size: var(--fs-sm);
+  color: var(--text-2);
+}
 .pal-match {
   background: transparent;
   color: inherit;

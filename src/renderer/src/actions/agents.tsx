@@ -5,10 +5,13 @@ import type { AgentOpen } from '@shared/agents'
 import { goToCommit } from '@renderer/components/details/CommitPanel'
 import { revealWorkingTree } from '@renderer/components/diff/nav'
 import { AGENTS_VIEW, useApp } from '@renderer/store/appStore'
-import { runLauncher } from '@renderer/components/terminal/terminalStore'
+import { focusTerminal, runLauncher, useTerminals } from '@renderer/components/terminal/terminalStore'
+import { buildBoard, nextWaiting } from '@renderer/components/agents/board'
+import { toast } from '@renderer/components/common/toast'
+import type { TerminalViewMode } from '@shared/terminal'
 import type { Item, Turn } from '@renderer/components/agents/turn'
 import { openDiff } from './git'
-import { setTerminalView, viewOf } from './terminal'
+import { setTerminalView, showTerminal, viewOf } from './terminal'
 import { openWorktree } from './worktrees'
 
 const store = () => useApp.getState()
@@ -43,6 +46,31 @@ export async function showActivity(turn: Turn, item: Item): Promise<void> {
   if (item.status === 'conflicted') return
   const unstaged = store().tabs.find((t) => t.path === repo)?.status?.unstaged
   openDiff(repo, { kind: unstaged?.some((f) => f.path === item.path) ? 'unstaged' : 'staged', path: item.path })
+}
+
+let round: { from: { path: string | null; groupView: string | null; view: TerminalViewMode | null; terminal: string | null }; seen: string[]; at: { id: string; owner: string } } | null = null
+
+/** ⌘⇧J: through the terminals of the agents that wait, the one that has waited longest first, and back to where it was first pressed. */
+export function nextAgent(): void {
+  const { infos, focus } = useTerminals.getState()
+  const { tabs, settings, activePath, groupView } = store()
+  // Gone somewhere else meanwhile: a new round starts from there.
+  if (round && (groupView ?? activePath) !== round.at.owner) round = null
+  const next = nextWaiting(buildBoard(infos, tabs, settings.tabGroups), [...(round?.seen ?? []), ...(focus ? [focus] : [])])
+  if (next) {
+    const from = round?.from ?? { path: activePath, groupView, view: activePath ? viewOf(activePath) : null, terminal: focus }
+    round = { from, seen: [...(round?.seen ?? []), next.id], at: { id: next.id, owner: next.owner } }
+    return showTerminal(next.owner, next.id)
+  }
+  if (!round) return void toast.info(focus && infos[focus]?.state === 'needs-you' ? 'No other agent needs you' : 'No agent needs you')
+  const { from } = round
+  round = null
+  if (from.path && tabs.some((t) => t.path === from.path)) {
+    store().setActive(from.path)
+    if (from.view) setTerminalView(from.path, from.view)
+  }
+  if (from.groupView) store().setGroupView(from.groupView)
+  if (from.terminal) setTimeout(() => focusTerminal(from.terminal!), 80)
 }
 
 export function toggleAgents(): void {

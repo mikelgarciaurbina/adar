@@ -17,7 +17,7 @@ export const features: Translations = {
     tableTitle: "Will it work with your setup?",
     columns: ["Environment","Support","What to check"],
     rows: [
-      ["macOS","Apple silicon · .dmg / .zip","M1 or newer. The Mac menu bar panel shows recent commits. There is no Intel build."],
+      ["macOS","Apple silicon · .dmg / .zip","M1 or newer. The Mac menu bar panel shows your agents and what is left to push or pull. There is no Intel build."],
       ["Windows 10 / 11","x64 · .exe","Use Git for Windows for local folders. Repositories in WSL use Git inside their Linux distribution."],
       ["Linux","x86-64 · AppImage / .deb","Choose .deb for Debian or Ubuntu. The AppImage needs FUSE 2."],
       ["Code reviews","GitHub · GitLab · Bitbucket · Azure DevOps","Includes GitHub Enterprise, self-managed GitLab and Bitbucket Data Center. Sign in per provider. Drafts, approvals and review actions vary by service."],
@@ -57,7 +57,7 @@ export const features: Translations = {
     tableTitle: "¿Es compatible con tu entorno?",
     columns: ["Entorno","Compatibilidad","Qué comprobar"],
     rows: [
-      ["macOS","Apple silicon · .dmg / .zip","M1 o posterior. El panel de la barra de menús muestra commits recientes. No hay versión para Mac Intel."],
+      ["macOS","Apple silicon · .dmg / .zip","M1 o posterior. El panel de la barra de menús muestra tus agentes y lo que queda por subir o traer. No hay versión para Mac Intel."],
       ["Windows 10 / 11","x64 · .exe","Usa Git para Windows en carpetas locales. Los repositorios de WSL utilizan el Git de su distribución Linux."],
       ["Linux","x86-64 · AppImage / .deb","Elige .deb en Debian o Ubuntu. La AppImage requiere FUSE 2."],
       ["Revisiones de código","GitHub · GitLab · Bitbucket · Azure DevOps","Incluye GitHub Enterprise, GitLab autogestionado y Bitbucket Data Center. Conecta cada proveedor. Los borradores, las aprobaciones y las acciones disponibles varían por servicio."],
@@ -97,7 +97,7 @@ export const features: Translations = {
     tableTitle: "Zure konfigurazioarekin bateragarria da?",
     columns: ["Ingurunea","Bateragarritasuna","Zer egiaztatu"],
     rows: [
-      ["macOS","Apple silicon · .dmg / .zip","M1 edo berriagoa. Menu-barrako panelak azken commitak erakusten ditu. Ez dago Intel Macetarako bertsiorik."],
+      ["macOS","Apple silicon · .dmg / .zip","M1 edo berriagoa. Menu-barrako panelak zure agenteak eta igotzeko edo jasotzeko dagoena erakusten ditu. Ez dago Intel Macetarako bertsiorik."],
       ["Windows 10 / 11","x64 · .exe","Erabili Git for Windows tokiko karpetetan. WSLko biltegiek beren Linux banaketako Git erabiltzen dute."],
       ["Linux","x86-64 · AppImage / .deb","Aukeratu .deb Debian edo Ubuntun. AppImage fitxategiak FUSE 2 behar du."],
       ["Kode-berrikuspenak","GitHub · GitLab · Bitbucket · Azure DevOps","GitHub Enterprise, norberak kudeatutako GitLab eta Bitbucket Data Center barne. Hasi saioa hornitzaile bakoitzean. Zirriborroak, onarpenak eta ekintzak zerbitzuaren araberakoak dira."],

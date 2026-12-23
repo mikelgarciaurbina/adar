@@ -27,6 +27,7 @@
 }
 
 .tb-tabs {
+  position: relative;
   flex: 1;
   min-width: 0;
   display: flex;
@@ -153,22 +154,23 @@
   background: var(--bg-4);
   color: var(--text-0);
 }
-.tb-drop-before::before,
-.tb-drop-after::before {
-  content: '';
-  position: absolute;
-  top: 6px;
-  bottom: 4px;
-  width: 2px;
-  border-radius: 1px;
-  background: var(--accent);
-  z-index: 2;
+.tb-dragged {
+  z-index: 3;
+  cursor: grabbing;
 }
-.tb-drop-before::before {
-  left: -2px;
+.tb-dragged.tb-tab {
+  background: var(--bg-3);
+  color: var(--text-0);
 }
-.tb-drop-after::before {
-  right: -2px;
+.tb-dragged.tb-tab::after {
+  opacity: 0;
+}
+.tb-dragged.tb-group {
+  border-radius: var(--radius) var(--radius) 0 0;
+  background: var(--bg-3);
+}
+.tb-tabbar-over .tb-tabs {
+  background: color-mix(in srgb, var(--accent) var(--tint), transparent);
 }
 
 .tb-group {
@@ -190,10 +192,6 @@
 }
 .tb-tab-coloured:not(.tb-tab-active) {
   box-shadow: inset 0 -2px var(--tb-group);
-}
-/* A group being dragged by its label fades where it was. */
-.tb-group-dragging {
-  opacity: 0.45;
 }
 .tb-group-drop .tb-group-chip {
   background: color-mix(in srgb, var(--tb-group) 32%, transparent);
@@ -1151,4 +1149,50 @@ button.tb-note:hover {
   .tb-tab-worktree {
     display: none;
   }
+}
+
+/* ── Projects by last use, while ⌃ is held ─────────────────────────────── */
+
+.tb-switcher {
+  position: fixed;
+  top: 18vh;
+  left: 50%;
+  z-index: 1100;
+  width: 340px;
+  max-width: calc(100vw - 32px);
+  max-height: 60vh;
+  overflow-y: auto;
+  padding: 6px;
+  transform: translateX(-50%);
+  background: var(--bg-2);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-2);
+  -webkit-app-region: no-drag;
+}
+.tb-switcher-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 32px;
+  padding: 0 10px;
+  border-radius: var(--radius);
+  color: var(--text-0);
+}
+.tb-switcher-row > svg {
+  flex: none;
+}
+.tb-switcher-row[aria-selected='true'] {
+  background: var(--bg-4);
+}
+.tb-switcher-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.tb-switcher-group {
+  font-size: var(--fs-sm);
+  color: var(--text-2);
 }

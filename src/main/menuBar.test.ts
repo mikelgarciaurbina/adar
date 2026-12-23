@@ -11,6 +11,7 @@ vi.mock('electron', () => {
       trays.push(this.state)
     }
     setToolTip() {}
+    setTitle() {}
     setIgnoreDoubleClickEvents() {}
     on() {}
     setImage(image: { name: string }) {
@@ -32,6 +33,7 @@ vi.mock('electron', () => {
 })
 
 import { DEFAULT_SETTINGS, type AppSettings, type RefsResult, type RepoInfo } from '@shared/types'
+import { agentIn, type TerminalInfo } from '@shared/terminal'
 import type { Backend } from './backend'
 import { newCommitsText, MenuBar } from './menuBar'
 
@@ -49,6 +51,8 @@ function refs(upstreamSha: string, behind: number, branch = 'main'): RefsResult 
 }
 
 let current: RefsResult
+let terminals: TerminalInfo[] = []
+const agent = (id: string, state: TerminalInfo['state']) => ({ id, owner: REPO, cwd: REPO, name: 'Claude Code', process: 'claude', busy: true, title: '', command: '', reminders: [], state }) as unknown as TerminalInfo
 const realPlatform = process.platform
 
 function setup(settings: Partial<AppSettings> = {}) {
@@ -67,6 +71,8 @@ function setup(settings: Partial<AppSettings> = {}) {
     // The host shows the notification and keeps it; a click opens the repository.
     notify: (notice, repo) => void notifications.push({ title: notice.title, body: notice.body, click: () => void opened.push(repo) }),
     sendMenu: () => undefined,
+    terminals: () => terminals,
+    openTerminal: (owner, id) => void opened.push(`${owner}#${id}`),
     emit: () => undefined
   })
   mb.apply({ ...DEFAULT_SETTINGS, tabGroups: [{ id: 'g', name: 'OBSFootball', color: 'sea', repos: [REPO], collapsed: false }], ...settings })
@@ -78,6 +84,7 @@ beforeEach(() => {
   notifications.length = 0
   trays.length = 0
   current = refs('up1', 0)
+  terminals = []
 })
 
 afterEach(() => {
@@ -85,18 +92,18 @@ afterEach(() => {
 })
 
 describe('MenuBar', () => {
-  it('notifies and marks the icon when a fetch brings new commits to the checked-out branch', async () => {
+  it('notifies when a fetch brings new commits to the checked-out branch, with no dot on the icon', async () => {
     const { mb, opened } = setup()
     await mb.beforeFetch(REPO)
     current = refs('up2', 3)
     await mb.afterFetch(REPO)
     expect(notifications).toEqual([expect.objectContaining({ title: 'api · OBSFootball', body: '3 new commits on main from origin.' })])
-    expect(trays[0].image).toBe('trayNewTemplate')
+    expect(trays[0].image).toBe('trayTemplate')
     notifications[0].click?.()
     expect(opened).toEqual([REPO])
   })
 
-  it('tells of new commits on other local branches too, and marks the icon only for the checked-out one', async () => {
+  it('tells of new commits on other local branches too', async () => {
     const withOthers = (releaseSha: string, releaseBehind: number, featureSha = 'f1', featureBehind = 0): RefsResult => {
       const r = refs('up1', 0)
       for (const [name, sha, behind] of [['release/1.0', releaseSha, releaseBehind], ['feature/x', featureSha, featureBehind]] as const) {
@@ -111,8 +118,6 @@ describe('MenuBar', () => {
     current = withOthers('r2', 2)
     await mb.afterFetch(REPO)
     expect(notifications).toEqual([expect.objectContaining({ title: 'api · OBSFootball', body: '2 new commits on release/1.0 from origin.' })])
-    // The panel shows the checked-out branch: nothing new there.
-    expect(trays[0].image).toBe('trayTemplate')
 
     expect(newCommitsText([{ branch: 'main', remote: 'origin', added: 3, head: true }])).toBe('3 new commits on main from origin.')
     expect(
@@ -142,7 +147,6 @@ describe('MenuBar', () => {
     current = refs('up2', 1)
     await quiet.afterFetch(REPO)
     expect(notifications).toEqual([])
-    expect(trays[1].image).toBe('trayNewTemplate')
   })
 
   it('animates the icon while network operations run and counts the panel’s own', () => {
@@ -176,8 +180,38 @@ describe('MenuBar', () => {
     const { mb } = setup()
     expect(mb.isAdmitted(REPO)).toBe(false)
     expect(mb.isAdmitted(42)).toBe(false)
-    await mb.handle('menuBarUseRepo', [REPO])
+    mb.admit(REPO)
     expect(mb.isAdmitted(REPO)).toBe(true)
-    await expect(mb.handle('menuBarUseRepo', ['relative/path'])).rejects.toThrow(/repository path/)
+  })
+
+  it('marks the icon while an agent needs the user, also after the panel was opened', () => {
+    const { mb } = setup()
+    terminals = [agent('t1', 'working')]
+    mb.terminalsChanged()
+    expect(trays[0].image).toBe('trayTemplate')
+    terminals = [agent('t1', 'needs-you')]
+    mb.terminalsChanged()
+    expect(trays[0].image).toBe('trayNewTemplate')
+    terminals = []
+    mb.terminalsChanged()
+    expect(trays[0].image).toBe('trayTemplate')
+  })
+
+  it('sends the panel no command line and nothing an agent set for later', async () => {
+    const { mb } = setup()
+    const own = { name: '', process: '', command: 'claude --resume 42', title: 'claude --res…', reminders: [{ id: 'r' }] } as unknown as Partial<TerminalInfo>
+    terminals = [{ ...agent('t1', 'working'), ...own }, { ...agent('t2', 'working'), ...own, title: 'Fix the tax' }]
+    const sent = ((await mb.handle('menuBarState', [])) as { terminals: TerminalInfo[] }).terminals
+    expect(sent.map((t) => [t.name, t.title, t.command, t.reminders])).toEqual([['Claude Code', '', '', []], ['Claude Code', 'Fix the tax', '', []]])
+    expect(sent.every((t) => agentIn(t))).toBe(true)
+  })
+
+  it('shows a terminal by its id, and only one there is', async () => {
+    const { mb, opened } = setup()
+    terminals = [agent('t1', 'needs-you')]
+    expect(await mb.handle('menuBarState', [])).toEqual({ lastFetch: {}, terminals })
+    await mb.handle('menuBarOpenTerminal', ['t1'])
+    await mb.handle('menuBarOpenTerminal', ['gone'])
+    expect(opened).toEqual([`${REPO}#t1`])
   })
 })

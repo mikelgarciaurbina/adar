@@ -60,36 +60,6 @@ export function tabSegments<T extends PathLike>(tabs: readonly T[], groups: read
 }
 
 /**
- * Where a dragged tab lands when dropped on the left (`after` false) or right half of tab `over`, and
- * which group it ends up in. Dropping inside a group joins it; on a group's outer edge it lands just
- * outside the group (unless the tab already belongs to it: then it is only reordered); next to an
- * ungrouped tab it leaves any group. A collapsed group shows only its active tab, whose edges are then
- * the group's edges. `to` uses splice semantics (remove `from`, insert at `to`).
- */
-export function dropPlacement(
-  tabs: readonly PathLike[],
-  groups: readonly TabGroup[],
-  from: number,
-  over: number,
-  after: boolean,
-  activePath: string | null = null
-): { to: number; groupId: string | null } {
-  const splice = (insertion: number) => (insertion > from ? insertion - 1 : insertion)
-  const to = splice(over + (after ? 1 : 0))
-  const dragged = tabs[from]
-  const target = tabs[over]
-  const g = target ? groupOf(groups, target.path) : undefined
-  if (!dragged || !g) return { to, groupId: null }
-  if (groupOf(groups, dragged.path)?.id === g.id) return { to, groupId: g.id }
-  const members = tabs.map((t, i) => (groupOf(groups, t.path)?.id === g.id ? i : -1)).filter((i) => i >= 0)
-  const visible = g.collapsed ? members.filter((i) => tabs[i].path === activePath) : members
-  const onEdge = (!after && over === visible[0]) || (after && over === visible[visible.length - 1])
-  if (!onEdge) return { to, groupId: g.id }
-  // Outside the whole run, hidden members included.
-  return { to: splice(after ? members[members.length - 1] + 1 : members[0]), groupId: null }
-}
-
-/**
  * Tabs with group `groupId`'s open tabs moved, as one run, before or after the place of tab `over` in the bar: that
  * tab, or the whole run of the group it belongs to (a group never lands inside another). Returns the same array when
  * nothing moves.

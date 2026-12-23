@@ -14,7 +14,9 @@ import { clearTerminal, locate, useTerminals } from '@renderer/components/termin
 import { editorKey, useEditor } from '@renderer/components/editor/editorStore'
 import { closeMarkdown, useMarkdown } from '@renderer/components/markdown/markdownStore'
 import { openBranchCleanup, openKeptBranches } from '@renderer/actions/cleanup'
-import { toggleAgents } from '@renderer/actions/agents'
+import { nextAgent, toggleAgents } from '@renderer/actions/agents'
+import { closeProject, openProjects, reopenProject } from '@renderer/actions/projects'
+import { stepProject } from '@renderer/store/recentTabs'
 import { openReflog } from '@renderer/actions/reflog'
 import { openWorkReview } from '@renderer/actions/workReview'
 import { newWorktree } from '@renderer/actions/worktrees'
@@ -48,6 +50,7 @@ import { checkForUpdatesNow } from '@renderer/components/update/UpdateNotice'
 import { AGENTS_VIEW, getActiveTab, useApp } from '@renderer/store/appStore'
 import { graphInSight, leftHidden } from '@renderer/store/panels'
 import { AGENT_KINDS, AGENT_NAMES } from '@shared/terminal'
+import { shortcutFor } from '@shared/shortcuts'
 import type { MenuCommand } from '@shared/types'
 
 export interface Command {
@@ -55,7 +58,7 @@ export interface Command {
   label: string
   /** Group shown in the palette. */
   group: 'Repository' | 'Branch' | 'Remote' | 'Stash' | 'View' | 'App' | 'Changes' | 'Terminal'
-  /** Shortcut spec for display, e.g. "Mod+Shift+S" (see lib/keys.ts shortcutLabel). */
+  /** As src/shared/shortcuts.ts writes it. */
   shortcut?: string
   /** Not in the palette: another command, a menu or Settings says the same. Its shortcut and menu item work. */
   unlisted?: boolean
@@ -106,51 +109,44 @@ function zoom(dir: 1 | -1 | 0) {
   void s.updateSettings({ zoom: next })
 }
 
-function cycleTab(dir: 1 | -1) {
-  const s = useApp.getState()
-  if (!s.tabs.length) return
-  const i = s.tabs.findIndex((t) => t.path === s.activePath)
-  s.setActive(s.tabs[(i + dir + s.tabs.length) % s.tabs.length].path)
-}
-
 export const COMMANDS: Command[] = [
-  { id: 'open-repo', label: 'Open Folder…', group: 'App', shortcut: 'Mod+O', run: () => git.openRepoDialog() },
+  { id: 'open-repo', label: 'Open Project…', group: 'App', run: () => openProjects() },
   { id: 'open-repo-wsl', label: 'Open Repository in WSL…', group: 'App', when: () => isElectron && platform === 'win32', run: () => git.openWslRepoDialog() },
-  { id: 'clone-repo', label: 'Clone Repository…', group: 'App', shortcut: 'Mod+Shift+N', run: () => useApp.getState().openModal({ kind: 'clone' }) },
-  { id: 'init-repo', label: 'Init Repository…', group: 'App', shortcut: 'Mod+Alt+N', run: () => useApp.getState().openModal({ kind: 'init' }) },
+  { id: 'clone-repo', label: 'Clone Repository…', group: 'App', run: () => useApp.getState().openModal({ kind: 'clone' }) },
+  { id: 'init-repo', label: 'Init Repository…', group: 'App', run: () => useApp.getState().openModal({ kind: 'init' }) },
   { id: 'init-here', label: 'Create a Git Repository Here', group: 'App', when: () => !!getActiveTab()?.info?.plain, run: withRepo((r) => git.initRepoAt(r)) },
-  { id: 'close-tab', label: 'Close Tab', group: 'App', shortcut: 'Mod+W', when: hasTab, run: withRepo((r) => useApp.getState().closeTab(r)) },
-  { id: 'new-draft', label: 'New Draft', group: 'App', shortcut: 'Mod+N', when: () => isElectron && hasTab(), run: withRepo((r) => newDraft(r)) },
+  { id: 'close-tab', label: 'Close Tab', group: 'App', when: hasTab, run: withRepo((r) => closeProject(r)) },
+  { id: 'reopen-tab', label: 'Reopen the Last Closed Project', group: 'App', when: () => useApp.getState().closed.length > 0, run: () => reopenProject() },
+  { id: 'new-draft', label: 'New Draft', group: 'App', when: () => isElectron && hasTab(), run: withRepo((r) => newDraft(r)) },
   { id: 'open-file', label: 'Open File…', group: 'App', when: () => isElectron, run: () => openFileDialog() },
   { id: 'open-markdown', label: 'Open Markdown File…', group: 'App', unlisted: true, when: () => isElectron, run: () => openMarkdownDialog() },
   { id: 'markdown-default-app', label: 'Open Markdown Files with Adar by Default…', group: 'App', unlisted: true, when: () => isElectron && platform === 'darwin', run: () => openMarkdownWithAdar() },
-  { id: 'next-tab', label: 'Next Tab', group: 'App', shortcut: 'Ctrl+Tab', run: () => cycleTab(1) },
-  { id: 'prev-tab', label: 'Previous Tab', group: 'App', shortcut: 'Ctrl+Shift+Tab', run: () => cycleTab(-1) },
-  { id: 'settings', label: 'Settings…', group: 'App', shortcut: 'Mod+,', run: () => useApp.getState().openModal({ kind: 'settings' }) },
-  { id: 'shortcuts', label: 'Keyboard Shortcuts', group: 'App', shortcut: '?', run: () => useApp.getState().openModal({ kind: 'shortcuts' }) },
+  { id: 'next-tab', label: 'Last Project Used', group: 'App', run: () => stepProject(1) },
+  { id: 'prev-tab', label: 'Project Used Longest Ago', group: 'App', run: () => stepProject(-1) },
+  { id: 'settings', label: 'Settings…', group: 'App', run: () => useApp.getState().openModal({ kind: 'settings' }) },
+  { id: 'shortcuts', label: 'Keyboard Shortcuts', group: 'App', run: () => useApp.getState().openModal({ kind: 'shortcuts' }) },
   { id: 'about', label: 'About Adar', group: 'App', run: () => useApp.getState().openModal({ kind: 'about' }) },
   { id: 'check-for-updates', label: 'Check for Updates…', group: 'App', run: () => checkForUpdatesNow() },
   { id: 'whats-new', label: "What's New in Adar", group: 'App', run: () => useApp.getState().openModal({ kind: 'whats-new' }) },
   { id: 'install-cli', label: "Install 'adar' Command in PATH…", group: 'App', unlisted: true, when: () => isElectron, run: () => void installCliCommand() },
   { id: 'uninstall-cli', label: "Uninstall 'adar' Command", group: 'App', unlisted: true, when: () => isElectron, run: () => void uninstallCliCommand() },
-  { id: 'command-palette', label: 'Command Palette', group: 'App', shortcut: 'Mod+P', run: () => useApp.getState().setPaletteOpen(true) },
+  { id: 'command-palette', label: 'Command Palette', group: 'App', run: () => useApp.getState().setPaletteOpen(true) },
   {
     id: 'search-commits',
     label: 'Find Commit…',
     group: 'View',
-    shortcut: 'Mod+F',
     when: hasRepo,
     run: withRepo((r) => {
       if (viewOf(r) === 'terminal' || !graphInSight(useApp.getState().tabs.find((t) => t.path === r)?.center)) showSection(r, 'graph')
       useApp.getState().setSearch(r, { open: true })
     })
   },
-  { id: 'fetch', label: 'Fetch All', group: 'Remote', shortcut: 'Mod+Shift+F', when: hasRepo, run: withRepo((r) => git.fetchAll(r)) },
-  { id: 'pull', label: 'Pull', group: 'Remote', shortcut: 'Mod+Shift+Down', when: hasRepo, run: withRepo((r) => git.pull(r)) },
+  { id: 'fetch', label: 'Fetch All', group: 'Remote', when: hasRepo, run: withRepo((r) => git.fetchAll(r)) },
+  { id: 'pull', label: 'Pull', group: 'Remote', when: hasRepo, run: withRepo((r) => git.pull(r)) },
   { id: 'pull-ff', label: 'Pull (fast-forward only)', group: 'Remote', unlisted: true, when: hasRepo, run: withRepo((r) => git.pull(r, 'ff-only')) },
   { id: 'pull-merge', label: 'Pull (merge)', group: 'Remote', unlisted: true, when: hasRepo, run: withRepo((r) => git.pull(r, 'merge')) },
   { id: 'pull-rebase', label: 'Pull (rebase)', group: 'Remote', unlisted: true, when: hasRepo, run: withRepo((r) => git.pull(r, 'rebase')) },
-  { id: 'push', label: 'Push', group: 'Remote', shortcut: 'Mod+Shift+Up', when: hasRepo, run: withRepo((r) => git.push(r)) },
+  { id: 'push', label: 'Push', group: 'Remote', when: hasRepo, run: withRepo((r) => git.push(r)) },
   { id: 'force-push', label: 'Force Push (with lease)', group: 'Remote', when: hasRepo, run: withRepo((r) => git.push(r, { force: 'with-lease' })) },
   { id: 'create-pull-request', label: 'Create Pull Request…', group: 'Remote', when: () => !!activeHosting(), run: withRepo((r) => startPullRequest(r)) },
   {
@@ -163,7 +159,7 @@ export const COMMANDS: Command[] = [
       if (pr) selectPull(r, pr.number)
     })
   },
-  { id: 'pull-requests', label: 'Pull Requests', group: 'Remote', shortcut: 'Mod+Shift+R', when: () => hasRepo() && anyPullsOn(), run: () => openInbox() },
+  { id: 'pull-requests', label: 'Pull Requests', group: 'Remote', when: () => hasRepo() && anyPullsOn(), run: () => openInbox() },
   { id: 'review-work', label: 'Review the Work in This Worktree', group: 'Repository', when: () => hasRepo(), run: withRepo((r) => void openWorkReview(r)) },
   {
     id: 'review-pull-request',
@@ -184,15 +180,15 @@ export const COMMANDS: Command[] = [
   },
   { id: 'github-pulls-off', label: 'Turn Off GitHub Pull Requests', group: 'App', unlisted: true, when: githubOn, run: () => turnOffPullRequests() },
   { id: 'manage-remotes', label: 'Manage Remotes…', group: 'Remote', when: hasRepo, run: withRepo((r) => useApp.getState().openModal({ kind: 'remotes', repo: r })) },
-  { id: 'create-branch', label: 'Create Branch…', group: 'Branch', shortcut: 'Mod+B', when: hasRepo, run: withRepo((r) => git.createBranch(r)) },
+  { id: 'create-branch', label: 'Create Branch…', group: 'Branch', when: hasRepo, run: withRepo((r) => git.createBranch(r)) },
   { id: 'clean-up-branches', label: 'Clean Up Branches…', group: 'Branch', when: hasRepo, run: withRepo((r) => openBranchCleanup(r)) },
   { id: 'kept-branches', label: 'Branches Never Cleaned Up…', group: 'Branch', unlisted: true, when: hasRepo, run: withRepo((r) => openKeptBranches(r)) },
   { id: 'new-worktree', label: 'New Worktree…', group: 'Branch', when: hasRepo, run: withRepo((r) => newWorktree(r)) },
-  { id: 'stash', label: 'Stash Changes', group: 'Stash', shortcut: 'Mod+Shift+S', when: hasRepo, run: withRepo((r) => git.stash(r)) },
+  { id: 'stash', label: 'Stash Changes', group: 'Stash', when: hasRepo, run: withRepo((r) => git.stash(r)) },
   { id: 'stash-message', label: 'Stash Changes with Message…', group: 'Stash', unlisted: true, when: hasRepo, run: withRepo((r) => git.stash(r, { askMessage: true })) },
   { id: 'stash-staged', label: 'Stash Only What Is Staged', group: 'Stash', when: hasRepo, run: withRepo((r) => git.stash(r, { staged: true })) },
-  { id: 'pop-stash', label: 'Pop Stash', group: 'Stash', shortcut: 'Mod+Alt+S', when: hasRepo, run: withRepo((r) => git.popStash(r)) },
-  { id: 'stage-all', label: 'Stage All Changes', group: 'Changes', shortcut: 'Mod+Shift+A', when: hasRepo, run: withRepo((r) => git.stageAll(r)) },
+  { id: 'pop-stash', label: 'Pop Stash', group: 'Stash', when: hasRepo, run: withRepo((r) => git.popStash(r)) },
+  { id: 'stage-all', label: 'Stage All Changes', group: 'Changes', when: hasRepo, run: withRepo((r) => git.stageAll(r)) },
   { id: 'unstage-all', label: 'Unstage All Changes', group: 'Changes', when: hasRepo, run: withRepo((r) => git.unstageAll(r)) },
   { id: 'discard-all', label: 'Discard All Changes…', group: 'Changes', when: hasRepo, run: withRepo((r) => git.discardAll(r)) },
   {
@@ -202,15 +198,14 @@ export const COMMANDS: Command[] = [
     when: hasRepo,
     run: withRepo((r) => git.focusCommit(r))
   },
-  { id: 'undo', label: 'Undo', group: 'Repository', shortcut: 'Mod+Z', when: hasRepo, run: withRepo((r) => git.undo(r)) },
-  { id: 'redo', label: 'Redo', group: 'Repository', shortcut: 'Mod+Shift+Z', when: hasRepo, run: withRepo((r) => git.redo(r)) },
+  { id: 'undo', label: 'Undo', group: 'Repository', when: hasRepo, run: withRepo((r) => git.undo(r)) },
+  { id: 'redo', label: 'Redo', group: 'Repository', when: hasRepo, run: withRepo((r) => git.redo(r)) },
   { id: 'recover-lost-commits', label: 'Recover Lost Commits…', group: 'Repository', when: hasRepo, run: withRepo((r) => openReflog(r, 'lost')) },
   { id: 'show-reflog', label: 'Show Reflog', group: 'Repository', unlisted: true, when: hasRepo, run: withRepo((r) => openReflog(r, 'moves')) },
   {
     id: 'refresh',
     label: 'Refresh',
     group: 'View',
-    shortcut: 'Mod+R',
     when: hasTab,
     run: withRepo((r) => {
       if (useFileLists.getState().repos[r]) void loadFiles(r)
@@ -221,7 +216,6 @@ export const COMMANDS: Command[] = [
     id: 'focus-branch-filter',
     label: 'Filter Branches',
     group: 'View',
-    shortcut: 'Mod+Alt+F',
     when: hasRepo,
     run: withRepo((r) => {
       if (viewOf(r) === 'terminal') showSection(r, 'graph')
@@ -231,16 +225,17 @@ export const COMMANDS: Command[] = [
       setTimeout(() => window.dispatchEvent(new Event(FOCUS_FILTER_EVENT)), 0)
     })
   },
-  { id: 'show-files', label: 'Edit Files', group: 'View', unlisted: true, shortcut: 'Mod+Shift+E', when: hasTab, run: withRepo((r) => toggleFiles(r)) },
-  { id: 'toggle-left-panel', label: 'Toggle Left Panel', group: 'View', shortcut: 'Mod+J', run: () => useApp.getState().toggleLeft() },
-  { id: 'toggle-right-panel', label: 'Toggle Right Panel', group: 'View', shortcut: 'Mod+K', when: () => !getActiveTab()?.info?.plain, run: () => useApp.getState().toggleRight() },
-  { id: 'toggle-focus', label: 'Focus Mode', group: 'View', shortcut: 'Mod+.', run: () => useApp.getState().toggleFocus() },
+  { id: 'show-files', label: 'Edit Files', group: 'View', unlisted: true, when: hasTab, run: withRepo((r) => toggleFiles(r)) },
+  { id: 'toggle-left-panel', label: 'Toggle Left Panel', group: 'View', run: () => useApp.getState().toggleLeft() },
+  { id: 'toggle-right-panel', label: 'Toggle Right Panel', group: 'View', when: () => !getActiveTab()?.info?.plain, run: () => useApp.getState().toggleRight() },
+  { id: 'toggle-focus', label: 'Focus Mode', group: 'View', run: () => useApp.getState().toggleFocus() },
   { id: 'show-agents', label: 'Agents in Every Project', group: 'View', when: () => terminalsAvailable, run: () => toggleAgents() },
-  { id: 'zoom-in', label: 'Zoom In', group: 'View', shortcut: 'Mod+=', run: () => zoom(1) },
-  { id: 'zoom-out', label: 'Zoom Out', group: 'View', shortcut: 'Mod+-', run: () => zoom(-1) },
-  { id: 'zoom-reset', label: 'Actual Size', group: 'View', shortcut: 'Mod+0', run: () => zoom(0) },
-  { id: 'open-in-terminal', label: 'Open in External Terminal', group: 'Repository', shortcut: 'Mod+Alt+T', when: hasTab, run: withRepo((r) => git.openInTerminal(r)) },
-  { id: 'open-in-finder', label: 'Reveal in Finder', group: 'Repository', shortcut: 'Mod+Alt+R', when: hasTab, run: withRepo((r) => git.showInFolder(r)) },
+  { id: 'next-agent', label: 'Go to the Next Agent That Needs You', group: 'View', when: () => terminalsAvailable, run: () => nextAgent() },
+  { id: 'zoom-in', label: 'Zoom In', group: 'View', run: () => zoom(1) },
+  { id: 'zoom-out', label: 'Zoom Out', group: 'View', run: () => zoom(-1) },
+  { id: 'zoom-reset', label: 'Actual Size', group: 'View', run: () => zoom(0) },
+  { id: 'open-in-terminal', label: 'Open in External Terminal', group: 'Repository', when: hasTab, run: withRepo((r) => git.openInTerminal(r)) },
+  { id: 'open-in-finder', label: 'Reveal in Finder', group: 'Repository', when: hasTab, run: withRepo((r) => git.showInFolder(r)) },
   { id: 'open-in-editor', label: 'Open in Editor', group: 'Repository', when: hasTab, run: withRepo((r) => git.openInEditor(r)) },
   { id: 'identity', label: 'Set Author Identity…', group: 'Repository', when: hasRepo, run: withRepo((r) => useApp.getState().openModal({ kind: 'identity', repo: r })) },
   { id: 'abort-operation', label: 'Abort Merge/Rebase/Cherry-pick', group: 'Repository', when: () => (getActiveTab()?.info?.state ?? 'none') !== 'none', run: withRepo((r) => git.abortOperation(r)) },
@@ -248,13 +243,9 @@ export const COMMANDS: Command[] = [
   { id: 'update-submodules', label: 'Update Submodules', group: 'Repository', when: () => !!getActiveTab()?.refs?.submodules.length, run: withRepo((r) => git.updateSubmodules(r)) }
 ]
 
-// Terminals (desktop app): the shortcuts are Cmd ones on macOS, Ctrl+Shift elsewhere, where Ctrl belongs to the shell.
-const isMacApp = platform === 'darwin'
 const hasTerminals = () => terminalsAvailable && hasTab()
 const terminalShowing = () => !!terminalOwner()
 const offered = (id: string) => offeredLaunchers(useApp.getState().settings.terminalLaunchers, useTerminals.getState().missing, terminalOwner() ?? useApp.getState().activePath ?? '').some((l) => l.id === id)
-// Elsewhere Ctrl+Alt is AltGr, which types characters on many keyboards.
-const sectionKey = (n: number) => (isMacApp ? `Mod+Alt+${n}` : `Alt+${n}`)
 const section = (to: Section) => {
   const repo = repoPath()
   if (!repo) return
@@ -263,23 +254,23 @@ const section = (to: Section) => {
   if (to === 'terminal') focusTerminalSoon(repo)
 }
 COMMANDS.push(
-  { id: 'toggle-terminal', label: 'Switch Between Graph and Terminal', group: 'View', unlisted: true, shortcut: 'Mod+E', when: hasTerminals, run: () => toggleTerminal() },
-  { id: 'view-terminal', label: 'Show the Terminal', group: 'View', shortcut: sectionKey(1), when: hasTerminals, run: () => section('terminal') },
-  { id: 'view-graph', label: 'Show the Graph', group: 'View', shortcut: sectionKey(2), when: hasRepo, run: () => section('graph') },
-  { id: 'view-files', label: 'Show the Files', group: 'View', shortcut: sectionKey(3), when: hasTab, run: () => section('files') },
+  { id: 'toggle-terminal', label: 'Switch Between Graph and Terminal', group: 'View', unlisted: true, when: hasTerminals, run: () => toggleTerminal() },
+  { id: 'view-terminal', label: 'Show the Terminal', group: 'View', when: hasTerminals, run: () => section('terminal') },
+  { id: 'view-graph', label: 'Show the Graph', group: 'View', when: hasRepo, run: () => section('graph') },
+  { id: 'view-files', label: 'Show the Files', group: 'View', when: hasTab, run: () => section('files') },
   { id: 'view-both', label: 'Terminal Below, On or Off', group: 'View', unlisted: true, when: hasTerminals, run: withRepo((r) => toggleBelow(r)) },
-  { id: 'terminal-new', label: 'New Terminal', group: 'Terminal', shortcut: isMacApp ? 'Mod+T' : 'Ctrl+Shift+T', when: hasTerminals, run: () => newTerminal() },
+  { id: 'terminal-new', label: 'New Terminal', group: 'Terminal', when: hasTerminals, run: () => newTerminal() },
   ...AGENT_KINDS.map((k): Command => ({ id: `terminal-${k}`, label: `New Terminal: ${AGENT_NAMES[k]}`, group: 'Terminal', when: () => hasTerminals() && offered(k), run: () => newTerminal(k) })),
-  { id: 'terminal-split-right', label: 'Split Terminal Right', group: 'Terminal', shortcut: isMacApp ? 'Mod+D' : 'Ctrl+Shift+D', when: hasTerminals, run: () => splitTerminal('row') },
-  { id: 'terminal-split-down', label: 'Split Terminal Down', group: 'Terminal', shortcut: isMacApp ? 'Mod+Shift+D' : undefined, when: hasTerminals, run: () => splitTerminal('column') },
-  { id: 'terminal-zoom', label: 'Zoom Terminal Pane', group: 'Terminal', shortcut: isMacApp ? 'Mod+Shift+Enter' : 'Ctrl+Shift+Enter', when: terminalShowing, run: () => zoomTerminal() },
-  { id: 'terminal-equalize', label: 'Equalize Terminal Splits', group: 'Terminal', shortcut: isMacApp ? 'Ctrl+Mod+=' : undefined, when: terminalShowing, run: () => equalizeTerminals() },
-  { id: 'terminal-next-pane', label: 'Next Terminal Pane', group: 'Terminal', shortcut: isMacApp ? 'Mod+]' : undefined, when: terminalShowing, run: () => focusPane(1) },
-  { id: 'terminal-prev-pane', label: 'Previous Terminal Pane', group: 'Terminal', shortcut: isMacApp ? 'Mod+[' : undefined, when: terminalShowing, run: () => focusPane(-1) },
-  { id: 'terminal-next-tab', label: 'Next Terminal Tab', group: 'Terminal', shortcut: isMacApp ? 'Mod+Shift+]' : undefined, when: terminalShowing, run: () => stepTerminalTab(1) },
-  { id: 'terminal-prev-tab', label: 'Previous Terminal Tab', group: 'Terminal', shortcut: isMacApp ? 'Mod+Shift+[' : undefined, when: terminalShowing, run: () => stepTerminalTab(-1) },
-  { id: 'terminal-prev-command', label: 'Previous Command in the Terminal', group: 'Terminal', shortcut: isMacApp ? 'Mod+Up' : 'Ctrl+Shift+Up', when: terminalShowing, run: () => stepFocusedCommand(-1) },
-  { id: 'terminal-next-command', label: 'Next Command in the Terminal', group: 'Terminal', shortcut: isMacApp ? 'Mod+Down' : 'Ctrl+Shift+Down', when: terminalShowing, run: () => stepFocusedCommand(1) },
+  { id: 'terminal-split-right', label: 'Split Terminal Right', group: 'Terminal', when: hasTerminals, run: () => splitTerminal('row') },
+  { id: 'terminal-split-down', label: 'Split Terminal Down', group: 'Terminal', when: hasTerminals, run: () => splitTerminal('column') },
+  { id: 'terminal-zoom', label: 'Zoom Terminal Pane', group: 'Terminal', when: terminalShowing, run: () => zoomTerminal() },
+  { id: 'terminal-equalize', label: 'Equalize Terminal Splits', group: 'Terminal', when: terminalShowing, run: () => equalizeTerminals() },
+  { id: 'terminal-next-pane', label: 'Next Terminal Pane', group: 'Terminal', when: terminalShowing, run: () => focusPane(1) },
+  { id: 'terminal-prev-pane', label: 'Previous Terminal Pane', group: 'Terminal', when: terminalShowing, run: () => focusPane(-1) },
+  { id: 'terminal-next-tab', label: 'Next Terminal Tab', group: 'Terminal', when: terminalShowing, run: () => stepTerminalTab(1) },
+  { id: 'terminal-prev-tab', label: 'Previous Terminal Tab', group: 'Terminal', when: terminalShowing, run: () => stepTerminalTab(-1) },
+  { id: 'terminal-prev-command', label: 'Previous Command in the Terminal', group: 'Terminal', when: terminalShowing, run: () => stepFocusedCommand(-1) },
+  { id: 'terminal-next-command', label: 'Next Command in the Terminal', group: 'Terminal', when: terminalShowing, run: () => stepFocusedCommand(1) },
   { id: 'terminal-find', label: 'Find in Terminal…', group: 'Terminal', when: terminalShowing, run: () => findInTerminal() },
   { id: 'terminal-clear', label: 'Clear Terminal', group: 'Terminal', when: terminalShowing, run: () => clearFocusedTerminal() },
   { id: 'terminal-close', label: 'Close Terminal Pane', group: 'Terminal', when: terminalShowing, run: () => closeFocusedTerminal() }
@@ -291,6 +282,8 @@ COMMANDS.push(
  * in more places than where one has the keyboard: see `runCommand`.
  */
 const IN_TERMINAL: Record<string, string> = { 'toggle-right-panel': 'terminal-clear' }
+
+for (const c of COMMANDS) c.shortcut = shortcutFor(c.id, platform === 'darwin')
 
 const byId = new Map(COMMANDS.map((c) => [c.id, c]))
 
@@ -312,7 +305,7 @@ const IN_EDITOR: Record<string, Parameters<typeof editorKey>[0]> = {
 const agentsInFront = (): boolean => useApp.getState().groupView === AGENTS_VIEW
 const REPO_GROUPS = new Set(['Branch', 'Changes', 'Remote', 'Repository', 'Stash'])
 export const actsOnRepo = (c: Command): boolean => REPO_GROUPS.has(c.group) || c.id === 'close-tab'
-const BESIDE_AGENTS = new Set(['show-agents', 'zoom-in', 'zoom-out', 'zoom-reset'])
+const BESIDE_AGENTS = new Set(['show-agents', 'next-agent', 'zoom-in', 'zoom-out', 'zoom-reset'])
 
 const filesInFront = (): boolean => getActiveTab()?.center.kind === 'files' && !useApp.getState().groupView
 

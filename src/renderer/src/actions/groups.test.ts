@@ -35,8 +35,11 @@ vi.mock('@renderer/api/client', () => ({
   onAdarEvent: () => () => undefined
 }))
 
+const allowed = vi.hoisted(() => vi.fn(async (_owner: string) => true))
+vi.mock('@renderer/components/terminal/terminalStore', async (original) => ({ ...(await original<object>()), closeOwner: allowed }))
+
 const { useApp } = await import('@renderer/store/appStore')
-const { clickGroup, openGroup, setTabColor } = await import('./groups')
+const { clickGroup, openGroup, placeTab, setTabColor } = await import('./groups')
 const { openRepoAt } = await import('./git')
 type RepoTab = ReturnType<typeof useApp.getState>['tabs'][number]
 
@@ -120,5 +123,20 @@ describe('a click on a group’s name', () => {
     clickGroup('g', 2)
     clickGroup('g', 3)
     expect([useApp.getState().groupView, folded()]).toEqual(['agents', true])
+  })
+})
+
+describe('placeTab', () => {
+  it('asks before the last tab leaves a group, whose terminals end with it', async () => {
+    const g = { id: 'g', name: 'Solo', color: 'sea' as const, repos: ['/a'], collapsed: false }
+    useApp.setState({ tabs: [tab('/a'), tab('/b')], activePath: '/a', settings: { ...useApp.getState().settings, tabGroups: [g] } })
+    allowed.mockResolvedValueOnce(false)
+    await placeTab(['/b', '/a'], '/a', null)
+    expect(allowed.mock.calls[0][0]).toBe('group:g')
+    expect([groups().length, paths()]).toEqual([1, ['/a', '/b']])
+    await placeTab(['/b', '/a'], '/a', null)
+    expect([groups().length, paths()]).toEqual([0, ['/b', '/a']])
+    await placeTab(['/a', '/b'], '/a', null)
+    expect(allowed).toHaveBeenCalledTimes(2)
   })
 })

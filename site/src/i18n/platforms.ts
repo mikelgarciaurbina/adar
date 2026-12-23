@@ -15,7 +15,7 @@ export const linux: Record<Locale, Guide> = {
     steps: [
       ['Check your system', 'Run <code>uname -m</code> and <code>git --version</code> in a terminal. Look for <code>x86_64</code> and Git 2.26 or later. Install Git with your distribution’s package manager if needed.', 'git --version'],
       ['Pick one format', 'On Debian or Ubuntu, install the downloaded .deb with APT. For the AppImage, check that FUSE 2 is available and mark the file executable. The download section has commands with the current filenames.', 'DEB / AppImage'],
-      ['Make room for a fix', 'Open your project with <i>File → Open Folder…</i>. Right-click <i>Local</i>, choose <i>New worktree…</i> and create <code>fix/checkout</code> from <code>main</code> in a new sibling folder. Open it in a tab and check the branch before editing.', 'New worktree'],
+      ['Make room for a fix', 'Open your project with <i>File → Open Project…</i>. Right-click <i>Local</i>, choose <i>New worktree…</i> and create <code>fix/checkout</code> from <code>main</code> in a new sibling folder. Open it in a tab and check the branch before editing.', 'New worktree'],
     ],
     related: ['worktrees', 'Follow the full Git worktree example'],
     questions: [
@@ -38,7 +38,7 @@ export const linux: Record<Locale, Guide> = {
     steps: [
       ['Comprueba tu equipo', 'Ejecuta <code>uname -m</code> y <code>git --version</code> en una terminal. Busca <code>x86_64</code> y Git 2.26 o posterior. Si te falta Git, instálalo con el gestor de paquetes de tu distribución.', 'git --version'],
       ['Elige un formato', 'En Debian o Ubuntu, instala el .deb descargado con APT. Para usar la AppImage, comprueba que tienes FUSE 2 y dale permiso de ejecución. En la sección de descargas tienes los comandos con los nombres de archivo de la última versión.', 'DEB / AppImage'],
-      ['Prepara la corrección', 'Abre tu proyecto desde <i>File → Open Folder…</i>. Haz clic derecho en <i>Local</i>, elige <i>New worktree…</i> y crea <code>fix/checkout</code> desde <code>main</code> en una carpeta al lado de tu proyecto. Ábrela en otra pestaña y comprueba la rama antes de editar.', 'New worktree'],
+      ['Prepara la corrección', 'Abre tu proyecto desde <i>File → Open Project…</i>. Haz clic derecho en <i>Local</i>, elige <i>New worktree…</i> y crea <code>fix/checkout</code> desde <code>main</code> en una carpeta al lado de tu proyecto. Ábrela en otra pestaña y comprueba la rama antes de editar.', 'New worktree'],
     ],
     related: ['worktrees', 'Ver el ejemplo completo con worktrees de Git'],
     questions: [
@@ -61,7 +61,7 @@ export const linux: Record<Locale, Guide> = {
     steps: [
       ['Egiaztatu sistema', 'Exekutatu <code>uname -m</code> eta <code>git --version</code> terminalean. Begiratu ea <code>x86_64</code> eta Git 2.26 edo berriagoa dituzun. Git falta bazaizu, instalatu zure banaketako pakete kudeatzailearekin.', 'git --version'],
       ['Aukeratu formatua', 'Debianen edo Ubuntun, instalatu deskargatutako .deb fitxategia APT bidez. AppImage erabiltzeko, egiaztatu FUSE 2 duzula eta eman fitxategiari exekutatzeko baimena. Deskargen atalean dituzu komandoak, azken bertsioko fitxategien izenekin.', 'DEB / AppImage'],
-      ['Prestatu zuzenketa', 'Ireki proiektua <i>File → Open Folder…</i> aukerarekin. Egin klik eskuineko botoiarekin <i>Local</i> atalean, aukeratu <i>New worktree…</i> eta sortu <code>fix/checkout</code> adarra <code>main</code> adarretik, proiektuaren ondoko karpeta batean. Ireki beste fitxa batean eta egiaztatu adarra editatzen hasi aurretik.', 'New worktree'],
+      ['Prestatu zuzenketa', 'Ireki proiektua <i>File → Open Project…</i> aukerarekin. Egin klik eskuineko botoiarekin <i>Local</i> atalean, aukeratu <i>New worktree…</i> eta sortu <code>fix/checkout</code> adarra <code>main</code> adarretik, proiektuaren ondoko karpeta batean. Ireki beste fitxa batean eta egiaztatu adarra editatzen hasi aurretik.', 'New worktree'],
     ],
     related: ['worktrees', 'Ikusi Git worktreeen adibide osoa'],
     questions: [
@@ -77,17 +77,17 @@ export const linux: Record<Locale, Guide> = {
 export const mac: Record<Locale, Guide> = {
   en: {
     title: 'Free Git client for Mac with Apple silicon | Adar',
-    description: 'Install Adar on an Apple silicon Mac, open a Git repository from Terminal and check incoming commits from the macOS menu bar.',
+    description: 'Install Adar on an Apple silicon Mac, open a Git repository from Terminal and see from the macOS menu bar which agent needs you and what is left to push.',
     heading: 'A visual Git client for Mac.',
-    intro: 'Adar is a free, open-source Git client for Macs with Apple silicon, from M1 onwards. Open a clone with your existing Git credentials, follow a branch in the graph and check for incoming commits from the macOS menu bar.',
+    intro: 'Adar is a free, open-source Git client for Macs with Apple silicon, from M1 onwards. Open a clone with your existing Git credentials, follow a branch in the graph and see from the macOS menu bar which agent needs you and what is left to push or pull.',
     jump: 'Set up your Mac',
     alt: 'Adar in its light theme: local branches on the left, the commit graph in the middle and the files ready to stage on the right.',
     caption: 'Adar follows the appearance of your Mac, or stays in the theme you choose. The branch labels show where local and remote history diverge.',
     stepsTitle: 'From Applications to the menu bar.',
     steps: [
       ['Check your Mac', 'Adar requires Apple Silicon, macOS 13 Ventura or later and Git 2.26+. Check the chip and macOS version in <i>Apple menu → About This Mac</i>. Run <code>git --version</code> in Terminal to check Git.', 'git --version'],
-      ['Install and open a project', 'Open the DMG in Finder and drag Adar into Applications. Launch it and select the folder of your existing clone with <i>File → Open Folder…</i>.', 'Open Folder…'],
-      ['Watch for new commits', 'Select <i>Fetch All</i>. The antlers in the menu bar light up during the fetch. Click the icon to see the active branch and recent commits, or switch projects from the panel.', 'Fetch All'],
+      ['Install and open a project', 'Open the DMG in Finder and drag Adar into Applications. Launch it and select the folder of your existing clone with <i>File → Open Project…</i>.', 'Open Project…'],
+      ['Keep an eye on it from the menu bar', 'Select <i>Fetch All</i>. The antlers in the menu bar light up during the fetch. Click them to see your agents, the ones that need you first, and the projects with commits to push or pull.', 'Fetch All'],
     ],
     related: ['githubDesktop', 'Compare the review workflow with GitHub Desktop'],
     questions: [
@@ -100,17 +100,17 @@ export const mac: Record<Locale, Guide> = {
   },
   es: {
     title: 'Cliente Git gratis para Mac con Apple Silicon | Adar',
-    description: 'Instala Adar en un Mac con Apple Silicon, abre un repositorio de Git desde Terminal y consulta los commits nuevos en la barra de menús de macOS.',
+    description: 'Instala Adar en un Mac con Apple Silicon, abre un repositorio de Git desde Terminal y mira en la barra de menús de macOS qué agente te espera y qué queda por subir.',
     heading: 'Un cliente visual de Git para Mac.',
-    intro: 'Adar es un cliente Git gratuito y de código abierto para Mac con Apple Silicon, desde el M1 en adelante. Abre tu clon con las credenciales de Git que ya utilizas, sigue una rama en el grafo y consulta los commits nuevos desde la barra de menús de macOS.',
+    intro: 'Adar es un cliente Git gratuito y de código abierto para Mac con Apple Silicon, desde el M1 en adelante. Abre tu clon con las credenciales de Git que ya utilizas, sigue una rama en el grafo y mira en la barra de menús de macOS qué agente te espera y qué queda por subir o traer.',
     jump: 'Preparar mi Mac',
     alt: 'Adar con el tema claro: las ramas locales a la izquierda, el grafo de commits en el centro y los archivos que puedes preparar a la derecha.',
     caption: 'Adar sigue el aspecto de tu Mac o se queda con el tema que elijas. Las etiquetas de las ramas indican dónde se separan el historial local y el remoto.',
     stepsTitle: 'De Aplicaciones a la barra de menús.',
     steps: [
       ['Comprueba tu Mac', 'Adar requiere Apple Silicon, macOS 13 Ventura o posterior y Git 2.26+. Consulta el chip y la versión de macOS en <i>Menú Apple → Acerca de este Mac</i>. Para ver la versión de Git, ejecuta <code>git --version</code> en Terminal.', 'git --version'],
-      ['Instala y abre el proyecto', 'Abre el DMG en Finder y arrastra Adar a Aplicaciones. Inicia la aplicación y selecciona la carpeta de tu clon desde <i>File → Open Folder…</i>.', 'Open Folder…'],
-      ['Consulta los commits nuevos', 'Pulsa <i>Fetch All</i>. El icono de las astas se ilumina durante la consulta. Haz clic en él para ver la rama activa, leer los últimos commits o cambiar de proyecto desde la barra de menús.', 'Fetch All'],
+      ['Instala y abre el proyecto', 'Abre el DMG en Finder y arrastra Adar a Aplicaciones. Inicia la aplicación y selecciona la carpeta de tu clon desde <i>File → Open Project…</i>.', 'Open Project…'],
+      ['Síguelo desde la barra de menús', 'Pulsa <i>Fetch All</i>. El icono de las astas se ilumina durante la consulta. Haz clic en él para ver tus agentes, primero los que te esperan, y los proyectos con commits por subir o traer.', 'Fetch All'],
     ],
     related: ['githubDesktop', 'Comparar la revisión de cambios con GitHub Desktop'],
     questions: [
@@ -123,17 +123,17 @@ export const mac: Record<Locale, Guide> = {
   },
   eu: {
     title: 'Doako Git bezeroa Apple Silicon duten Macetarako | Adar',
-    description: 'Instalatu Adar Apple Silicon duen Mac batean, ireki Git biltegi bat Terminal bidez eta ikusi commit berriak macOSeko menu-barran.',
+    description: 'Instalatu Adar Apple Silicon duen Mac batean, ireki Git biltegi bat Terminal bidez eta ikusi macOSeko menu-barran zein agente dagoen zure zain eta zer dagoen igotzeko.',
     heading: 'Ikusizko Git bezeroa Macerako.',
-    intro: 'Adar doako eta kode irekiko Git bezeroa da Apple Silicon duten Macetarako, M1etik aurrera. Ireki zure klona ohiko Git kredentzialekin, jarraitu adar bati grafoan eta ikusi commit berriak macOSeko menu-barran.',
+    intro: 'Adar doako eta kode irekiko Git bezeroa da Apple Silicon duten Macetarako, M1etik aurrera. Ireki zure klona ohiko Git kredentzialekin, jarraitu adar bati grafoan eta ikusi macOSeko menu-barran zein agente dagoen zure zain eta zer dagoen igotzeko edo jasotzeko.',
     jump: 'Prestatu Maca',
     alt: 'Adar gai argiarekin: tokiko adarrak ezkerrean, commit-grafoa erdian eta prestatzeko fitxategiak eskuinean.',
     caption: 'Adarrek zure Macaren itxurari jarraitzen dio, edo aukeratzen duzun gaiarekin geratzen da. Adarren etiketek tokiko eta urruneko historiak non bereizten diren erakusten dute.',
     stepsTitle: 'Aplikazioetatik menu-barrara.',
     steps: [
       ['Egiaztatu Maca', 'Adarrek Apple Silicon txipa, macOS 13 Ventura edo berriagoa eta Git 2.26+ behar ditu. Txipa eta macOS bertsioa ikusteko, ireki <i>About This Mac</i> Apple menuan. Giten bertsioa ikusteko, exekutatu <code>git --version</code> Terminal aplikazioan.', 'git --version'],
-      ['Instalatu eta ireki proiektua', 'Ireki DMG fitxategia Finder aplikazioan eta arrastatu Adar Applications karpetara. Abiarazi aplikazioa eta hautatu zure klonaren karpeta <i>File → Open Folder…</i> aukerarekin.', 'Open Folder…'],
-      ['Ikusi commit berriak', 'Sakatu <i>Fetch All</i>. Menu-barrako adarren ikonoa piztuko da datuak jaso bitartean. Egin klik ikonoan uneko adarra eta azken commitak ikusteko edo proiektuz aldatzeko.', 'Fetch All'],
+      ['Instalatu eta ireki proiektua', 'Ireki DMG fitxategia Finder aplikazioan eta arrastatu Adar Applications karpetara. Abiarazi aplikazioa eta hautatu zure klonaren karpeta <i>File → Open Project…</i> aukerarekin.', 'Open Project…'],
+      ['Jarraitu menu-barratik', 'Sakatu <i>Fetch All</i>. Menu-barrako adarren ikonoa piztuko da datuak jaso bitartean. Egin klik ikonoan zure agenteak ikusteko, zure zain daudenak lehenengo, eta commitak igotzeko edo jasotzeko dituzten proiektuak.', 'Fetch All'],
     ],
     related: ['githubDesktop', 'Alderatu aldaketen berrikuspena GitHub Desktop aplikazioarekin'],
     questions: [
@@ -158,7 +158,7 @@ export const win: Record<Locale, Guide> = {
     stepsTitle: 'One window, two Git environments.',
     steps: [
       ['Install on Windows', 'Check <code>git --version</code> in PowerShell. Install Git for Windows 2.26 or later and run the Adar x64 installer. Open Adar from the Start menu.', 'Git for Windows'],
-      ['For a Windows folder', 'Select <i>File → Open Folder…</i> for a clone such as <code>C:\\Projects\\shop</code>. Choose <i>Fetch All</i> to check access through your Windows Git credentials.', 'Open Folder…'],
+      ['For a Windows folder', 'Select <i>File → Open Project…</i> for a clone such as <code>C:\\Projects\\shop</code>. Choose <i>Fetch All</i> to check access through your Windows Git credentials.', 'Open Project…'],
       ['For a WSL folder', 'If the clone lives in Linux, choose <i>File → Open Repository in WSL…</i> and select its folder. Check <code>git --version</code> inside that distribution too. You can keep both projects open in tabs.', 'Open Repository in WSL…'],
     ],
     related: ['sourcetree', 'See how to open a clone you use with Sourcetree'],
@@ -181,7 +181,7 @@ export const win: Record<Locale, Guide> = {
     stepsTitle: 'Una ventana, dos entornos de Git.',
     steps: [
       ['Instala Adar en Windows', 'Ejecuta <code>git --version</code> en PowerShell. Instala Git for Windows 2.26 o posterior y ejecuta el instalador x64 de Adar. Abre Adar desde el menú Inicio.', 'Git for Windows'],
-      ['Si el clon está en Windows', 'Usa <i>File → Open Folder…</i> para una carpeta como <code>C:\\Projects\\shop</code>. Pulsa <i>Fetch All</i> para comprobar el acceso con tus credenciales de Git en Windows.', 'Open Folder…'],
+      ['Si el clon está en Windows', 'Usa <i>File → Open Project…</i> para una carpeta como <code>C:\\Projects\\shop</code>. Pulsa <i>Fetch All</i> para comprobar el acceso con tus credenciales de Git en Windows.', 'Open Project…'],
       ['Si el clon está en WSL', 'Elige <i>File → Open Repository in WSL…</i> y selecciona la carpeta de Linux. Comprueba también <code>git --version</code> en esa distribución. Puedes mantener ambos proyectos abiertos en pestañas.', 'Open Repository in WSL…'],
     ],
     related: ['sourcetree', 'Cómo abrir el clon que ya utilizas en Sourcetree'],
@@ -204,7 +204,7 @@ export const win: Record<Locale, Guide> = {
     stepsTitle: 'Leiho bat, bi Git ingurune.',
     steps: [
       ['Instalatu Adar Windowsen', 'Exekutatu <code>git --version</code> PowerShellen. Instalatu Git for Windows 2.26 edo berriagoa eta exekutatu Adarren x64 instalatzailea. Ireki Adar Hasi menutik.', 'Git for Windows'],
-      ['Klona Windowsen badago', 'Erabili <i>File → Open Folder…</i> aukera <code>C:\\Projects\\shop</code> bezalako karpeta bat irekitzeko. Sakatu <i>Fetch All</i> Windowsen dituzun Git kredentzialekin sarbidea egiaztatzeko.', 'Open Folder…'],
+      ['Klona Windowsen badago', 'Erabili <i>File → Open Project…</i> aukera <code>C:\\Projects\\shop</code> bezalako karpeta bat irekitzeko. Sakatu <i>Fetch All</i> Windowsen dituzun Git kredentzialekin sarbidea egiaztatzeko.', 'Open Project…'],
       ['Klona WSLn badago', 'Aukeratu <i>File → Open Repository in WSL…</i> eta hautatu Linuxeko karpeta. Egiaztatu <code>git --version</code> banaketa horretan ere. Bi proiektuak fitxa banatan irekita eduki ditzakezu.', 'Open Repository in WSL…'],
     ],
     related: ['sourcetree', 'Nola ireki Sourcetree aplikazioan erabiltzen duzun klona'],

@@ -162,7 +162,8 @@ adar src/app.ts   # any other file of text: opens it to edit
 
 Install the command once from **Adar → Install Command Line Tool…** (or *Settings → General*). It links
 `adar` into `/opt/homebrew/bin` or `/usr/local/bin` (asking for your password only if neither is writable). If Adar is
-already running the repository opens in a new tab. You can also drop a folder on Adar's Dock icon.
+already running the repository opens in a new tab. You can also drop a folder on Adar's Dock icon
+or on its tab bar; on a tab group there, it joins the group.
 
 ## Keyboard shortcuts
 
@@ -170,7 +171,9 @@ already running the repository opens in a new tab. You can also drop a folder on
 | --- | --- |
 | Command palette | ⌘P |
 | Find in the graph, the terminal or the file in front | ⌘F |
-| Open / clone repository | ⌘O / ⇧⌘N |
+| Open a project (twice: the system's dialog) | ⌘O |
+| Last project used (hold ⌃ for the list) | ⌃Tab |
+| Reopen the project just closed | ⇧⌘T |
 | Fetch / pull / push | ⇧⌘F / ⇧⌘↓ / ⇧⌘↑ |
 | Create branch | ⌘B |
 | Stash / pop | ⇧⌘S / ⌥⌘S |
@@ -181,7 +184,8 @@ already running the repository opens in a new tab. You can also drop a folder on
 | Focus Mode: only the graph, the diff or the file | ⌘. |
 | Next / previous change in a diff | N / P or ⌥↓ / ⌥↑ |
 | Next / previous file in a diff | ] / [ |
-| Terminal / graph / files | ⌥⌘1 / ⌥⌘2 / ⌥⌘3 |
+| Terminal / graph / files / agents | ⌥⌘1 / ⌥⌘2 / ⌥⌘3 / ⌥⌘4 |
+| Next agent that needs you | ⇧⌘J |
 | Graph ↔ terminal | ⌘E |
 | Every shortcut | ? |
 

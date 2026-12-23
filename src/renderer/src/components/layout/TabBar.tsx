@@ -4,9 +4,9 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 import { ArrowLeft, ArrowRight, ChevronDown, ChevronRight, CircleArrowUp, Code, Copy, Download, Folder, FolderInput, FolderOpen, FolderPlus, GitBranch, Layers, Network, Palette, Plus, RefreshCw, SquareTerminal, Terminal, UserRound, X } from 'lucide-react'
-import { isElectron, isMac, platform } from '@renderer/api/client'
+import { filePath, isElectron, isMac, platform } from '@renderer/api/client'
 import * as git from '@renderer/actions/git'
-import { clickGroup, closeGroup, fetchGroup, forgetGroup, newGroup, openGroup, renameGroup, setGroupColor, setTabColor } from '@renderer/actions/groups'
+import { clickGroup, closeGroup, fetchGroup, forgetGroup, newGroup, openGroup, placeTab, renameGroup, setGroupColor, setTabColor } from '@renderer/actions/groups'
 import { showContextMenu, showMenuBelow, type MenuItem } from '@renderer/components/common/ContextMenu'
 import { getCommand } from '@renderer/commands'
 import { useUpdates } from '@renderer/components/update/updateStore'
@@ -18,7 +18,11 @@ import { useNews, useTerminals } from '@renderer/components/terminal/terminalSto
 import { groupOwner, topState } from '@shared/terminal'
 import { customColorsInUse, GROUP_COLOR_LABELS, groupInk, groupLine } from '@renderer/lib/groupColors'
 import { isMod, shortcutLabel } from '@renderer/lib/keys'
-import { dropPlacement, groupOf, tabSegments } from '@renderer/lib/tabGroups'
+import { arrangeTabs, groupOf, tabSegments } from '@renderer/lib/tabGroups'
+import { placed } from '@renderer/lib/stripPlace'
+import { useStripDrag } from '@renderer/components/common/useStripDrag'
+import { closeProject, openDropped, openProjects } from '@renderer/actions/projects'
+import { ProjectIcon } from '@renderer/components/palette/projects'
 import { useApp } from '@renderer/store/appStore'
 import { TAB_GROUP_COLORS, type GroupColor, type TabGroup } from '@shared/types'
 import { distinctParents, groupWidth, pendingUpdateVersion, tabHints, tabWidth } from './chrome'
@@ -27,9 +31,7 @@ import { groupStyle } from './GroupTray'
 import { useWindowFullscreen } from './hooks'
 import './layout.css'
 
-const TAB_MIME = 'application/x-adar-tab'
-/** A group dragged by its label: it moves with all its tabs. */
-const GROUP_MIME = 'application/x-adar-tab-group'
+const carriesFiles = (e: React.DragEvent): boolean => Array.from(e.dataTransfer.types).includes('Files')
 
 function shortcutOf(id: string): string | undefined {
   const spec = getCommand(id)?.shortcut
@@ -111,17 +113,26 @@ function recentItems(): MenuItem[] {
   const recent = [...s.recent].sort((a, b) => b.lastOpened - a.lastOpened).filter((r) => !open.has(r.path)).slice(0, 8)
   if (!recent.length) return []
   const hints = distinctParents(recent)
-  return [{ type: 'separator' }, { type: 'header', label: 'Recent' }, ...recent.map((r): MenuItem => ({ label: hints.has(r.path) ? `${r.name} — ${hints.get(r.path)}` : r.name, onClick: () => git.openRepoAt(r.path) }))]
+  return [
+    { type: 'separator' },
+    { type: 'header', label: 'Recent' },
+    ...recent.map((r): MenuItem => ({
+      label: hints.has(r.path) ? `${r.name} — ${hints.get(r.path)}` : r.name,
+      icon: <ProjectIcon path={r.path} plain={r.plain} />,
+      shortcut: groupOf(s.settings.tabGroups, r.path)?.name || undefined,
+      onClick: () => git.openRepoAt(r.path)
+    }))
+  ]
 }
 
 export function repoLifecycleItems(): MenuItem[] {
   const s = useApp.getState()
   return [
-    { label: 'Open Folder…', icon: <FolderOpen size={14} />, shortcut: shortcutOf('open-repo'), onClick: () => git.openRepoDialog() },
+    { label: 'Open Project…', icon: <FolderOpen size={14} />, shortcut: shortcutOf('open-repo'), onClick: openProjects },
     ...(isElectron ? [] : [{ label: 'Open by Path…', icon: <FolderInput size={14} />, onClick: () => s.openModal({ kind: 'open' }) }]),
     ...(isElectron && platform === 'win32' ? [{ label: 'Open in WSL…', icon: <Terminal size={14} />, onClick: () => git.openWslRepoDialog() }] : []),
-    { label: 'Clone Repository…', icon: <Download size={14} />, shortcut: shortcutOf('clone-repo'), onClick: () => s.openModal({ kind: 'clone' }) },
-    { label: 'Init Repository…', icon: <FolderPlus size={14} />, shortcut: shortcutOf('init-repo'), onClick: () => s.openModal({ kind: 'init' }) },
+    { label: 'Clone Repository…', icon: <Download size={14} />, onClick: () => s.openModal({ kind: 'clone' }) },
+    { label: 'Init Repository…', icon: <FolderPlus size={14} />, onClick: () => s.openModal({ kind: 'init' }) },
     ...openGroupItems(),
     ...recentItems()
   ]
@@ -143,7 +154,7 @@ export function TabBar() {
   const activePath = useApp((s) => s.activePath)
   const groupView = useApp((s) => s.groupView)
   const busyKey = useApp((s) => Object.keys(s.busy).join('\u0001'))
-  const tabs = useMemo<TabLite[]>(
+  const openTabs = useMemo<TabLite[]>(
     () =>
       tabsKey
         ? tabsKey.split('\u0001').map((k) => {
@@ -153,8 +164,22 @@ export function TabBar() {
         : [],
     [tabsKey]
   )
-  const groups = useApp((s) => s.settings.tabGroups)
+  const savedGroups = useApp((s) => s.settings.tabGroups)
   const tabColors = useApp((s) => s.settings.tabColors)
+  const stripRef = useRef<HTMLDivElement>(null)
+  const { over: dragged, onPointerDown } = useStripDrag(stripRef, (id, place) => {
+    const next = placed(openTabs.map((t) => t.path), savedGroups, id, place)
+    if (savedGroups.some((g) => g.id === id)) useApp.getState().placeTabs(next.order)
+    else void placeTab(next.order, id, place.group)
+  })
+  // While something is dragged the bar is drawn as dropping it would leave it.
+  const { tabs, groups } = useMemo(() => {
+    if (!dragged?.place) return { tabs: openTabs, groups: savedGroups }
+    const next = placed(openTabs.map((t) => t.path), savedGroups, dragged.id, dragged.place)
+    return { tabs: arrangeTabs(next.order.flatMap((p) => openTabs.find((t) => t.path === p) ?? []), next.groups), groups: next.groups }
+  }, [openTabs, savedGroups, dragged])
+  const [filesOver, setFilesOver] = useState<string | null>(null)
+  const joining = filesOver ?? (dragged?.place?.group && groupOf(savedGroups, dragged.id)?.id !== dragged.place.group ? dragged.place.group : null)
   const hints = useMemo(() => tabHints(tabs, groups), [tabs, groups])
   const segments = useMemo(() => tabSegments(tabs, groups), [tabs, groups])
   const busyRepos = useMemo(() => {
@@ -166,12 +191,7 @@ export function TabBar() {
     return set
   }, [busyKey])
 
-  const stripRef = useRef<HTMLDivElement>(null)
   const tabEls = useRef(new Map<string, HTMLDivElement>())
-  /** Drop indicator: before/after tab `index`, or before the chip of group `chip` (a drop that lands outside it). */
-  const [drop, setDrop] = useState<{ index: number; after: boolean; chip?: string } | null>(null)
-  /** Group chip under a dragged tab (dropping there joins the group). */
-  const [chipDrop, setChipDrop] = useState<string | null>(null)
   const [colourEdit, setColourEdit] = useState<ColourEdit | null>(null)
   const [colourPreview, setColourPreview] = useState<{ id: string; color: GroupColor } | null>(null)
   const colourOf = colourEdit && colourTarget(colourEdit, tabs, groups, tabColors)
@@ -182,11 +202,6 @@ export function TabBar() {
     setColourEdit(null)
     setColourPreview(null)
   }, [colourLost])
-  const dragFrom = useRef<number | null>(null)
-  /** The group dragged by its label, and where it would land: before or after an ungrouped tab or another group. */
-  const [groupDrag, setGroupDrag] = useState<string | null>(null)
-  const [groupDrop, setGroupDrop] = useState<{ key: string; after: boolean } | null>(null)
-
   // Keep the active tab visible.
   useEffect(() => {
     if (!activePath) return
@@ -224,7 +239,7 @@ export function TabBar() {
     return () => window.removeEventListener('keydown', onKey)
   }, [])
 
-  const close = (path: string) => void useApp.getState().closeTab(path)
+  const close = (path: string) => void closeProject(path)
 
   const closeOthers = (path: string) => {
     for (const t of useApp.getState().tabs) if (t.path !== path) void useApp.getState().closeTab(t.path)
@@ -298,79 +313,7 @@ export function TabBar() {
     ])
   }
 
-  const onDragStart = (e: React.DragEvent, index: number) => {
-    dragFrom.current = index
-    e.dataTransfer.setData(TAB_MIME, String(index))
-    e.dataTransfer.effectAllowed = 'move'
-  }
-
-  const onDragOver = (e: React.DragEvent, index: number) => {
-    if (!Array.from(e.dataTransfer.types).includes(TAB_MIME)) return
-    e.preventDefault()
-    e.dataTransfer.dropEffect = 'move'
-    const r = (e.currentTarget as HTMLElement).getBoundingClientRect()
-    const after = e.clientX > r.left + r.width / 2
-    // The left edge of a group's first tab puts an outsider before the group: show the line before its chip.
-    let chip: string | undefined
-    const from = dragFrom.current
-    const g = groupOf(groups, tabs[index]?.path ?? '')
-    if (!after && g && from !== null && dropPlacement(tabs, groups, from, index, false, useApp.getState().activePath).groupId === null) chip = g.id
-    setDrop((d) => (d && d.index === index && d.after === after && d.chip === chip ? d : { index, after, chip }))
-  }
-
-  const onDrop = (e: React.DragEvent, index: number) => {
-    if (!Array.from(e.dataTransfer.types).includes(TAB_MIME)) return
-    e.preventDefault()
-    const raw = e.dataTransfer.getData(TAB_MIME)
-    const from = raw !== '' ? Number(raw) : dragFrom.current
-    const r = (e.currentTarget as HTMLElement).getBoundingClientRect()
-    const after = e.clientX > r.left + r.width / 2
-    setDrop(null)
-    dragFrom.current = null
-    if (from === null || !Number.isInteger(from) || from < 0) return
-    const { to, groupId } = dropPlacement(tabs, groups, from, index, after, useApp.getState().activePath)
-    if (to !== from || (groupOf(groups, tabs[from]?.path ?? '')?.id ?? null) !== groupId) useApp.getState().moveTabTo(from, to, groupId)
-  }
-
-  const isGroupDrag = (e: React.DragEvent) => Array.from(e.dataTransfer.types).includes(GROUP_MIME)
-  const halfAfter = (e: React.DragEvent) => {
-    const r = (e.currentTarget as HTMLElement).getBoundingClientRect()
-    return e.clientX > r.left + r.width / 2
-  }
-
-  /** A dragged group over an ungrouped tab or another group (key "tab:<path>" or "group:<id>"): lands on the nearer side. */
-  const onGroupOver = (e: React.DragEvent, key: string) => {
-    if (key === `group:${groupDrag}`) return
-    e.preventDefault()
-    e.dataTransfer.dropEffect = 'move'
-    const after = halfAfter(e)
-    setGroupDrop((d) => (d && d.key === key && d.after === after ? d : { key, after }))
-  }
-
-  /** Drop a dragged group before or after tab `over` (an ungrouped tab, or the first tab of another group). */
-  const onGroupDrop = (e: React.DragEvent, over: number) => {
-    e.preventDefault()
-    const id = e.dataTransfer.getData(GROUP_MIME) || groupDrag
-    const after = halfAfter(e)
-    setGroupDrop(null)
-    setGroupDrag(null)
-    if (id) useApp.getState().moveGroup(id, over, after)
-  }
-
-  /** A tab dropped on a group's chip joins the group (at its end). */
-  const onChipDrop = (e: React.DragEvent, group: TabGroup) => {
-    if (!Array.from(e.dataTransfer.types).includes(TAB_MIME)) return
-    e.preventDefault()
-    const raw = e.dataTransfer.getData(TAB_MIME)
-    const from = raw !== '' ? Number(raw) : dragFrom.current
-    setDrop(null)
-    setChipDrop(null)
-    dragFrom.current = null
-    if (from === null || !Number.isInteger(from) || from < 0 || !tabs[from]) return
-    const members = tabs.map((t, i) => (group.repos.includes(t.path) ? i : -1)).filter((i) => i >= 0)
-    const last = members[members.length - 1] ?? tabs.length - 1
-    useApp.getState().moveTabTo(from, from <= last ? last : last + 1, group.id)
-  }
+  const groupUnder = (e: React.DragEvent) => (e.target as HTMLElement).closest<HTMLElement>('[data-strip-group]')?.dataset.strip ?? null
 
   const tabItem = (t: TabLite): MenuItem => ({
     label: hints.has(t.path) ? `${t.name} — ${hints.get(t.path)}` : t.name,
@@ -456,16 +399,6 @@ export function TabBar() {
     const active = tab.path === activePath && !groupView
     const isBusy = busyRepos.has(tab.path)
     const color = colourPreview?.id === (group?.id ?? tab.path) ? colourPreview?.color : (group?.color ?? tabColors[tab.path])
-    const groupHere = !group && groupDrop?.key === `tab:${tab.path}` ? groupDrop : null
-    const indicator = groupHere
-      ? groupHere.after
-        ? ' tb-drop-after'
-        : ' tb-drop-before'
-      : drop && drop.index === i && !drop.chip
-        ? drop.after
-          ? ' tb-drop-after'
-          : ' tb-drop-before'
-        : ''
     return (
       <div
         key={tab.path}
@@ -473,7 +406,8 @@ export function TabBar() {
           if (el) tabEls.current.set(tab.path, el)
           else tabEls.current.delete(tab.path)
         }}
-        className={`tb-tab${active ? ' tb-tab-active' : ''}${isBusy ? ' tb-tab-busy' : ''}${group ? ' tb-tab-grouped' : ''}${color && !group ? ' tb-tab-coloured' : ''}${indicator}`}
+        className={`tb-tab${active ? ' tb-tab-active' : ''}${isBusy ? ' tb-tab-busy' : ''}${group ? ' tb-tab-grouped' : ''}${color && !group ? ' tb-tab-coloured' : ''}${dragged?.id === tab.path ? ' tb-dragged' : ''}`}
+        data-strip={tab.path}
         style={{ ...(color && !group ? groupStyle(color) : {}), flexBasis: tabWidth(tab, hints.get(tab.path)) }}
         role="tab"
         aria-selected={active}
@@ -485,27 +419,6 @@ export function TabBar() {
         ]
           .filter(Boolean)
           .join('\n')}
-        draggable
-        onDragStart={(e) => onDragStart(e, i)}
-        onDragOver={(e) => {
-          // A dragged group is handled here only beside an ungrouped tab; over a group's tab, by its tray.
-          if (isGroupDrag(e)) return group ? undefined : onGroupOver(e, `tab:${tab.path}`)
-          onDragOver(e, i)
-        }}
-        onDragLeave={(e) => {
-          if ((e.currentTarget as HTMLElement).contains(e.relatedTarget as Node)) return
-          setDrop((d) => (d?.index === i ? null : d))
-          setGroupDrop((d) => (d?.key === `tab:${tab.path}` ? null : d))
-        }}
-        onDrop={(e) => {
-          if (isGroupDrag(e)) return group ? undefined : onGroupDrop(e, i)
-          onDrop(e, i)
-        }}
-        onDragEnd={() => {
-          setDrop(null)
-          setChipDrop(null)
-          dragFrom.current = null
-        }}
         onMouseDown={(e) => {
           if (e.button === 1) e.preventDefault()
         }}
@@ -557,10 +470,28 @@ export function TabBar() {
   }
 
   return (
-    <div className={`tb-tabbar${reserveTrafficLights ? ' tb-tabbar-mac' : ''}`} role="tablist" aria-label="Open repositories">
+    <div
+      className={`tb-tabbar${reserveTrafficLights ? ' tb-tabbar-mac' : ''}${filesOver === '' ? ' tb-tabbar-over' : ''}`}
+      role="tablist"
+      aria-label="Open repositories"
+      onDragOver={(e) => {
+        if (!isElectron || !carriesFiles(e)) return
+        e.preventDefault()
+        e.dataTransfer.dropEffect = 'copy'
+        setFilesOver(groupUnder(e) ?? '')
+      }}
+      onDragLeave={(e) => !e.currentTarget.contains(e.relatedTarget as Node) && setFilesOver(null)}
+      onDrop={(e) => {
+        if (!isElectron || !carriesFiles(e)) return
+        e.preventDefault()
+        setFilesOver(null)
+        void openDropped(Array.from(e.dataTransfer.files, filePath).filter(Boolean), groupUnder(e))
+      }}
+    >
       <div
         ref={stripRef}
         className="tb-tabs"
+        onPointerDown={onPointerDown}
         onWheel={(e) => {
           const el = stripRef.current
           if (el && Math.abs(e.deltaY) > Math.abs(e.deltaX)) el.scrollLeft += e.deltaY
@@ -570,21 +501,18 @@ export function TabBar() {
           if (seg.kind === 'tab') return renderTab(seg.tab, seg.index, null)
           const { group } = seg
           // A collapsed group still shows the active tab, so the open repository is never hidden.
-          const shown = group.collapsed ? seg.tabs.filter((x) => x.tab.path === activePath) : seg.tabs
+          const shown = group.collapsed ? seg.tabs.filter((x) => x.tab.path === activePath || x.tab.path === dragged?.id) : seg.tabs
           const label = group.name || 'Unnamed group'
           return (
             <div
               key={`group:${group.id}`}
-              className={`tb-group${group.collapsed ? ' tb-group-collapsed' : ''}${groupView === groupOwner(group.id) ? ' tb-group-front' : ''}${chipDrop === group.id ? ' tb-group-drop' : ''}${drop?.chip === group.id || (groupDrop?.key === `group:${group.id}` && !groupDrop.after) ? ' tb-drop-before' : ''}${groupDrop?.key === `group:${group.id}` && groupDrop.after ? ' tb-drop-after' : ''}${groupDrag === group.id ? ' tb-group-dragging' : ''}`}
+              className={`tb-group${group.collapsed ? ' tb-group-collapsed' : ''}${groupView === groupOwner(group.id) ? ' tb-group-front' : ''}${joining === group.id ? ' tb-group-drop' : ''}${dragged?.id === group.id ? ' tb-dragged' : ''}`}
               style={{
                 ...groupStyle(colourPreview?.id === group.id ? colourPreview.color : group.color),
                 flexBasis: groupWidth(label, shown.map((x) => tabWidth(x.tab, hints.get(x.tab.path))), group.collapsed && seg.tabs.length > 1)
               }}
-              onDragOver={(e) => isGroupDrag(e) && onGroupOver(e, `group:${group.id}`)}
-              onDragLeave={(e) => {
-                if (!(e.currentTarget as HTMLElement).contains(e.relatedTarget as Node)) setGroupDrop((d) => (d?.key === `group:${group.id}` ? null : d))
-              }}
-              onDrop={(e) => isGroupDrag(e) && groupDrag !== group.id && onGroupDrop(e, seg.tabs[0].index)}
+              data-strip={group.id}
+              data-strip-group=""
             >
               <GroupChip
                 group={group}
@@ -592,24 +520,6 @@ export function TabBar() {
                 tabs={seg.tabs.map((x) => x.tab)}
                 front={groupView === groupOwner(group.id)}
                 onContextMenu={(e) => onChipContextMenu(e, group)}
-                draggable
-                onDragStart={(e) => {
-                  e.dataTransfer.setData(GROUP_MIME, group.id)
-                  e.dataTransfer.effectAllowed = 'move'
-                  setGroupDrag(group.id)
-                }}
-                onDragEnd={() => {
-                  setGroupDrag(null)
-                  setGroupDrop(null)
-                }}
-                onDragOver={(e) => {
-                  if (!Array.from(e.dataTransfer.types).includes(TAB_MIME)) return
-                  e.preventDefault()
-                  e.dataTransfer.dropEffect = 'move'
-                  setChipDrop(group.id)
-                }}
-                onDragLeave={() => setChipDrop((d) => (d === group.id ? null : d))}
-                onDrop={(e) => onChipDrop(e, group)}
               />
               {shown.map((x) => renderTab(x.tab, x.index, group))}
             </div>

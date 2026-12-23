@@ -7,11 +7,12 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react
 import { ChevronDown, Columns2, Ellipsis, Plus, Rows2, Search, X } from 'lucide-react'
 import { showContextMenu, showMenuBelow, type MenuItem } from '@renderer/components/common/ContextMenu'
 import { prompt } from '@renderer/components/common/dialogs'
+import { useStripDrag } from '@renderer/components/common/useStripDrag'
 import { isMac } from '@renderer/api/client'
 import { useApp } from '@renderer/store/appStore'
 import { leaveTerminals } from '@renderer/actions/terminal'
 import { type AgentRunState, type TerminalInfo, type TerminalLauncher } from '@shared/terminal'
-import { hasPane, neighbour, panesOf, sideAt, type Direction, type PaneTree, type SplitPath } from './layout'
+import { hasPane, moveBefore, neighbour, panesOf, sideAt, type Direction, type PaneTree, type SplitPath } from './layout'
 import { AgentIcon, LauncherIcon } from './LauncherIcon'
 import { agentIn, labelText, markSays, offeredLaunchers, shortFolder, tabLabel, tabLabels, terminalLabel, type TabLabel } from './model'
 import { ActivityCard, ActivityPill, useLeaving } from '@renderer/components/agents/Activity'
@@ -74,13 +75,11 @@ const labelsOf = (ws: Workspace, infos: Record<string, TerminalInfo>, cwd: strin
     ws.tabs.map((t) => ({ name: t.name, panes: panesOf(t.tree).map((id) => infos[id]) })),
     cwd
   )
-/** A terminal tab dragged along its strip, and a pane dragged by its header: what the drag carries is its id. */
-const TAB_MIME = 'application/x-adar-term-tab'
+/** A pane dragged by its header: what the drag carries is its id. */
 const PANE_MIME = 'application/x-adar-term-pane'
 /** What is being dragged: a drag's data cannot be read until it is dropped, only its kind. */
-let dragged: { kind: 'tab' | 'pane'; id: string; owner: string } | null = null
-const drags = (e: React.DragEvent, kind: 'tab' | 'pane', owner: string): boolean =>
-  dragged?.kind === kind && dragged.owner === owner && Array.from(e.dataTransfer.types).includes(kind === 'tab' ? TAB_MIME : PANE_MIME)
+let dragged: { id: string; owner: string } | null = null
+const dragsPane = (e: React.DragEvent, owner: string): boolean => dragged?.owner === owner && Array.from(e.dataTransfer.types).includes(PANE_MIME)
 /** A drag that carries files (from the Finder, the desktop, another app). */
 const carriesFiles = (e: React.DragEvent): boolean => Array.from(e.dataTransfer.types).includes('Files')
 const SIDE_NAME: Record<Direction, string> = { left: 'Left', right: 'Right', up: 'Up', down: 'Down' }
@@ -176,41 +175,21 @@ function StripTabs({ owner, cwd, children }: { owner: string; cwd: string; child
     window.addEventListener('resize', show)
     return () => window.removeEventListener('resize', show)
   }, [tab?.id, ws.tabs.length])
-  /** The tab a dragged one would land beside, and on which side. */
-  const [tabDrop, setTabDrop] = useState<{ id: string; after: boolean } | null>(null)
-  const overTab = useCallback((id: string, after: boolean | null) => {
-    setTabDrop((d) => (after === null ? (d?.id === id ? null : d) : d && d.id === id && d.after === after ? d : { id, after }))
-  }, [])
-  // Past the last tab, on the strip itself: the end.
-  const overStrip = (e: React.DragEvent) => {
-    const last = ws.tabs.at(-1)
-    if (!last || !drags(e, 'tab', owner) || (e.target as HTMLElement).closest('.tm-tab')) return
-    e.preventDefault()
-    e.dataTransfer.dropEffect = 'move'
-    overTab(last.id, true)
-  }
-  const dropOnStrip = (e: React.DragEvent) => {
-    if (!drags(e, 'tab', owner) || (e.target as HTMLElement).closest('.tm-tab')) return
-    e.preventDefault()
-    const id = e.dataTransfer.getData(TAB_MIME) || dragged?.id
-    setTabDrop(null)
-    if (id) moveTermTab(owner, id, null)
-  }
+  const { over, onPointerDown } = useStripDrag(list, (id, place) => moveTermTab(owner, id, place.before))
+  const tabs = over?.place ? moveBefore(ws.tabs, over.id, over.place.before) : ws.tabs
 
   return (
-    <div ref={list} className="tm-tabs" role="tablist" aria-label="Terminals" onDragOver={overStrip} onDrop={dropOnStrip}>
-      {ws.tabs.map((t, i) => (
+    <div ref={list} className="tm-tabs" role="tablist" aria-label="Terminals" onPointerDown={onPointerDown}>
+      {tabs.map((t, i) => (
         <TabButton
           key={t.id}
           owner={owner}
           tab={t}
-          label={labels[i]}
+          label={labels[ws.tabs.indexOf(t)]}
           active={t.id === tab?.id}
           infos={infos}
-          place={i === 0 ? (ws.tabs.length === 1 ? 'only' : 'first') : i === ws.tabs.length - 1 ? 'last' : 'middle'}
-          next={ws.tabs[i + 1]?.id ?? null}
-          drop={tabDrop?.id === t.id ? (tabDrop.after ? 'after' : 'before') : null}
-          onOver={overTab}
+          place={i === 0 ? (tabs.length === 1 ? 'only' : 'first') : i === tabs.length - 1 ? 'last' : 'middle'}
+          dragged={over?.id === t.id}
         />
       ))}
       {children}
@@ -389,14 +368,10 @@ interface TabButtonProps {
   infos: Record<string, TerminalInfo>
   /** Where it is on the strip, for Move Tab Left / Right. */
   place: 'only' | 'first' | 'middle' | 'last'
-  /** The tab after it, if any. */
-  next: string | null
-  /** A dragged tab would land on this side of it. */
-  drop: 'before' | 'after' | null
-  onOver: (id: string, after: boolean | null) => void
+  dragged: boolean
 }
 
-function TabButton({ owner, tab, label, active, infos, place, next, drop, onOver }: TabButtonProps) {
+function TabButton({ owner, tab, label, active, infos, place, dragged }: TabButtonProps) {
   const ids = panesOf(tab.tree)
   // A tab says what its most urgent pane says.
   const state = ids.reduce<AgentRunState | null>((top, id) => {
@@ -410,34 +385,7 @@ function TabButton({ owner, tab, label, active, infos, place, next, drop, onOver
   // What any of its panes has set for later.
   const waiting = ids.flatMap((id) => (infos[id]?.reminders.length ? [infos[id]] : []))
   return (
-    <div
-      className={`tm-tab${active ? ' tm-tab-active' : ''}${drop ? ` tm-tab-drop-${drop}` : ''}`}
-      draggable
-      onDragStart={(e) => {
-        dragged = { kind: 'tab', id: tab.id, owner }
-        e.dataTransfer.setData(TAB_MIME, tab.id)
-        e.dataTransfer.effectAllowed = 'move'
-      }}
-      onDragOver={(e) => {
-        if (!drags(e, 'tab', owner)) return
-        e.preventDefault()
-        e.dataTransfer.dropEffect = 'move'
-        // Its own place is no move: no line there.
-        onOver(tab.id, dragged?.id === tab.id ? null : after(e))
-      }}
-      onDragLeave={(e) => !e.currentTarget.contains(e.relatedTarget as Node) && onOver(tab.id, null)}
-      onDrop={(e) => {
-        if (!drags(e, 'tab', owner)) return
-        e.preventDefault()
-        const id = e.dataTransfer.getData(TAB_MIME) || dragged?.id
-        onOver(tab.id, null)
-        if (id && id !== tab.id) moveTermTab(owner, id, after(e) ? next : tab.id)
-      }}
-      onDragEnd={() => {
-        dragged = null
-        onOver(tab.id, null)
-      }}
-    >
+    <div className={`tm-tab${active ? ' tm-tab-active' : ''}${dragged ? ' tm-tab-dragged' : ''}`} data-strip={tab.id}>
       <button
         className="tm-tab-main"
         role="tab"
@@ -585,7 +533,7 @@ function Pane({ owner, cwd, tab, id, only }: { owner: string; cwd: string; tab: 
   const [side, setSide] = useState<Direction | null>(null)
   /** Files are being dragged over it: dropped, their paths are typed here. */
   const [files, setFiles] = useState(false)
-  const takes = (e: React.DragEvent) => drags(e, 'pane', owner) && dragged?.id !== id && hasPane(tab.tree, dragged?.id ?? '')
+  const takes = (e: React.DragEvent) => dragsPane(e, owner) && dragged?.id !== id && hasPane(tab.tree, dragged?.id ?? '')
   // A drag that ends anywhere else leaves no mark here.
   useEffect(() => {
     if (!side && !files) return
@@ -668,7 +616,7 @@ function Pane({ owner, cwd, tab, id, only }: { owner: string; cwd: string; tab: 
           className="tm-pane-head"
           draggable
           onDragStart={(e) => {
-            dragged = { kind: 'pane', id, owner }
+            dragged = { id, owner }
             e.dataTransfer.setData(PANE_MIME, id)
             e.dataTransfer.effectAllowed = 'move'
             setMoving(true)

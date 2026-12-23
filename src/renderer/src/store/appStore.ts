@@ -29,7 +29,7 @@ import {
 import { arrangeTabs, moveGroupTabs, newGroupId, nextGroupColor, syncGroupOrder, withMembership } from '@renderer/lib/tabGroups'
 import type { HostingProvider } from '@shared/hosting'
 import { hasLeft, leftHidden, panelPlace, rightShown } from './panels'
-import { terminalViewOf } from '@shared/terminal'
+import { terminalViewOf, type TerminalViewMode } from '@shared/terminal'
 
 // ── Types ──────────────────────────────────────────────────────────────────
 
@@ -195,7 +195,10 @@ export interface AppState {
   /** Focus mode: which panels were hidden before it, to put them back as they were. */
   focus: { left: boolean; right: boolean } | null
   modal: ModalState | null
-  paletteOpen: boolean
+  /** The palette, or the projects to open. */
+  paletteOpen: boolean | 'projects'
+  /** Projects closed since Adar started, the last one at the end. */
+  closed: ClosedTab[]
   /** Long-running operations in flight: key → label (e.g. "push:/repo" → "Pushing…"). */
   busy: Record<string, string>
   /** Latest progress line per opId. */
@@ -206,7 +209,7 @@ export interface AppState {
   init(): Promise<void>
   /** Open (or switch to) a repository; resolves to its tab's path (git's real path of the worktree root). */
   /** `folder`: one with no repository opens as well. */
-  openRepo(path: string, opts?: { folder?: boolean }): Promise<string>
+  openRepo(path: string, opts?: { folder?: boolean; at?: number }): Promise<string>
   closeTab(path: string): Promise<void>
   setActive(path: string | null): void
   /** Show a tab group's view (`group:<id>`), or go back to the active tab (null). */
@@ -221,9 +224,9 @@ export interface AppState {
   updateGroup(id: string, patch: Partial<Pick<TabGroup, 'name' | 'color' | 'collapsed' | 'folder'>>): void
   /** Forget a group; its open tabs stay, ungrouped. */
   deleteGroup(id: string): void
-  /** Tab bar drag & drop: move tab `from` to index `to` (splice semantics) and into group `groupId`. */
-  moveTabTo(from: number, to: number, groupId: string | null): void
-  /** Tab bar drag & drop: move a whole group before or after tab `over` (or before or after that tab's group). */
+  /** The tabs in this order (paths), with `member` moved into a group, or out of any. */
+  placeTabs(order: readonly string[], member?: { path: string; groupId: string | null }): void
+  /** Move a whole group before or after tab `over` (or before or after that tab's group). */
   moveGroup(groupId: string, over: number, after: boolean): void
 
   // data loading
@@ -256,7 +259,7 @@ export interface AppState {
   updateSettings(patch: Partial<AppSettings>): Promise<void>
   openModal(modal: ModalState): void
   closeModal(): void
-  setPaletteOpen(open: boolean): void
+  setPaletteOpen(open: boolean | 'projects'): void
   toggleLeft(): void
   toggleRight(): void
   showRight(): void
@@ -268,11 +271,20 @@ export interface AppState {
   shiftCredentialRequest(id: string): void
 }
 
+export interface ClosedTab {
+  path: string
+  name: string
+  index: number
+  plain: boolean
+  view: TerminalViewMode | undefined
+}
+
 export type RefreshScope = 'info' | 'refs' | 'log' | 'status'
 
 // ── Helpers ────────────────────────────────────────────────────────────────
 
 const PAGE_SIZE = 2000
+const MAX_CLOSED = 20
 
 const EMPTY_SEARCH: SearchState = { open: false, query: '', mode: 'all', results: [], index: 0, loading: false }
 
@@ -468,6 +480,7 @@ export const useApp = create<AppState>()((set, get) => {
     focus: null,
     modal: null,
     paletteOpen: false,
+    closed: [],
     busy: {},
     progress: {},
     credentialQueue: [],
@@ -521,7 +534,10 @@ export const useApp = create<AppState>()((set, get) => {
       }
       // A repository of a group joins its group's tabs.
       // In front, also when a tab group's own view was.
-      set((s) => ({ tabs: arrangeTabs([...s.tabs, newTab(info.path, info.name, info)], s.settings.tabGroups), activePath: info.path, groupView: null }))
+      set((s) => {
+        const at = opts?.at ?? s.tabs.length
+        return { tabs: arrangeTabs([...s.tabs.slice(0, at), newTab(info.path, info.name, info), ...s.tabs.slice(at)], s.settings.tabGroups), activePath: info.path, groupView: null }
+      })
       persistTabs()
       void get().refreshRecent()
       await get().refresh(info.path)
@@ -530,6 +546,7 @@ export const useApp = create<AppState>()((set, get) => {
 
     async closeTab(path) {
       if (!get().tabs.some((t) => t.path === path)) return
+      const view = get().settings.terminalViews[path]
       // What lives with the tab (its terminals) may ask first, and goes with it.
       for (const guard of closeGuards) if (!(await guard(path))) return
       const { tabs, activePath } = get()
@@ -538,7 +555,9 @@ export const useApp = create<AppState>()((set, get) => {
       const remaining = tabs.filter((t) => t.path !== path)
       let nextActive = activePath
       if (activePath === path) nextActive = remaining[Math.min(idx, remaining.length - 1)]?.path ?? null
-      set({ tabs: remaining, activePath: nextActive })
+      const { name, info } = tabs[idx]
+      const closed = [...get().closed.filter((c) => c.path !== path), { path, name, index: idx, plain: !!info?.plain, view }].slice(-MAX_CLOSED)
+      set({ tabs: remaining, activePath: nextActive, closed })
       generations.delete(path)
       untrusted.delete(path)
       persistTabs()
@@ -591,12 +610,11 @@ export const useApp = create<AppState>()((set, get) => {
       applyGroups(get().settings.tabGroups.filter((g) => g.id !== id))
     },
 
-    moveTabTo(from, to, groupId) {
-      const tabs = [...get().tabs]
-      const [moved] = tabs.splice(from, 1)
-      if (!moved) return
-      tabs.splice(Math.max(0, Math.min(to, tabs.length)), 0, moved)
-      applyGroups(withMembership(get().settings.tabGroups, moved.path, groupId), tabs)
+    placeTabs(order, member) {
+      const at = new Map(order.map((p, i) => [p, i]))
+      const tabs = [...get().tabs].sort((a, b) => (at.get(a.path) ?? order.length) - (at.get(b.path) ?? order.length))
+      const { tabGroups } = get().settings
+      applyGroups(member ? withMembership(tabGroups, member.path, member.groupId) : tabGroups, tabs)
     },
 
     moveGroup(groupId, over, after) {

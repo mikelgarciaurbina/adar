@@ -411,6 +411,17 @@ describe('settings', () => {
     expect(await new SettingsStore(dir).getSettings()).toEqual(DEFAULT_SETTINGS)
   })
 
+  it('remembers which recents are folders with no repository, until one is', async () => {
+    const dir = tmp()
+    const store = new SettingsStore(dir)
+    await store.addRecentRepo('/notes', 'notes', true)
+    await store.addRecentRepo('/api')
+    const read = async () => (await new SettingsStore(dir).getRecentRepos()).map((r) => [r.name, r.plain])
+    expect(await read()).toEqual([['api', undefined], ['notes', true]])
+    await store.addRecentRepo('/notes')
+    expect(await read()).toEqual([['notes', undefined], ['api', undefined]])
+  })
+
   it('keeps recents most-recent-first, deduped and capped', async () => {
     const dir = tmp()
     const store = new SettingsStore(dir)

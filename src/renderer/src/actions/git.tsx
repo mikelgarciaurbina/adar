@@ -208,17 +208,23 @@ export async function openWslRepoDialog(): Promise<void> {
   await openRepoAt(dir)
 }
 
-export async function openRepoAt(dir: string): Promise<boolean> {
+export async function openRepoAt(dir: string, at?: number): Promise<boolean> {
+  return !!(await openProjectAt(dir, at))
+}
+
+/** The path of the tab it opened; true when it opened a group, or something else that is no single tab. */
+export async function openProjectAt(dir: string, at?: number): Promise<string | boolean> {
   try {
-    void suggestGroup(await store().openRepo(dir))
-    return true
+    const path = await store().openRepo(dir, { at })
+    void suggestGroup(path)
+    return path
   } catch (err) {
-    if (err instanceof AdarError && err.code === 'UNTRUSTED_REPO') return (await trustAndOpen(dir, err)) !== null
+    if (err instanceof AdarError && err.code === 'UNTRUSTED_REPO') return (await trustAndOpen(dir, err)) ?? false
     if (err instanceof AdarError && err.code === 'NOT_A_REPO') {
       // A project folder holding repositories (api, app, landing…): open them as a group.
       const inside = await api.findRepositories(dir).catch(() => [])
       if (inside.length) return openFolderOfRepos(dir, inside)
-      if (isElectron) return openPlainFolder(dir)
+      if (isElectron) return openPlainAt(dir, at)
       const ok = await confirm({
         title: 'Not a Git repository',
         message: `${dir} is not a Git repository. Initialize one here?`,
@@ -243,10 +249,13 @@ export async function openRepoAt(dir: string): Promise<boolean> {
   }
 }
 
-export async function openPlainFolder(dir: string): Promise<boolean> {
+export async function openPlainFolder(dir: string, at?: number): Promise<boolean> {
+  return !!(await openPlainAt(dir, at))
+}
+
+async function openPlainAt(dir: string, at?: number): Promise<string | false> {
   try {
-    await store().openRepo(dir, { folder: true })
-    return true
+    return await store().openRepo(dir, { folder: true, at })
   } catch (err) {
     toast.error(err)
     return false

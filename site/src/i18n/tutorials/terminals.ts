@@ -19,7 +19,7 @@ export const terminals: Tutorial = {
         ['VS Code', 'VS Code lists agent sessions and is a complete editor, with completion, a debugger and extensions. Keep it for long editing sessions. Adar’s editor is for small fixes. Open Adar beside it for the agents, the graph and the reviews of several projects at once.'],
       ],
       steps: [
-        ['Open a project you already have', 'Choose Open Folder and pick it. Its tab opens on a terminal with your own login shell, so your prompt, aliases and accounts are already there. There is nothing to import.'],
+        ['Open a project you already have', 'Choose Open Project and pick it. Its tab opens on a terminal with your own login shell, so your prompt, aliases and accounts are already there. There is nothing to import.'],
         ['Start two agents', 'Press the Claude Code or Codex button in that project, then do the same in another one. If both must work on the same repository, give each a worktree so they do not write over each other.'],
         ['Go and do something else', 'Come back when a dot or a notification calls you. The robot on the tab bar lists every agent: who needs you, who is working and who has finished.'],
         ['Check the work without leaving', 'Read what changed since you asked, open the diff, stage only the lines you want and commit. If that saves you a trip to another app, Adar has earned its place.'],
@@ -46,7 +46,7 @@ export const terminals: Tutorial = {
         ['VS Code', 'VS Code lista las sesiones de los agentes y es un editor completo, con autocompletado, depurador y extensiones. Quédate con él para editar durante horas. El editor de Adar es para arreglos pequeños. Abre Adar al lado para los agentes, el grafo y las revisiones de varios proyectos a la vez.'],
       ],
       steps: [
-        ['Abre un proyecto que ya tengas', 'Elige Open Folder y su carpeta. La pestaña se abre en una terminal con tu propio shell, así que tu prompt, tus alias y tus cuentas ya están ahí. No hay nada que importar.'],
+        ['Abre un proyecto que ya tengas', 'Elige Open Project y su carpeta. La pestaña se abre en una terminal con tu propio shell, así que tu prompt, tus alias y tus cuentas ya están ahí. No hay nada que importar.'],
         ['Lanza dos agentes', 'Pulsa el botón de Claude Code o Codex en ese proyecto y repítelo en otro. Si los dos tienen que trabajar en el mismo repositorio, dale a cada uno su worktree para que no se pisen.'],
         ['Vete a hacer otra cosa', 'Vuelve cuando te llame un punto o una notificación. El robot de la barra de pestañas lista todos los agentes: quién te necesita, quién trabaja y quién ha terminado.'],
         ['Comprueba el trabajo sin salir', 'Lee qué ha cambiado desde que preguntaste, abre el diff, prepara solo las líneas que quieras y haz el commit. Si te ahorra ir a otra aplicación, Adar se ha ganado el sitio.'],
@@ -73,7 +73,7 @@ export const terminals: Tutorial = {
         ['VS Code', 'VS Codek agenteen saioak zerrendatzen ditu eta editore osoa da, osatze automatikoa, araztailea eta luzapenak dituena. Jarraitu harekin editatze-saio luzeetarako. Adarren editorea konponketa txikietarako da. Ireki Adar ondoan hainbat proiektutako agenteetarako, graforako eta berrikuspenetarako.'],
       ],
       steps: [
-        ['Ireki lehendik duzun proiektu bat', 'Aukeratu Open Folder eta haren karpeta. Fitxa zure shella duen terminal batean irekitzen da, beraz zure prompta, aliasak eta kontuak hor daude. Ez dago ezer inportatu beharrik.'],
+        ['Ireki lehendik duzun proiektu bat', 'Aukeratu Open Project eta haren karpeta. Fitxa zure shella duen terminal batean irekitzen da, beraz zure prompta, aliasak eta kontuak hor daude. Ez dago ezer inportatu beharrik.'],
         ['Abiarazi bi agente', 'Sakatu Claude Code edo Codex botoia proiektu horretan, eta egin gauza bera beste batean. Biek biltegi berean lan egin behar badute, eman bakoitzari bere worktreea elkarren gainean idatz ez dezaten.'],
         ['Zoaz beste zerbait egitera', 'Itzuli puntu batek edo jakinarazpen batek deitzen dizunean. Fitxa-barrako robotak agente guztiak zerrendatzen ditu: nork behar zaituen, nor ari den lanean eta nork amaitu duen.'],
         ['Egiaztatu lana irten gabe', 'Irakurri galdetu zenuenetik zer aldatu den, ireki diffa, prestatu nahi dituzun lerroak bakarrik eta egin commita. Beste aplikazio batera joatea aurrezten badizu, Adarrek irabazi du bere lekua.'],

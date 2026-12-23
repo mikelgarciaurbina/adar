@@ -1,117 +1,43 @@
-// Pure helpers of the menu bar panel (src/renderer/menubar.html): which project it shows, the projects its
-// switcher lists, and which of the loaded commits are incoming (on the upstream, not yet on HEAD).
+// Pure helpers of the menu bar panel (src/renderer/menubar.html): the projects it offers to push or pull.
 
-import { basename } from '@renderer/lib/format'
-import type { AppSettings, Commit, GroupColor, RecentRepo, WorkingStatus } from '@shared/types'
+import { distinctParents } from '@renderer/components/layout/chrome'
+import type { WorkingStatus } from '@shared/types'
 
-/** What to try, in order: a tab may be a folder with no repository, which this panel has nothing to say of. */
-export function projectCandidates(pinned: string | null, settings: Pick<AppSettings, 'activeTab' | 'openTabs'>, recent: readonly RecentRepo[]): string[] {
-  const first = pickProject(pinned, settings, recent)
-  if (!first || pinned) return first ? [first] : []
-  return [...new Set([first, ...settings.openTabs, ...recent.map((r) => r.path)])]
-}
-
-/** The project the panel shows: the one picked in its switcher, else Adar's active tab, its first tab or the latest recent repository. */
-export function pickProject(pinned: string | null, settings: Pick<AppSettings, 'activeTab' | 'openTabs'>, recent: readonly RecentRepo[]): string | null {
-  return pinned || settings.activeTab || settings.openTabs[0] || recent[0]?.path || null
-}
-
-export interface ProjectEntry {
+export interface SyncRow {
   path: string
   name: string
+  branch: string
+  /** Commits on both sides are for Adar itself: a rebase, a merge or a force push is a choice. */
+  action: 'push' | 'pull' | 'open'
+  count: number
 }
 
-export interface ProjectSection {
-  /** Group id, or 'other'. */
-  id: string
-  title: string
-  /** Group colour (null for the other repositories). */
-  color: GroupColor | null
-  projects: ProjectEntry[]
+const basename = (p: string) => p.split(/[\\/]/).filter(Boolean).pop() ?? p
+
+export function toSync(paths: readonly string[], statuses: Readonly<Record<string, WorkingStatus>>): SyncRow[] {
+  const hints = distinctParents(paths.map((path) => ({ path, name: basename(path) })))
+  return paths.flatMap((path) => {
+    const st = statuses[path]
+    if (!st?.branch || !st.upstream || (!st.ahead && !st.behind)) return []
+    const name = hints.has(path) ? `${basename(path)} — ${hints.get(path)}` : basename(path)
+    const action = st.ahead && st.behind ? 'open' : st.ahead ? 'push' : 'pull'
+    return [{ path, name, branch: st.branch, action, count: st.ahead || st.behind }]
+  })
 }
 
-/**
- * The switcher's list: one section per tab group with its repositories in tab order, then the other open tabs and
- * the recent repositories. `query` keeps the projects whose name (or group name) contains it.
- */
-export function projectSections(settings: Pick<AppSettings, 'openTabs' | 'tabGroups'>, recent: readonly RecentRepo[], query = ''): ProjectSection[] {
-  const q = query.trim().toLowerCase()
-  const seen = new Set<string>()
-  const entry = (p: string): ProjectEntry => ({ path: p, name: basename(p) || p })
-  const sections: ProjectSection[] = []
-  for (const g of settings.tabGroups) {
-    const groupMatches = !!q && g.name.toLowerCase().includes(q)
-    const projects = g.repos.filter((p) => !seen.has(p)).map(entry)
-    projects.forEach((e) => seen.add(e.path))
-    const shown = groupMatches ? projects : projects.filter((e) => e.name.toLowerCase().includes(q))
-    if (shown.length) sections.push({ id: g.id, title: g.name, color: g.color, projects: shown })
-  }
-  const others: ProjectEntry[] = []
-  for (const p of [...settings.openTabs, ...recent.map((r) => r.path)]) {
-    if (seen.has(p)) continue
-    seen.add(p)
-    const e = entry(p)
-    if (e.name.toLowerCase().includes(q)) others.push(e)
-  }
-  if (others.length) sections.push({ id: 'other', title: sections.length ? 'Other repositories' : 'Repositories', color: null, projects: others })
-  return sections
+/** "Fetched 2 min ago", by the project fetched longest ago. */
+export function fetchedLabel(times: readonly number[], now = Date.now()): string {
+  if (!times.length) return 'Not fetched yet'
+  const min = Math.floor(Math.max(0, now - Math.min(...times)) / 60_000)
+  if (min < 1) return 'Fetched just now'
+  if (min < 60) return `Fetched ${min} min ago`
+  const h = Math.floor(min / 60)
+  return h < 24 ? `Fetched ${h} h ago` : `Fetched ${Math.floor(h / 24)} d ago`
 }
 
-/** The group a repository belongs to, if any. */
-export function groupOf(settings: Pick<AppSettings, 'tabGroups'>, repo: string): { name: string; color: GroupColor } | null {
-  const g = settings.tabGroups.find((x) => x.repos.includes(repo))
-  return g ? { name: g.name, color: g.color } : null
-}
-
-/** Commits reachable from `upstream` but not from `head`, among the loaded ones (the log of both, newest first). */
-export function incomingShas(commits: readonly Commit[], head: string | null, upstream: string | null): Set<string> {
-  if (!upstream || upstream === head) return new Set()
-  const bySha = new Map(commits.map((c) => [c.sha, c]))
-  const reach = (start: string | null): Set<string> => {
-    const out = new Set<string>()
-    const stack = start ? [start] : []
-    while (stack.length) {
-      const sha = stack.pop()!
-      if (out.has(sha)) continue
-      out.add(sha)
-      for (const p of bySha.get(sha)?.parents ?? []) if (bySha.has(p)) stack.push(p)
-    }
-    return out
-  }
-  const local = reach(head)
-  const incoming = new Set<string>()
-  for (const sha of reach(upstream)) if (!local.has(sha) && bySha.has(sha)) incoming.add(sha)
-  return incoming
-}
-
-/** The badges of a project in the switcher: behind/ahead, uncommitted changes, conflicts. */
-export interface ProjectBadges {
-  behind: number
-  ahead: number
-  changes: number
-  conflicts: number
-}
-
-export function badgesOf(status: WorkingStatus): ProjectBadges {
-  return { behind: status.behind, ahead: status.ahead, changes: status.staged.length + status.unstaged.length, conflicts: status.conflicted.length }
-}
-
-/** Short age for the graph's date column: "now", "5 min", "3 h", "yesterday", "4 d", "3 w", "Oct 2025". */
-export function shortAge(ts: number, now = Date.now()): string {
-  const s = Math.max(0, Math.floor(now / 1000) - ts)
-  if (s < 60) return 'now'
-  if (s < 3600) return `${Math.floor(s / 60)} min`
-  if (s < 86400) return `${Math.floor(s / 3600)} h`
-  const days = Math.floor(s / 86400)
-  if (days === 1) return 'yesterday'
-  if (days < 14) return `${days} d`
-  if (days < 60) return `${Math.floor(days / 7)} w`
-  return new Date(ts * 1000).toLocaleDateString(undefined, { month: 'short', year: 'numeric' })
-}
-
-/** "fetched 2 min ago" for the footer. */
-export function fetchedLabel(at: number | undefined, now = Date.now()): string {
-  if (!at) return 'not fetched yet'
-  const age = shortAge(Math.floor(at / 1000), now)
-  return age === 'now' ? 'fetched just now' : age === 'yesterday' ? 'fetched yesterday' : `fetched ${age} ago`
+/** One at a time: a repository and its worktrees share their remote branches, and git fails on the lock of one another fetch writes. */
+export async function fetchEach(repos: readonly string[], fetch: (repo: string) => Promise<unknown>): Promise<string[]> {
+  const failed: string[] = []
+  for (const repo of repos) await fetch(repo).catch(() => failed.push(repo))
+  return failed
 }

@@ -1,28 +1,29 @@
-// macOS menu bar extra: the antlers in the menu bar and a small panel under them with the active project
-// (its branch and the latest commits on their lanes). Main side: src/main/menuBar.ts; panel renderer:
+// macOS menu bar extra: the antlers in the menu bar and a small panel under them with the agents in Adar's terminals
+// and the open projects with something to push or pull. Main side: src/main/menuBar.ts; panel renderer:
 // src/renderer/menubar.html. The panel window may only call these methods plus PANEL_API_METHODS, and only on
-// repositories Adar opened (its tabs, or one the panel opened through menuBarUseRepo, which checks trust).
+// repositories Adar opened. It reads what the terminals say of themselves and never writes to one.
 
 import type { AdarApiMethod } from './api'
-import type { RepoInfo } from './types'
+import type { TerminalInfo } from './terminal'
 
-export const MENUBAR_METHODS = ['menuBarState', 'menuBarUseRepo', 'menuBarOpenInAdar', 'menuBarHide', 'menuBarShowMenu', 'menuBarSetHeight'] as const
+export const MENUBAR_METHODS = ['menuBarState', 'menuBarOpenInAdar', 'menuBarOpenTerminal', 'menuBarHide', 'menuBarShowMenu', 'menuBarSetHeight'] as const
 export type MenuBarMethod = (typeof MENUBAR_METHODS)[number]
 
-/** Backend methods the panel window may call: reading a repository, plus fetch, pull and push. */
-export const PANEL_API_METHODS: readonly AdarApiMethod[] = ['getSettings', 'getRecentRepos', 'getRefs', 'getStatus', 'getLog', 'fetch', 'pull', 'push']
+/** Backend methods the panel window may call: a repository's status, plus fetch, pull and push. */
+export const PANEL_API_METHODS: readonly AdarApiMethod[] = ['getSettings', 'getStatus', 'fetch', 'pull', 'push']
 
 export interface MenuBarState {
   /** Repository path → when Adar last fetched it (ms since epoch), for fetches since the app started. */
   lastFetch: Record<string, number>
+  terminals: TerminalInfo[]
 }
 
 export interface MenuBarApi {
   menuBarState(): Promise<MenuBarState>
-  /** Open `repo` for the panel like Adar opens a tab (refuses untrusted repositories with UNTRUSTED_REPO). */
-  menuBarUseRepo(repo: string): Promise<RepoInfo>
   /** Bring Adar's window to the front (opening the window if needed) and switch to `repo` when given. */
   menuBarOpenInAdar(repo: string | null): Promise<void>
+  /** The same, on one of its terminals. */
+  menuBarOpenTerminal(id: string): Promise<void>
   menuBarHide(): Promise<void>
   /** The panel's "…" menu: notifications, Settings…, Quit. */
   menuBarShowMenu(): Promise<void>
@@ -31,5 +32,5 @@ export interface MenuBarApi {
 }
 
 export const PANEL_WIDTH = 380
-export const PANEL_MIN_HEIGHT = 180
+export const PANEL_MIN_HEIGHT = 80
 export const PANEL_MAX_HEIGHT = 640

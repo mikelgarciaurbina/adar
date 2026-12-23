@@ -560,6 +560,8 @@ export interface RecentRepo {
   name: string
   /** Milliseconds since epoch. */
   lastOpened: number
+  /** A folder with no repository. */
+  plain?: boolean
 }
 
 export type ChangesLists = 'one' | 'two'
@@ -910,6 +912,10 @@ export type AdarEvent =
       type: 'menubar-shown'
     }
   | {
+      type: 'menubar-terminals'
+      terminals: TerminalInfo[]
+    }
+  | {
       /** A pull request notification was clicked: show the pull request (its review or conversation) or the inbox. */
       type: 'open-pull'
       repo: string
@@ -955,6 +961,7 @@ export const MENU_COMMANDS = [
   'clone-repo',
   'init-repo',
   'close-tab',
+  'reopen-tab',
   'next-tab',
   'prev-tab',
   'settings',
@@ -997,6 +1004,7 @@ export const MENU_COMMANDS = [
   'toggle-right-panel',
   'toggle-focus',
   'show-agents',
+  'next-agent',
   'zoom-in',
   'zoom-out',
   'zoom-reset',

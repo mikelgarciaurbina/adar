@@ -96,6 +96,13 @@ export async function forgetGroup(id: string): Promise<void> {
   store().deleteGroup(id)
 }
 
+export async function placeTab(order: readonly string[], path: string, groupId: string | null): Promise<void> {
+  const from = groupOf(store().settings.tabGroups, path)
+  const ends = from && from.id !== groupId && from.repos.length === 1
+  if (ends && !(await closeOwner(groupOwner(from.id), 'Take the last tab out and close the group’s terminals?'))) return
+  store().placeTabs(order, { path, groupId })
+}
+
 /** Default name for a group started from a repository: its parent folder (the project). */
 function defaultGroupName(path: string): string {
   return folderName(parentFolder(path)) || folderName(path)

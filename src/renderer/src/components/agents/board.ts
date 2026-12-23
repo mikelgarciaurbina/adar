@@ -86,6 +86,10 @@ export function buildBoard(infos: Readonly<Record<string, TerminalInfo>>, tabs: 
   }
 }
 
+export function nextWaiting(board: Board, seen: readonly string[]): AgentRow | undefined {
+  return board.lanes.find((l) => l.lane === 'needs-you')?.rows.findLast((r) => !seen.includes(r.id))
+}
+
 /** "2 min", "1 h", "3 d": how long an agent has been as it is. */
 export function howLong(since: number, now: number): string {
   const min = Math.floor(Math.max(0, now - since) / 60_000)

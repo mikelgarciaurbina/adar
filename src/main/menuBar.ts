@@ -1,13 +1,13 @@
 // The antlers in the macOS menu bar (Settings → "Menu bar icon"): a template image that lights up from the head to
-// the tips while Adar fetches, pulls or pushes and shows a dot when a fetch brings new commits, and a small panel
-// under it with one project, its branch and its latest commits on their lanes (src/renderer/menubar.html).
+// the tips while Adar fetches, pulls or pushes and shows a dot while an agent needs the user, and a small panel
+// under it with the agents and what there is to push or pull (src/renderer/menubar.html).
 // Notifications about new commits work on every platform; the icon and the panel only on macOS.
 
 import path from 'node:path'
 import { app, BrowserWindow, Menu, nativeImage, screen, Tray, type NativeImage, type WebContents } from 'electron'
 import { IPC_EVENT_CHANNEL } from '@shared/api'
-import { AdarError } from '@shared/errors'
 import { PANEL_MAX_HEIGHT, PANEL_MIN_HEIGHT, PANEL_WIDTH, type MenuBarMethod, type MenuBarState } from '@shared/menubar'
+import { AGENT_NAMES, agentIn, type TerminalInfo } from '@shared/terminal'
 import type { AdarEvent, AppSettings, MenuCommand } from '@shared/types'
 import type { Backend } from './backend'
 
@@ -23,6 +23,11 @@ export interface MenuBarDeps {
   /** Show a notification about a repository; a click opens it in Adar. */
   notify(notice: { title: string; subtitle: string; body: string }, repo: string): void
   sendMenu(command: MenuCommand): void
+  /** The terminals an agent runs in. */
+  terminals(): TerminalInfo[]
+  openTerminal(owner: string, id: string): void
+  /** Said beside the icon, to tell this Adar from the installed one. */
+  mark?: string
   /** Events for the main window (settings the menu bar changed). */
   emit(event: AdarEvent): void
 }
@@ -64,6 +69,13 @@ const FRAME_MS = 170
 /** A click on the icon right after the panel hid on blur (that same click) must not reopen it. */
 const REOPEN_GUARD_MS = 300
 
+/** What the panel draws of an agent's terminal: never its command line, nor what it has set for later. */
+export function panelTerminal(info: TerminalInfo): TerminalInfo {
+  const agent = agentIn(info)
+  const isCommand = !!info.title && info.command.toLowerCase().startsWith(info.title.toLowerCase().replace(/(\.{3}|…)$/, ''))
+  return { ...info, name: agent ? AGENT_NAMES[agent] : info.name, title: isCommand ? '' : info.title, command: '', reminders: [] }
+}
+
 export class MenuBar {
   private tray: Tray | null = null
   private panel: BrowserWindow | null = null
@@ -74,8 +86,6 @@ export class MenuBar {
   private panelOps = 0
   private frame = 0
   private timer: NodeJS.Timeout | null = null
-  /** A fetch brought new commits the panel has not shown yet: the icon carries a dot. */
-  private unseen = false
   private hiddenAt = 0
   /** Scripted captures (ADAR_CAPTURE_STEPS) keep the panel open when it loses focus. */
   stayOpen = false
@@ -103,7 +113,7 @@ export class MenuBar {
     return !!this.panel && !this.panel.isDestroyed() && sender === this.panel.webContents
   }
 
-  /** Adar opened this repository (a tab, a clone, or the panel's own menuBarUseRepo). */
+  /** Adar opened this repository (a tab, a clone). */
   admit(repo: string): void {
     this.opened.add(repo)
   }
@@ -115,6 +125,11 @@ export class MenuBar {
   /** Pass an event on to the panel while it shows (repository changes, to redraw it). */
   sendToPanel(event: AdarEvent): void {
     if (this.panel && !this.panel.isDestroyed() && this.panel.isVisible()) this.panel.webContents.send(IPC_EVENT_CHANNEL, event)
+  }
+
+  terminalsChanged(): void {
+    this.updateIcon()
+    this.sendToPanel({ type: 'menubar-terminals', terminals: this.deps.terminals().map(panelTerminal) })
   }
 
   /** A network operation from the panel is running: credential prompts must come to the front. */
@@ -144,8 +159,7 @@ export class MenuBar {
   }
 
   /**
-   * After a successful fetch: a notification when it brought commits to pull to any local branch that tracks a
-   * remote, and a dot on the icon when one of them is the checked-out branch (the one the panel shows).
+   * After a successful fetch: a notification when it brought commits to pull to any local branch that tracks a remote.
    */
   async afterFetch(repo: string): Promise<void> {
     this.lastFetch.set(repo, Date.now())
@@ -163,10 +177,6 @@ export class MenuBar {
       if (added > 0) moved.push({ branch: n.branch, remote: n.remote, added, head: n.head })
     }
     if (!moved.length) return
-    if (moved.some((m) => m.head)) {
-      this.unseen = true
-      this.updateIcon()
-    }
     if (this.settings?.notifyNewCommits) this.notify(repo, moved)
   }
 
@@ -209,6 +219,7 @@ export class MenuBar {
   private createTray(): void {
     this.tray = new Tray(this.image('trayTemplate'))
     this.tray.setToolTip('Adar')
+    if (this.deps.mark) this.tray.setTitle(this.deps.mark)
     this.tray.setIgnoreDoubleClickEvents(true)
     this.tray.on('click', () => this.togglePanel())
     this.tray.on('right-click', () => this.togglePanel())
@@ -240,7 +251,8 @@ export class MenuBar {
     }
     if (this.timer) clearInterval(this.timer)
     this.timer = null
-    this.tray.setImage(this.image(this.unseen ? 'trayNewTemplate' : 'trayTemplate'))
+    const waiting = this.deps.terminals().some((t) => t.state === 'needs-you')
+    this.tray.setImage(this.image(waiting ? 'trayNewTemplate' : 'trayTemplate'))
   }
 
   // ── Panel ───────────────────────────────────────────────────────────────
@@ -295,8 +307,6 @@ export class MenuBar {
     win.show()
     win.focus()
     win.webContents.send(IPC_EVENT_CHANNEL, { type: 'menubar-shown' } satisfies AdarEvent)
-    this.unseen = false
-    this.updateIcon()
   }
 
   hidePanel(): void {
@@ -349,18 +359,17 @@ export class MenuBar {
   async handle(method: MenuBarMethod, args: unknown[]): Promise<unknown> {
     switch (method) {
       case 'menuBarState':
-        return { lastFetch: Object.fromEntries(this.lastFetch) } satisfies MenuBarState
-      case 'menuBarUseRepo': {
-        if (typeof args[0] !== 'string' || !path.isAbsolute(args[0])) throw new AdarError({ code: 'INVALID_ARGUMENT', message: 'Expected a repository path' })
-        const info = await this.deps.backend.openRepo(args[0])
-        this.admit(args[0])
-        this.admit(info.path)
-        return info
-      }
+        return { lastFetch: Object.fromEntries(this.lastFetch), terminals: this.deps.terminals().map(panelTerminal) } satisfies MenuBarState
       case 'menuBarOpenInAdar':
         this.hidePanel()
         this.deps.openInAdar(typeof args[0] === 'string' && path.isAbsolute(args[0]) ? args[0] : null)
         return null
+      case 'menuBarOpenTerminal': {
+        const terminal = this.deps.terminals().find((t) => t.id === args[0])
+        this.hidePanel()
+        if (terminal) this.deps.openTerminal(terminal.owner, terminal.id)
+        return null
+      }
       case 'menuBarHide':
         this.hidePanel()
         return null

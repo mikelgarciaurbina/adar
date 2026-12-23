@@ -29,7 +29,7 @@ export const githubDesktop: Record<Locale, Comparison> = {
     },
     stepsTitle: 'Review the next push.',
     steps: [
-      ['Start with your clone', 'In Adar, choose <i>File → Open Folder…</i> and select the project folder. Check the current branch and any uncommitted changes.', 'Open Folder…'],
+      ['Start with your clone', 'In Adar, choose <i>File → Open Project…</i> and select the project folder. Check the current branch and any uncommitted changes.', 'Open Project…'],
       ['Connect the review', 'Enable GitHub pull requests for the repository. Open a pull request, select a file and leave a comment on a changed line. Submit the review when it is ready.', 'Pull Requests'],
       ['Return after a push', 'Reopen the pull request and choose <i>Since your review</i>. Read the new diff beside the replies. Switch to all changes if you need the earlier context.', 'Since your review'],
     ],
@@ -40,7 +40,7 @@ export const githubDesktop: Record<Locale, Comparison> = {
       ['Will Adar use my GitHub Desktop sign-in?', 'Adar uses the credentials available to your system Git. If a fetch in the terminal asks you to sign in, set up access there first. Connecting pull requests is a separate step.'],
       ['Does this work with a GitLab project?', 'Yes. Open the clone with the same command. Enable the GitLab integration to review merge requests. Adar also supports Bitbucket and Azure DevOps.'],
       ['Do I need to switch to use worktrees?', 'No. Both apps support Git worktrees. If you already like GitHub Desktop, try its worktree menu first. Try Adar if you want to keep a terminal and a review open for each branch.'],
-      ['Will I lose my local branches if I change clients?', 'Branches, stashes and unpushed commits stay in your existing clone. Select Add Local Repository in GitHub Desktop or Open Folder in Adar. Cloning the remote again would leave local-only work behind.'],
+      ['Will I lose my local branches if I change clients?', 'Branches, stashes and unpushed commits stay in your existing clone. Select Add Local Repository in GitHub Desktop or Open Project in Adar. Cloning the remote again would leave local-only work behind.'],
     ],
     cta: 'Pick up where you left off.',
   },
@@ -71,7 +71,7 @@ export const githubDesktop: Record<Locale, Comparison> = {
     },
     stepsTitle: 'Revisa la siguiente entrega.',
     steps: [
-      ['Abre tu clon', 'En Adar, elige <i>File → Open Folder…</i> y selecciona la carpeta del proyecto. Comprueba la rama actual y los cambios pendientes.', 'Open Folder…'],
+      ['Abre tu clon', 'En Adar, elige <i>File → Open Project…</i> y selecciona la carpeta del proyecto. Comprueba la rama actual y los cambios pendientes.', 'Open Project…'],
       ['Conecta GitHub', 'Activa las pull requests de GitHub en el repositorio. Abre una, elige un archivo y deja un comentario en una línea modificada. Envía la revisión cuando termines.', 'Pull Requests'],
       ['Vuelve tras el push', 'Abre de nuevo la pull request y elige <i>Since your review</i>. Lee los cambios junto a las respuestas. Puedes volver a la vista completa para recuperar el contexto.', 'Since your review'],
     ],
@@ -82,7 +82,7 @@ export const githubDesktop: Record<Locale, Comparison> = {
       ['¿Se conserva mi sesión de GitHub Desktop?', 'Adar utiliza las credenciales de Git del sistema. Si al hacer fetch en la terminal Git te pide que te identifiques, configura primero ese acceso. Las pull requests se conectan por separado.'],
       ['¿Y si el proyecto está en GitLab?', 'Abre la carpeta del mismo modo y activa la integración de GitLab para revisar merge requests. Adar también admite Bitbucket y Azure DevOps.'],
       ['¿Necesito cambiar de cliente para usar worktrees?', 'No. Ambas aplicaciones admiten worktrees. Si ya usas GitHub Desktop, prueba primero su menú de worktrees. Adar te permite mantener una terminal y una revisión abiertas para cada rama.'],
-      ['¿Perderé mis ramas locales al cambiar de cliente?', 'Las ramas, los stashes y los commits sin subir siguen en tu clon actual. Selecciona Add Local Repository en GitHub Desktop u Open Folder en Adar. Si vuelves a clonar el remoto, te faltará el trabajo que solo está en tu equipo.'],
+      ['¿Perderé mis ramas locales al cambiar de cliente?', 'Las ramas, los stashes y los commits sin subir siguen en tu clon actual. Selecciona Add Local Repository en GitHub Desktop u Open Project en Adar. Si vuelves a clonar el remoto, te faltará el trabajo que solo está en tu equipo.'],
     ],
     cta: 'Retoma la revisión donde la dejaste.',
   },
@@ -113,7 +113,7 @@ export const githubDesktop: Record<Locale, Comparison> = {
     },
     stepsTitle: 'Berrikusi hurrengo aldaketak.',
     steps: [
-      ['Ireki klona', 'Adarren, aukeratu <i>File → Open Folder…</i> eta hautatu proiektuaren karpeta. Egiaztatu uneko adarra eta gordetzeko dituzun aldaketak.', 'Open Folder…'],
+      ['Ireki klona', 'Adarren, aukeratu <i>File → Open Project…</i> eta hautatu proiektuaren karpeta. Egiaztatu uneko adarra eta gordetzeko dituzun aldaketak.', 'Open Project…'],
       ['Konektatu GitHub', 'Gaitu GitHubeko pull requestak biltegian. Ireki bat, aukeratu fitxategi bat eta idatzi iruzkina aldatutako lerro batean. Amaitzean, bidali berrikuspena.', 'Pull Requests'],
       ['Itzuli hurrengo pusharen ondoren', 'Ireki berriro pull requesta eta aukeratu <i>Since your review</i>. Irakurri aldaketak erantzunen ondoan. Testuingurua behar baduzu, itzuli aldaketa guztien ikuspegira.', 'Since your review'],
     ],
@@ -124,7 +124,7 @@ export const githubDesktop: Record<Locale, Comparison> = {
       ['GitHub Desktopeko saioa erabiliko du Adarrek?', 'Adarrek sistemako Giten kredentzialak erabiltzen ditu. Terminalean fetch egitean Gitek saioa hasteko eskatzen badizu, konfiguratu sarbidea bertan. Pull requestetarako konexioa aparte egiten da.'],
       ['Eta proiektua GitLaben badago?', 'Ireki karpeta berdin eta gaitu GitLab integrazioa merge requestak berrikusteko. Adarrek Bitbucket eta Azure DevOps ere onartzen ditu.'],
       ['Bezeroa aldatu behar dut worktreeak erabiltzeko?', 'Ez. Biek onartzen dituzte worktreeak. GitHub Desktop erabiltzen baduzu, probatu lehenik hango worktreeen menua. Adarren terminal bat eta berrikuspen bat irekita eduki ditzakezu adar bakoitzeko.'],
-      ['Tokiko adarrak galduko ditut bezeroa aldatzean?', 'Adarrak, stashak eta igo gabeko commitak oraingo klonean geratzen dira. Aukeratu Add Local Repository GitHub Desktopen edo Open Folder Adarren. Urruneko biltegia berriro klonatuz gero, ordenagailuan bakarrik duzun lana faltako zaizu.'],
+      ['Tokiko adarrak galduko ditut bezeroa aldatzean?', 'Adarrak, stashak eta igo gabeko commitak oraingo klonean geratzen dira. Aukeratu Add Local Repository GitHub Desktopen edo Open Project Adarren. Urruneko biltegia berriro klonatuz gero, ordenagailuan bakarrik duzun lana faltako zaizu.'],
     ],
     cta: 'Jarraitu berrikuspena utzi zenuen lekutik.',
   },
@@ -159,7 +159,7 @@ export const sourcetree: Record<Locale, Comparison> = {
     stepsTitle: 'Give a fix its own folder.',
     steps: [
       ['Check Git', 'Run <code>git --version</code> in a terminal. If you have only used Sourcetree’s embedded Git, install Git on your system first.', 'git --version'],
-      ['Open the project', 'Choose <i>File → Open Folder…</i> in Adar and select your existing clone. Check the branch and the pending files before starting the fix.', 'Open Folder…'],
+      ['Open the project', 'Choose <i>File → Open Project…</i> in Adar and select your existing clone. Check the branch and the pending files before starting the fix.', 'Open Project…'],
       ['Create a worktree', 'Right-click <i>Local</i> in the left panel and choose <i>New worktree…</i>. Create <code>fix/checkout</code> from <code>main</code> in a new sibling folder. Keep the new tab option selected.', 'Create worktree'],
     ],
     related: ['worktrees', 'Follow the complete worktree example'],
@@ -201,7 +201,7 @@ export const sourcetree: Record<Locale, Comparison> = {
     stepsTitle: 'Una carpeta para la corrección.',
     steps: [
       ['Comprueba Git', 'Ejecuta <code>git --version</code> en la terminal. Si solo tienes el Git incluido en Sourcetree, instala Git en el sistema.', 'git --version'],
-      ['Abre el proyecto', 'Elige <i>File → Open Folder…</i> en Adar y selecciona la carpeta del clon. Comprueba la rama y los archivos pendientes antes de empezar.', 'Open Folder…'],
+      ['Abre el proyecto', 'Elige <i>File → Open Project…</i> en Adar y selecciona la carpeta del clon. Comprueba la rama y los archivos pendientes antes de empezar.', 'Open Project…'],
       ['Crea un worktree', 'Haz clic derecho en <i>Local</i>, en el panel izquierdo, y elige <i>New worktree…</i>. Crea <code>fix/checkout</code> desde <code>main</code> en una carpeta nueva junto al proyecto. Deja marcada la opción de abrir otra pestaña.', 'Create worktree'],
     ],
     related: ['worktrees', 'Ver el ejemplo completo con worktrees'],
@@ -243,7 +243,7 @@ export const sourcetree: Record<Locale, Comparison> = {
     stepsTitle: 'Karpeta bat konponketarako.',
     steps: [
       ['Egiaztatu Git', 'Exekutatu <code>git --version</code> terminalean. Sourcetree barruko Git bakarrik baduzu, instalatu Git sisteman.', 'git --version'],
-      ['Ireki proiektua', 'Adarren, aukeratu <i>File → Open Folder…</i> eta hautatu klonaren karpeta. Hasi aurretik, egiaztatu adarra eta aldatu dituzun fitxategiak.', 'Open Folder…'],
+      ['Ireki proiektua', 'Adarren, aukeratu <i>File → Open Project…</i> eta hautatu klonaren karpeta. Hasi aurretik, egiaztatu adarra eta aldatu dituzun fitxategiak.', 'Open Project…'],
       ['Sortu worktree bat', 'Egin klik eskuineko botoiarekin ezkerreko paneleko <i>Local</i> atalean eta aukeratu <i>New worktree…</i>. Sortu <code>fix/checkout</code> adarra <code>main</code> adarretik abiatuta, proiektuaren ondoko karpeta berri batean. Utzi fitxa berria irekitzeko aukera markatuta.', 'Create worktree'],
     ],
     related: ['worktrees', 'Ikusi worktreeen adibide osoa'],
@@ -270,7 +270,7 @@ export const freeGit: Record<Locale, Guide> = {
     caption: 'Only the corrected line goes into this commit. The half-ticked box says the same file has more to commit: the debug log.',
     stepsTitle: 'Two edits. One small commit.',
     steps: [
-      ['Open the folder', 'Say you fixed a typo and added a debug log in the same file. Open your repository and select the file in the list of changes.', 'Open Folder…'],
+      ['Open the folder', 'Say you fixed a typo and added a debug log in the same file. Open your repository and select the file in the list of changes.', 'Open Project…'],
       ['Pick the fix', 'Select only the changed lines for the typo, including the old and new spelling. Choose <i>Stage</i>. Leave the debug log in your working copy.', 'Stage'],
       ['Check the commit', 'Read the staged diff and check that it contains only the fix. Enter a message and commit. The log remains available for testing.', 'Commit'],
     ],
@@ -293,7 +293,7 @@ export const freeGit: Record<Locale, Guide> = {
     caption: 'En este commit solo entra la línea corregida. La casilla a medias avisa de que en el archivo queda algo más: el mensaje de depuración.',
     stepsTitle: 'Dos cambios. Un commit pequeño.',
     steps: [
-      ['Abre la carpeta', 'Imagina que has corregido una errata y añadido un mensaje de depuración al mismo archivo. Abre el repositorio y selecciona el archivo en la lista de cambios.', 'Open Folder…'],
+      ['Abre la carpeta', 'Imagina que has corregido una errata y añadido un mensaje de depuración al mismo archivo. Abre el repositorio y selecciona el archivo en la lista de cambios.', 'Open Project…'],
       ['Elige la corrección', 'Selecciona solo las líneas de la errata, tanto la antigua como la corregida. Pulsa <i>Stage</i>. Deja el mensaje de depuración en tu copia local.', 'Stage'],
       ['Comprueba el commit', 'Revisa los cambios preparados y comprueba que solo incluyen la corrección. Escribe el mensaje y haz el commit. El mensaje de depuración sigue disponible para las pruebas.', 'Commit'],
     ],
@@ -316,7 +316,7 @@ export const freeGit: Record<Locale, Guide> = {
     caption: 'Commit honetan zuzendutako lerroa bakarrik sartuko da. Erdi markatutako laukitxoak dio fitxategian beste zerbait geratzen dela: arazketa-mezua.',
     stepsTitle: 'Bi aldaketa. Commit txiki bat.',
     steps: [
-      ['Ireki karpeta', 'Demagun idazketa akats bat zuzendu eta arazketa mezu bat gehitu duzula fitxategi berean. Ireki biltegia eta hautatu fitxategia aldaketen zerrendan.', 'Open Folder…'],
+      ['Ireki karpeta', 'Demagun idazketa akats bat zuzendu eta arazketa mezu bat gehitu duzula fitxategi berean. Ireki biltegia eta hautatu fitxategia aldaketen zerrendan.', 'Open Project…'],
       ['Aukeratu zuzenketa', 'Hautatu zuzenketaren lerroak bakarrik, bai zaharra bai zuzendutakoa. Sakatu <i>Stage</i>. Utzi arazketa mezua tokiko kopian.', 'Stage'],
       ['Egiaztatu commita', 'Begiratu prestatutako aldaketak eta ziurtatu zuzenketa bakarrik sartu duzula. Idatzi mezua eta egin commita. Arazketa mezua hor geratuko da probak egiteko.', 'Commit'],
     ],

@@ -7,13 +7,14 @@ import type { AppSettings, MenuCommand, AdarEvent, RepoInfo } from '@shared/type
 import { UPDATE_METHODS, type UpdateMethod } from '@shared/update'
 import { CLI_METHODS, parseOpenRepoArgs, type CliMethod } from '@shared/cli'
 import { parsePathArgs } from '@shared/files'
-import { AGENT_KINDS, AGENT_NAMES, TERMINAL_WINDOW_METHODS } from '@shared/terminal'
+import { agentIn, AGENT_KINDS, AGENT_NAMES, TERMINAL_WINDOW_METHODS } from '@shared/terminal'
 import { toErrorPayload } from '@shared/errors'
 import { createBackend, type Backend } from './backend'
 import { dispatch } from './dispatch'
 import type { PlatformAdapter } from './platform'
 import { bundledCliPath } from './cliPath'
 import { cliStatus, installCli, uninstallCli } from './cli'
+import { acceleratorFor } from '@shared/shortcuts'
 import { MenuBar } from './menuBar'
 import { Notices, WindowGate, type NoticeTarget, type NoticeText } from './notices'
 import { endOpenRequests, pauseOpenRequests, requestOpen, resumeOpenRequests, takeOpenRequests } from './openRequests'
@@ -180,6 +181,7 @@ function emit(event: AdarEvent): void {
     mainWindow.webContents.send(IPC_EVENT_CHANNEL, event)
   }
   if (event.type === 'repo-changed') menuBar?.sendToPanel(event)
+  if (event.type === 'terminal-info' || event.type === 'terminal-exit') menuBar?.terminalsChanged()
 }
 
 /** The renderer is listening again (it asked for the open requests): deliver what waited for it. */
@@ -517,9 +519,9 @@ async function runCaptureSteps(file: string): Promise<void> {
 
 function buildMenu(): void {
   const isMac = process.platform === 'darwin'
-  const item = (label: string, command: MenuCommand, accelerator?: string): MenuItemConstructorOptions => ({
+  const item = (label: string, command: MenuCommand): MenuItemConstructorOptions => ({
     label,
-    accelerator,
+    accelerator: acceleratorFor(command, isMac),
     click: () => sendMenu(command)
   })
 
@@ -534,7 +536,7 @@ function buildMenu(): void {
               item("What's New in Adar", 'whats-new'),
               item('Install Command Line Tool…', 'install-cli'),
               { type: 'separator' },
-              item('Settings…', 'settings', 'CmdOrCtrl+,'),
+              item('Settings…', 'settings'),
               { type: 'separator' },
               { role: 'services' },
               { type: 'separator' },
@@ -550,19 +552,20 @@ function buildMenu(): void {
     {
       label: 'File',
       submenu: [
-        item('Open Folder…', 'open-repo', 'CmdOrCtrl+O'),
+        item('Open Project…', 'open-repo'),
         ...(process.platform === 'win32' ? [item('Open Repository in WSL…', 'open-repo-wsl')] : []),
-        item('Clone Repository…', 'clone-repo', 'CmdOrCtrl+Shift+N'),
-        item('Init Repository…', 'init-repo', 'CmdOrCtrl+Alt+N'),
+        item('Clone Repository…', 'clone-repo'),
+        item('Init Repository…', 'init-repo'),
         { type: 'separator' },
-        item('New Draft', 'new-draft', 'CmdOrCtrl+N'),
+        item('New Draft', 'new-draft'),
         item('Open File…', 'open-file'),
         item('Open Markdown File…', 'open-markdown'),
         { type: 'separator' },
-        item('Close Tab', 'close-tab', 'CmdOrCtrl+W'),
-        item('Next Tab', 'next-tab', 'Ctrl+Tab'),
-        item('Previous Tab', 'prev-tab', 'Ctrl+Shift+Tab'),
-        ...(isMac ? [] : [{ type: 'separator' } as const, item('Settings…', 'settings', 'Ctrl+,'), { role: 'quit' } as const])
+        item('Close Tab', 'close-tab'),
+        item('Reopen the Last Closed Project', 'reopen-tab'),
+        item('Last Project Used', 'next-tab'),
+        item('Project Used Longest Ago', 'prev-tab'),
+        ...(isMac ? [] : [{ type: 'separator' } as const, item('Settings…', 'settings'), { role: 'quit' } as const])
       ]
     },
     {
@@ -576,25 +579,28 @@ function buildMenu(): void {
         { role: 'paste' },
         { role: 'selectAll' },
         { type: 'separator' },
-        item('Find…', 'search-commits', 'CmdOrCtrl+F'),
-        item('Command Palette…', 'command-palette', 'CmdOrCtrl+P')
+        item('Find…', 'search-commits'),
+        item('Command Palette…', 'command-palette')
       ]
     },
     {
       label: 'View',
       submenu: [
-        item('Refresh', 'refresh', 'CmdOrCtrl+R'),
-        item('Edit Files', 'show-files', 'CmdOrCtrl+Shift+E'),
+        item('Refresh', 'refresh'),
+        item('Edit Files', 'show-files'),
         { type: 'separator' },
-        item('Toggle Left Panel', 'toggle-left-panel', 'CmdOrCtrl+J'),
-        item('Filter Branches', 'focus-branch-filter', 'CmdOrCtrl+Alt+F'),
-        item('Toggle Right Panel', 'toggle-right-panel', 'CmdOrCtrl+K'),
-        item('Focus Mode', 'toggle-focus', 'CmdOrCtrl+.'),
+        item('Toggle Left Panel', 'toggle-left-panel'),
+        item('Filter Branches', 'focus-branch-filter'),
+        item('Toggle Right Panel', 'toggle-right-panel'),
+        item('Focus Mode', 'toggle-focus'),
         item('Agents', 'show-agents'),
+        item('Next Agent That Needs You', 'next-agent'),
         { type: 'separator' },
-        item('Zoom In', 'zoom-in', 'CmdOrCtrl+='),
-        item('Zoom Out', 'zoom-out', 'CmdOrCtrl+-'),
-        item('Actual Size', 'zoom-reset', 'CmdOrCtrl+0'),
+        item('Zoom In', 'zoom-in'),
+        // Where = needs Shift, as on a Spanish keyboard, + has a key of its own.
+        { ...item('Zoom In', 'zoom-in'), accelerator: 'CmdOrCtrl+Plus', visible: false, acceleratorWorksWhenHidden: true },
+        item('Zoom Out', 'zoom-out'),
+        item('Actual Size', 'zoom-reset'),
         { type: 'separator' },
         { role: 'togglefullscreen' },
         { role: 'toggleDevTools' }
@@ -603,15 +609,15 @@ function buildMenu(): void {
     {
       label: 'Repository',
       submenu: [
-        item('Fetch All', 'fetch', 'CmdOrCtrl+Shift+F'),
-        item('Pull', 'pull', 'CmdOrCtrl+Shift+Down'),
-        item('Push', 'push', 'CmdOrCtrl+Shift+Up'),
+        item('Fetch All', 'fetch'),
+        item('Pull', 'pull'),
+        item('Push', 'push'),
         { type: 'separator' },
-        item('Create Branch…', 'create-branch', 'CmdOrCtrl+B'),
-        item('Stash', 'stash', 'CmdOrCtrl+Shift+S'),
-        item('Pop Stash', 'pop-stash', 'CmdOrCtrl+Alt+S'),
+        item('Create Branch…', 'create-branch'),
+        item('Stash', 'stash'),
+        item('Pop Stash', 'pop-stash'),
         { type: 'separator' },
-        item('Stage All Changes', 'stage-all', 'CmdOrCtrl+Shift+A'),
+        item('Stage All Changes', 'stage-all'),
         item('Commit', 'commit'),
         { type: 'separator' },
         item('Undo Last Git Action', 'undo'),
@@ -619,35 +625,35 @@ function buildMenu(): void {
         item('Recover Lost Commits…', 'recover-lost-commits'),
         item('Show Reflog', 'show-reflog'),
         { type: 'separator' },
-        item('Pull Requests', 'pull-requests', 'CmdOrCtrl+Shift+R'),
+        item('Pull Requests', 'pull-requests'),
         item('Review Pull Request', 'review-pull-request'),
         { type: 'separator' },
-        item('Open in External Terminal', 'open-in-terminal', 'CmdOrCtrl+Alt+T'),
-        item(isMac ? 'Reveal in Finder' : 'Show in Folder', 'open-in-finder', 'CmdOrCtrl+Alt+R')
+        item('Open in External Terminal', 'open-in-terminal'),
+        item(isMac ? 'Reveal in Finder' : 'Show in Folder', 'open-in-finder')
       ]
     },
     {
       // Cmd shortcuts on macOS, as in other terminals; elsewhere Ctrl belongs to the shell, so only Ctrl+Shift ones.
       label: 'Terminal',
       submenu: [
-        item('Switch Between Graph and Terminal', 'toggle-terminal', 'CmdOrCtrl+E'),
-        item('Show the Terminal', 'view-terminal', isMac ? 'Cmd+Alt+1' : 'Alt+1'),
-        item('Show the Graph', 'view-graph', isMac ? 'Cmd+Alt+2' : 'Alt+2'),
-        item('Show the Files', 'view-files', isMac ? 'Cmd+Alt+3' : 'Alt+3'),
+        item('Switch Between Graph and Terminal', 'toggle-terminal'),
+        item('Show the Terminal', 'view-terminal'),
+        item('Show the Graph', 'view-graph'),
+        item('Show the Files', 'view-files'),
         item('Terminal Below, On or Off', 'view-both'),
         { type: 'separator' },
-        item('New Terminal', 'terminal-new', isMac ? 'Cmd+T' : 'Ctrl+Shift+T'),
+        item('New Terminal', 'terminal-new'),
         // Shown once their program was found on this computer (launchersFound).
         ...AGENT_KINDS.map((k) => ({ ...item(`New Terminal: ${AGENT_NAMES[k]}`, `terminal-${k}`), id: `terminal-${k}`, visible: false })),
-        item('Split Right', 'terminal-split-right', isMac ? 'Cmd+D' : 'Ctrl+Shift+D'),
-        item('Split Down', 'terminal-split-down', isMac ? 'Cmd+Shift+D' : undefined),
+        item('Split Right', 'terminal-split-right'),
+        item('Split Down', 'terminal-split-down'),
         { type: 'separator' },
-        item('Zoom Pane', 'terminal-zoom', isMac ? 'Cmd+Shift+Enter' : 'Ctrl+Shift+Enter'),
-        item('Equalize Splits', 'terminal-equalize', isMac ? 'Ctrl+Cmd+=' : undefined),
-        item('Next Pane', 'terminal-next-pane', isMac ? 'Cmd+]' : undefined),
-        item('Previous Pane', 'terminal-prev-pane', isMac ? 'Cmd+[' : undefined),
-        item('Next Terminal Tab', 'terminal-next-tab', isMac ? 'Cmd+Shift+]' : undefined),
-        item('Previous Terminal Tab', 'terminal-prev-tab', isMac ? 'Cmd+Shift+[' : undefined),
+        item('Zoom Pane', 'terminal-zoom'),
+        item('Equalize Splits', 'terminal-equalize'),
+        item('Next Pane', 'terminal-next-pane'),
+        item('Previous Pane', 'terminal-prev-pane'),
+        item('Next Terminal Tab', 'terminal-next-tab'),
+        item('Previous Terminal Tab', 'terminal-prev-tab'),
         { type: 'separator' },
         // In a terminal, Find Commit (Cmd+F), Toggle Right Panel (Cmd+K) and Close Tab (Cmd+W) mean these.
         item('Find in Terminal…', 'terminal-find'),
@@ -705,6 +711,9 @@ app.whenReady().then(() => {
     openInAdar,
     notify: (notice, repo) => showNotice(notice, { kind: 'repo', repo }),
     sendMenu,
+    terminals: () => (b.terminals?.list() ?? []).filter((t) => agentIn(t)),
+    openTerminal: (owner, id) => openNotice({ kind: 'terminal', owner, id }),
+    mark: app.isPackaged ? undefined : 'dev',
     emit
   })
   setTheme = followTheme(nativeTheme, () => mainWindow)
@@ -726,7 +735,7 @@ app.whenReady().then(() => {
         return menuBar.handle(method as MenuBarMethod, a).then((value) => ({ ok: true, value: value ?? null }), (err) => ({ ok: false, error: toErrorPayload(err) }))
       }
       if (typeof method === 'string' && PANEL_API_SET.has(method)) {
-        if (method !== 'getSettings' && method !== 'getRecentRepos' && !menuBar.isAdmitted(a[0])) {
+        if (method !== 'getSettings' && !menuBar.isAdmitted(a[0])) {
           return { ok: false, error: { message: 'Adar has not opened this repository', code: 'INVALID_ARGUMENT' } }
         }
         return invokeBackend(method, args, true)

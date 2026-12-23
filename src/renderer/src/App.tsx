@@ -20,6 +20,7 @@ import { Toolbar } from '@renderer/components/layout/Toolbar'
 import { Welcome } from '@renderer/components/layout/Welcome'
 import { CredentialDialog } from '@renderer/components/modals/CredentialDialog'
 import { ModalHost } from '@renderer/components/modals/ModalHost'
+import { TabSwitcher } from '@renderer/components/layout/TabSwitcher'
 import { CommandPalette } from '@renderer/components/palette/CommandPalette'
 import { RebaseView } from '@renderer/components/rebase/RebaseView'
 import { UpdateNotice } from '@renderer/components/update/UpdateNotice'
@@ -220,6 +221,7 @@ export function App() {
       )}
       <ModalHost />
       <CommandPalette />
+      <TabSwitcher />
       <CredentialDialog />
       <UpdateNotice />
       <DialogHost />

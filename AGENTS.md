@@ -14,6 +14,8 @@ private hosts). Clean-room implementation: never copy GitKraken code, assets or 
 - `src/shared/` — the contract: `types.ts` (domain types, settings), `api.ts` (`AdarApi`, the ONLY renderer↔backend
   API, plus `API_METHODS`), `errors.ts` (`AdarError`, `describeError`, `errorDetail`), `update.ts` (updater types and
   pure helpers), `patch.ts` (partial-staging patch builder), `menubar.ts` (the menu bar panel's calls and limits),
+  `shortcuts.ts` (every command's keys, macOS's and the others', written only here: the registry, the native menu — `acceleratorFor` —
+  and the page — `pageKeyFor` — read them; a test finds two commands with the same keys),
   `hosting.ts` (provider-neutral pull request types, GitHub's GraphQL query and the pure mapping of its answers),
   `agents.ts` (commits and pushes Adar did not make itself — `AgentEvent`, with the agent their Co-Authored-By trailers,
   branch prefix or folder name: `agentOf` — and `parseAgentNotice`),
@@ -115,10 +117,10 @@ private hosts). Clean-room implementation: never copy GitKraken code, assets or 
     `TerminalInfo.resumes` tells the window, and quitting or updating then asks only about what would really stop
     (`stoppedByQuitting` in `components/update/restart.tsx`: not an agent that waits in a conversation).
   - `menuBar.ts` — macOS menu bar extra: the tray icon (template images in `resources/tray`, drawn by
-    `scripts/render-tray-icons.cjs`, with the logo's small drawing: at rest, a dot for new commits, four fetch-animation frames), the panel window
-    (`src/renderer/menubar.html`) and new-commit notifications after a fetch (every platform). The panel's window may
+    `scripts/render-tray-icons.cjs`, with the logo's small drawing: at rest, a dot while an agent needs the user, four fetch-animation frames; a development build has "dev" beside it), the panel window
+    (`src/renderer/menubar.html`), which is sent the terminals an agent runs in, without their command lines, and nothing of the others, and new-commit notifications after a fetch (every platform). The panel's window may
     only call `MENUBAR_METHODS` and `PANEL_API_METHODS` (`src/shared/menubar.ts`), and only on repositories Adar opened
-    (`openRepo` and its trust check, or the panel's `menuBarUseRepo`). A tab with no repository is passed over (`projectCandidates`).
+    (`openRepo` and its trust check). A click on an agent shows its terminal in Adar (`menuBarOpenTerminal`): the panel never writes to one.
   - `notices.ts` — every notification Adar shows (new commits, pull requests, an agent's commits, terminals) goes
     through `Notices` (`showNotice` in `index.ts`; the menu bar asks for its own through `MenuBarDeps.notify`): never a
     bare `new Notification`, which is collected and then answers no click. They are kept while Adar runs, what a click
@@ -256,7 +258,11 @@ private hosts). Clean-room implementation: never copy GitKraken code, assets or 
     forgetting one — `forgetGroup`: its own terminals end with it, so it asks first as closing a tab does);
     groups are saved in `settings.tabGroups`, pure helpers in `lib/tabGroups.ts`. A group's label opens its own view
     (terminals and repositories); its folder, or a double click, folds its tabs (`GroupChip`)
-    (dragging a group's label, or Move Group Left/Right on its menu, moves the whole group: `moveGroupTabs`).
+    (dragging a group's label, or Move Group Left/Right on its menu, moves the whole group).
+    Tabs, groups and the terminals' tabs are dragged with the pointer, not with the browser's drag and drop: `useStripDrag`
+    (`components/common`) follows it and `lib/stripPlace.ts` (pure) says where the dragged one goes; the bar is drawn as
+    dropping it would leave it, and only the drop saves (`placeTabs`). Folders dropped from outside open as `actions/projects.tsx`
+    says, in the group they were dropped on.
     A tab is as wide as its name (`tabWidth` in `components/layout/chrome.ts`) and shrinks only when they do not
     all fit; `.tb-tabbar-grip` always leaves room to take the window by. A tab in no group can have a colour of its own (`setTabColor`, `settings.tabColors` by path, kept while it is closed
     or in a group, whose colour is the one drawn). On the bar, colour only marks: a group's label and the line under its tabs, the
@@ -435,12 +441,17 @@ private hosts). Clean-room implementation: never copy GitKraken code, assets or 
     .svg is text, with Preview on its bar) and `CodeEditor.tsx`. While an editor has the keyboard, ⌘F, ⌘D, ⌘] and ⌘[ are its own (CodeMirror takes
     them before the menu; `IN_EDITOR` in `commands.ts` is for when the menu does), and ⌘W closes the sheet or the
     Files view before the tab.
+  - `actions/projects.tsx` — opening and closing projects: ⌘O is the palette with projects only (`paletteOpen: 'projects'`,
+    `components/palette/projects.tsx`: open ones, recent ones, groups and the ways to open another folder), and ⌘O again the system's dialog;
+    ⌘⇧T opens again the last one closed (`closed` in the store, while Adar runs), in its place, its group and its view.
+    `store/recentTabs.ts` is ⌃Tab: projects by when they were last in front, with a list while ⌃ is held (`TabSwitcher.tsx`).
+    ⌘⇧J (`nextAgent` in `actions/agents.tsx`) goes through the agents that need the user, the longest wait first, and back.
   - `commands.ts` — command registry shared by the native menu, shortcuts and the command palette. Focus Mode (⌘.,
     `toggleFocus` in the store) hides both side panels, and the Files view's tree, and puts back the ones that were there.
     A command's `shortcut` is what the shortcuts sheet lists (`?`, `modals/shortcuts.ts`) and what its button's
-    tooltip says, never drawn on the button itself; the native menu repeats it in `index.ts`.
-  - `menubar/` — the menu bar panel (its own entry, `menubar.html`): `MenuBarPanel.tsx` (project switcher, branch with
-    Pull/Push, mini graph reusing `components/graph`), pure helpers in `model.ts`.
+    tooltip says, never drawn on the button itself; its keys are in `src/shared/shortcuts.ts`.
+  - `menubar/` — the menu bar panel (its own entry, `menubar.html`): `MenuBarPanel.tsx` (the agents by what they need, sorted
+    as in the agents view — `buildBoard` —, and the open projects with something to push or pull), pure helpers in `model.ts`.
   - `components/` — `common` (Modal, which has the keyboard while it is open and gives it back — `modalFocus.ts`; a question
     starts on its main button, or on Cancel when it is `danger` or `startOnCancel` —, Button, dialogs, ContextMenu, toast, Avatar, Resizer, ErrorBoundary), `layout`
     (tabs, toolbar, the branch picker, welcome, logo; there is no status bar), `graph` (a commit's
