@@ -345,6 +345,7 @@
 }
 .ag-pill {
   flex: none;
+  align-self: center;
   height: 22px;
   max-width: 160px;
   padding: 0 7px;

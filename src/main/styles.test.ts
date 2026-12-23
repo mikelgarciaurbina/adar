@@ -56,6 +56,11 @@ it('leaves no room after a terminal tab on its own in the toolbar', () => {
   expect(tabs?.values).toContainEqual({ name: 'min-width', value: 'min-content' })
 })
 
+it('centres what changed since you asked in the bar of terminals below', () => {
+  const pill = rules.find((r) => r.where === 'agents.css .ag-pill')
+  expect(pill?.values).toContainEqual({ name: 'align-self', value: 'center' })
+})
+
 /** Elements with a `title` of the system's, by the tag each `title=` is really in. */
 function nativeTitles(tsx: string): string[] {
   const endOfTag = (from: number): number => {
