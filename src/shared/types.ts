@@ -691,7 +691,7 @@ export interface AppSettings {
   graphColumns: { author: boolean; date: boolean; hash: boolean }
   /** Check GitHub Releases for new Adar versions in the background. */
   checkForUpdates: boolean
-  /** macOS: the antlers in the menu bar, with a panel for the active project. */
+  /** macOS: the icon in the menu bar, with a panel for the agents and the projects to push or pull. */
   menuBarIcon: boolean
   /** A system notification when a fetch brings new commits to the upstream of a local branch (any that tracks a remote). */
   notifyNewCommits: boolean

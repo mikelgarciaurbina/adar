@@ -38,9 +38,9 @@ de una clave SSH, Adar te lo pide en un diálogo y git lo guarda con tu helper d
   proyecto con la cuenta que ya usas. Divide la terminal, añade pestañas, suelta encima una captura.
 - **Quién te necesita**: un punto en la pestaña del agente que espera tu respuesta o ha terminado, y una notificación que te
   lleva a esa terminal (Claude Code y un Codex actualizado, en macOS y Linux).
-- **Desde que preguntaste** (*Since you asked*): mientras un agente trabaja, una tarjeta pequeña sobre su terminal dice
-  qué cambia en el proyecto — archivos, una rama nueva, commits, un push, otro worktree —, y también se ve en su fila de
-  la vista de agentes.
+- **Desde que preguntaste** (*Since you asked*): junto a la terminal de un agente, cuántos archivos han cambiado desde lo
+  último que le pediste. Pulsa ahí para leer sus diffs, preguntar por una línea o hacer commit de esos archivos y de
+  nada más.
 - **Todos los agentes en un sitio**: quién espera tu respuesta, quién trabaja y quién ha terminado, en todos tus
   proyectos, con lo que ha cambiado cada uno.
 - **Terminales que vuelven**: cierra Adar o actualízalo y sus terminales se abren otra vez donde estaban, con cada Claude
@@ -94,9 +94,9 @@ de una clave SSH, Adar te lo pide en un diálogo y git lo guarda con tu helper d
   haya impreso tu agente (`src/main/index.ts:120` abre en esa línea) o con *Abrir con → Adar* desde el Finder. Colores
   de sintaxis, buscar y reemplazar, varios cursores, y las imágenes a la vista; un archivo que un agente reescribe mientras tanto nunca se
   sobrescribe sin avisarte. Es un editor, no un IDE: sin autocompletado ni servidor de lenguaje.
-- **Icono en la barra de menús** (macOS): la cornamenta se ilumina mientras Adar hace fetch y muestra un punto cuando
-  llegan commits nuevos; al pulsarla, la rama y los últimos commits del proyecto activo en sus carriles, con Pull, Push
-  y un selector de proyecto. Notificaciones opcionales cuando un fetch trae commits nuevos a la rama actual.
+- **Icono en la barra de menús** (macOS): un punto cuando un agente te necesita. Al pulsarlo, tus agentes de todos los
+  proyectos abiertos — quién te necesita, quién ha terminado, quién trabaja — y los proyectos con commits por subir o
+  traer, cada uno con su botón. Notificaciones opcionales cuando un fetch trae commits nuevos a una rama.
 - **Paleta de comandos** (⌘P), pestañas para varios repos, temas oscuro y claro, atajos.
 - **Actualizaciones** desde GitHub Releases (*Adar → Check for Updates…*).
 
@@ -161,7 +161,8 @@ adar src/app.ts   # cualquier otro archivo de texto: lo abre para editar
 
 Instala el comando una vez desde **Adar → Install Command Line Tool…** (o *Settings → General*). Enlaza `adar`
 en `/opt/homebrew/bin` o `/usr/local/bin` (solo pide tu contraseña si ninguno es escribible). Si Adar ya está abierta,
-el repositorio se abre en una pestaña nueva. También puedes soltar una carpeta sobre el icono de Adar en el Dock.
+el repositorio se abre en una pestaña nueva. También puedes soltar una carpeta sobre el icono de Adar en el Dock
+o sobre la barra de pestañas; si la sueltas en un grupo, entra en él.
 
 ## Desarrollo
 

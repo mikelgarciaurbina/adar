@@ -44,8 +44,8 @@ passphrase, Adar asks for it in a dialog and git stores it with your usual crede
   account you already use. Split the terminal, add tabs, drop a screenshot on it.
 - **Who needs you**: a dot on the tab of an agent that waits for your answer or has finished, and a notification that takes you to
   that terminal (Claude Code and an up-to-date Codex, on macOS and Linux).
-- **Since you asked**: while an agent works, a small card over its terminal says what changes in the project — files,
-  a new branch, commits, a push, another worktree —, and every agent's row in the agents view does too.
+- **Since you asked**: beside an agent's terminal, how many files changed since you last asked it something. Click it to
+  read their diffs, ask about a line, or commit those files and nothing else.
 - **Every agent in one place**: who needs your answer, who is working and who finished, across all your projects, with
   what each one has changed so far.
 - **Terminals that come back**: quit Adar or update it, and its terminals open again where they were, with each Claude
@@ -96,9 +96,9 @@ passphrase, Adar asks for it in a dialog and git stores it with your usual crede
   (`src/main/index.ts:120` opens at that line) or with *Open With → Adar* from the Finder. Syntax colours, find and
   replace, several cursors, and pictures shown as they are; a file an agent rewrites meanwhile is never written over without telling you. It is an
   editor, not an IDE: no completion, no language server.
-- **Menu bar icon** (macOS): the antlers light up while Adar fetches and show a dot when new commits arrive; click them
-  for the active project's branch and latest commits on their lanes, with Pull and Push and a project switcher. Optional
-  notifications when a fetch brings new commits to the checked-out branch.
+- **Menu bar icon** (macOS): a dot when an agent needs you. Click it for your agents in every open project — who needs
+  you, who has finished, who is working —, and for the projects with commits to push or pull, each with its button.
+  Optional notifications when a fetch brings new commits to a branch.
 - **Command palette** (⌘P), tabs for several repositories, dark and light themes,
   keyboard shortcuts.
 - **In-app updates** from GitHub Releases (*Adar → Check for Updates…*).
