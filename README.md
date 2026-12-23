@@ -184,7 +184,8 @@ or on its tab bar; on a tab group there, it joins the group.
 | Focus Mode: only the graph, the diff or the file | ⌘. |
 | Next / previous change in a diff | N / P or ⌥↓ / ⌥↑ |
 | Next / previous file in a diff | ] / [ |
-| Terminal / graph / files | ⌥⌘1 / ⌥⌘2 / ⌥⌘3 |
+| Terminal / graph / files / agents | ⌥⌘1 / ⌥⌘2 / ⌥⌘3 / ⌥⌘4 |
+| Next agent that needs you | ⇧⌘J |
 | Graph ↔ terminal | ⌘E |
 | Every shortcut | ? |
 

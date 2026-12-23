@@ -14,7 +14,7 @@ export function isMod(e: KeyboardEvent | React.KeyboardEvent | React.MouseEvent 
   return isMac ? e.metaKey : e.ctrlKey
 }
 
-const VIEW_COMMANDS = ['view-terminal', 'view-graph', 'view-files']
+const VIEW_COMMANDS = ['view-terminal', 'view-graph', 'view-files', 'show-agents', 'next-agent']
 
 /** By the key's place: with ⌥ held its character is another one. */
 export function viewKey(e: Pick<KeyboardEvent, 'code' | 'altKey' | 'ctrlKey' | 'shiftKey' | 'metaKey'>, mac = isMac): string | null {

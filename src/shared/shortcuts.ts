@@ -40,6 +40,8 @@ const KEYS = {
   'view-terminal': { mac: 'Mod+Alt+1', other: 'Alt+1' },
   'view-graph': { mac: 'Mod+Alt+2', other: 'Alt+2' },
   'view-files': { mac: 'Mod+Alt+3', other: 'Alt+3' },
+  'show-agents': { mac: 'Mod+Alt+4', other: 'Alt+4' },
+  'next-agent': 'Mod+Shift+J',
   'terminal-new': { mac: 'Mod+T', other: 'Ctrl+Shift+T' },
   'terminal-split-right': { mac: 'Mod+D', other: 'Ctrl+Shift+D' },
   'terminal-split-down': { mac: 'Mod+Shift+D' },

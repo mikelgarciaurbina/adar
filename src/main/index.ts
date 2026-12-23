@@ -594,6 +594,7 @@ function buildMenu(): void {
         item('Toggle Right Panel', 'toggle-right-panel'),
         item('Focus Mode', 'toggle-focus'),
         item('Agents', 'show-agents'),
+        item('Next Agent That Needs You', 'next-agent'),
         { type: 'separator' },
         item('Zoom In', 'zoom-in'),
         // Where = needs Shift, as on a Spanish keyboard, + has a key of its own.

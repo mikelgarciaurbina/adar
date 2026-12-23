@@ -114,7 +114,7 @@ export function useGlobalShortcuts(): void {
     // Before the terminal, which would take them; the native menu's are off while one has the keyboard.
     const onViewKey = (e: KeyboardEvent) => {
       const command = viewKey(e)
-      if (!command) return
+      if (!command || (command === 'next-agent' && !isElectron)) return
       e.preventDefault()
       e.stopPropagation()
       runCommand(command)

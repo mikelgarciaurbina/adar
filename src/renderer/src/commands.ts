@@ -14,7 +14,7 @@ import { clearTerminal, locate, useTerminals } from '@renderer/components/termin
 import { editorKey, useEditor } from '@renderer/components/editor/editorStore'
 import { closeMarkdown, useMarkdown } from '@renderer/components/markdown/markdownStore'
 import { openBranchCleanup, openKeptBranches } from '@renderer/actions/cleanup'
-import { toggleAgents } from '@renderer/actions/agents'
+import { nextAgent, toggleAgents } from '@renderer/actions/agents'
 import { closeProject, openProjects, reopenProject } from '@renderer/actions/projects'
 import { stepProject } from '@renderer/store/recentTabs'
 import { openReflog } from '@renderer/actions/reflog'
@@ -230,6 +230,7 @@ export const COMMANDS: Command[] = [
   { id: 'toggle-right-panel', label: 'Toggle Right Panel', group: 'View', when: () => !getActiveTab()?.info?.plain, run: () => useApp.getState().toggleRight() },
   { id: 'toggle-focus', label: 'Focus Mode', group: 'View', run: () => useApp.getState().toggleFocus() },
   { id: 'show-agents', label: 'Agents in Every Project', group: 'View', when: () => terminalsAvailable, run: () => toggleAgents() },
+  { id: 'next-agent', label: 'Go to the Next Agent That Needs You', group: 'View', when: () => terminalsAvailable, run: () => nextAgent() },
   { id: 'zoom-in', label: 'Zoom In', group: 'View', run: () => zoom(1) },
   { id: 'zoom-out', label: 'Zoom Out', group: 'View', run: () => zoom(-1) },
   { id: 'zoom-reset', label: 'Actual Size', group: 'View', run: () => zoom(0) },
@@ -304,7 +305,7 @@ const IN_EDITOR: Record<string, Parameters<typeof editorKey>[0]> = {
 const agentsInFront = (): boolean => useApp.getState().groupView === AGENTS_VIEW
 const REPO_GROUPS = new Set(['Branch', 'Changes', 'Remote', 'Repository', 'Stash'])
 export const actsOnRepo = (c: Command): boolean => REPO_GROUPS.has(c.group) || c.id === 'close-tab'
-const BESIDE_AGENTS = new Set(['show-agents', 'zoom-in', 'zoom-out', 'zoom-reset'])
+const BESIDE_AGENTS = new Set(['show-agents', 'next-agent', 'zoom-in', 'zoom-out', 'zoom-reset'])
 
 const filesInFront = (): boolean => getActiveTab()?.center.kind === 'files' && !useApp.getState().groupView
 

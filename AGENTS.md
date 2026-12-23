@@ -445,6 +445,7 @@ private hosts). Clean-room implementation: never copy GitKraken code, assets or 
     `components/palette/projects.tsx`: open ones, recent ones, groups and the ways to open another folder), and ⌘O again the system's dialog;
     ⌘⇧T opens again the last one closed (`closed` in the store, while Adar runs), in its place, its group and its view.
     `store/recentTabs.ts` is ⌃Tab: projects by when they were last in front, with a list while ⌃ is held (`TabSwitcher.tsx`).
+    ⌘⇧J (`nextAgent` in `actions/agents.tsx`) goes through the agents that need the user, the longest wait first, and back.
   - `commands.ts` — command registry shared by the native menu, shortcuts and the command palette. Focus Mode (⌘.,
     `toggleFocus` in the store) hides both side panels, and the Files view's tree, and puts back the ones that were there.
     A command's `shortcut` is what the shortcuts sheet lists (`?`, `modals/shortcuts.ts`) and what its button's

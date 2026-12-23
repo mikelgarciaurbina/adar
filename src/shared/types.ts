@@ -1004,6 +1004,7 @@ export const MENU_COMMANDS = [
   'toggle-right-panel',
   'toggle-focus',
   'show-agents',
+  'next-agent',
   'zoom-in',
   'zoom-out',
   'zoom-reset',
