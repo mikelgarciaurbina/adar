@@ -4,7 +4,7 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
 import { ArrowLeft, ArrowRight, ChevronDown, ChevronRight, CircleArrowUp, Code, Copy, Download, Folder, FolderInput, FolderOpen, FolderPlus, GitBranch, Layers, Network, Palette, Plus, RefreshCw, SquareTerminal, Terminal, UserRound, X } from 'lucide-react'
-import { isElectron, isMac, platform } from '@renderer/api/client'
+import { filePath, isElectron, isMac, platform } from '@renderer/api/client'
 import * as git from '@renderer/actions/git'
 import { clickGroup, closeGroup, fetchGroup, forgetGroup, newGroup, openGroup, placeTab, renameGroup, setGroupColor, setTabColor } from '@renderer/actions/groups'
 import { showContextMenu, showMenuBelow, type MenuItem } from '@renderer/components/common/ContextMenu'
@@ -21,7 +21,7 @@ import { isMod, shortcutLabel } from '@renderer/lib/keys'
 import { arrangeTabs, groupOf, tabSegments } from '@renderer/lib/tabGroups'
 import { placed } from '@renderer/lib/stripPlace'
 import { useStripDrag } from '@renderer/components/common/useStripDrag'
-import { closeProject, openProjects } from '@renderer/actions/projects'
+import { closeProject, openDropped, openProjects } from '@renderer/actions/projects'
 import { ProjectIcon } from '@renderer/components/palette/projects'
 import { useApp } from '@renderer/store/appStore'
 import { TAB_GROUP_COLORS, type GroupColor, type TabGroup } from '@shared/types'
@@ -30,6 +30,8 @@ import { GroupColourPopover } from './GroupColourPopover'
 import { groupStyle } from './GroupTray'
 import { useWindowFullscreen } from './hooks'
 import './layout.css'
+
+const carriesFiles = (e: React.DragEvent): boolean => Array.from(e.dataTransfer.types).includes('Files')
 
 function shortcutOf(id: string): string | undefined {
   const spec = getCommand(id)?.shortcut
@@ -176,7 +178,8 @@ export function TabBar() {
     const next = placed(openTabs.map((t) => t.path), savedGroups, dragged.id, dragged.place)
     return { tabs: arrangeTabs(next.order.flatMap((p) => openTabs.find((t) => t.path === p) ?? []), next.groups), groups: next.groups }
   }, [openTabs, savedGroups, dragged])
-  const joining = dragged?.place?.group && groupOf(savedGroups, dragged.id)?.id !== dragged.place.group ? dragged.place.group : null
+  const [filesOver, setFilesOver] = useState<string | null>(null)
+  const joining = filesOver ?? (dragged?.place?.group && groupOf(savedGroups, dragged.id)?.id !== dragged.place.group ? dragged.place.group : null)
   const hints = useMemo(() => tabHints(tabs, groups), [tabs, groups])
   const segments = useMemo(() => tabSegments(tabs, groups), [tabs, groups])
   const busyRepos = useMemo(() => {
@@ -309,6 +312,8 @@ export function TabBar() {
       { label: 'Copy Path', icon: <Copy size={14} />, onClick: () => git.copyText(tab.path, 'Path copied') }
     ])
   }
+
+  const groupUnder = (e: React.DragEvent) => (e.target as HTMLElement).closest<HTMLElement>('[data-strip-group]')?.dataset.strip ?? null
 
   const tabItem = (t: TabLite): MenuItem => ({
     label: hints.has(t.path) ? `${t.name} — ${hints.get(t.path)}` : t.name,
@@ -465,7 +470,24 @@ export function TabBar() {
   }
 
   return (
-    <div className={`tb-tabbar${reserveTrafficLights ? ' tb-tabbar-mac' : ''}`} role="tablist" aria-label="Open repositories">
+    <div
+      className={`tb-tabbar${reserveTrafficLights ? ' tb-tabbar-mac' : ''}${filesOver === '' ? ' tb-tabbar-over' : ''}`}
+      role="tablist"
+      aria-label="Open repositories"
+      onDragOver={(e) => {
+        if (!isElectron || !carriesFiles(e)) return
+        e.preventDefault()
+        e.dataTransfer.dropEffect = 'copy'
+        setFilesOver(groupUnder(e) ?? '')
+      }}
+      onDragLeave={(e) => !e.currentTarget.contains(e.relatedTarget as Node) && setFilesOver(null)}
+      onDrop={(e) => {
+        if (!isElectron || !carriesFiles(e)) return
+        e.preventDefault()
+        setFilesOver(null)
+        void openDropped(Array.from(e.dataTransfer.files, filePath).filter(Boolean), groupUnder(e))
+      }}
+    >
       <div
         ref={stripRef}
         className="tb-tabs"

@@ -1,9 +1,12 @@
-import { isElectron, isMac } from '@renderer/api/client'
+import { api, isElectron, isMac } from '@renderer/api/client'
 import { toast } from '@renderer/components/common/toast'
 import { shortcutLabel } from '@renderer/lib/keys'
 import { useApp } from '@renderer/store/appStore'
 import { shortcutFor } from '@shared/shortcuts'
-import { openPlainFolder, openRepoAt, openRepoDialog } from './git'
+import type { PathKind } from '@shared/files'
+import { openPath } from './editor'
+import { openPlainFolder, openProjectAt, openRepoAt, openRepoDialog } from './git'
+import { placeTab } from './groups'
 
 const store = () => useApp.getState()
 const REOPEN_MS = 6000
@@ -36,4 +39,16 @@ export async function reopenProject(path = store().closed.at(-1)?.path): Promise
   void store().updateSettings({ terminalViews: was.view ? { ...views, [was.path]: was.view } : views })
   if (await (was.plain ? openPlainFolder : openRepoAt)(was.path, was.index)) return
   useApp.setState((s) => ({ closed: [...s.closed.filter((c) => c.path !== was.path), was] }))
+}
+
+export async function openDropped(paths: readonly string[], groupId: string | null): Promise<void> {
+  for (const path of paths) {
+    const kind = await api.pathKind(path).catch((): PathKind => 'folder')
+    if (kind !== 'folder') {
+      await openPath(path)
+      continue
+    }
+    const opened = await openProjectAt(path)
+    if (typeof opened === 'string' && groupId) await placeTab(store().tabs.map((t) => t.path), opened, groupId)
+  }
 }

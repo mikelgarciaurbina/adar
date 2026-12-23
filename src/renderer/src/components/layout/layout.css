@@ -169,6 +169,9 @@
   border-radius: var(--radius) var(--radius) 0 0;
   background: var(--bg-3);
 }
+.tb-tabbar-over .tb-tabs {
+  background: color-mix(in srgb, var(--accent) var(--tint), transparent);
+}
 
 .tb-group {
   position: relative;

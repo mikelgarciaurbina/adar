@@ -1,11 +1,13 @@
 import { beforeEach, expect, it, vi } from 'vitest'
+import { AdarError } from '@shared/errors'
 import { DEFAULT_SETTINGS, type RecentRepo, type TabGroup } from '@shared/types'
 
 const calls = vi.hoisted(() => ({
   openRepo: vi.fn(async (path: string) => ({ path, name: path.slice(1), head: {}, remotes: [] })),
   pickDirectory: vi.fn(async () => null),
   findRepositories: vi.fn(async () => []),
-  getRecentRepos: vi.fn(async () => [])
+  getRecentRepos: vi.fn(async () => []),
+  pathKind: vi.fn(async () => 'folder')
 }))
 vi.mock('@renderer/api/client', async (original) => ({
   ...(await original<typeof import('@renderer/api/client')>()),
@@ -17,7 +19,7 @@ vi.stubGlobal('window', { location: { hash: '' }, addEventListener: () => undefi
 vi.stubGlobal('document', { querySelector: () => null })
 
 const { useApp } = await import('@renderer/store/appStore')
-const { closeProject, openProjects, reopenProject } = await import('./projects')
+const { closeProject, openDropped, openProjects, reopenProject } = await import('./projects')
 const { findProjects, projectEntries } = await import('@renderer/components/palette/projects')
 type RepoTab = ReturnType<typeof useApp.getState>['tabs'][number]
 
@@ -82,4 +84,22 @@ it('finds projects by their name or their group, with other folders always last'
   expect(rows('site')[0]).toEqual(['Recent', 'site'])
   expect(rows('shop').filter(([, l]) => !others.includes(l))).toEqual([['Groups', 'shop'], ['Open', 'pay'], ['Recent', 'old']])
   expect(rows('zzz')).toHaveLength(3)
+})
+
+it('puts a folder dropped on a group in it', async () => {
+  await openDropped(['/new'], 'g')
+  expect(useApp.getState().settings.tabGroups[0].repos).toContain('/new')
+  await openDropped(['/alone'], null)
+  expect(paths()).toContain('/alone')
+  expect(useApp.getState().settings.tabGroups[0].repos).not.toContain('/alone')
+})
+
+it('leaves a dropped folder of repositories in the group it already has', async () => {
+  const shop: TabGroup = { ...group, id: 's', name: 'all', repos: ['/all/a', '/all/b'], folder: '/all' }
+  useApp.setState((s) => ({ settings: { ...s.settings, tabGroups: [group, shop] } }))
+  calls.openRepo.mockRejectedValueOnce(new AdarError({ code: 'NOT_A_REPO', message: 'no' }))
+  calls.findRepositories.mockResolvedValueOnce([{ path: '/all/a', name: 'a' }, { path: '/all/b', name: 'b' }] as never)
+  await openDropped(['/all'], 'g')
+  expect(paths()).toEqual(expect.arrayContaining(['/all/a', '/all/b']))
+  expect(useApp.getState().settings.tabGroups.map((g) => g.repos)).toEqual([group.repos, shop.repos])
 })

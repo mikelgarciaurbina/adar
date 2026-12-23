@@ -261,7 +261,8 @@ private hosts). Clean-room implementation: never copy GitKraken code, assets or 
     (dragging a group's label, or Move Group Left/Right on its menu, moves the whole group).
     Tabs, groups and the terminals' tabs are dragged with the pointer, not with the browser's drag and drop: `useStripDrag`
     (`components/common`) follows it and `lib/stripPlace.ts` (pure) says where the dragged one goes; the bar is drawn as
-    dropping it would leave it, and only the drop saves (`placeTabs`).
+    dropping it would leave it, and only the drop saves (`placeTabs`). Folders dropped from outside open as `actions/projects.tsx`
+    says, in the group they were dropped on.
     A tab is as wide as its name (`tabWidth` in `components/layout/chrome.ts`) and shrinks only when they do not
     all fit; `.tb-tabbar-grip` always leaves room to take the window by. A tab in no group can have a colour of its own (`setTabColor`, `settings.tabColors` by path, kept while it is closed
     or in a group, whose colour is the one drawn). On the bar, colour only marks: a group's label and the line under its tabs, the

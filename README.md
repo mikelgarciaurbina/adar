@@ -162,7 +162,8 @@ adar src/app.ts   # any other file of text: opens it to edit
 
 Install the command once from **Adar → Install Command Line Tool…** (or *Settings → General*). It links
 `adar` into `/opt/homebrew/bin` or `/usr/local/bin` (asking for your password only if neither is writable). If Adar is
-already running the repository opens in a new tab. You can also drop a folder on Adar's Dock icon.
+already running the repository opens in a new tab. You can also drop a folder on Adar's Dock icon
+or on its tab bar; on a tab group there, it joins the group.
 
 ## Keyboard shortcuts
 
