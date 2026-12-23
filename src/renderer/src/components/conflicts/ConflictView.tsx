@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import type { EditorState } from '@codemirror/state'
 import type { EditorView } from '@codemirror/view'
 import { AlertTriangle, ArrowDown, ArrowUp, Check, Ellipsis, ExternalLink, FolderOpen, Info, RefreshCw, X } from 'lucide-react'
 import { api, isMac } from '@renderer/api/client'
@@ -233,6 +234,8 @@ export function MergeEditor({ repo, path, versions, segments, oursLabel, theirsL
   const cacheKey = cacheKeyOf(repo, path)
   const chunks = useMemo(() => conflictSegments(segments), [segments])
   const [left, setLeft] = useState({ count: chunks.length, current: 0 })
+  // Markers left that are no conflict to choose in: a side with a "=======" of its own, or a marker missing.
+  const [stray, setStray] = useState(() => !chunks.length && hasConflictMarkers(start))
   const [saving, setSaving] = useState(false)
   const [both, setBoth] = useState(false)
   const [merge, setMerge] = useState<Merge | null>(null)
@@ -256,6 +259,7 @@ export function MergeEditor({ repo, path, versions, segments, oursLabel, theirsL
     const fresh = merge.createMerge(start, { ours: oursLabel, theirs: theirsLabel })
     const kept = keptState(cacheKey, merged)
     let live = true
+    const strayIn = (state: EditorState) => !merge.conflictsIn(state).count && hasConflictMarkers(state.doc.toString())
     const v = merge.mount(host.current, kept ?? fresh, {
       onUpdate: ({ docChanged, state }) => {
         setLeft((cur) => {
@@ -263,6 +267,7 @@ export function MergeEditor({ repo, path, versions, segments, oursLabel, theirsL
           return next.count === cur.count && next.current === cur.current ? cur : next
         })
         if (!docChanged) return
+        setStray(strayIn(state))
         editorCache.delete(cacheKey)
         if (state.doc.eq(fresh.doc)) return
         editorCache.set(cacheKey, { merged, state })
@@ -274,6 +279,7 @@ export function MergeEditor({ repo, path, versions, segments, oursLabel, theirsL
     })
     view.current = v
     setLeft(merge.conflictsIn(v.state))
+    setStray(strayIn(v.state))
     // A state kept from before may have been left while it was being saved.
     merge.setReadOnly(v, false)
     merge.step(v, 0)
@@ -392,7 +398,7 @@ export function MergeEditor({ repo, path, versions, segments, oursLabel, theirsL
   return (
     <div className="cf-editor" ref={rootRef} tabIndex={-1} onKeyDown={onKeyDown}>
       {bar?.(
-        !chunks.length ? undefined : left.count ? `${pluralize(left.count, 'conflict')} left` : 'No conflicts left',
+        stray ? 'Conflict markers left' : !chunks.length ? undefined : left.count ? `${pluralize(left.count, 'conflict')} left` : 'No conflicts left',
         <>
           {left.count > 1 && (
             <>
@@ -406,7 +412,7 @@ export function MergeEditor({ repo, path, versions, segments, oursLabel, theirsL
           )}
           <Button
             size="sm"
-            variant={left.count ? undefined : 'primary'}
+            variant={left.count || stray ? undefined : 'primary'}
             loading={saving}
             disabled={!merge || (resolving && !saving)}
             data-tip={`Save ${basename(path)} and stage it (${isMac ? '⌘S' : 'Ctrl+S'})`}
@@ -417,13 +423,15 @@ export function MergeEditor({ repo, path, versions, segments, oursLabel, theirsL
         </>,
         items
       )}
-      {chunks.length === 0 && (
+      {(stray || chunks.length === 0) && (
         <div className="cf-notice">
           <Info size={14} />
           <span>
-            {merged == null
-              ? `This file is missing from the folder: the text starts from ${oursLabel}.`
-              : 'This file has no conflict markers: it may be fixed already. Look at it, then mark it resolved.'}
+            {stray
+              ? 'Adar cannot tell the two sides apart between the conflict markers left here. Edit the text and delete them, or use the whole file from one side in ⋯.'
+              : merged == null
+                ? `This file is missing from the folder: the text starts from ${oursLabel}.`
+                : 'This file has no conflict markers: it may be fixed already. Look at it, then mark it resolved.'}
           </span>
         </div>
       )}

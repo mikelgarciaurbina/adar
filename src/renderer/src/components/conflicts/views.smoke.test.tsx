@@ -163,6 +163,31 @@ describe('MergeEditor', () => {
     )
     expect(html).toContain('no conflict markers')
   })
+
+  it('never takes a conflict it cannot split for a file without markers', () => {
+    const heading = ['<<<<<<< HEAD', 'Mine', '=======', 'text', '=======', 'Theirs', '=======', 'text', '>>>>>>> feature', ''].join('\n')
+    const html = renderToString(
+      <MergeEditor
+        repo="/repo"
+        path="README.md"
+        versions={{ ...versions, path: 'README.md', merged: heading }}
+        segments={parseConflicts(heading)}
+        oursLabel="main"
+        theirsLabel="feature"
+        resolving={false}
+        bar={(what, tools) => (
+          <header>
+            {what}
+            {tools}
+          </header>
+        )}
+      />
+    )
+    expect(html).toContain('Conflict markers left')
+    expect(html).toContain('cannot tell the two sides apart')
+    expect(html).not.toContain('no conflict markers')
+    expect(html).not.toContain('ui-btn-primary')
+  })
 })
 
 describe('saveResolution (what "Mark resolved" sends)', () => {
