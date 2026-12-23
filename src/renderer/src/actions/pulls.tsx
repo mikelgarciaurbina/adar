@@ -254,7 +254,8 @@ export async function mergePull(repo: string, pr: PullRequest, data: RepoPullReq
   const ok = await confirm({
     title: `${MERGE_LABELS[method].button} ${pullRef(pr)} into ${pr.baseRef}?`,
     message: `${what}${after}`,
-    confirmLabel: MERGE_LABELS[method].button
+    confirmLabel: MERGE_LABELS[method].button,
+    startOnCancel: true
   })
   if (!ok) return false
   store().setBusy(`merge-pr:${repo}`, `Merging ${pullRef(pr)}…`)
