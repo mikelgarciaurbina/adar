@@ -287,6 +287,14 @@ describe('⌘F', () => {
     expect(editorKey).toHaveBeenLastCalledWith('find', true)
   })
 
+  it('does not leave a picture of the Files view for the graph', () => {
+    given('graph', null)
+    useApp.getState().setCenter(REPO, { kind: 'files', path: 'a.png' })
+    runCommand('search-commits')
+    expect(search()).toBe(false)
+    expect(useApp.getState().tabs[0].center.kind).toBe('files')
+  })
+
   it('finds in the graph beside a terminal that has no keyboard', () => {
     given('both', one('t1'))
     runCommand('search-commits')

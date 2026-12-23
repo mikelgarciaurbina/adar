@@ -221,3 +221,31 @@ export function parsePathArgs(argv: readonly string[]): string[] {
 const BINARY = /\.(?:png|jpe?g|gif|webp|bmp|ico|icns|avif|heic|tiff?|pdf|zip|gz|tgz|7z|jar|woff2?|ttf|otf|eot|mp[34]|mov|webm|wav|ogg|exe|dll|dylib|so|node|wasm|sqlite|db)$/i
 /** By its name: no text to edit in it (an .svg is text). */
 export const isBinaryPath = (path: string): boolean => BINARY.test(path)
+
+/** Pictures Adar can show, by extension. */
+export const IMAGE_TYPES: Readonly<Record<string, string>> = {
+  png: 'image/png',
+  jpg: 'image/jpeg',
+  jpeg: 'image/jpeg',
+  gif: 'image/gif',
+  webp: 'image/webp',
+  svg: 'image/svg+xml',
+  bmp: 'image/bmp',
+  avif: 'image/avif',
+  ico: 'image/x-icon'
+}
+
+/** The largest picture read to show (bytes). */
+export const MAX_IMAGE_BYTES = 25 * 1024 * 1024
+
+export const isSvgPath = (path: string): boolean => /\.svg$/i.test(path)
+
+/** A file shown as a picture instead of as text (an .svg is text, with a preview). */
+export const isPicturePath = (path: string): boolean => /\.(?:png|jpe?g|gif|webp|bmp|avif|ico)$/i.test(path)
+
+export interface ImageFile {
+  /** A data: URL. */
+  url: string
+  size: number
+  version: string
+}

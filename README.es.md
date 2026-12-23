@@ -89,7 +89,7 @@ de una clave SSH, Adar te lo pide en un diálogo y git lo guarda con tu helper d
   ignorados), el archivo en el centro y el panel de cambios a la derecha: editas, guardas, lo ves entre los cambios y
   haces commit. Abre un archivo con *Edit* en su diff, por su nombre en la paleta (⌘P), con ⌘-clic sobre una ruta que
   haya impreso tu agente (`src/main/index.ts:120` abre en esa línea) o con *Abrir con → Adar* desde el Finder. Colores
-  de sintaxis, buscar y reemplazar, varios cursores; un archivo que un agente reescribe mientras tanto nunca se
+  de sintaxis, buscar y reemplazar, varios cursores, y las imágenes a la vista; un archivo que un agente reescribe mientras tanto nunca se
   sobrescribe sin avisarte. Es un editor, no un IDE: sin autocompletado ni servidor de lenguaje.
 - **Icono en la barra de menús** (macOS): la cornamenta se ilumina mientras Adar hace fetch y muestra un punto cuando
   llegan commits nuevos; al pulsarla, la rama y los últimos commits del proyecto activo en sus carriles, con Pull, Push

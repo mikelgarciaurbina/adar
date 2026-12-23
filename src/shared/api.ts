@@ -65,7 +65,7 @@ import type {
 } from './hosting'
 import type { PullNotice, PullReviewData, ReviewAction, ReviewRange, WorkReviewRange } from './review'
 import type { MarkdownFile, MarkdownLink } from './markdown'
-import type { DraftInfo, FileListing, FolderEntry, PathKind, SavedFile, TextFile, TextFileSave } from './files'
+import type { DraftInfo, FileListing, FolderEntry, ImageFile, PathKind, SavedFile, TextFile, TextFileSave } from './files'
 
 export interface AdarApi {
   // ── App / system ────────────────────────────────────────────────────────
@@ -104,6 +104,8 @@ export interface AdarApi {
    * link, Git's own files, and whatever is not UTF-8 text.
    */
   readTextFile(path: string, opts?: { root?: string; unless?: string }): Promise<TextFile | null>
+  /** A picture to show, by its full path (the desktop app only): `root`, `unless` and what is refused as in `readTextFile`. */
+  readImageFile(path: string, opts?: { root?: string; unless?: string }): Promise<ImageFile | null>
   /**
    * Write a file's text back (the desktop app only). Rejects with CONFLICT when the file is no longer the version the
    * editor started from, unless the save says to write over it.
@@ -523,6 +525,7 @@ export const API_METHODS = [
   'listFiles',
   'listFolder',
   'readTextFile',
+  'readImageFile',
   'saveTextFile',
   'pathKind',
   'pickFile',

@@ -339,7 +339,10 @@ export function runCommand(id: MenuCommand | string, named = false): void {
     if (useMarkdown.getState().doc) return
     if (editorKey('find')) return
     if (closeIsTerminals()) return findInTerminal()
-    if (filesInFront() && editorKey('find', true)) return
+    if (filesInFront()) {
+      const center = getActiveTab()?.center
+      if (editorKey('find', true) || (center?.kind === 'files' && (center.path || center.draft))) return
+    }
   }
   const inEditor = IN_EDITOR[id]
   if (!named && inEditor && editorKey(inEditor)) return

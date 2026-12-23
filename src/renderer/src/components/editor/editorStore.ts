@@ -13,7 +13,7 @@ import { toast } from '@renderer/components/common/toast'
 import { detectEol, restoreLineEndings } from '@renderer/components/conflicts/conflictParser'
 import { useApp } from '@renderer/store/appStore'
 import { AdarError, describeError } from '@shared/errors'
-import { baseName, contentOf, draftTitle, hasLoneCarriageReturn, type FilePosition, type TextFile } from '@shared/files'
+import { baseName, contentOf, draftTitle, hasLoneCarriageReturn, isPicturePath, type FilePosition, type ImageFile, type TextFile } from '@shared/files'
 import type { EditorEvents, EditorState, EditorView } from './cm'
 import { nameDraft } from './drafts'
 import { detectIndent, type Indent, type LineChange } from './model'
@@ -42,7 +42,11 @@ export interface EditorDoc {
   /** A draft's name: its first line with something on it ('' while it says nothing). */
   title?: string
   name: string
-  phase: 'loading' | 'ready' | 'failed'
+  /** 'ready' is text in the editor; 'picture' is shown, never edited. */
+  phase: 'loading' | 'ready' | 'picture' | 'failed'
+  picture?: Pick<ImageFile, 'url' | 'size'>
+  /** An .svg shown drawn instead of as its text. */
+  drawn?: boolean
   /** Why it could not be opened. */
   error?: string
   /** It could not be opened because there is no such file. */
@@ -137,6 +141,22 @@ const failure = (err: unknown): Pick<EditorDoc, 'phase' | 'error' | 'missing'> =
   missing: err instanceof AdarError && err.code === 'NOT_FOUND'
 })
 
+const pictureOf = ({ url, size, version }: ImageFile): Partial<EditorDoc> => ({ phase: 'picture', picture: { url, size }, version, error: undefined, missing: undefined })
+
+/** A picture that cannot be shown is still looked at: what draws it again often deletes it first. */
+export const isWatchedPicture = (doc: EditorDoc): boolean => doc.phase === 'picture' || (doc.phase === 'failed' && !doc.draft && isPicturePath(doc.name))
+
+async function checkPicture(doc: EditorDoc): Promise<void> {
+  const session = sessions.get(doc.key)
+  const same = (): boolean => sessions.get(doc.key) === session && get(doc.key)?.phase === doc.phase && get(doc.key)?.version === doc.version
+  try {
+    const image = await api.readImageFile(doc.key, { ...rootOf(doc), ...(doc.phase === 'picture' ? { unless: doc.version } : {}) })
+    if (image && same()) patch(doc.key, pictureOf(image))
+  } catch (err) {
+    if (same()) patch(doc.key, { ...failure(err), picture: undefined })
+  }
+}
+
 /**
  * Open a file to edit: read it, and CodeMirror with it the first time. A file that is open already keeps its text
  * (changes and all) and is only looked at again on disk. `at` is where to go in it.
@@ -147,7 +167,7 @@ export async function openDoc(key: string, repo: string | null, at?: FilePositio
   const known = get(key)
   if (known && known.phase !== 'failed') {
     if (at?.line) goTo(key, at)
-    if (known.phase === 'ready') void checkDisk(key)
+    if (known.phase !== 'loading') void checkDisk(key)
     return
   }
   if (at?.line) session.pending = at
@@ -159,6 +179,11 @@ export async function openDoc(key: string, repo: string | null, at?: FilePositio
     }
   }))
   try {
+    if (!draft && isPicturePath(name)) {
+      const image = await api.readImageFile(key, rootOf({ repo, draft }))
+      if (get(key)?.phase === 'loading' && sessions.get(key) === session && image) patch(key, pictureOf(image))
+      return
+    }
     const [cm, file] = await Promise.all([loadCodeMirror(), api.readTextFile(key, rootOf({ repo, draft }))])
     // Closed, or opened anew, while it was read.
     if (get(key)?.phase !== 'loading' || sessions.get(key) !== session) return
@@ -188,6 +213,8 @@ function languageName(name: string): string {
   return dot > 0 ? name.slice(dot + 1).toLowerCase() : name.startsWith('.') ? name.slice(1).toLowerCase() : ''
 }
 
+export const setDrawn = (key: string, drawn: boolean): void => patch(key, { drawn })
+
 /** Go to a line of an open file, now or when its view is in the page. */
 export function goTo(key: string, at: FilePosition): void {
   const session = sessions.get(key)
@@ -198,6 +225,7 @@ export function goTo(key: string, at: FilePosition): void {
     session.view.focus()
   } else {
     session.pending = at
+    setDrawn(key, false)
   }
 }
 
@@ -296,7 +324,12 @@ const checking = new Set<string>()
  */
 export async function checkDisk(key: string): Promise<void> {
   const doc = get(key)
-  if (!doc || doc.phase !== 'ready' || doc.saving || checking.has(key)) return
+  if (!doc || checking.has(key)) return
+  if (isWatchedPicture(doc)) {
+    checking.add(key)
+    return checkPicture(doc).finally(() => checking.delete(key))
+  }
+  if (doc.phase !== 'ready' || doc.saving) return
   checking.add(key)
   try {
     const file = await api.readTextFile(key, { ...rootOf(doc), unless: doc.version })

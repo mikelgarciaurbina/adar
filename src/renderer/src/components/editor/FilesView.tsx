@@ -48,7 +48,7 @@ export function FilesView({ tab, view }: { tab: RepoTab; view: Extract<CenterVie
     if (useEditor.getState().last[repo] !== key) useEditor.setState((s) => ({ last: { ...s.last, [repo]: key } }))
   }, [key, repo, !doc])
   useEffect(() => {
-    if (view.path && doc?.phase === 'ready') noteOpened(repo, view.path)
+    if (view.path && (doc?.phase === 'ready' || doc?.phase === 'picture')) noteOpened(repo, view.path)
   }, [repo, view.path, doc?.phase])
 
   // Esc with the keyboard outside the editor (in the tree): back to where the view was opened from.

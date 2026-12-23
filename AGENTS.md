@@ -180,7 +180,7 @@ private hosts). Clean-room implementation: never copy GitKraken code, assets or 
     `ctx.plainFolders` —, and the home folder or one above it never past its first level, since macOS asks the user
     about Documents and the like), `listFolder` (one of those folders, read when the tree opens it),
     `readTextFile` / `saveTextFile` (a file by its full path, anywhere, or inside the repository given as `root`;
-    the desktop app only), `pathKind` (what a path handed to Adar is: a folder, a Markdown document, another file)
+    the desktop app only), `readImageFile` (a picture to show, `isPicturePath`, under the same rules and never a link), `pathKind` (what a path handed to Adar is: a folder, a Markdown document, another file)
     and `pickFile`. A version is `<hash>.<size>.<time>`: asked again with it, a file with the same size and time is
     not read; a save names the version it started from and is refused (CONFLICT) when the content is another one.
     Text is written in place (permissions stay) and only as UTF-8; a file that is not UTF-8 text is not opened. Adar
@@ -430,7 +430,9 @@ private hosts). Clean-room implementation: never copy GitKraken code, assets or 
     part of the tree and on the +; it does not rename, move or delete), `FilesView.tsx`, `FilesStart.tsx` (what it
     shows with no file open: the changed files, last written first, and the ones opened before — `startLists`, pure;
     `recent.ts` keeps their paths, never their text, in localStorage), `EditorPane.tsx` (one
-    file, or one draft: its bar, what there is to say about it, the editor) and `CodeEditor.tsx`. While an editor has the keyboard, ⌘F, ⌘D, ⌘] and ⌘[ are its own (CodeMirror takes
+    file, or one draft: its bar, what there is to say about it, the editor; a picture is shown instead, `Picture.tsx`
+    and the phase 'picture' of its `EditorDoc`, looked at on disk as text is, and still looked for once it is gone; an
+    .svg is text, with Preview on its bar) and `CodeEditor.tsx`. While an editor has the keyboard, ⌘F, ⌘D, ⌘] and ⌘[ are its own (CodeMirror takes
     them before the menu; `IN_EDITOR` in `commands.ts` is for when the menu does), and ⌘W closes the sheet or the
     Files view before the tab.
   - `commands.ts` — command registry shared by the native menu, shortcuts and the command palette. Focus Mode (⌘.,

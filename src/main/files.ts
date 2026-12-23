@@ -21,8 +21,10 @@ import type { AdarApi } from '@shared/api'
 import { AdarError } from '@shared/errors'
 import {
   DRAFT_TITLE_BYTES,
+  IMAGE_TYPES,
   MAX_DRAFTS,
   MAX_EDIT_BYTES,
+  MAX_IMAGE_BYTES,
   MAX_PLAIN_FILES,
   MAX_PLAIN_FOLDERS,
   MAX_FOLDER_ENTRIES,
@@ -33,9 +35,11 @@ import {
   contentOf,
   draftTitle,
   isGitInternal,
+  isPicturePath,
   type DraftInfo,
   type FileListing,
   type FolderEntry,
+  type ImageFile,
   type PathKind,
   type SavedFile,
   type TextFile
@@ -160,6 +164,21 @@ export async function readTextFile(p: unknown, opts?: { root?: string; unless?: 
     throw invalid(`${name} is not UTF-8 text: Adar could not save it back as it is`)
   }
   return { path: p as string, real, text, size: stat.size, version: versionOf(data, stat), bom }
+}
+
+export async function readImageFile(p: unknown, opts?: { root?: string; unless?: string }): Promise<ImageFile | null> {
+  const real = await locate(p, opts?.root)
+  const name = path.basename(real)
+  if (!isPicturePath(real)) throw invalid(`${name} is not a picture Adar can show`)
+  const before = await fileAt(real)
+  if (!before) throw notFound(`There is no file at ${real}`)
+  const tooLarge = (size: number) => invalid(`${name} is too large to show here (${megabytes(size)})`)
+  if (before.size > MAX_IMAGE_BYTES) throw tooLarge(before.size)
+  if (opts && typeof opts.unless === 'string' && opts.unless.endsWith(seenAt(before))) return null
+  const { data, stat } = await readBytes(real)
+  if (data.length > MAX_IMAGE_BYTES) throw tooLarge(data.length)
+  const type = IMAGE_TYPES[path.extname(real).slice(1).toLowerCase()]
+  return { url: `data:${type};base64,${data.toString('base64')}`, size: data.length, version: versionOf(data, stat) }
 }
 
 /** What a path given to Adar is: a folder (a repository to open), a Markdown document, another file, or nothing. */
@@ -587,7 +606,7 @@ export async function listFolder(ctx: GitContext, repo: unknown, dir: unknown): 
 
 type FileOps = Pick<
   AdarApi,
-  'listFiles' | 'listFolder' | 'readTextFile' | 'saveTextFile' | 'pathKind' | 'pickFile' | 'pickSaveFile' | 'createFile' | 'createFolder' | 'listDrafts' | 'createDraft' | 'deleteDraft'
+  'listFiles' | 'listFolder' | 'readTextFile' | 'readImageFile' | 'saveTextFile' | 'pathKind' | 'pickFile' | 'pickSaveFile' | 'createFile' | 'createFolder' | 'listDrafts' | 'createDraft' | 'deleteDraft'
 >
 
 export function createFileOps(ctx: GitContext): FileOps {
@@ -600,6 +619,10 @@ export function createFileOps(ctx: GitContext): FileOps {
     async readTextFile(p, opts) {
       desktop('Opening a file to edit')
       return readTextFile(p, opts)
+    },
+    async readImageFile(p, opts) {
+      desktop('Opening a picture')
+      return readImageFile(p, opts)
     },
     async saveTextFile(p, save) {
       desktop('Saving a file')

@@ -5,8 +5,8 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
-import { MAX_EDIT_BYTES, contentOf } from '@shared/files'
-import { createDraft, createFile, createFileOps, createFolder, deleteDraft, draftsFolder, listDrafts, listFiles, listFolder, pathKind, readTextFile, saveTextFile } from './files'
+import { MAX_EDIT_BYTES, MAX_IMAGE_BYTES, contentOf } from '@shared/files'
+import { createDraft, createFile, createFileOps, createFolder, deleteDraft, draftsFolder, listDrafts, listFiles, listFolder, pathKind, readImageFile, readTextFile, saveTextFile } from './files'
 import { cleanupTmp, commitFile, expectCode, fakePlatform, git, initRepo, isolateGitConfig, testContext, tmpDir, write } from './git/write/__tests__/helpers'
 import { createGitContext } from './git/context'
 
@@ -536,6 +536,41 @@ describe('what a path given to Adar is', () => {
   })
 })
 
+describe('a picture', () => {
+  const bytes = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0, 1, 2])
+
+  it('is read to show with its version, and not again while it is the same', async () => {
+    const dir = project()
+    const file = path.join(dir, 'src/Shot.PNG')
+    fs.writeFileSync(file, bytes)
+    const image = await readImageFile(file, { root: dir })
+    expect(image).toMatchObject({ url: `data:image/png;base64,${bytes.toString('base64')}`, size: 7 })
+    expect(await readImageFile(file, { root: dir, unless: image!.version })).toBeNull()
+    fs.writeFileSync(file, Buffer.concat([bytes, bytes]))
+    expect((await readImageFile(file, { root: dir, unless: image!.version }))?.size).toBe(14)
+  })
+
+  it('is refused when it is none, too large, gone, Git’s own or outside the repository', async () => {
+    const dir = project()
+    const outside = path.join(tmpDir(), 'out.png')
+    fs.writeFileSync(outside, bytes)
+    fs.writeFileSync(path.join(dir, '.git/a.png'), bytes)
+    fs.writeFileSync(path.join(dir, 'huge.png'), '')
+    fs.truncateSync(path.join(dir, 'huge.png'), MAX_IMAGE_BYTES + 1)
+    expect((await expectCode(readImageFile(path.join(dir, '.env'), { root: dir }), 'INVALID_ARGUMENT')).message).toMatch(/not a picture/)
+    expect((await expectCode(readImageFile(path.join(dir, 'huge.png'), { root: dir }), 'INVALID_ARGUMENT')).message).toMatch(/too large/)
+    await expectCode(readImageFile(path.join(dir, 'gone.png'), { root: dir }), 'NOT_FOUND')
+    await expectCode(readImageFile(path.join(dir, '.git/a.png'), { root: dir }), 'INVALID_ARGUMENT')
+    await expectCode(readImageFile(outside, { root: dir }), 'INVALID_ARGUMENT')
+  })
+
+  it.skipIf(windows)('is never read through a link', async () => {
+    const dir = project()
+    fs.symlinkSync(path.join(dir, '.env'), path.join(dir, 'env.png'))
+    expect((await expectCode(readImageFile(path.join(dir, 'env.png'), { root: dir }), 'INVALID_ARGUMENT')).message).toMatch(/is a link/)
+  })
+})
+
 describe('outside the desktop app', () => {
   it('lists a repository but neither opens nor saves a file', async () => {
     const dir = project()
@@ -544,6 +579,7 @@ describe('outside the desktop app', () => {
     const file = path.join(dir, 'README.md')
     expect((await expectCode(ops.readTextFile(file), 'INVALID_ARGUMENT')).message).toMatch(/desktop app/)
     await expectCode(ops.saveTextFile(file, { text: 'x', expected: null }), 'INVALID_ARGUMENT')
+    expect((await expectCode(ops.readImageFile(file), 'INVALID_ARGUMENT')).message).toMatch(/desktop app/)
     await expectCode(ops.pathKind(file), 'INVALID_ARGUMENT')
     expect(read(file).toString()).toBe('# Hello\n')
     const desktop = createFileOps(createGitContext({ ...fakePlatform, isElectron: true }, () => undefined))

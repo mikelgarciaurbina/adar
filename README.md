@@ -91,7 +91,7 @@ passphrase, Adar asks for it in a dialog and git stores it with your usual crede
   in the middle and the changes panel on the right, so you edit, save, see it among the changes and commit. Open a
   file from *Edit* on its diff, by name in the palette (⌘P), with ⌘-click on a path your agent printed
   (`src/main/index.ts:120` opens at that line) or with *Open With → Adar* from the Finder. Syntax colours, find and
-  replace, several cursors; a file an agent rewrites meanwhile is never written over without telling you. It is an
+  replace, several cursors, and pictures shown as they are; a file an agent rewrites meanwhile is never written over without telling you. It is an
   editor, not an IDE: no completion, no language server.
 - **Menu bar icon** (macOS): the antlers light up while Adar fetches and show a dot when new commits arrive; click them
   for the active project's branch and latest commits on their lanes, with Pull and Push and a project switcher. Optional

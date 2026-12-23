@@ -88,6 +88,7 @@ const NON_REPO_METHODS: ReadonlySet<string> = new Set([
   'findRepositories',
   'answerCredentialRequest',
   'readTextFile',
+  'readImageFile',
   'saveTextFile',
   'pathKind',
   'pickFile',

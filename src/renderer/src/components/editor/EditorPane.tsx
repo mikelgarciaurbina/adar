@@ -3,7 +3,7 @@
 // text, it cannot be changed here) and the editor. A draft is shown the same way: it has a name of its own (its
 // first line), Save… asks where it goes, and nothing says "not saved", since Adar keeps it as it is typed.
 
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
 import { ClipboardCopy, Copy, Ellipsis, ExternalLink, Eye, FileDiff, FileWarning, FolderOpen, RotateCcw, RotateCcwClock, Save, ScanText, Search, Trash2, TriangleAlert, WrapText, X } from 'lucide-react'
 import * as git from '@renderer/actions/git'
 import { copyDraft, discardDraft, relOf, saveDraftAs, showDiffOf } from '@renderer/actions/editor'
@@ -14,12 +14,14 @@ import { showMenuBelow, type MenuItem } from '@renderer/components/common/Contex
 import { confirm } from '@renderer/components/common/dialogs'
 import { tildify } from '@renderer/components/layout/chrome'
 import { openMarkdown } from '@renderer/components/markdown/markdownStore'
-import { shortcutLabel } from '@renderer/lib/keys'
+import { isMod, shortcutLabel } from '@renderer/lib/keys'
 import { useApp } from '@renderer/store/appStore'
+import { isPicturePath, isSvgPath } from '@shared/files'
 import { isMarkdownPath } from '@shared/markdown'
 import { CodeEditor, type CodeEditorHandle } from './CodeEditor'
-import { checkDisk, keepMine, labelOf, openDoc, reloadDoc, saveDoc, setWrap, showChanges, useEditor, viewOf } from './editorStore'
+import { checkDisk, isWatchedPicture, keepMine, labelOf, openDoc, reloadDoc, saveDoc, setDrawn, setWrap, showChanges, textOf, useEditor, viewOf } from './editorStore'
 import { changedLines, targetOf } from './model'
+import { Picture } from './Picture'
 
 const FOLDER = isMac ? 'Show in Finder' : 'Show in folder'
 
@@ -39,11 +41,17 @@ export function EditorPane({ docKey, onClose, autoFocus }: EditorPaneProps) {
   const home = useApp((s) => s.appInfo?.homeDir)
   const editor = useRef<CodeEditorHandle>(null)
   const [updated, setUpdated] = useState(false)
+  const entered = useRef(false)
 
   // Look at the file on disk while it is shown, and whenever the window comes back.
   const ready = doc?.phase === 'ready'
+  // A picture drawn again while the user types elsewhere must not take the keyboard.
   useEffect(() => {
-    if (!ready) return
+    if (doc && doc.phase !== 'loading') entered.current = true
+  }, [doc?.phase])
+  const watched = ready || (!!doc && isWatchedPicture(doc))
+  useEffect(() => {
+    if (!watched) return
     const look = (): void => {
       if (document.visibilityState === 'visible') void checkDisk(docKey)
     }
@@ -53,7 +61,7 @@ export function EditorPane({ docKey, onClose, autoFocus }: EditorPaneProps) {
       window.clearInterval(timer)
       window.removeEventListener('focus', look)
     }
-  }, [docKey, ready])
+  }, [docKey, watched])
 
   const status = useApp((s) => s.tabs.find((t) => t.path === doc?.repo)?.status)
   const plain = useApp((s) => !!s.tabs.find((t) => t.path === doc?.repo)?.info?.plain)
@@ -109,10 +117,20 @@ export function EditorPane({ docKey, onClose, autoFocus }: EditorPaneProps) {
     return items.length ? [...items, { type: 'separator' }] : []
   }
 
+  const pictured = !draft && isPicturePath(doc.name)
+  const svg = ready && !draft && isSvgPath(doc.name)
+  const asPicture = svg && !!doc.drawn
+
+  const saveKey = (e: KeyboardEvent): void => {
+    if (!isMod(e) || e.altKey || e.shiftKey || e.key.toLowerCase() !== 's') return
+    e.preventDefault()
+    void saveDoc(docKey)
+  }
+
   const more = (el: HTMLElement): void => {
     const text: MenuItem[] = [
-      { label: 'Find…', icon: <Search size={14} />, shortcut: shortcutLabel('Mod+F'), disabled: !ready, onClick: () => editor.current?.find(false) },
-      { label: 'Replace…', icon: <Search size={14} />, shortcut: shortcutLabel('Mod+Alt+F'), disabled: !ready || !!doc.readOnly, onClick: () => editor.current?.find(true) },
+      { label: 'Find…', icon: <Search size={14} />, shortcut: shortcutLabel('Mod+F'), disabled: !ready || asPicture, onClick: () => editor.current?.find(false) },
+      { label: 'Replace…', icon: <Search size={14} />, shortcut: shortcutLabel('Mod+Alt+F'), disabled: !ready || asPicture || !!doc.readOnly, onClick: () => editor.current?.find(true) },
       { label: 'Wrap long lines', icon: <WrapText size={14} />, checked: wrap, onClick: () => setWrap(!wrap) },
       { type: 'separator' }
     ]
@@ -126,14 +144,18 @@ export function EditorPane({ docKey, onClose, autoFocus }: EditorPaneProps) {
       ])
     }
     const items: MenuItem[] = [
-      ...text,
-      { label: 'Discard my changes…', icon: <RotateCcw size={14} />, disabled: !doc.dirty, danger: true, onClick: () => void discard() },
-      { type: 'separator' },
-      ...asks(),
+      ...(pictured
+        ? []
+        : ([
+            ...text,
+            { label: 'Discard my changes…', icon: <RotateCcw size={14} />, disabled: !doc.dirty, danger: true, onClick: () => void discard() },
+            { type: 'separator' },
+            ...asks()
+          ] as MenuItem[])),
       ...(repo && rel && !plain
         ? ([
             { label: 'File history', icon: <RotateCcwClock size={14} />, onClick: () => git.openFileHistory(repo, rel) },
-            { label: 'Blame', icon: <ScanText size={14} />, onClick: () => git.openBlame(repo, rel) },
+            ...(pictured ? [] : [{ label: 'Blame', icon: <ScanText size={14} />, onClick: () => git.openBlame(repo, rel) }]),
             { type: 'separator' }
           ] as MenuItem[])
         : []),
@@ -151,7 +173,7 @@ export function EditorPane({ docKey, onClose, autoFocus }: EditorPaneProps) {
   const canSave = ready && !doc.readOnly && !doc.disk && (doc.dirty || toPutBack)
 
   return (
-    <div className="ed-pane">
+    <div className="ed-pane" onKeyDown={asPicture ? saveKey : undefined}>
       <div className="ed-bar">
         {draft ? (
           <div className="ed-bar-file" data-tip="A draft&#10;A file with no place yet. Adar keeps it, outside the repository, until you save or discard it.">
@@ -179,6 +201,11 @@ export function EditorPane({ docKey, onClose, autoFocus }: EditorPaneProps) {
         )}
         {ready && !draft && isMarkdownPath(docKey) && (
           <IconButton size="sm" label={doc.dirty ? 'Preview, as it was last saved' : 'Preview'} className="ed-preview" onClick={() => openMarkdown(docKey)}>
+            <Eye size={15} />
+          </IconButton>
+        )}
+        {svg && (
+          <IconButton size="sm" label="Preview" active={asPicture} aria-pressed={asPicture} className="ed-preview" onClick={() => setDrawn(docKey, !asPicture)}>
             <Eye size={15} />
           </IconButton>
         )}
@@ -240,7 +267,7 @@ export function EditorPane({ docKey, onClose, autoFocus }: EditorPaneProps) {
 
       {doc.phase === 'failed' ? (
         <div className="ed-failed">
-          <EmptyState icon={<FileWarning size={28} />} title={draft ? 'This draft is not there any more' : doc.missing ? 'This file is not there' : 'Adar cannot edit this file'}>
+          <EmptyState icon={<FileWarning size={28} />} title={draft ? 'This draft is not there any more' : doc.missing ? 'This file is not there' : pictured ? 'Adar cannot show this picture' : 'Adar cannot edit this file'}>
             <p className="ed-failed-why">{doc.error}</p>
             <div className="ed-failed-actions">
               {draft ? (
@@ -264,6 +291,10 @@ export function EditorPane({ docKey, onClose, autoFocus }: EditorPaneProps) {
             </div>
           </EmptyState>
         </div>
+      ) : doc.picture ? (
+        <Picture url={doc.picture.url} size={doc.picture.size} name={doc.name} autoFocus={autoFocus && !entered.current} />
+      ) : asPicture ? (
+        <Picture url={`data:image/svg+xml;charset=utf-8,${encodeURIComponent((textOf(docKey) ?? '').replace(/\p{Surrogate}/gu, '\uFFFD'))}`} name={doc.name} />
       ) : (
         <CodeEditor ref={editor} docKey={docKey} autoFocus={autoFocus} onEscape={() => (onClose(), true)} onSave={draft ? saveAs : undefined} />
       )}
