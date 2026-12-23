@@ -6,7 +6,7 @@ import { Button, IconButton } from '@renderer/components/common/Button'
 import { Modal } from '@renderer/components/common/Modal'
 import { toast } from '@renderer/components/common/toast'
 import { formatGitVersion } from '@renderer/components/layout/chrome'
-import { AdarLogo } from '@renderer/components/layout/Logo'
+import { AdarLogo, AdarWord } from '@renderer/components/layout/Logo'
 import { usePulls } from '@renderer/components/pulls/pullStore'
 import { checkForUpdatesNow } from '@renderer/components/update/UpdateNotice'
 import { useApp } from '@renderer/store/appStore'
@@ -71,7 +71,7 @@ export function AboutModal() {
     >
       <div className="md-about-body">
         <AdarLogo bare size={56} />
-        <div className="md-about-name">adar</div>
+        <AdarWord className="md-about-name" height={22} />
         <p className="md-about-tagline">Your terminal, with the graph and the files beside it.</p>
         <p className="md-about-version selectable">{[appInfo?.version, gitVersion && `git ${gitVersion}`].filter(Boolean).join(' · ')}</p>
         <p className="md-about-meaning">“Branch” and “antler” in Basque.</p>

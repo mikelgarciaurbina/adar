@@ -19,7 +19,7 @@ const downloadHref = page === 'home' ? `#${anchor('download', lang)}` : download
 ---
 <header class="nav">
   <div class="wrap nav__inner">
-    <a class="brand" href={pageUrl('home', lang)} aria-label={t.home}><img src={url('assets/adar-lockup.svg')} width="105" height="32" alt="Adar"></a>
+    <a class="brand" href={pageUrl('home', lang)} aria-label={t.home}><img src={url('assets/adar-lockup.svg')} width="111" height="32" alt="Adar"></a>
     <button class="nav__toggle" type="button" aria-label={t.menu} aria-expanded="false" aria-controls="site-nav site-actions"><span></span><span></span></button>
     <nav class="nav__links" id="site-nav" aria-label={t.navAria}>
       {links.map(([label, href]) => <a href={href} aria-current={href === active ? 'page' : undefined}>{label}</a>)}

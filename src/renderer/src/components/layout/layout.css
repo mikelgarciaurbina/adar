@@ -921,12 +921,8 @@ button.tb-note:hover {
   gap: 14px;
 }
 .wl-title {
+  display: flex;
   margin: 0;
-  font-family: var(--font-name);
-  font-size: 40px;
-  font-weight: 500;
-  line-height: 1;
-  letter-spacing: -0.04em;
   color: var(--text-0);
 }
 .wl-tagline {

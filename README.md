@@ -20,7 +20,7 @@
 
 [Features](https://adargit.com/features) · [Pricing](https://adargit.com/pricing) · [Security and privacy](https://adargit.com/security) · [About Adar](https://adargit.com/about)
 
-> *Adar* means **branch** — and **antler** — in Basque (euskara). The logo is both: antlers drawn with git lanes.
+> *Adar* means **branch** — and **antler** — in Basque (euskara). The logo is a deer whose head is a terminal's `>`.
 
 ![Adar screenshot](docs/screenshot.png)
 

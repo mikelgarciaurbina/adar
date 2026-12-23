@@ -14,7 +14,7 @@
 
 [Funciones](https://adargit.com/es/funcionalidades) · [Precios](https://adargit.com/es/precios) · [Seguridad y privacidad](https://adargit.com/es/seguridad) · [Sobre Adar](https://adargit.com/es/sobre-adar)
 
-> *Adar* significa **rama** —y también **cuerna**— en euskera. El logo es las dos cosas: una cornamenta dibujada con carriles de git.
+> *Adar* significa **rama** —y también **cuerna**— en euskera. El logo es un ciervo cuya cabeza es el `>` de una terminal.
 
 ![Captura de Adar](docs/screenshot.png)
 

@@ -14,7 +14,7 @@ import { summarizeList } from '@renderer/lib/format'
 import { folderName } from '@renderer/lib/tabGroups'
 import type { Identity, RecentRepo, TabGroup } from '@shared/types'
 import { tildify } from './chrome'
-import { AdarLogo } from './Logo'
+import { AdarLogo, AdarWord } from './Logo'
 import './layout.css'
 
 const FILTER_THRESHOLD = 6
@@ -91,7 +91,9 @@ export function Welcome() {
         <div className="wl-intro">
           <header className="wl-hero">
             <AdarLogo bare size={40} />
-            <h1 className="wl-title">adar</h1>
+            <h1 className="wl-title">
+              <AdarWord height={34} />
+            </h1>
             <p className="wl-tagline">Your terminal, with the graph and the files beside it.</p>
           </header>
 

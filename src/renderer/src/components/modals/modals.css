@@ -460,8 +460,7 @@
   text-align: center;
 }
 .md-about-name {
-  margin-top: 4px;
-  font: 600 24px/1.2 var(--font-mono);
+  margin: 6px 0;
   color: var(--text-0);
 }
 .md-about-body p {

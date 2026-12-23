@@ -276,7 +276,7 @@ it('draws no accent line on the terminal that has the keyboard', () => {
 
 it('keeps the mono out of tabs, bars and lists', () => {
   const bars = /^(layout|sidebar|palette|terminal|agents|menubar)\.css /
-  expect(rules.filter((r) => bars.test(r.where) && r.values.some((v) => v.value.includes('--font-name'))).map((r) => r.where)).toEqual(['layout.css .wl-title'])
+  expect(rules.filter((r) => bars.test(r.where) && r.values.some((v) => v.value.includes('--font-name'))).map((r) => r.where)).toEqual([])
 })
 
 it('draws every Cancel without a border', () => {

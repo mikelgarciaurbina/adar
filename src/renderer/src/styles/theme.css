@@ -326,6 +326,6 @@
   --fill-mist: #95a198;
   /* Fixed swatches of both themes, for previews that show a theme whichever one is active (Settings). */
   /* App-icon tile of the Adar logo: the same in every theme, like the Dock icon. */
-  --logo-tile: #0a0d0c;
-  --logo-tile-mark: #c5f56a;
+  --logo-tile: #c5f56a;
+  --logo-tile-mark: #0a0d0c;
 }

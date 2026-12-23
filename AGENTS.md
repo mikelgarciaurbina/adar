@@ -465,7 +465,8 @@ private hosts). Clean-room implementation: never copy GitKraken code, assets or 
     what is saved is the text. The whole files side by side are in its ⋯. Mark resolved saves. Resolving the last one goes back to the graph, where the banner, or a merge's message, finishes.
   - The logo is `components/layout/Logo.tsx`, repeated as files: `build/icon.svg` (the macOS icon, 824 px in 1024;
     `scripts/render-icon.cjs` makes every PNG and the .icns), the tray icons and `site/public/assets`. At 32 px and below
-    it is a heavier drawing (`build/icon-small.svg`, the favicon, the tray). `src/main/logo.test.ts` checks that the SVGs and the drawings in the code agree; run the scripts after changing them.
+    it is a heavier drawing (`build/icon-small.svg`, the favicon, the tray). `src/main/logo.test.ts` checks that the SVGs and the drawings in the code agree; run the scripts after changing them
+    (`apple-touch-icon.png` and `og.jpg` in `site/public/assets` have none: make them again by hand).
   - `lib/` — lane colours, formatting, ref helpers, drag & drop, keyboard helpers; `providerAvatars.ts` batches the
     provider pictures `Avatar` asks for when Gravatar has none (`settings.providerAvatars`, only while pull requests are
     on for the active repository).
@@ -480,7 +481,7 @@ private hosts). Clean-room implementation: never copy GitKraken code, assets or 
   - `assets/fonts/` — Geist, Geist Mono (OFL, same files as `site/src/fonts`), bundled so the app makes no font
     requests. Geist frames: tabs, bars, lists, menus, dialogs. Geist Mono (`--font-mono`, or `--font-name`, cut to sit
     beside Geist at the same size) is for what is in the middle: code, terminals, SHAs, the branches on the graph, the path
-    over a file's text, and the word "adar" on the welcome screen.
+    over a file's text. The word "adar" of the brand is neither: it is Outfit, drawn (`AdarWord` in `Logo.tsx`, the site's lockups).
 - `site/` — the project website (https://adargit.com): a separate npm project (Astro, static output) deployed by
   Cloudflare Pages from this repository (root directory `site`, `npm run build`, output `dist`), and rebuilt after each
   release through the deploy hook in `release.yml` (secret `CLOUDFLARE_DEPLOY_HOOK`). `src/views/` has the landing

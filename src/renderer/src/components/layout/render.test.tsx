@@ -288,7 +288,7 @@ describe('chrome render smoke tests', () => {
   it('renders the welcome screen with recent repositories', () => {
     seed({ tabs: [], activePath: null })
     const html = renderToStaticMarkup(<Welcome />)
-    expect(html).toContain('adar')
+    expect(html).toMatch(/<h1 class="wl-title"><svg[^>]* role="img" aria-label="adar"/)
     expect(html).toContain('Your terminal, with the graph and the files beside it.')
     expect(html).not.toMatch(/Basque|antler/)
     expect(html).toContain('Clone a repository')
