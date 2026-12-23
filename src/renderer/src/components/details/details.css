@@ -139,6 +139,47 @@
   overflow: hidden;
   text-overflow: ellipsis;
 }
+.det-person {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 2px;
+  min-width: 0;
+}
+.det-person-text {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.det-person-line {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  min-width: 0;
+}
+.det-person .det-person-name {
+  font-weight: 600;
+  color: var(--text-0);
+}
+.det-person-email {
+  color: var(--text-2);
+  font-size: var(--fs-sm);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  min-width: 0;
+}
+.det-person-meta {
+  color: var(--text-2);
+  font-size: var(--fs-sm);
+}
+.det-sha-link {
+  font-family: var(--font-mono);
+  font-size: var(--fs-sm);
+  border-radius: var(--radius-sm);
+  padding: 1px 3px;
+}
 .det-actions-row {
   display: flex;
   align-items: center;
