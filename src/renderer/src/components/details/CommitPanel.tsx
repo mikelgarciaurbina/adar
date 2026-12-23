@@ -16,6 +16,7 @@ import { useCached } from './cache'
 import { ChangesFileList } from './ChangesFileList'
 import { CommitMessageEditor } from './CommitMessageEditor'
 import { splitMessage } from './message'
+import { commitDetailsKey } from './selectedChanges'
 import { DateText, ErrorBlock, LinkifiedText, LoadingBlock } from './parts'
 
 /** Select a commit and page it into the graph if needed. */
@@ -23,10 +24,6 @@ export function goToCommit(repo: string, sha: string): void {
   const st = useApp.getState()
   st.select(repo, { kind: 'commit', sha })
   void st.ensureCommitLoaded(repo, sha)
-}
-
-export function commitDetailsKey(repo: string, sha: string): string {
-  return `${repo}\u0000commit\u0000${sha}`
 }
 
 export function CommitPanel({ tab, sha }: { tab: RepoTab; sha: string }) {

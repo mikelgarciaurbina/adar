@@ -13,6 +13,11 @@ export function panelPlace(kind: CenterView['kind'] | undefined): 'files' | 'asi
   return kind && ASIDE.has(kind) ? 'aside' : 'main'
 }
 
+/** The graph is on screen: alone, or with the changes of what is selected under it. */
+export function graphInSight(center: CenterView | undefined): boolean {
+  return center?.kind === 'graph' || (center?.kind === 'changes' && !!center.below)
+}
+
 export const NARROW_PX = 1080
 
 export function hasLeft(kind: CenterView['kind'] | undefined): boolean {

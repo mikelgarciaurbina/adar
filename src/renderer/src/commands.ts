@@ -46,7 +46,7 @@ import { isElectron, platform } from '@renderer/api/client'
 import { FOCUS_FILTER_EVENT } from '@renderer/components/sidebar/LeftPanel'
 import { checkForUpdatesNow } from '@renderer/components/update/UpdateNotice'
 import { AGENTS_VIEW, getActiveTab, useApp } from '@renderer/store/appStore'
-import { leftHidden } from '@renderer/store/panels'
+import { graphInSight, leftHidden } from '@renderer/store/panels'
 import { AGENT_KINDS, AGENT_NAMES } from '@shared/terminal'
 import type { MenuCommand } from '@shared/types'
 
@@ -141,7 +141,7 @@ export const COMMANDS: Command[] = [
     shortcut: 'Mod+F',
     when: hasRepo,
     run: withRepo((r) => {
-      showSection(r, 'graph')
+      if (viewOf(r) === 'terminal' || !graphInSight(useApp.getState().tabs.find((t) => t.path === r)?.center)) showSection(r, 'graph')
       useApp.getState().setSearch(r, { open: true })
     })
   },

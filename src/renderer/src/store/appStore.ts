@@ -46,8 +46,8 @@ export type CenterView =
   | { kind: 'graph' }
   /** File diff replaces the graph (like GitKraken). `siblings` enables prev/next file navigation, `back` is the view closing it returns to. */
   | { kind: 'diff'; target: DiffTarget; siblings?: DiffTarget[]; back?: CenterView }
-  /** Every file of a commit, a stash or a comparison, one after another; `n` changes to go to `path` again. */
-  | { kind: 'changes'; files: FileChange[]; targets: DiffTarget[]; path?: string; n?: number }
+  /** Every file of a commit, a stash or a comparison, one after another; `n` changes to go to `path` again. `below`: under the graph, following its selection (false: in its place, and may go back under it). */
+  | { kind: 'changes'; files: FileChange[]; targets: DiffTarget[]; path?: string; n?: number; below?: boolean }
   | { kind: 'conflict'; path: string }
   | { kind: 'rebase'; base: string }
   | { kind: 'history'; path: string }

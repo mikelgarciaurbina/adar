@@ -1,5 +1,5 @@
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import { ChevronDown, ChevronRight, Ellipsis, Maximize2, X } from 'lucide-react'
+import { ChevronDown, ChevronRight, ChevronsDown, ChevronsUp, Ellipsis, Maximize2, X } from 'lucide-react'
 import { create } from 'zustand'
 import { api } from '@renderer/api/client'
 import * as git from '@renderer/actions/git'
@@ -8,12 +8,12 @@ import { showMenuBelow } from '@renderer/components/common/ContextMenu'
 import { LineCounts } from '@renderer/components/common/LineCounts'
 import { isEditableTarget } from '@renderer/lib/keys'
 import { pluralize } from '@renderer/lib/format'
-import type { CenterView, RepoTab } from '@renderer/store/appStore'
+import { useApp, type CenterView, type RepoTab } from '@renderer/store/appStore'
 import { describeError } from '@shared/errors'
 import type { DiffTarget, DiffViewMode, FileChange, FileDiff } from '@shared/types'
 import { DiffBody } from './DiffBody'
-import { fileAt, foldedWhy, heightGuess, needsOwnScroll, nothingToShow } from './changesModel'
-import { diffViewItems, PathLabel, StatusBadge } from './parts'
+import { fileAt, foldedWhy, heightGuess, MAX_FILES, needsOwnScroll, nothingToShow } from './changesModel'
+import { diffViewItems, FileBar, PathLabel, StatusBadge } from './parts'
 import { useDiffPrefs } from './prefs'
 import './diff.css'
 
@@ -24,7 +24,9 @@ export const useReading = create<{ files: Record<string, string | null> }>(() =>
 
 export function ChangesView({ tab, view }: { tab: RepoTab; view: View }) {
   const repo = tab.path
-  const { files, targets, path, n } = view
+  const { files, targets, path, n, below } = view
+  const only = files.length === 1 ? files[0] : null
+  const many = files.length > MAX_FILES
   const prefs = useDiffPrefs()
   const { mode, ignoreWhitespace, contextLines } = prefs
   const [toggled, setToggled] = useState<ReadonlySet<string>>(() => new Set())
@@ -38,9 +40,9 @@ export function ChangesView({ tab, view }: { tab: RepoTab; view: View }) {
   const cards = () => [...(scroller.current?.querySelectorAll<HTMLElement>('.chg-file') ?? [])]
   const read = useCallback(() => {
     const top = scroller.current?.getBoundingClientRect().top ?? 0
-    const at = goingTo.current ?? fileAt(cards().map((el) => ({ path: el.dataset.path!, top: el.getBoundingClientRect().top - top })), 40)
+    const at = only?.path ?? goingTo.current ?? fileAt(cards().map((el) => ({ path: el.dataset.path!, top: el.getBoundingClientRect().top - top })), 40)
     if (useReading.getState().files[repo] !== at) useReading.setState((s) => ({ files: { ...s.files, [repo]: at } }))
-  }, [repo])
+  }, [repo, only?.path])
   const goTo = useCallback(
     (to: string) => {
       const card = cards().find((el) => el.dataset.path === to)
@@ -77,7 +79,7 @@ export function ChangesView({ tab, view }: { tab: RepoTab; view: View }) {
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       if (e.defaultPrevented || e.metaKey || e.ctrlKey || e.altKey || isEditableTarget(e.target)) return
-      if (document.querySelector('.ui-backdrop, .ui-menu, .pal-overlay')) return
+      if (document.querySelector('.ui-backdrop, .ui-menu, .pal-overlay, .gr-pop')) return
       if (e.key === 'Escape') {
         e.preventDefault()
         close()
@@ -94,22 +96,45 @@ export function ChangesView({ tab, view }: { tab: RepoTab; view: View }) {
   }, [close, files, goTo, repo])
 
   const options = useMemo(() => ({ context: contextLines, ignoreWhitespace }), [contextLines, ignoreWhitespace])
+  const buttons = (
+    <>
+      <IconButton size="sm" label="More" aria-haspopup="menu" onClick={(e) => showMenuBelow(e.currentTarget, diffViewItems(prefs))}>
+        <Ellipsis size={15} />
+      </IconButton>
+      {only && (
+        <IconButton size="sm" label="Open this file on its own" onClick={() => alone(targets[0])}>
+          <Maximize2 size={14} />
+        </IconButton>
+      )}
+      {(below === false || (below && files.length > 1 && !many)) && (
+        <IconButton size="sm" label={below ? 'Use the whole height' : 'Show the graph above'} onClick={() => useApp.getState().setCenter(repo, { ...view, path: useReading.getState().files[repo] ?? path, below: !below })}>
+          {below ? <ChevronsUp size={15} /> : <ChevronsDown size={15} />}
+        </IconButton>
+      )}
+      <IconButton size="sm" label={below ? 'Close (Esc)' : 'Back to the graph (Esc)'} onClick={close}>
+        <X size={15} />
+      </IconButton>
+    </>
+  )
   return (
     <div className="diff-view">
       <div className="diff-header">
-        <div className="diff-bar">
-          <span className="diff-bar-title">{pluralize(files.length, 'file')}</span>
-          <span className="diff-spacer" />
-          <IconButton size="sm" label="More" aria-haspopup="menu" onClick={(e) => showMenuBelow(e.currentTarget, diffViewItems(prefs))}>
-            <Ellipsis size={15} />
-          </IconButton>
-          <IconButton size="sm" label="Back to the graph (Esc)" onClick={close}>
-            <X size={15} />
-          </IconButton>
-        </div>
+        {only ? (
+          <FileBar status={only.status} path={only.path} oldPath={only.oldPath} stats={only}>
+            {buttons}
+          </FileBar>
+        ) : (
+          <div className="diff-bar">
+            <span className="diff-bar-title">{files.length ? pluralize(files.length, 'file') : 'No file changes'}</span>
+            <span className="diff-spacer" />
+            {buttons}
+          </div>
+        )}
       </div>
-      <div className="chg-scroll" ref={scroller} tabIndex={-1}>
-        {files.map((file, i) => (
+      <div className={`chg-scroll${only ? ' chg-only' : ''}`} ref={scroller} tabIndex={-1}>
+        {only && <FileChanges repo={repo} file={only} target={targets[0]} mode={mode} options={options} />}
+        {many && <div className="chg-file-note">Too many to show one after another. Choose one in the list.</div>}
+        {!only && !many && files.map((file, i) => (
           <FileCard
             key={file.path}
             repo={repo}

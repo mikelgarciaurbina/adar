@@ -6,6 +6,8 @@ import { modeChangeText } from './targets'
 /** With more files than this, one opens on its own instead of all of them one after another. */
 export const MAX_FILES = 300
 const LARGE = 1200
+export const GRAPH_MIN_H = 160
+export const CHANGES_MIN_H = 180
 const ROW = 20
 
 const linesOf = (f: FileChange): number => (f.additions ?? 0) + (f.deletions ?? 0)
@@ -14,6 +16,9 @@ export function foldedWhy(f: FileChange): string | null {
   if (isGenerated(f.path)) return 'Generated file, folded'
   return linesOf(f) > LARGE ? `${pluralize(linesOf(f), 'line')}, folded` : null
 }
+
+/** Whether the graph's place is high enough for the graph and the changes under it. */
+export const fitsBelow = (height: number): boolean => height >= GRAPH_MIN_H + CHANGES_MIN_H + 40
 
 /** So many lines get a box of their own to scroll in: outside one, every line is drawn at once. */
 export function needsOwnScroll(diff: FileDiff): boolean {

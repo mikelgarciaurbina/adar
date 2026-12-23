@@ -7,7 +7,7 @@ import { useApp, type RepoTab } from '@renderer/store/appStore'
 import type { Commit, CommitDetails, RefsResult, WorkingStatus } from '@shared/types'
 import { loadCached } from './cache'
 import { composerMenu } from './CommitComposer'
-import { commitDetailsKey } from './CommitPanel'
+import { commitDetailsKey } from './selectedChanges'
 import { changesMenu, wipDirMenu } from './menus'
 import { RightPanel } from './RightPanel'
 

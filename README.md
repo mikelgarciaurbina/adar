@@ -68,7 +68,8 @@ passphrase, Adar asks for it in a dialog and git stores it with your usual crede
 - **Commits**: summary + description, amend, "stage all & commit", commit and push in one click, pre-filled merge messages, and **edit the message of
   any commit on your branch** in place (with a warning and a force-push shortcut when it was already pushed).
 - **Diffs** unified or side by side, changed hunks or the full file, syntax highlighting and intra-line changes;
-  image diffs; file history and blame. A commit's files read one after another.
+  image diffs; file history and blame. A commit's files read one after another, under the
+  graph, and following it as you go from commit to commit.
 - **Merge conflict tool** (each side, and the result you can edit) and a banner to continue, skip or abort merges, rebases,
   cherry-picks and reverts.
 - **Visual interactive rebase**: pick, reword, edit, squash, fixup, drop and drag to reorder.

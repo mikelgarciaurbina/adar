@@ -10,15 +10,23 @@ import type { Commit, FileChange } from '@shared/types'
 import { useCached } from './cache'
 import { ChangesFileList } from './ChangesFileList'
 import { goToCommit } from './CommitPanel'
+import { compareFilesKey, showChangesOf } from './selectedChanges'
 import { orderPair } from './targets'
 
 export function ComparePanel({ tab, a, b }: { tab: RepoTab; a: string; b: string }) {
   const repo = tab.path
   const [older, newer] = useMemo(() => orderPair(tab.commits, a, b), [tab.commits, a, b])
-  const [reversed, setReversed] = useState(false)
+  const [reversed, setReversed] = useState(() => {
+    const target = tab.center.kind === 'changes' ? tab.center.targets[0] : null
+    return target?.kind === 'compare' && target.from === newer && target.to === older
+  })
   const from = reversed ? newer : older
   const to = reversed ? older : newer
-  const files = useCached<FileChange[]>(`${repo}\u0000compare\u0000${from}..${to}`, () => api.getCompareFiles(repo, from, to))
+  const files = useCached<FileChange[]>(compareFilesKey(repo, from, to), () => api.getCompareFiles(repo, from, to))
+  const swap = () => {
+    setReversed(!reversed)
+    void showChangesOf(repo, { kind: 'compare', from: to, to: from }, () => true)
+  }
   const bySha = useMemo(() => {
     const m = new Map<string, Commit>()
     for (const c of tab.commits) if (c.sha === from || c.sha === to) m.set(c.sha, c)
@@ -30,7 +38,7 @@ export function ComparePanel({ tab, a, b }: { tab: RepoTab; a: string; b: string
       <div className="ui-panel-header det-header">
         <span className="det-header-title">Two commits compared</span>
         <span className="det-spacer" />
-        <IconButton size="sm" label="Swap comparison direction" active={reversed} onClick={() => setReversed((r) => !r)}>
+        <IconButton size="sm" label="Swap comparison direction" active={reversed} onClick={swap}>
           <ArrowDownUp size={13} />
         </IconButton>
       </div>

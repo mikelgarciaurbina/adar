@@ -323,8 +323,8 @@ export function openDiff(repo: string, target: DiffTarget, siblings?: DiffTarget
 
 let jumps = 0
 
-export function openChanges(repo: string, files: FileChange[], targets: DiffTarget[], path?: string): void {
-  store().setCenter(repo, { kind: 'changes', files, targets, path, n: ++jumps })
+export function openChanges(repo: string, files: FileChange[], targets: DiffTarget[], path?: string, below?: boolean): void {
+  store().setCenter(repo, { kind: 'changes', files, targets, path, n: ++jumps, ...(below !== undefined && { below }) })
 }
 
 export function openConflict(repo: string, path: string): void {

@@ -159,7 +159,9 @@ function MoreBadge({ pills, ctx, color }: { pills: readonly Pill[]; ctx: GraphCt
       close()
     }
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') close()
+      if (e.key !== 'Escape') return
+      e.preventDefault()
+      close()
     }
     const onScroll = (e: Event) => {
       if (pop.current?.contains(e.target as Node)) return

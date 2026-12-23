@@ -13,6 +13,7 @@ import { ChangesFileList } from './ChangesFileList'
 import { goToCommit } from './CommitPanel'
 import { stashTitle } from './message'
 import { DateText, LoadingBlock } from './parts'
+import { stashDetailsKey } from './selectedChanges'
 
 export function StashPanel({ tab, index, sha }: { tab: RepoTab; index: number; sha: string }) {
   const repo = tab.path
@@ -20,7 +21,7 @@ export function StashPanel({ tab, index, sha }: { tab: RepoTab; index: number; s
   const stash = tab.refs?.stashes.find((s) => s.sha === sha) ?? null
   const curIndex = stash?.index ?? index
   const busy = useApp((s) => !!s.busy[`stash:${repo}`])
-  const details = useCached<CommitDetails>(stash ? `${repo}\u0000stash\u0000${sha}` : null, () => api.getStashDetails(repo, curIndex))
+  const details = useCached<CommitDetails>(stash ? stashDetailsKey(repo, sha) : null, () => api.getStashDetails(repo, curIndex))
   const gone = !!tab.refs && !stash
 
   // Once the stash is popped or dropped, fall back to the default view (WIP or empty) right away.

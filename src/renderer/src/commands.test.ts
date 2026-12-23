@@ -302,6 +302,14 @@ describe('⌘F', () => {
     expect(search()).toBe(true)
   })
 
+  it('finds in the graph without closing the changes under it', () => {
+    given('graph', null)
+    useApp.getState().setCenter(REPO, { kind: 'changes', files: [], targets: [], below: true })
+    runCommand('search-commits')
+    expect(search()).toBe(true)
+    expect(useApp.getState().tabs[0].center.kind).toBe('changes')
+  })
+
   it('shows the graph when Find Commit is picked by its name', () => {
     given('terminal', one('t1'))
     runCommand('search-commits', true)

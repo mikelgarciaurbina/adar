@@ -15,7 +15,6 @@ import { RightPanel } from '@renderer/components/details/RightPanel'
 import { BlameView } from '@renderer/components/diff/BlameView'
 import { DiffView } from '@renderer/components/diff/DiffView'
 import { FileHistoryView } from '@renderer/components/diff/FileHistoryView'
-import { CommitGraph } from '@renderer/components/graph/CommitGraph'
 import { TabBar } from '@renderer/components/layout/TabBar'
 import { Toolbar } from '@renderer/components/layout/Toolbar'
 import { Welcome } from '@renderer/components/layout/Welcome'
@@ -32,6 +31,7 @@ import { InboxView } from '@renderer/components/pulls/InboxView'
 import { useAgentActivity } from '@renderer/components/agents/activityStore'
 import { useAgentSync } from '@renderer/components/agents/agentStore'
 import { ChangesView } from '@renderer/components/diff/ChangesView'
+import { changesKey, GraphAndChanges } from '@renderer/components/diff/GraphAndChanges'
 import { LeftPanel } from '@renderer/components/sidebar/LeftPanel'
 import { GroupWorkspace } from '@renderer/components/terminal/GroupView'
 import { TerminalWorkspace } from '@renderer/components/terminal/TerminalView'
@@ -57,7 +57,8 @@ function CenterPanel({ tab }: { tab: RepoTab }) {
     case 'diff':
       return <DiffView key={JSON.stringify(view.target)} tab={tab} target={view.target} siblings={view.siblings} />
     case 'changes':
-      return <ChangesView key={JSON.stringify({ ...view.targets[0], path: '', oldPath: '' })} tab={tab} view={view} />
+      if (view.below) return <GraphAndChanges tab={tab} />
+      return <ChangesView key={changesKey(view)} tab={tab} view={view} />
     case 'conflict':
       return <ConflictView key={view.path} tab={tab} path={view.path} />
     case 'rebase':
@@ -77,7 +78,7 @@ function CenterPanel({ tab }: { tab: RepoTab }) {
     case 'files':
       return <FilesView tab={tab} view={view} />
     default:
-      return <CommitGraph tab={tab} />
+      return <GraphAndChanges tab={tab} />
   }
 }
 

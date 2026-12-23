@@ -1,5 +1,5 @@
 // Read-only file list for commits, stashes and comparisons (virtualised). Clicking a file opens
-// all of them one after another in the centre panel, at that one.
+// all of them one after another under the graph (in its place where it is not drawn), at that one.
 
 import { useCallback, useMemo, type ReactNode } from 'react'
 import { FileX } from 'lucide-react'
@@ -53,7 +53,11 @@ export function ChangesFileList({ tab, scope, files, loading, error, onRetry, ad
     (f: FileChange) => {
       const cur = useApp.getState().tabs.find((t) => t.path === repo)?.center
       if (cur?.kind === 'diff' || siblings.length > MAX_FILES) actions.openDiff(repo, makeTarget(stableScope, f), siblings, cur?.kind === 'diff' && sameScope(cur.target, siblings[0]) ? cur.back : undefined)
-      else actions.openChanges(repo, ordered, siblings, f.path)
+      else {
+        const commits = useApp.getState().tabs.find((t) => t.path === repo)?.commits ?? []
+        const drawn = cur?.kind === 'graph' && (stableScope.kind !== 'commit' || commits.some((c) => c.sha === stableScope.sha))
+        actions.openChanges(repo, ordered, siblings, f.path, cur?.kind === 'changes' ? cur.below : drawn || undefined)
+      }
     },
     [repo, stableScope, siblings, ordered]
   )

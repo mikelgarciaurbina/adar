@@ -65,7 +65,8 @@ de una clave SSH, Adar te lo pide en un diálogo y git lo guarda con tu helper d
 - **Commits**: resumen + descripción, amend, “stage all & commit”, commit y push en un clic, mensaje de merge pre-rellenado y **editar el mensaje
   de cualquier commit de tu rama** desde el propio panel (con aviso y atajo de force push si ya estaba pusheado).
 - **Diffs** unificados o lado a lado, solo los cambios o el archivo completo, con resaltado de sintaxis y cambios dentro
-  de la línea; diff de imágenes; historial de un archivo y *blame*. Los archivos de un commit se leen uno tras otro.
+  de la línea; diff de imágenes; historial de un archivo y *blame*. Los archivos de un commit se leen uno tras otro,
+  debajo del grafo, y cambian al pasar de un commit a otro.
 - **Herramienta de conflictos** (cada lado y el resultado, que puedes editar) y banner para continuar, saltar o abortar merges, rebases,
   cherry-picks y reverts.
 - **Rebase interactivo visual**: pick, reword, edit, squash, fixup, drop y reordenar arrastrando.

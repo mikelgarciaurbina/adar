@@ -8,6 +8,7 @@ import * as git from '@renderer/actions/git'
 import { prompt, validateRefName } from '@renderer/components/common/dialogs'
 import { toast } from '@renderer/components/common/toast'
 import { useApp, type RepoTab } from '@renderer/store/appStore'
+import { graphInSight } from '@renderer/store/panels'
 import type { Ref, Stash } from '@shared/types'
 import { remoteWebUrl } from '@shared/remoteUrl'
 
@@ -150,7 +151,7 @@ export function toggleSolo(repo: string, fullName: string): void {
 export function selectCommit(repo: string, sha: string): void {
   const s = store()
   s.select(repo, { kind: 'commit', sha })
-  s.setCenter(repo, { kind: 'graph' })
+  if (!graphInSight(tabOf(repo)?.center)) s.setCenter(repo, { kind: 'graph' })
 }
 
 export function selectRef(repo: string, ref: Ref): void {
@@ -160,5 +161,5 @@ export function selectRef(repo: string, ref: Ref): void {
 export function selectStash(repo: string, stash: Stash): void {
   const s = store()
   s.select(repo, { kind: 'stash', index: stash.index, sha: stash.sha })
-  s.setCenter(repo, { kind: 'graph' })
+  if (!graphInSight(tabOf(repo)?.center)) s.setCenter(repo, { kind: 'graph' })
 }

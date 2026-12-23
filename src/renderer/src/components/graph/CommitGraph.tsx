@@ -425,6 +425,17 @@ export function CommitGraph({ tab }: { tab: RepoTab }) {
     }
   }, [tab.selection, scrollToRow, revealer])
 
+  // The changes opened below leave the graph lower: the selected row stays in sight.
+  const below = tab.center.kind === 'changes'
+  useLayoutEffect(() => {
+    const el = scrollRef.current
+    const idx = findSelectionIndex(modelRef.current, tab.selection)
+    if (!below || !el || idx < 0) return
+    const end = (idx + 2) * rowH
+    if (end > el.scrollTop + el.clientHeight) el.scrollTop = end - el.clientHeight
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [below])
+
   // The commit being revealed got loaded: scroll to it.
   useEffect(() => {
     const sha = revealer.sha

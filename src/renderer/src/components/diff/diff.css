@@ -1406,3 +1406,34 @@
 .chg-file-image {
   height: 420px;
 }
+.chg-below {
+  flex: none;
+  min-height: 0;
+  display: flex;
+}
+.chg-below .diff-bar {
+  height: 36px;
+}
+.chg-below .chg-scroll {
+  container-type: size;
+}
+.chg-below .diff-image-frame img {
+  max-height: max(120px, calc(100cqh - 110px));
+}
+.chg-only {
+  padding: 0;
+}
+.chg-only .chg-file-box,
+.chg-only .chg-file-body {
+  flex: 1;
+  min-height: 0;
+  height: auto;
+  display: flex;
+  border-radius: 0;
+}
+.chg-only .chg-file-body {
+  min-width: 0;
+}
+.chg-only .chg-file-wait {
+  flex: 1;
+}
