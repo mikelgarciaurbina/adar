@@ -2,13 +2,14 @@
 // auto-fetch, refresh on focus and theme.
 
 import { useEffect } from 'react'
-import { cli, isElectron, onAdarEvent } from '@renderer/api/client'
+import { cli, isElectron, isMac, onAdarEvent } from '@renderer/api/client'
 import { openPath } from '@renderer/actions/editor'
 import { loadFiles } from '@renderer/components/editor/fileList'
 import { silentFetch } from '@renderer/actions/git'
 import { openFromNotice } from '@renderer/actions/review'
 import { runCommand } from '@renderer/commands'
 import { isEditableTarget, isMod, viewKey } from '@renderer/lib/keys'
+import { pageKeyFor, type PageKey } from '@shared/shortcuts'
 import { getActiveTab, useApp, type RefreshScope } from '@renderer/store/appStore'
 
 /** Coalesce repo-changed events per repo into one refresh. */
@@ -71,38 +72,22 @@ export function useBackendEvents(): void {
   )
 }
 
-interface Binding {
-  key: string
-  mod?: boolean
-  shift?: boolean
-  alt?: boolean
-  ctrl?: boolean
+interface Binding extends PageKey {
   command: string
   /** Fire even when focus is in a text field. */
-  inInputs?: boolean
+  inInputs: boolean
   /** Only needed in the browser (Electron's native menu already handles it). */
-  browserOnly?: boolean
+  browserOnly: boolean
 }
 
-export const BINDINGS: Binding[] = [
-  { key: 'z', mod: true, command: 'undo' },
-  { key: 'z', mod: true, shift: true, command: 'redo' },
-  { key: 'p', mod: true, command: 'command-palette', inInputs: true, browserOnly: true },
-  { key: 'f', mod: true, command: 'search-commits', browserOnly: true },
-  { key: 'f', mod: true, shift: true, command: 'fetch', browserOnly: true },
-  { key: 'o', mod: true, command: 'open-repo', browserOnly: true },
-  { key: 'b', mod: true, command: 'create-branch', browserOnly: true },
-  { key: 'j', mod: true, command: 'toggle-left-panel', browserOnly: true },
-  { key: 'k', mod: true, command: 'toggle-right-panel', browserOnly: true },
-  { key: '.', mod: true, command: 'toggle-focus', inInputs: true, browserOnly: true },
-  { key: 's', mod: true, shift: true, command: 'stash', browserOnly: true },
-  { key: 's', mod: true, alt: true, command: 'pop-stash', browserOnly: true },
-  { key: 'a', mod: true, shift: true, command: 'stage-all', browserOnly: true },
-  { key: 'ArrowDown', mod: true, shift: true, command: 'pull', browserOnly: true },
-  { key: 'ArrowUp', mod: true, shift: true, command: 'push', browserOnly: true },
-  { key: ',', mod: true, command: 'settings', browserOnly: true },
-  { key: 'r', mod: true, shift: true, command: 'pull-requests', browserOnly: true },
-]
+const EVERYWHERE = ['undo', 'redo']
+const IN_BROWSER = ['command-palette', 'search-commits', 'fetch', 'open-repo', 'create-branch', 'toggle-left-panel', 'toggle-right-panel', 'toggle-focus', 'stash', 'pop-stash', 'stage-all', 'pull', 'push', 'settings', 'pull-requests']
+const IN_INPUTS = ['command-palette', 'open-repo', 'toggle-focus']
+
+export const BINDINGS: Binding[] = [...EVERYWHERE, ...IN_BROWSER].flatMap((command) => {
+  const key = pageKeyFor(command, isMac)
+  return key ? [{ ...key, command, inInputs: IN_INPUTS.includes(command), browserOnly: !EVERYWHERE.includes(command) }] : []
+})
 
 export function useGlobalShortcuts(): void {
   useEffect(() => {
@@ -117,10 +102,7 @@ export function useGlobalShortcuts(): void {
         if (b.browserOnly && isElectron) continue
         const key = e.key.length === 1 ? e.key.toLowerCase() : e.key
         if (key !== b.key) continue
-        if (!!b.mod !== isMod(e)) continue
-        if (!!b.shift !== e.shiftKey) continue
-        if (!!b.alt !== e.altKey) continue
-        if (b.ctrl && !e.ctrlKey) continue
+        if (b.mod !== isMod(e) || b.shift !== e.shiftKey || b.alt !== e.altKey) continue
         if (editable && !b.inInputs) continue
         // Git undo/redo only when no modal/dialog is open.
         if ((b.command === 'undo' || b.command === 'redo') && document.querySelector('.ui-backdrop')) continue

@@ -1,6 +1,8 @@
 import { expect, it } from 'vitest'
 import menu from '../../../../main/index.ts?raw'
 import { COMMANDS, getCommand } from '@renderer/commands'
+import { isMac } from '@renderer/api/client'
+import { acceleratorFor, pageKeyFor, shortcutFor, SHORTCUT_IDS } from '@shared/shortcuts'
 import { findShortcuts, shortcutGroups } from './shortcuts'
 
 const rowsOf = (desktop: boolean) => shortcutGroups(desktop).flatMap((g) => g.rows)
@@ -20,13 +22,31 @@ it('lists in a browser only what works there', () => {
   expect(listed).not.toContain('New Terminal')
 })
 
-it('knows every shortcut the native menu has', () => {
-  const items = [...menu.matchAll(/item\([^\n]*?'([a-z][a-z-]+)', 'CmdOrCtrl\+([^']+)'\)/g)]
-  expect(items.length).toBeGreaterThan(20)
-  for (const [, id, keys] of items) expect(getCommand(id)?.shortcut, id).toBe(`Mod+${keys}`)
-  const views = [...menu.matchAll(/'(view-\w+)', isMac \? 'Cmd\+(Alt\+\d)' : '(Alt\+\d)'/g)]
-  expect(views).toHaveLength(3)
-  for (const [, id, mac, other] of views) expect([`Mod+${mac}`, other], id).toContain(getCommand(id)?.shortcut)
+it('takes every shortcut from one list: the commands, the native menu and the page', () => {
+  const inMenu = new Set([...menu.matchAll(/item\((?:[^\n]*?), '([a-z][a-z-]+)'\)/g)].map((m) => m[1]))
+  for (const id of SHORTCUT_IDS) {
+    expect(getCommand(id), id).toBeDefined()
+    if (acceleratorFor(id, true)) expect(inMenu, id).toContain(id)
+  }
+  expect(menu.match(/accelerator: '[^']+'/g)).toEqual(["accelerator: 'CmdOrCtrl+Plus'"])
+  for (const c of COMMANDS) expect(c.shortcut, c.id).toBe(shortcutFor(c.id, isMac))
+  expect(acceleratorFor('pull', true)).toBe('Cmd+Shift+Down')
+  expect(acceleratorFor('pull', false)).toBe('Ctrl+Shift+Down')
+  expect(acceleratorFor('undo', true)).toBeUndefined()
+  expect(pageKeyFor('pull', true)).toEqual({ key: 'ArrowDown', mod: true, shift: true, alt: false })
+})
+
+it('gives no key two meanings, on a Mac or elsewhere', () => {
+  for (const mac of [true, false]) {
+    const byKeys = new Map<string, string[]>()
+    for (const id of SHORTCUT_IDS) {
+      const keys = shortcutFor(id, mac)?.replace('Mod', mac ? 'Cmd' : 'Ctrl')
+      if (keys) byKeys.set(keys, [...(byKeys.get(keys) ?? []), id])
+    }
+    const twice = [...byKeys.values()].filter((ids) => ids.length > 1)
+    // Those are the terminal's while it has the keyboard, and only then.
+    expect(twice).toEqual(mac ? [] : [['pull', 'terminal-next-command'], ['push', 'terminal-prev-command']])
+  }
 })
 
 it('finds a shortcut by any of its words, whatever their case or accents', () => {

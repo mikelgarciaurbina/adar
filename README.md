@@ -170,7 +170,7 @@ already running the repository opens in a new tab. You can also drop a folder on
 | --- | --- |
 | Command palette | ⌘P |
 | Find in the graph, the terminal or the file in front | ⌘F |
-| Open / clone repository | ⌘O / ⇧⌘N |
+| Open a folder | ⌘O |
 | Fetch / pull / push | ⇧⌘F / ⇧⌘↓ / ⇧⌘↑ |
 | Create branch | ⌘B |
 | Stash / pop | ⇧⌘S / ⌥⌘S |

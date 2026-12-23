@@ -318,7 +318,7 @@ describe('⌘F', () => {
   })
 })
 
-it('Filter Branches opens the folded left panel of a narrow window and leaves a group’s list alone', () => {
+it('Filter Branches opens the folded left panel of a narrow window and leaves a group’s list alone', async () => {
   vi.stubGlobal('window', { dispatchEvent: () => true })
   const repo = { ...tab(REPO), info: { state: 'none' } } as RepoTab
   useApp.setState({ tabs: [repo], activePath: REPO, groupView: GROUP, narrow: true, leftCollapsed: false, leftOverNarrow: false, modal: null })
@@ -327,4 +327,5 @@ it('Filter Branches opens the folded left panel of a narrow window and leaves a 
   runCommand('focus-branch-filter')
   expect(useApp.getState()).toMatchObject({ leftCollapsed: false, leftOverNarrow: true })
   useApp.setState({ narrow: false, leftOverNarrow: false })
+  await new Promise((done) => setTimeout(done, 0))
 })

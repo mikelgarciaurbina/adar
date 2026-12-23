@@ -118,8 +118,8 @@ export function repoLifecycleItems(): MenuItem[] {
     { label: 'Open Folder…', icon: <FolderOpen size={14} />, shortcut: shortcutOf('open-repo'), onClick: () => git.openRepoDialog() },
     ...(isElectron ? [] : [{ label: 'Open by Path…', icon: <FolderInput size={14} />, onClick: () => s.openModal({ kind: 'open' }) }]),
     ...(isElectron && platform === 'win32' ? [{ label: 'Open in WSL…', icon: <Terminal size={14} />, onClick: () => git.openWslRepoDialog() }] : []),
-    { label: 'Clone Repository…', icon: <Download size={14} />, shortcut: shortcutOf('clone-repo'), onClick: () => s.openModal({ kind: 'clone' }) },
-    { label: 'Init Repository…', icon: <FolderPlus size={14} />, shortcut: shortcutOf('init-repo'), onClick: () => s.openModal({ kind: 'init' }) },
+    { label: 'Clone Repository…', icon: <Download size={14} />, onClick: () => s.openModal({ kind: 'clone' }) },
+    { label: 'Init Repository…', icon: <FolderPlus size={14} />, onClick: () => s.openModal({ kind: 'init' }) },
     ...openGroupItems(),
     ...recentItems()
   ]

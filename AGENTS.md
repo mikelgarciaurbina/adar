@@ -14,6 +14,8 @@ private hosts). Clean-room implementation: never copy GitKraken code, assets or 
 - `src/shared/` — the contract: `types.ts` (domain types, settings), `api.ts` (`AdarApi`, the ONLY renderer↔backend
   API, plus `API_METHODS`), `errors.ts` (`AdarError`, `describeError`, `errorDetail`), `update.ts` (updater types and
   pure helpers), `patch.ts` (partial-staging patch builder), `menubar.ts` (the menu bar panel's calls and limits),
+  `shortcuts.ts` (every command's keys, macOS's and the others', written only here: the registry, the native menu — `acceleratorFor` —
+  and the page — `pageKeyFor` — read them; a test finds two commands with the same keys),
   `hosting.ts` (provider-neutral pull request types, GitHub's GraphQL query and the pure mapping of its answers),
   `agents.ts` (commits and pushes Adar did not make itself — `AgentEvent`, with the agent their Co-Authored-By trailers,
   branch prefix or folder name: `agentOf` — and `parseAgentNotice`),
@@ -441,7 +443,7 @@ private hosts). Clean-room implementation: never copy GitKraken code, assets or 
   - `commands.ts` — command registry shared by the native menu, shortcuts and the command palette. Focus Mode (⌘.,
     `toggleFocus` in the store) hides both side panels, and the Files view's tree, and puts back the ones that were there.
     A command's `shortcut` is what the shortcuts sheet lists (`?`, `modals/shortcuts.ts`) and what its button's
-    tooltip says, never drawn on the button itself; the native menu repeats it in `index.ts`.
+    tooltip says, never drawn on the button itself; its keys are in `src/shared/shortcuts.ts`.
   - `menubar/` — the menu bar panel (its own entry, `menubar.html`): `MenuBarPanel.tsx` (the agents by what they need, sorted
     as in the agents view — `buildBoard` —, and the open projects with something to push or pull), pure helpers in `model.ts`.
   - `components/` — `common` (Modal, which has the keyboard while it is open and gives it back — `modalFocus.ts`; a question
