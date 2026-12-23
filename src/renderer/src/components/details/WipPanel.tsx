@@ -1,8 +1,3 @@
-// Staging area (GitKraken "WIP" panel): conflicted / unstaged / staged file
-// sections with hover Stage/Unstage buttons, multi-select (Cmd/Shift click,
-// Shift+Arrows, Cmd+A) with Enter/Space to stage or unstage, context menus,
-// and the commit composer pinned at the bottom.
-
 import { memo, useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { CircleCheck, Ellipsis, FilePen, TriangleAlert, Undo2 } from 'lucide-react'
 import { editFile } from '@renderer/actions/editor'
@@ -18,12 +13,13 @@ import { CommitComposer } from './CommitComposer'
 import { FileList, type MenuAnchor } from './FileList'
 import { displayOrder, filesUnder, type FileViewMode } from './fileTree'
 import { changesMenu, conflictMenu, wipDirMenu, wipFileMenu } from './menus'
-import { LoadingBlock } from './parts'
+import { LoadingBlock, StageBox } from './parts'
 import { applyClick, EMPTY_SELECTION, markedPaths, pruneSelection, selectAll, targetsOf, type PathSelection } from './selection'
 import { uniquePathCount, withRenameSources } from './targets'
 import { steadyViewMode, useFileViewMode } from './viewMode'
+import { kindOf, markOf, oneList, wipSiblings, type Mark, type WipKind } from './wipList'
 
-type WipKind = 'unstaged' | 'staged'
+const NO_MARKS: ReadonlyMap<string, Mark> = new Map()
 
 const CONFLICT_LABEL: Partial<Record<ConflictKind, string>> = {
   'both-added': 'both added',
@@ -78,9 +74,7 @@ function followDiff(repo: string, from: WipKind, paths: string[]): void {
   const to: WipKind = from === 'unstaged' ? 'staged' : 'unstaged'
   const toList = to === 'staged' ? st.staged : st.unstaged
   if (!toList.some((f) => f.path === path)) return
-  const mode = steadyViewMode(useFileViewMode.getState().mode, repo, uniquePathCount(st.unstaged, st.staged, st.conflicted))
-  const siblings: DiffTarget[] = displayOrder(toList, mode).map((f) => ({ kind: to, path: f.path }))
-  actions.openDiff(repo, { kind: to, path }, siblings, c.back)
+  actions.openDiff(repo, { kind: to, path }, wipSiblings(repo, st, { kind: to, path }), c.back)
 }
 
 /** Selection updates are functional so several clicks handled before a re-render compose correctly. */
@@ -94,7 +88,8 @@ export function WipPanel({ tab }: { tab: RepoTab }) {
     repo,
     status ? uniquePathCount(status.unstaged, status.staged, status.conflicted) : 0
   )
-  const [selection, setSelection] = useState<{ kind: WipKind; sel: PathSelection }>({ kind: 'unstaged', sel: EMPTY_SELECTION })
+  const one = useApp((s) => s.settings.changesLists === 'one')
+  const [selection, setSelection] = useState<{ kind: WipKind | 'one'; sel: PathSelection }>({ kind: 'unstaged', sel: EMPTY_SELECTION })
   const [pending, setPending] = useState<ReadonlySet<string>>(() => new Set())
 
   const { conflicted, unstaged, staged } = useMemo(() => {
@@ -106,6 +101,8 @@ export function WipPanel({ tab }: { tab: RepoTab }) {
       staged: status.staged.filter((f) => !conflictPaths.has(f.path))
     }
   }, [status])
+
+  const merged = useMemo(() => (one ? oneList(unstaged, staged) : null), [one, unstaged, staged])
 
   const conflictFiles = useMemo<FileChange[]>(() => conflicted.map((c) => ({ path: c.path, status: 'conflicted' })), [conflicted])
   const conflictKinds = useMemo(() => new Map(conflicted.map((c) => [c.path, c.kind])), [conflicted])
@@ -150,6 +147,11 @@ export function WipPanel({ tab }: { tab: RepoTab }) {
   )
   const onSelStaged = useCallback(
     (update: SelectionUpdate) => setSelection((prev) => ({ kind: 'staged', sel: update(prev.kind === 'staged' ? prev.sel : EMPTY_SELECTION) })),
+    []
+  )
+
+  const onSelOne = useCallback(
+    (update: SelectionUpdate) => setSelection((prev) => ({ kind: 'one', sel: update(prev.kind === 'one' ? prev.sel : EMPTY_SELECTION) })),
     []
   )
 
@@ -198,8 +200,9 @@ export function WipPanel({ tab }: { tab: RepoTab }) {
   const editing = center.kind === 'files' ? center.path : undefined
   const fileOpen = center.kind === 'diff' || center.kind === 'conflict' || !!editing
   const editingUnstaged = unstaged.some((f) => f.path === editing)
-  const openMenu = (e: MenuAnchor) => showContextMenu(e, changesMenu(repo, unstaged.length, total))
+  const openMenu = (e: MenuAnchor) => showContextMenu(e, changesMenu(repo, unstaged.length, staged.length, total))
   const first = conflicted.length ? 'conflicted' : unstaged.length ? 'unstaged' : 'staged'
+  const wipDiff = center.kind === 'diff' && (center.target.kind === 'unstaged' || center.target.kind === 'staged') ? center.target.path : null
 
   return (
     <div className="det-panel det-wip">
@@ -230,7 +233,29 @@ export function WipPanel({ tab }: { tab: RepoTab }) {
           </Section>
         )}
 
-        {unstaged.length > 0 && (
+        {merged && merged.files.length > 0 && (
+          <WipSection
+            repo={repo}
+            kind="one"
+            files={merged.files}
+            marks={merged.marks}
+            mode={mode}
+            activePath={wipDiff ?? editing ?? null}
+            open={fileOpen}
+            selection={selection.kind === 'one' ? selection.sel : EMPTY_SELECTION}
+            onSelection={onSelOne}
+            pending={pending}
+            stage={stage}
+            unstage={unstage}
+            stageAll={stageAll}
+            unstageAll={unstageAll}
+            total={total}
+            unstagedCount={unstaged.length}
+            stagedCount={staged.length}
+            more={first !== 'conflicted'}
+          />
+        )}
+        {!merged && unstaged.length > 0 && (
           <WipSection
             repo={repo}
             kind="unstaged"
@@ -247,10 +272,11 @@ export function WipPanel({ tab }: { tab: RepoTab }) {
             unstageAll={unstageAll}
             total={total}
             unstagedCount={unstaged.length}
+            stagedCount={staged.length}
             more={first === 'unstaged'}
           />
         )}
-        {staged.length > 0 && (
+        {!merged && staged.length > 0 && (
           <WipSection
             repo={repo}
             kind="staged"
@@ -267,6 +293,7 @@ export function WipPanel({ tab }: { tab: RepoTab }) {
             unstageAll={unstageAll}
             total={total}
             unstagedCount={unstaged.length}
+            stagedCount={staged.length}
             more={first === 'staged'}
           />
         )}
@@ -288,15 +315,16 @@ export function WipPanel({ tab }: { tab: RepoTab }) {
           ))}
       </div>
 
-      <CommitComposer key="ready" tab={tab} staged={staged.length} unstaged={unstaged.length} conflicted={conflicted.length} />
+      <CommitComposer key="ready" tab={tab} staged={staged.length} unstaged={unstaged.length} conflicted={conflicted.length} counts={one} />
     </div>
   )
 }
 
-function Section({ id, title, count, action, onMenu, more, children }: { id: string; title: string; count: number; action?: ReactNode; onMenu: (e: MenuAnchor) => void; more: boolean; children: ReactNode }) {
+function Section({ id, title, count, check, action, onMenu, more, children }: { id: string; title: string; count: number; check?: ReactNode; action?: ReactNode; onMenu: (e: MenuAnchor) => void; more: boolean; children: ReactNode }) {
   return (
     <section className="det-section" aria-labelledby={`det-sec-${id}`}>
       <div className="det-section-head" onContextMenu={onMenu}>
+        {check}
         <h3 className="det-section-title" id={`det-sec-${id}`}>
           {title}
         </h3>
@@ -316,8 +344,9 @@ function Section({ id, title, count, action, onMenu, more, children }: { id: str
 
 interface WipSectionProps {
   repo: string
-  kind: WipKind
+  kind: WipKind | 'one'
   files: FileChange[]
+  marks?: ReadonlyMap<string, Mark>
   mode: FileViewMode
   activePath: string | null
   open: boolean
@@ -330,13 +359,15 @@ interface WipSectionProps {
   unstageAll: () => Promise<void>
   total: number
   unstagedCount: number
+  stagedCount: number
   more: boolean
 }
 
 /** Memoised so typing in the commit composer does not re-render the file lists. */
 const WipSection = memo(function WipSection(props: WipSectionProps) {
-  const { repo, kind, files, mode, activePath, open, selection, onSelection, pending, stage, unstage, total, unstagedCount, more } = props
+  const { repo, kind, files, mode, activePath, open, selection, onSelection, pending, stage, unstage, total, unstagedCount, stagedCount, more, marks = NO_MARKS } = props
   const isUnstaged = kind === 'unstaged'
+  const one = kind === 'one'
   const order = useMemo(() => displayOrder(files, mode).map((f) => f.path), [files, mode])
   const existing = useMemo(() => new Set(order), [order])
   const sel = useMemo(() => pruneSelection(selection, existing), [selection, existing])
@@ -345,14 +376,26 @@ const WipSection = memo(function WipSection(props: WipSectionProps) {
     if (sel !== selection) onSelection((cur) => pruneSelection(cur, existing))
   }, [sel, selection, existing, onSelection])
   const selectedSet = useMemo(() => new Set(markedPaths(sel, open)), [sel, open])
-  const siblings = useMemo<DiffTarget[]>(() => order.map((path) => ({ kind, path })), [order, kind])
+  const siblings = useMemo<DiffTarget[]>(() => order.map((path) => ({ kind: kind === 'one' ? kindOf(marks.get(path)) : kind, path })), [order, kind, marks])
 
-  const openDiff = (f: FileChange) => actions.openDiff(repo, { kind, path: f.path }, siblings)
+  const openAs = (path: string, as: WipKind) => actions.openDiff(repo, { kind: as, path }, siblings.map((s) => (s.path === path ? { kind: as, path } : s)))
+  const openDiff = (f: FileChange) => openAs(f.path, one ? kindOf(marks.get(f.path)) : kind)
+  const split = (paths: string[]) => ({
+    paths,
+    stageable: one ? paths.filter((p) => marks.get(p) !== 'on') : isUnstaged ? paths : [],
+    unstageable: one ? paths.filter((p) => marks.get(p) !== 'off') : isUnstaged ? [] : paths,
+    stage,
+    unstage
+  })
   const show = (f: FileChange) => {
     if (f.status !== 'deleted' && !isBinaryPath(f.path) && getTab(repo)?.center.kind === 'files') void editFile(repo, f.path)
     else openDiff(f)
   }
-  const apply = (paths: string[]) => (isUnstaged ? stage(paths) : unstage(paths))
+  const apply = (paths: string[]) => {
+    const { stageable, unstageable } = split(paths)
+    if (stageable.length) stage(stageable)
+    else unstage(unstageable)
+  }
 
   const onRowClick = (f: FileChange, e: React.MouseEvent) => {
     const toggle = isMod(e)
@@ -382,29 +425,43 @@ const WipSection = memo(function WipSection(props: WipSectionProps) {
       onSelection(() => only)
     }
     const paths = targetsOf(current, f.path, order)
-    showContextMenu(e, wipFileMenu({ repo, kind, file: f, paths, openDiff: () => openDiff(f), stage, unstage }))
+    showContextMenu(e, wipFileMenu({ repo, file: f, ...split(paths), openDiff: () => openDiff(f), openStaged: marks.get(f.path) === 'part' ? () => openAs(f.path, 'staged') : undefined }))
   }
 
-  const all = isUnstaged ? props.stageAll : props.unstageAll
+  const allMark = markOf(order, marks)
+  const all = one ? (allMark === 'on' ? props.unstageAll : props.stageAll) : isUnstaged ? props.stageAll : props.unstageAll
   const staging = isUnstaged ? 'Stage' : 'Unstage'
 
   return (
     <Section
       id={kind}
-      title={isUnstaged ? 'Changes' : 'Staged'}
+      title={kind === 'staged' ? 'Staged' : 'Changes'}
       count={files.length}
       more={more}
-      onMenu={(e) => showContextMenu(e, changesMenu(repo, unstagedCount, total))}
+      onMenu={(e) => showContextMenu(e, changesMenu(repo, unstagedCount, stagedCount, total))}
+      check={one && <StageBox mark={allMark} label="Every file" tab onToggle={() => void all()} />}
       action={
-        <button type="button" className="det-section-btn" onClick={() => void all()}>
-          {staging} all
-        </button>
+        !one && (
+          <button type="button" className="det-section-btn" onClick={() => void all()}>
+            {staging} all
+          </button>
+        )
       }
     >
       <FileList
         files={files}
         mode={mode}
-        ariaLabel={isUnstaged ? 'Unstaged files' : 'Staged files'}
+        ariaLabel={one ? 'Changed files' : isUnstaged ? 'Unstaged files' : 'Staged files'}
+        markOf={one ? (path) => marks.get(path) ?? 'off' : undefined}
+        renderCheck={one ? (f) => <StageBox mark={marks.get(f.path) ?? 'off'} label={f.path} onToggle={() => apply([f.path])} /> : undefined}
+        renderDirCheck={
+          one
+            ? (dir) => {
+                const paths = filesUnder(files, dir).map((f) => f.path)
+                return <StageBox mark={markOf(paths, marks)} label={`Folder ${dir}`} onToggle={() => apply(paths)} />
+              }
+            : undefined
+        }
         multiselectable
         activePath={activePath}
         selected={selectedSet}
@@ -413,12 +470,13 @@ const WipSection = memo(function WipSection(props: WipSectionProps) {
         onRowDoubleClick={(f) => apply([f.path])}
         onFocusFile={onFocusFile}
         onActivate={(f) => apply(targetsOf(sel, f.path, order))}
+        onDirSpace={one ? (dir) => apply(filesUnder(files, dir).map((f) => f.path)) : undefined}
         onSelectAll={() => onSelection(() => selectAll(order))}
         onRowContextMenu={onContextMenu}
-        onDirContextMenu={(dir, e) => showContextMenu(e, wipDirMenu({ repo, kind, dir, paths: filesUnder(files, dir).map((f) => f.path), stage, unstage }))}
+        onDirContextMenu={(dir, e) => showContextMenu(e, wipDirMenu({ repo, dir, ...split(filesUnder(files, dir).map((f) => f.path)) }))}
         renderActions={(f) => (
           <>
-            {isUnstaged && (
+            {(one ? marks.get(f.path) !== 'on' : isUnstaged) && (
               <button
                 type="button"
                 className="det-row-icon-btn det-row-discard"
@@ -429,16 +487,22 @@ const WipSection = memo(function WipSection(props: WipSectionProps) {
                 <Undo2 size={12} />
               </button>
             )}
-            <button type="button" className="det-row-btn" onClick={() => apply([f.path])}>
-              {staging}
-            </button>
+            {!one && (
+              <button type="button" className="det-row-btn" onClick={() => apply([f.path])}>
+                {staging}
+              </button>
+            )}
           </>
         )}
-        renderDirActions={(dir) => (
-          <button type="button" className="det-row-btn" aria-label={`${staging} folder ${dir}`} onClick={() => apply(filesUnder(files, dir).map((f) => f.path))}>
-            {staging}
-          </button>
-        )}
+        renderDirActions={
+          one
+            ? undefined
+            : (dir) => (
+                <button type="button" className="det-row-btn" aria-label={`${staging} folder ${dir}`} onClick={() => apply(filesUnder(files, dir).map((f) => f.path))}>
+                  {staging}
+                </button>
+              )
+        }
       />
     </Section>
   )

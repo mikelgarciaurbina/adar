@@ -357,7 +357,7 @@ export interface AdarApi {
   // ── Stash ───────────────────────────────────────────────────────────────
   stashSave(
     repo: string,
-    opts?: { message?: string; includeUntracked?: boolean; keepIndex?: boolean; paths?: string[] }
+    opts?: { message?: string; includeUntracked?: boolean; keepIndex?: boolean; paths?: string[]; staged?: boolean }
   ): Promise<void>
   /** Apply (or pop) stash@{index}. */
   stashApply(repo: string, index: number, opts?: { pop?: boolean; restoreIndex?: boolean }): Promise<OperationResult>

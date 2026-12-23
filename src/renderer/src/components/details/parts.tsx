@@ -11,6 +11,7 @@ import type { MenuItem } from '@renderer/components/common/ContextMenu'
 import type { UnixSeconds } from '@shared/types'
 import { linkify } from './linkify'
 import { useFileViewMode } from './viewMode'
+import type { Mark } from './wipList'
 
 export function listViewItems(): MenuItem[] {
   const { mode, setMode } = useFileViewMode.getState()
@@ -19,6 +20,28 @@ export function listViewItems(): MenuItem[] {
     { label: 'Paths', checked: mode === 'path', onClick: () => setMode('path') },
     { label: 'Folders', checked: mode === 'tree', onClick: () => setMode('tree') }
   ]
+}
+
+const STAGED: Record<Mark, string> = { off: 'not staged', on: 'staged', part: 'staged in part' }
+
+export function StageBox({ mark, label, onToggle, tab }: { mark: Mark; label: string; onToggle: () => void; tab?: boolean }) {
+  return (
+    <label className="det-check" onMouseDown={(e) => e.preventDefault()} onClick={(e) => e.stopPropagation()} onDoubleClick={(e) => e.stopPropagation()}>
+      <input
+        type="checkbox"
+        tabIndex={tab ? 0 : -1}
+        aria-label={`${label}: ${STAGED[mark]}`}
+        checked={mark === 'on'}
+        ref={(el) => {
+          if (el) el.indeterminate = mark === 'part'
+        }}
+        onChange={(e) => {
+          e.target.indeterminate = mark === 'part'
+          onToggle()
+        }}
+      />
+    </label>
+  )
 }
 
 function openUrl(href: string) {

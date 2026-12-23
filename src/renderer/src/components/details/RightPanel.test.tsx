@@ -2,13 +2,13 @@
 // catch runtime errors in render paths and check the key texts appear.
 
 import { renderToStaticMarkup } from 'react-dom/server'
-import { describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it } from 'vitest'
 import { useApp, type RepoTab } from '@renderer/store/appStore'
-import type { Commit, CommitDetails, RefsResult, WorkingStatus } from '@shared/types'
+import { DEFAULT_SETTINGS, type ChangesLists, type Commit, type CommitDetails, type RefsResult, type WorkingStatus } from '@shared/types'
 import { loadCached } from './cache'
 import { composerMenu } from './CommitComposer'
 import { commitDetailsKey } from './selectedChanges'
-import { changesMenu, wipDirMenu } from './menus'
+import { changesMenu, wipDirMenu, wipFileMenu } from './menus'
 import { RightPanel } from './RightPanel'
 
 const REPO = '/tmp/adar-smoke'
@@ -88,6 +88,38 @@ function makeTab(patch: Partial<RepoTab>): RepoTab {
 }
 
 const render = (tab: RepoTab) => renderToStaticMarkup(<RightPanel tab={tab} />)
+
+const showLists = (changesLists: ChangesLists) => {
+  const settings = { ...DEFAULT_SETTINGS, changesLists }
+  Object.assign(useApp.getInitialState(), { settings })
+  useApp.setState({ settings })
+}
+beforeEach(() => showLists('two'))
+
+describe('the changes in one list', () => {
+  beforeEach(() => showLists('one'))
+  const boxes = (html: string) => [...html.matchAll(/aria-label="([^"]*): (staged|not staged|staged in part)"/g)].map((m) => `${m[1]} ${m[2]}`)
+
+  it('has each file once, with a box that says whether it is staged', () => {
+    const html = render(makeTab({ selection: { kind: 'wip' } }))
+    expect(boxes(html)).toEqual(['Every file staged in part', 'docs/new file.md not staged', 'lib/renamed.ts not staged', 'src/app.ts staged in part'])
+    expect(html).toContain('aria-checked="mixed"')
+    expect(html).not.toMatch(/>Staged<|>Stage<|>Unstage<|Stage all</)
+  })
+
+  it('says how many files the commit takes', () => {
+    const at = (staged: WorkingStatus['staged']) => render(makeTab({ selection: { kind: 'wip' }, status: { ...status, staged } }))
+    expect(at(status.staged)).toContain('Commit 1 file')
+    expect(at([...status.staged, { path: 'b', status: 'added' }])).toContain('Commit 2 files')
+    expect(at([])).toContain('Commit all')
+  })
+
+  it('has a box for each folder', () => {
+    const files = Array.from({ length: 11 }, (_, i) => ({ path: `apps/f${i}.ts`, status: 'modified' as const }))
+    expect(boxes(render(makeTab({ selection: { kind: 'wip' }, status: { ...status, unstaged: files, staged: [] } })))[1]).toBe('Folder apps not staged')
+    expect(boxes(render(makeTab({ selection: { kind: 'wip' }, status: { ...status, unstaged: files.slice(1), staged: files.slice(0, 1) } })))[1]).toBe('Folder apps staged in part')
+  })
+})
 
 describe('beside the Files view', () => {
   it('shows the changes, not the commit looked at before, with the open file marked', () => {
@@ -181,16 +213,25 @@ describe('RightPanel smoke', () => {
   })
 
   it('lists stash, discard and how to list files on the ⋯ of the changes', () => {
-    const labels = (unstaged: number, total: number) => changesMenu(REPO, unstaged, total).flatMap((i) => ('label' in i ? [`${i.label}${'disabled' in i && i.disabled ? ' (off)' : ''}`] : []))
-    expect(labels(2, 3).slice(0, 3)).toEqual(['Stash changes', 'Stash with a message…', 'Discard unstaged changes…'])
-    expect(labels(0, 1)[2]).toBe('Discard unstaged changes… (off)')
-    expect(labels(2, 3).slice(3)).toEqual(['Folders when there are many', 'Paths', 'Folders'])
+    const labels = (unstaged: number, staged: number) => changesMenu(REPO, unstaged, staged, unstaged + staged).flatMap((i) => ('label' in i ? [`${i.label}${'disabled' in i && i.disabled ? ' (off)' : ''}`] : []))
+    expect(labels(2, 1).slice(0, 4)).toEqual(['Stash changes', 'Stash with a message…', 'Stash only what is staged', 'Discard unstaged changes…'])
+    expect(labels(0, 1)[3]).toBe('Discard unstaged changes… (off)')
+    expect(labels(1, 0)[2]).toBe('Stash only what is staged (off)')
+    expect(labels(2, 1).slice(4)).toEqual(['One list', 'Changes and Staged', 'Folders when there are many', 'Paths', 'Folders'])
+  })
+
+  it('offers for a file staged in part both to stage the rest and to unstage it', () => {
+    const labels = (stageable: string[], unstageable: string[], openStaged?: () => void) =>
+      wipFileMenu({ repo: REPO, file: { path: 'a.ts', status: 'modified' }, paths: ['a.ts'], stageable, unstageable, stage: () => undefined, unstage: () => undefined, openDiff: () => undefined, openStaged }).flatMap((i) => ('label' in i ? [i.label] : []))
+    expect(labels(['a.ts'], ['a.ts'], () => undefined).slice(0, 5)).toEqual(['Open diff', 'Show what is staged', 'Stage file', 'Discard unstaged changes…', 'Unstage file'])
+    expect(labels([], ['a.ts']).slice(0, 3)).toEqual(['Open diff', 'Unstage file', 'Stash this file'])
+    expect(labels(['a.ts'], [])).toContain('Ignore')
   })
 
   it('does not offer to stash half of a staged rename', () => {
     const off = (staged: WorkingStatus['staged']) => {
       useApp.setState({ tabs: [makeTab({ status: { ...status, staged } })] })
-      const menu = wipDirMenu({ repo: REPO, kind: 'staged', dir: 'new', paths: ['new/x'], stage: () => undefined, unstage: () => undefined })
+      const menu = wipDirMenu({ repo: REPO, dir: 'new', paths: ['new/x'], stageable: [], unstageable: ['new/x'], stage: () => undefined, unstage: () => undefined })
       return menu.some((i) => 'label' in i && i.label === 'Stash folder changes' && 'disabled' in i && !!i.disabled)
     }
     expect(off([{ path: 'new/x', oldPath: 'old/x', status: 'renamed' }])).toBe(true)

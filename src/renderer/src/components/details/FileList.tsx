@@ -10,6 +10,7 @@ import { STATUS_LETTER, statusColor } from '@renderer/lib/format'
 import { isMod } from '@renderer/lib/keys'
 import type { FileChange, FileStatusCode } from '@shared/types'
 import { LineCounts } from '@renderer/components/common/LineCounts'
+import type { Mark } from './wipList'
 import { buildRows, fileBaseName, fileDirName, type FileRow, type FileViewMode } from './fileTree'
 
 export const ROW_HEIGHT = 28
@@ -62,6 +63,10 @@ export interface FileListProps {
   /** Buttons revealed on hover / keyboard focus. */
   renderActions?: (file: FileChange) => ReactNode
   renderDirActions?: (dir: string) => ReactNode
+  /** A box at the start of every row, in a column of its own. */
+  renderCheck?: (file: FileChange) => ReactNode
+  renderDirCheck?: (dir: string) => ReactNode
+  markOf?: (path: string) => Mark
   onRowClick: (file: FileChange, e: React.MouseEvent) => void
   onRowDoubleClick?: (file: FileChange, e: React.MouseEvent) => void
   onRowContextMenu?: (file: FileChange, e: MenuAnchor) => void
@@ -70,6 +75,8 @@ export interface FileListProps {
   onFocusFile?: (file: FileChange, e: React.KeyboardEvent) => void
   /** Enter / Space on a file row. */
   onActivate?: (file: FileChange, e: React.KeyboardEvent) => void
+  /** Space on a folder row, which Enter folds; without it, both do. */
+  onDirSpace?: (dir: string) => void
   onSelectAll?: () => void
 }
 
@@ -268,8 +275,10 @@ export function FileList(props: FileListProps) {
       case 'Enter':
       case ' ': {
         if (!row) return false
-        if (row.kind === 'dir') toggleDir(row.path)
-        else props.onActivate?.(row.file, e)
+        if (row.kind === 'dir') {
+          if (e.key === ' ' && props.onDirSpace) props.onDirSpace(row.path)
+          else toggleDir(row.path)
+        } else props.onActivate?.(row.file, e)
         return true
       }
       case 'ContextMenu':
@@ -307,6 +316,8 @@ export function FileList(props: FileListProps) {
         pending={isFile && !!pending?.has(path)}
         callbacks={callbacks}
         meta={isFile ? props.renderMeta?.(row.file) : undefined}
+        check={isFile ? props.renderCheck?.(row.file) : props.renderDirCheck?.(row.path)}
+        mark={isFile ? props.markOf?.(path) : undefined}
         actions={isFile ? props.renderActions?.(row.file) : props.renderDirActions?.(row.path)}
       />
     )
@@ -395,10 +406,12 @@ interface RowProps {
   callbacks: RowCallbacks
   meta?: ReactNode
   actions?: ReactNode
+  check?: ReactNode
+  mark?: Mark
 }
 
-const Row = memo(function Row({ row, index, mode, style, active, selected, focused, pending, callbacks, meta, actions }: RowProps) {
-  const indent = mode === 'tree' ? 14 + row.depth * 14 : 14
+const Row = memo(function Row({ row, index, mode, style, active, selected, focused, pending, callbacks, meta, actions, check, mark }: RowProps) {
+  const indent = (check ? 38 : 14) + (mode === 'tree' ? row.depth * 14 : 0)
   const cls =
     'det-row' +
     (row.kind === 'dir' ? ' det-row-dir-node' : '') +
@@ -420,6 +433,7 @@ const Row = memo(function Row({ row, index, mode, style, active, selected, focus
         onClick={(e) => callbacks.click(row, e)}
         onContextMenu={(e) => callbacks.contextMenu(row, e)}
       >
+        {check}
         <span className="det-row-chevron">{row.collapsed ? <ChevronRight size={12} /> : <ChevronDown size={12} />}</span>
         <span className="det-row-folder">{row.collapsed ? <Folder size={13} /> : <FolderOpen size={13} />}</span>
         <span className="det-row-label">
@@ -491,11 +505,13 @@ const Row = memo(function Row({ row, index, mode, style, active, selected, focus
       data-row-index={index}
       role="option"
       aria-selected={selected || active}
+      aria-checked={mark && (mark === 'part' ? 'mixed' : mark === 'on')}
       data-tip={title}
       onClick={(e) => callbacks.click(row, e)}
       onDoubleClick={(e) => callbacks.doubleClick(row, e)}
       onContextMenu={(e) => callbacks.contextMenu(row, e)}
     >
+      {check}
       <StatusIcon status={f.status} />
       <span className="det-row-label">{label}</span>
       {meta && <span className="det-row-meta">{meta}</span>}

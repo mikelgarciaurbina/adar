@@ -562,6 +562,8 @@ export interface RecentRepo {
   lastOpened: number
 }
 
+export type ChangesLists = 'one' | 'two'
+
 /** Colours a tab group can take: the Basoa lanes plus bone and mist (theme tokens --group-<colour>). */
 export const TAB_GROUP_COLORS = ['fern', 'moss', 'sea', 'heather', 'ember', 'sun', 'bone', 'mist'] as const
 export type TabGroupColor = (typeof TAB_GROUP_COLORS)[number]
@@ -674,6 +676,8 @@ export interface AppSettings {
   groupSuggestionsDismissed: string[]
   leftPanelWidth: number
   filesPanel: boolean
+  /** The changes in one list with a box for each file, or in two: Changes and Staged. */
+  changesLists: ChangesLists
   rightPanelWidth: number
   /** Show remote branches in the graph. */
   graphShowRemotes: boolean
@@ -774,6 +778,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   groupSuggestionsDismissed: [],
   leftPanelWidth: 260,
   filesPanel: false,
+  changesLists: 'one',
   rightPanelWidth: 380,
   graphShowRemotes: true,
   graphShowTags: true,

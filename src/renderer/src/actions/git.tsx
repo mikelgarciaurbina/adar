@@ -935,16 +935,17 @@ export async function pushTag(repo: string, name: string): Promise<void> {
 
 // ── Stash ─────────────────────────────────────────────────────────────────
 
-export async function stash(repo: string, opts: { message?: string; askMessage?: boolean; paths?: string[] } = {}): Promise<boolean> {
+export async function stash(repo: string, opts: { message?: string; askMessage?: boolean; paths?: string[]; staged?: boolean } = {}): Promise<boolean> {
   let message = opts.message
   if (opts.askMessage) {
     const m = await prompt({ title: 'Stash changes', label: 'Message (optional)', placeholder: 'WIP', confirmLabel: 'Stash' })
     if (m === null) return false
     message = m || undefined
   }
+  const what = opts.staged ? { message, staged: true } : { message, includeUntracked: true, paths: opts.paths }
   const note: Note = {}
-  const ok = await run(repo, { busy: 'stash', busyLabel: 'Stashing…', note, success: 'Changes stashed' }, () =>
-    api.stashSave(repo, { message, includeUntracked: true, paths: opts.paths }).then(() => true)
+  const ok = await run(repo, { busy: 'stash', busyLabel: 'Stashing…', note, success: opts.staged ? 'Staged changes stashed' : 'Changes stashed' }, () =>
+    api.stashSave(repo, what).then(() => true)
   )
   // Remember which stash entry this created, so undo pops that one even if others were added since.
   let stashSha = ok ? tabOf(repo)?.refs?.stashes[0]?.sha : undefined
@@ -959,7 +960,7 @@ export async function stash(repo: string, opts: { message?: string; askMessage?:
         await refresh(repo)
       },
       redo: async () => {
-        await api.stashSave(repo, { message, includeUntracked: true, paths: opts.paths })
+        await api.stashSave(repo, what)
         stashSha = (await api.getRefs(repo)).stashes[0]?.sha
         await refresh(repo)
       }

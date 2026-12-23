@@ -379,6 +379,18 @@ describe('settings', () => {
     expect(await write({})).toEqual({ '/both': 'both' })
   })
 
+  it('keeps the two lists of changes for whoever used them, and starts with one', async () => {
+    const lists = async (saved: object) => {
+      const dir = tmp()
+      await fs.writeFile(path.join(dir, 'settings.json'), JSON.stringify(saved))
+      return (await new SettingsStore(dir).getSettings()).changesLists
+    }
+    expect((await new SettingsStore(tmp()).getSettings()).changesLists).toBe('one')
+    expect(await lists({ graphPageSize: 2000 })).toBe('two')
+    expect(await lists({ graphPageSize: 2000, changesLists: 'one' })).toBe('one')
+    expect(await lists({ graphPageSize: 2000, changesLists: 'three' })).toBe('one')
+  })
+
   it("treats settings saved by an Adar without lastRunVersion as an update (What's new shows once)", async () => {
     const write = async (data: unknown) => {
       const dir = tmp()

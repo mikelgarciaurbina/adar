@@ -38,7 +38,8 @@ const ENUMS: Partial<Record<keyof AppSettings, readonly string[]>> = {
   imageDiffMode: ['side', 'swipe', 'onion', 'difference'],
   githubAuth: ['', 'gh', 'token', 'browser'],
   bitbucketAuth: ['', 'token'],
-  terminalCursor: TERMINAL_CURSORS
+  terminalCursor: TERMINAL_CURSORS,
+  changesLists: ['one', 'two']
 }
 
 function isPlainObject(v: unknown): v is Record<string, unknown> {
@@ -328,6 +329,11 @@ export function keepGraphs(settings: AppSettings, saved: unknown, known: readonl
   settings.terminalViews = Object.fromEntries([...views].slice(-MAX_TERMINAL_VIEWS))
 }
 
+/** Until 0.38 the changes were always in two lists: whoever used it keeps them. */
+export function keepLists(settings: AppSettings, saved: unknown): void {
+  if (isPlainObject(saved) && 'graphPageSize' in saved && !('changesLists' in saved)) settings.changesLists = 'two'
+}
+
 export class SettingsStore {
   private readonly settingsFile: string
   private readonly recentsFile: string
@@ -350,6 +356,7 @@ export class SettingsStore {
         const [s, r, t] = await Promise.all([readJson(this.settingsFile), readJson(this.recentsFile), readJson(this.trustedFile)])
         this.settings = sanitizeSettings(DEFAULT_SETTINGS, s)
         offerNewAgents(this.settings, s)
+        keepLists(this.settings, s)
         // Saved by an Adar that did not record lastRunVersion yet (Adar writes every setting, unlike hand-written seeds
         // such as the e2e ones): this run follows an update, so What's new shows once.
         if (isPlainObject(s) && !('lastRunVersion' in s) && 'skippedUpdateVersion' in s) this.settings.lastRunVersion = UNRECORDED_VERSION

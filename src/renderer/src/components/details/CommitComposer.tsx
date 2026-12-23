@@ -25,6 +25,7 @@ export interface CommitComposerProps {
   staged: number
   unstaged: number
   conflicted: number
+  counts?: boolean
   /** Set when the repository cannot be read (tab.error): the draft stays editable but nothing can be committed. */
   unavailable?: string
 }
@@ -70,7 +71,7 @@ export function composerMenu(s: ComposerMenuState, run: { push(): void; stageAll
   ]
 }
 
-export function CommitComposer({ tab, staged, unstaged, conflicted, unavailable }: CommitComposerProps) {
+export function CommitComposer({ tab, staged, unstaged, conflicted, counts, unavailable }: CommitComposerProps) {
   const repo = tab.path
   const draft = tab.draft
   const busy = useApp((s) => !!s.busy[`commit:${repo}`] || !!s.busy[`continue:${repo}`])
@@ -115,7 +116,7 @@ export function CommitComposer({ tab, staged, unstaged, conflicted, unavailable 
   const canStage = !unavailable && !held && !mergeMode && conflicted === 0 && unstaged > 0
   const canCommit = !unavailable && !inFlight && !held && conflicted === 0 && (mergeMode || anySelected)
   const canPrimary = canCommit || (canStage && all && !inFlight)
-  const primaryLabel = inMerge ? 'Commit merge' : amend ? 'Amend' : all ? 'Commit all' : 'Commit'
+  const primaryLabel = inMerge ? 'Commit merge' : amend ? 'Amend' : all ? 'Commit all' : counts && staged ? `Commit ${pluralize(staged, 'file')}` : 'Commit'
   const branch = currentBranch(tab.refs)
   // Amending what was pushed needs a force push, which the toolbar then offers: never in the same gesture.
   const offerPush = !!branch && !!tab.info?.remotes.length && !amend && !unavailable

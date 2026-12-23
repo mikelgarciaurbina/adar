@@ -21,6 +21,9 @@ const apiMock = vi.hoisted(() => ({
   merge: vi.fn(async () => ({ ok: true, state: 'none', conflicts: [], message: '', moved: { from: 'b'.repeat(40), to: 'c'.repeat(40), branch: 'next' } })),
   reset: vi.fn(async (): Promise<void> => undefined),
   commit: vi.fn(async (): Promise<string> => 'd'.repeat(40)),
+  stashSave: vi.fn(async (_repo: string, _opts: unknown): Promise<void> => undefined),
+  stashApply: vi.fn(async () => ({ ok: true, state: 'none', conflicts: [], message: '' })),
+  getRefs: vi.fn(async () => ({ stashes: [{ sha: 'older', index: 0 }, { sha: 'new', index: 1 }] })),
   getBranchOwnCommits: vi.fn(async (_repo: string, _name: string): Promise<number> => 0)
 }))
 const dialogs = vi.hoisted(() => ({
@@ -40,7 +43,7 @@ import { usePulls } from '@renderer/components/pulls/pullStore'
 import { useApp } from '@renderer/store/appStore'
 import { AdarError } from '@shared/errors'
 import type { PullRequest, RepoPullRequests } from '@shared/hosting'
-import { commit, deleteBranch, merge, push, reset } from './git'
+import { commit, deleteBranch, merge, push, reset, stash } from './git'
 
 const REPO = '/repo'
 
@@ -266,6 +269,19 @@ describe('delete of a branch git calls not fully merged', () => {
     expect(apiMock.getBranchOwnCommits).not.toHaveBeenCalled()
     expect(forces()).toEqual([false])
     expect(toasts.error).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('stashing only what is staged', () => {
+  it('asks git for that alone, and undoes that very stash', async () => {
+    setBranches([branch('next')])
+    const tab = useApp.getState().tabs[0]
+    useApp.setState({ tabs: [{ ...tab, refs: { ...tab.refs!, stashes: [{ sha: 'new', index: 0 }] as never } }] })
+    await stash(REPO, { staged: true })
+    expect(apiMock.stashSave).toHaveBeenLastCalledWith(REPO, { message: undefined, staged: true })
+    const entry = vi.mocked(useApp.getState().pushHistory).mock.calls[0][1] as HistoryEntry
+    await entry.undo()
+    expect(apiMock.stashApply).toHaveBeenLastCalledWith(REPO, 1, { pop: true, restoreIndex: true })
   })
 })
 

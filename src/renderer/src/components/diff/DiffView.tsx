@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { AlertTriangle, ChevronDown, ChevronUp, Eye, History, ScanText, SquarePen, Trash2, X } from 'lucide-react'
+import { AlertTriangle, ChevronDown, ChevronUp, Eye, FileDiff as FileDiffIcon, History, ScanText, SquarePen, Trash2, X } from 'lucide-react'
 import { api } from '@renderer/api/client'
 import * as git from '@renderer/actions/git'
 import { editFromDiff } from '@renderer/actions/editor'
+import { liveSiblings, wipSiblings, type WipKind } from '@renderer/components/details/wipList'
 import { lineOfChange } from '@renderer/components/editor/model'
 import { Button, EmptyState, IconButton, Spinner } from '@renderer/components/common/Button'
 import { isEditableTarget } from '@renderer/lib/keys'
@@ -85,17 +86,18 @@ export function DiffView({ tab, target, siblings }: { tab: RepoTab; target: Diff
   // ── Navigation ────────────────────────────────────────────────────────────
   // The arrows walk the changes of this file (like GitKraken); other files are picked in the right
   // panel's file list, or with [ and ].
-  const siblingIndex = useMemo(() => (siblings ? siblings.findIndex((s) => sameTarget(s, target)) : -1), [siblings, target])
   const jumpChange = useCallback((dir: 1 | -1) => handle.current?.jumpChange(dir), [])
 
   const back = tab.center.kind === 'diff' ? tab.center.back : undefined
   const goSibling = useCallback(
     (dir: 1 | -1) => {
-      if (!siblings || siblingIndex < 0 || !ownsCenter()) return
-      const next = siblings[siblingIndex + dir]
-      if (next) git.openDiff(repo, next, siblings, back?.kind === 'changes' ? { ...back, path: next.path } : back)
+      const list = liveSiblings(repo, tabOf(repo)?.status, target, siblings)
+      const at = list?.findIndex((s) => sameTarget(s, target)) ?? -1
+      if (!list || at < 0 || !ownsCenter()) return
+      const next = list[at + dir]
+      if (next) git.openDiff(repo, next, list, back?.kind === 'changes' ? { ...back, path: next.path } : back)
     },
-    [repo, siblings, siblingIndex, ownsCenter, back]
+    [repo, siblings, target, ownsCenter, back]
   )
 
   const close = useCallback(() => (back ? useApp.getState().setCenter(repo, back) : git.showGraph(repo)), [repo, back])
@@ -103,8 +105,10 @@ export function DiffView({ tab, target, siblings }: { tab: RepoTab; target: Diff
   /** After the file ran out of changes for this target: next / previous changed sibling, else where closing goes. */
   const leaveEmpty = useCallback(() => {
     if (!ownsCenter()) return
-    const { siblings: sibs, target: cur } = propsRef.current
-    const next = nextChangedSibling(sibs, cur, tabOf(repo)?.status)
+    const { siblings: stored, target: cur } = propsRef.current
+    const now = tabOf(repo)?.status
+    const sibs = liveSiblings(repo, now, cur, stored)
+    const next = nextChangedSibling(sibs, cur, now)
     if (next) git.openDiff(repo, next, sibs)
     else close()
   }, [repo, ownsCenter, close])
@@ -227,14 +231,14 @@ export function DiffView({ tab, target, siblings }: { tab: RepoTab; target: Diff
           git.openDiff(
             repo,
             { kind: 'staged', path },
-            st.staged.map((f) => ({ kind: 'staged', path: f.path })),
+            wipSiblings(repo, st, { kind: 'staged', path }),
             back
           )
         } else if (action === 'unstage' && st.unstaged.some((f) => f.path === path)) {
           git.openDiff(
             repo,
             { kind: 'unstaged', path },
-            st.unstaged.map((f) => ({ kind: 'unstaged', path: f.path })),
+            wipSiblings(repo, st, { kind: 'unstaged', path }),
             back
           )
         } else if (!stillChanged(st, target)) {
@@ -300,7 +304,13 @@ export function DiffView({ tab, target, siblings }: { tab: RepoTab; target: Diff
   const previewing = preview && canPreview && !!diff
   /** Edit the file in Adar, at the change the view is on (the first one from the top of the file). */
   const edit = () => void editFromDiff(repo, path, diff && textual ? lineOfChange(diff.hunks, changeNav?.index ?? -1) : undefined)
+  const other: WipKind | null = stagingKind && !conflicted ? (stagingKind === 'unstaged' ? 'staged' : 'unstaged') : null
+  const showOther = () => {
+    const st = tabOf(repo)?.status
+    if (st && other) git.openDiff(repo, { kind: other, path }, wipSiblings(repo, st, { kind: other, path }), back)
+  }
   const first: MenuItem[] = [
+    ...(other && tab.status?.[other].some((f) => f.path === path) ? [{ label: other === 'staged' ? 'Show what is staged' : 'Show what is not staged', icon: <FileDiffIcon size={14} />, onClick: showOther }] : []),
     ...(canPreview ? [{ label: 'Preview', icon: <Eye size={14} />, checked: previewing, onClick: () => setPreview(!previewing) }] : []),
     ...(exists ? [{ label: 'Edit', icon: <SquarePen size={14} />, onClick: edit }] : []),
     { label: 'File history', icon: <History size={14} />, onClick: () => git.openFileHistory(repo, path) },

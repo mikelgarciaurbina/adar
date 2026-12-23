@@ -23,6 +23,7 @@ import {
   SquareTerminal
 } from 'lucide-react'
 import * as git from '@renderer/actions/git'
+import { wipSiblings, type WipKind } from '@renderer/components/details/wipList'
 import { editFile } from '@renderer/actions/editor'
 import { openedOver, returnKeyboard } from '@renderer/components/common/modalFocus'
 import { loadFiles, useFileLists } from '@renderer/components/editor/fileList'
@@ -210,8 +211,7 @@ export function buildSnapshot(waiting: readonly AgentRow[] = waitingAgents()): S
       })
     }
     const conflicted = new Set(st.conflicted.map((c) => c.path))
-    const unstagedTargets: DiffTarget[] = st.unstaged.filter((f) => !conflicted.has(f.path)).map((f) => ({ kind: 'unstaged', path: f.path }))
-    const stagedTargets: DiffTarget[] = st.staged.map((f) => ({ kind: 'staged', path: f.path }))
+    const open = (kind: WipKind, path: string) => git.openDiff(repo, { kind, path }, wipSiblings(repo, st, { kind, path }))
     for (const f of st.unstaged) {
       if (conflicted.has(f.path)) continue
       out.push({
@@ -222,7 +222,7 @@ export function buildSnapshot(waiting: readonly AgentRow[] = waitingAgents()): S
         icon: <FileDiff size={14} />,
         run: () => {
           s.select(repo, { kind: 'wip' })
-          git.openDiff(repo, { kind: 'unstaged', path: f.path }, unstagedTargets)
+          open('unstaged', f.path)
         }
       })
     }
@@ -235,7 +235,7 @@ export function buildSnapshot(waiting: readonly AgentRow[] = waitingAgents()): S
         icon: <FileDiff size={14} />,
         run: () => {
           s.select(repo, { kind: 'wip' })
-          git.openDiff(repo, { kind: 'staged', path: f.path }, stagedTargets)
+          open('staged', f.path)
         }
       })
     }

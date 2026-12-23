@@ -445,6 +445,32 @@
 
 /* ── Staging area ──────────────────────────────────────────────────────── */
 
+.det-check {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+}
+.det-check input {
+  margin: 0;
+  width: 14px;
+  height: 14px;
+  accent-color: var(--accent);
+}
+.det-check input:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 1px;
+}
+.det-section-head > .det-check {
+  align-self: stretch;
+  margin-right: 4px;
+}
+.det-row > .det-check {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 34px;
+  padding-left: 14px;
+}
+
 .det-sections {
   flex: 1;
   min-height: 0;

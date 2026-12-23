@@ -270,7 +270,7 @@ export const freeGit: Record<Locale, Guide> = {
     caption: 'Only the corrected line goes into this commit. The debug log in the same file waits in <i>Changes</i>.',
     stepsTitle: 'Two edits. One small commit.',
     steps: [
-      ['Open the folder', 'Say you fixed a typo and added a debug log in the same file. Open your repository and select the file in the list of unstaged changes.', 'Open Folder…'],
+      ['Open the folder', 'Say you fixed a typo and added a debug log in the same file. Open your repository and select the file in the list of changes.', 'Open Folder…'],
       ['Pick the fix', 'Select only the changed lines for the typo, including the old and new spelling. Choose <i>Stage</i>. Leave the debug log in your working copy.', 'Stage'],
       ['Check the commit', 'Read the staged diff and check that it contains only the fix. Enter a message and commit. The log remains available for testing.', 'Commit'],
     ],
@@ -293,7 +293,7 @@ export const freeGit: Record<Locale, Guide> = {
     caption: 'En este commit solo entra la línea corregida. El mensaje de depuración del mismo archivo espera en <i>Changes</i>.',
     stepsTitle: 'Dos cambios. Un commit pequeño.',
     steps: [
-      ['Abre la carpeta', 'Imagina que has corregido una errata y añadido un mensaje de depuración al mismo archivo. Abre el repositorio y selecciona el archivo en la lista de cambios sin preparar.', 'Open Folder…'],
+      ['Abre la carpeta', 'Imagina que has corregido una errata y añadido un mensaje de depuración al mismo archivo. Abre el repositorio y selecciona el archivo en la lista de cambios.', 'Open Folder…'],
       ['Elige la corrección', 'Selecciona solo las líneas de la errata, tanto la antigua como la corregida. Pulsa <i>Stage</i>. Deja el mensaje de depuración en tu copia local.', 'Stage'],
       ['Comprueba el commit', 'Revisa los cambios preparados y comprueba que solo incluyen la corrección. Escribe el mensaje y haz el commit. El mensaje de depuración sigue disponible para las pruebas.', 'Commit'],
     ],
@@ -316,7 +316,7 @@ export const freeGit: Record<Locale, Guide> = {
     caption: 'Commit honetan zuzendutako lerroa bakarrik sartuko da. Fitxategi bereko arazketa-mezua <i>Changes</i> atalean zain dago.',
     stepsTitle: 'Bi aldaketa. Commit txiki bat.',
     steps: [
-      ['Ireki karpeta', 'Demagun idazketa akats bat zuzendu eta arazketa mezu bat gehitu duzula fitxategi berean. Ireki biltegia eta hautatu fitxategia prestatu gabeko aldaketen zerrendan.', 'Open Folder…'],
+      ['Ireki karpeta', 'Demagun idazketa akats bat zuzendu eta arazketa mezu bat gehitu duzula fitxategi berean. Ireki biltegia eta hautatu fitxategia aldaketen zerrendan.', 'Open Folder…'],
       ['Aukeratu zuzenketa', 'Hautatu zuzenketaren lerroak bakarrik, bai zaharra bai zuzendutakoa. Sakatu <i>Stage</i>. Utzi arazketa mezua tokiko kopian.', 'Stage'],
       ['Egiaztatu commita', 'Begiratu prestatutako aldaketak eta ziurtatu zuzenketa bakarrik sartu duzula. Idatzi mezua eta egin commita. Arazketa mezua hor geratuko da probak egiteko.', 'Commit'],
     ],

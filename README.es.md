@@ -59,6 +59,8 @@ de una clave SSH, Adar te lo pide en un diálogo y git lo guarda con tu helper d
 - **Arrastrar y soltar** una rama sobre otra para hacer merge, rebase, fast-forward o push.
 - **Revisión de pull requests** en GitHub, GitLab, Bitbucket y Azure DevOps. Sigue los hilos, marca archivos como
   vistos y consulta las revisiones pendientes de todos tus repositorios abiertos en una bandeja.
+- **Tus cambios** en una lista, donde marcar un archivo es prepararlo (*stage*), o en dos, Changes y Staged. Por archivo, bloque
+  o línea, y un stash de todo, de algunos archivos o solo de lo preparado (Git 2.35 o posterior).
 - **Panel izquierdo**: ramas locales y remotas agrupadas en carpetas, tags, stashes y submódulos, con filtro,
   contadores ahead/behind y ocultar o aislar ramas en el grafo.
 - **Staging** por archivo, por hunk o por líneas sueltas; descartar cambios; ignorar archivos.

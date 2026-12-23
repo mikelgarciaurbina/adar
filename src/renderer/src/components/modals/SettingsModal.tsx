@@ -21,7 +21,7 @@ import { lookUpLaunchers, useTerminals } from '@renderer/components/terminal/ter
 import { GROUP_COLOR_LABELS, groupLine } from '@renderer/lib/groupColors'
 import { useApp, useSettings } from '@renderer/store/appStore'
 import { isCustomGroupColor } from '@shared/groupColor'
-import { DEFAULT_SETTINGS, TAB_GROUP_COLORS, type AppSettings, type CustomGroupColor, type GroupColor, type Identity, type PullMode, type ThemeSetting } from '@shared/types'
+import { DEFAULT_SETTINGS, TAB_GROUP_COLORS, type AppSettings, type ChangesLists, type CustomGroupColor, type GroupColor, type Identity, type PullMode, type ThemeSetting } from '@shared/types'
 import { MAX_TERMINAL_LAUNCHERS, type TerminalLauncher } from '@shared/terminal'
 import { closeIfTopmost, Segmented, Select, SettingGroup, SettingRow, Switch } from './controls'
 import { identityProblem, validateIdentity } from './identity'
@@ -676,6 +676,17 @@ function GitSection() {
               { value: 'ff-only', label: 'Fast-forward' },
               { value: 'merge', label: 'Merge' },
               { value: 'rebase', label: 'Rebase' }
+            ]}
+          />
+        </SettingRow>
+        <SettingRow label="Changes">
+          <Segmented<ChangesLists>
+            ariaLabel="Changes"
+            value={s.changesLists}
+            onChange={(changesLists) => update({ changesLists })}
+            options={[
+              { value: 'one', label: 'One list' },
+              { value: 'two', label: 'Changes and Staged' }
             ]}
           />
         </SettingRow>

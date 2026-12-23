@@ -446,7 +446,9 @@ private hosts). Clean-room implementation: never copy GitKraken code, assets or 
     (tabs, toolbar, the branch picker, welcome, logo; there is no status bar), `graph` (a commit's
     branches and tags go before its message, in no column of their own; its author is their picture, named once that
     column is widened), `sidebar`, `details` (commit details, staging, composer; changed
-    files are listed by folder from eleven on and until five are left, unless Paths or Folders was chosen: `viewMode.ts`),
+    files are listed by folder from eleven on and until five are left, unless Paths or Folders was chosen: `viewMode.ts`;
+    what is not committed is one list with a box per file — ticked is staged, whoever staged it, and half ticked is staged in
+    part — or two, Changes and Staged, as whoever used Adar before 0.39 keeps them: `settings.changesLists`, `wipList.ts`, pure),
     `diff` (diff, blame, history; changed images in `ImageDiff.tsx`: side by side, swipe, onion skin and difference, with
     the changed pixels and areas found in `imageCompare.ts`;
     a file of a commit, a stash or a comparison opens in `ChangesView.tsx`, all of them one after another, generated and

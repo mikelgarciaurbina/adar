@@ -190,6 +190,7 @@ export const COMMANDS: Command[] = [
   { id: 'new-worktree', label: 'New Worktree…', group: 'Branch', when: hasRepo, run: withRepo((r) => newWorktree(r)) },
   { id: 'stash', label: 'Stash Changes', group: 'Stash', shortcut: 'Mod+Shift+S', when: hasRepo, run: withRepo((r) => git.stash(r)) },
   { id: 'stash-message', label: 'Stash Changes with Message…', group: 'Stash', unlisted: true, when: hasRepo, run: withRepo((r) => git.stash(r, { askMessage: true })) },
+  { id: 'stash-staged', label: 'Stash Only What Is Staged', group: 'Stash', when: hasRepo, run: withRepo((r) => git.stash(r, { staged: true })) },
   { id: 'pop-stash', label: 'Pop Stash', group: 'Stash', shortcut: 'Mod+Alt+S', when: hasRepo, run: withRepo((r) => git.popStash(r)) },
   { id: 'stage-all', label: 'Stage All Changes', group: 'Changes', shortcut: 'Mod+Shift+A', when: hasRepo, run: withRepo((r) => git.stageAll(r)) },
   { id: 'unstage-all', label: 'Unstage All Changes', group: 'Changes', when: hasRepo, run: withRepo((r) => git.unstageAll(r)) },

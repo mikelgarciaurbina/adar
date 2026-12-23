@@ -62,6 +62,8 @@ passphrase, Adar asks for it in a dialog and git stores it with your usual crede
 - **Drag & drop** a branch onto another to merge, rebase, fast-forward or push.
 - **Pull request reviews** on GitHub, GitLab, Bitbucket and Azure DevOps. Follow threads, mark files as viewed and
   see incoming reviews across open repositories in one inbox.
+- **Your changes** in one list, where ticking a file stages it, or in two, Changes and Staged. By file, block or line, and a
+  stash of everything, of some files or only of what is staged (Git 2.35 or newer).
 - **Left panel**: local and remote branches grouped in folders, tags, stashes and submodules, with filtering,
   ahead/behind counters and hide/solo branches in the graph.
 - **Staging** by file, hunk or individual lines; discard changes; ignore files.
