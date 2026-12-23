@@ -305,6 +305,7 @@ describe('RightPanel smoke', () => {
     expect(html).not.toContain('Replace the last commit')
     expect(html).toMatch(/<button[^>]*disabled=""[^>]*data-tip="Resolve every conflict to finish the merge"[^>]*>(<[^>]*>)*Commit merge/)
     expect(html).not.toContain('ui-split')
+    expect(html).toContain('Resolve 1 conflict first')
   })
 
   it('renders a loading WIP panel without status', () => {

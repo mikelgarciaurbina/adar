@@ -125,7 +125,7 @@ export function CommitComposer({ tab, staged, unstaged, conflicted, counts, unav
   const forces = behind > 0 && !!branch?.rewritten
   const pushBlocked = behind > 0 && !forces ? `Pull first: ${branch!.upstream} has ${pluralize(behind, 'commit')} you do not have` : null
 
-  const problem = unavailable ?? (conflicted > 0 && !inMerge ? `Resolve ${pluralize(conflicted, 'conflict')} before committing` : null)
+  const problem = unavailable ?? (conflicted > 0 ? `Resolve ${pluralize(conflicted, 'conflict')} ${inMerge ? 'first' : 'before committing'}` : null)
 
   // ── Actions ──────────────────────────────────────────────────────────────
   const finishMerge = async (): Promise<boolean> => {
