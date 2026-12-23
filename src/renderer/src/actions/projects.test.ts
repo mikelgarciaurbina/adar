@@ -20,6 +20,7 @@ vi.stubGlobal('document', { querySelector: () => null })
 
 const { useApp } = await import('@renderer/store/appStore')
 const { closeProject, openDropped, openProjects, reopenProject } = await import('./projects')
+const { toast } = await import('@renderer/components/common/toast')
 const { findProjects, projectEntries } = await import('@renderer/components/palette/projects')
 type RepoTab = ReturnType<typeof useApp.getState>['tabs'][number]
 
@@ -92,6 +93,17 @@ it('puts a folder dropped on a group in it', async () => {
   await openDropped(['/alone'], null)
   expect(paths()).toContain('/alone')
   expect(useApp.getState().settings.tabGroups[0].repos).not.toContain('/alone')
+})
+
+it('does not offer to group a folder that was dropped on a group', async () => {
+  const said = vi.spyOn(toast, 'info')
+  useApp.setState((s) => ({ tabs: [...s.tabs, ...['/code/one', '/tools/one'].map((path) => ({ ...s.tabs[0], path }))] }))
+  await openDropped(['/code/two'], 'g')
+  await new Promise((r) => setTimeout(r))
+  expect(said).not.toHaveBeenCalled()
+  await openDropped(['/tools/two'], null)
+  await new Promise((r) => setTimeout(r))
+  expect(said).toHaveBeenCalledWith(expect.stringContaining('are in the same folder'), expect.anything())
 })
 
 it('leaves a dropped folder of repositories in the group it already has', async () => {

@@ -212,11 +212,14 @@ export async function openRepoAt(dir: string, at?: number): Promise<boolean> {
   return !!(await openProjectAt(dir, at))
 }
 
-/** The path of the tab it opened; true when it opened a group, or something else that is no single tab. */
-export async function openProjectAt(dir: string, at?: number): Promise<string | boolean> {
+/**
+ * The path of the tab it opened; true when it opened a group, or something else that is no single tab. `grouped`: it
+ * goes in a group next, so grouping it with others is not offered.
+ */
+export async function openProjectAt(dir: string, at?: number, grouped = false): Promise<string | boolean> {
   try {
     const path = await store().openRepo(dir, { at })
-    void suggestGroup(path)
+    if (!grouped) void suggestGroup(path)
     return path
   } catch (err) {
     if (err instanceof AdarError && err.code === 'UNTRUSTED_REPO') return (await trustAndOpen(dir, err)) ?? false

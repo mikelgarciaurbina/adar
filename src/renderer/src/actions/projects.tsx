@@ -48,7 +48,7 @@ export async function openDropped(paths: readonly string[], groupId: string | nu
       await openPath(path)
       continue
     }
-    const opened = await openProjectAt(path)
+    const opened = await openProjectAt(path, undefined, !!groupId)
     if (typeof opened === 'string' && groupId) await placeTab(store().tabs.map((t) => t.path), opened, groupId)
   }
 }
