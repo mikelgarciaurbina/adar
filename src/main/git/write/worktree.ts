@@ -291,10 +291,11 @@ export function createWorktreeOps(ctx: GitContext): WorktreeOps {
           added = await lsFiles(ctx, repo, ['--others', '--exclude-standard'], only)
           if (added.length) await ctx.git(repo, ['add', '-N', ...PATHSPEC_STDIN], { input: pathspecInput(added), env: LITERAL_ENV })
           list = path.join(await ctx.ensureTmpDir(), `commit-${randomUUID()}`)
-          await fs.writeFile(list, pathspecInput(only), { mode: 0o600 })
+          // Literal one by one: the commit's hooks would inherit LITERAL_ENV, and their own globs would match nothing.
+          await fs.writeFile(list, pathspecInput(only.map((p) => `:(literal)${p}`)), { mode: 0o600 })
           args.push('--only', `--pathspec-from-file=${gitPath(repo, list)}`, '--pathspec-file-nul')
         }
-        const res = await ctx.git(repo, args, { input: message, allowFailure: true, ...(only && { env: LITERAL_ENV }) })
+        const res = await ctx.git(repo, args, { input: message, allowFailure: true })
         if (list) await fs.rm(list, { force: true })
         if (res.code !== 0 && added.length) {
           await ctx.git(repo, ['rm', '--cached', '-q', ...PATHSPEC_STDIN], { input: pathspecInput(added), env: LITERAL_ENV, allowFailure: true })

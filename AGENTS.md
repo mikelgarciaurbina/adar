@@ -559,7 +559,8 @@ private hosts). Clean-room implementation: never copy GitKraken code, assets or 
 
 ## Safety rules (keep them when changing code)
 - Spawn git only through `GitContext` with argument arrays — never a shell. Reject user-supplied names/refs that start
-  with `-`. Use `--pathspec-from-file` + `GIT_LITERAL_PATHSPECS` for path lists.
+  with `-`. Use `--pathspec-from-file` + `GIT_LITERAL_PATHSPECS` for path lists, except where git runs the user's hooks
+  (`commit`): they would inherit it, so there each path goes as `:(literal)<path>`.
 - Absolute paths handed to git (arguments, `GIT_INDEX_FILE`, sh lines) go through `gitPath(repo, p)` / `shellPath(p, repo)`,
   and absolute paths git prints through `nativePath(repo, p)`: inside WSL git only knows Linux paths.
 - Mutating operations per repo run inside `ctx.exclusive(repo, …)`.

@@ -307,6 +307,23 @@ describe('commit', () => {
     expect(git(dir, ['ls-files']).trim().split('\n')).toEqual(['more.txt', 'new.txt'])
   })
 
+  it.skipIf(process.platform === 'win32')('lets a hook look for the files named with a glob, as in any commit', async () => {
+    const ops = createWorktreeOps(testContext())
+    const dir = initRepo()
+    commitFile(dir, 'a.ts', 'a\n', 'a')
+    fs.mkdirSync(path.join(dir, '.git/hooks'), { recursive: true })
+    fs.writeFileSync(path.join(dir, '.git/hooks/pre-commit'), '#!/bin/sh\ngit diff --cached --name-only -- "*.ts" > .git/seen\n', { mode: 0o755 })
+    write(dir, 'a.ts', 'changed\n')
+    write(dir, '*.ts', 'a name that is a glob\n')
+    write(dir, ':(top)b.ts', 'a name that is a pathspec\n')
+    write(dir, 'other.ts', 'not asked\n')
+    await ops.commit(dir, { message: 'Three', paths: ['a.ts', '*.ts', ':(top)b.ts'] })
+    const three = ['*.ts', ':(top)b.ts', 'a.ts']
+    expect(fs.readFileSync(path.join(dir, '.git/seen'), 'utf8').trim().split('\n')).toEqual(three)
+    expect(git(dir, ['show', '--name-only', '--format=', 'HEAD']).trim().split('\n')).toEqual(three)
+    expect(git(dir, ['status', '--porcelain']).trim()).toBe('?? other.ts')
+  })
+
   it.skipIf(process.platform === 'win32')('leaves everything as it was when a hook refuses the files named', async () => {
     const ops = createWorktreeOps(testContext())
     const dir = initRepo()
