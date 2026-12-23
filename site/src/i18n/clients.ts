@@ -266,8 +266,8 @@ export const freeGit: Record<Locale, Guide> = {
     heading: 'A free Git client for private repositories.',
     intro: 'Adar is a desktop Git GUI for macOS, Windows and Linux. Use it at work or on a personal project, even with a private remote. The MIT license covers the whole app. There is no Adar account or per-seat fee.',
     jump: 'Try a partial commit',
-    alt: 'Adar with one corrected line of src/checkout.ts staged, the rest of the file still in Changes and the commit message written.',
-    caption: 'Only the corrected line goes into this commit. The debug log in the same file waits in <i>Changes</i>.',
+    alt: 'Adar with one corrected line of src/checkout.ts staged, its box half ticked in the list of changes and the commit message written.',
+    caption: 'Only the corrected line goes into this commit. The half-ticked box says the same file has more to commit: the debug log.',
     stepsTitle: 'Two edits. One small commit.',
     steps: [
       ['Open the folder', 'Say you fixed a typo and added a debug log in the same file. Open your repository and select the file in the list of changes.', 'Open Folder…'],
@@ -289,8 +289,8 @@ export const freeGit: Record<Locale, Guide> = {
     heading: 'Un cliente Git gratis para repositorios privados.',
     intro: 'Adar es una interfaz gráfica de Git para macOS, Windows y Linux. Puedes usarla en el trabajo o en un proyecto personal, incluso con un remoto privado. La licencia MIT cubre toda la aplicación. No necesitas cuenta de Adar ni pagar por usuario.',
     jump: 'Probar un commit parcial',
-    alt: 'Adar con una línea corregida de src/checkout.ts preparada, el resto del archivo todavía en Changes y el mensaje del commit escrito.',
-    caption: 'En este commit solo entra la línea corregida. El mensaje de depuración del mismo archivo espera en <i>Changes</i>.',
+    alt: 'Adar con una línea corregida de src/checkout.ts preparada, su casilla a medias en la lista de cambios y el mensaje del commit escrito.',
+    caption: 'En este commit solo entra la línea corregida. La casilla a medias avisa de que en el archivo queda algo más: el mensaje de depuración.',
     stepsTitle: 'Dos cambios. Un commit pequeño.',
     steps: [
       ['Abre la carpeta', 'Imagina que has corregido una errata y añadido un mensaje de depuración al mismo archivo. Abre el repositorio y selecciona el archivo en la lista de cambios.', 'Open Folder…'],
@@ -312,8 +312,8 @@ export const freeGit: Record<Locale, Guide> = {
     heading: 'Doako Git bezeroa biltegi pribatuetarako.',
     intro: 'Adar Giten interfaze grafikoa da macOS, Windows eta Linuxerako. Lanean zein proiektu pertsonaletan erabil dezakezu, baita urruneko biltegi pribatuekin ere. MIT lizentziak aplikazio osoa hartzen du. Ez duzu Adarren konturik behar, eta ez duzu erabiltzaile bakoitzeko ordaindu behar.',
     jump: 'Probatu commit partzial bat',
-    alt: 'Adar, src/checkout.ts fitxategiko lerro zuzendu bat prestatuta, fitxategiaren gainerakoa oraindik Changes atalean eta commitaren mezua idatzita.',
-    caption: 'Commit honetan zuzendutako lerroa bakarrik sartuko da. Fitxategi bereko arazketa-mezua <i>Changes</i> atalean zain dago.',
+    alt: 'Adar, src/checkout.ts fitxategiko lerro zuzendu bat prestatuta, haren laukitxoa erdi markatuta aldaketen zerrendan eta commitaren mezua idatzita.',
+    caption: 'Commit honetan zuzendutako lerroa bakarrik sartuko da. Erdi markatutako laukitxoak dio fitxategian beste zerbait geratzen dela: arazketa-mezua.',
     stepsTitle: 'Bi aldaketa. Commit txiki bat.',
     steps: [
       ['Ireki karpeta', 'Demagun idazketa akats bat zuzendu eta arazketa mezu bat gehitu duzula fitxategi berean. Ireki biltegia eta hautatu fitxategia aldaketen zerrendan.', 'Open Folder…'],
