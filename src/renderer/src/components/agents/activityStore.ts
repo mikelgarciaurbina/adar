@@ -6,6 +6,7 @@ import { agentIn } from '@renderer/components/terminal/model'
 import { useTerminals } from '@renderer/components/terminal/terminalStore'
 import { useApp, type RepoTab } from '@renderer/store/appStore'
 import type { AgentRunState } from '@shared/terminal'
+import { deliver } from './ask'
 import { committedFiles, readTurn, startTurn, touchedFiles, type Look, type Turn } from './turn'
 import { changedFiles, tabOf } from './board'
 
@@ -16,11 +17,13 @@ const SETTLE_MS = 1500
 interface ActivityState {
   turns: Record<string, Turn>
   left: Record<string, true>
-  /** Terminals with text where the activity would float. */
-  crowded: Record<string, true>
+  /** The terminal whose card is open. */
+  open: string | null
+  /** The commit message being written in each terminal's card. */
+  messages: Record<string, string>
 }
 
-export const useActivity = create<ActivityState>()(() => ({ turns: {}, left: {}, crowded: {} }))
+export const useActivity = create<ActivityState>()(() => ({ turns: {}, left: {}, open: null, messages: {} }))
 
 function lookOf(tab: RepoTab): Look | null {
   if (!tab.refs || !tab.status) return null
@@ -55,12 +58,12 @@ function without<T>(map: Record<string, T>, id: string): Record<string, T> {
 }
 
 export function leaveTurn(id: string): void {
-  if (turnOf(id) && turnOf(id)?.state !== 'working') useActivity.setState((s) => ({ left: { ...s.left, [id]: true } }))
+  if (turnOf(id) && turnOf(id)?.state !== 'working') useActivity.setState((s) => ({ left: { ...s.left, [id]: true }, open: s.open === id ? null : s.open }))
 }
 
-export function setCrowded(id: string, crowded: boolean): void {
-  if (crowded !== !!useActivity.getState().crowded[id]) useActivity.setState((s) => ({ crowded: crowded ? { ...s.crowded, [id]: true } : without(s.crowded, id) }))
-}
+export const openActivity = (open: string | null): void => useActivity.setState({ open })
+
+export const writeMessage = (id: string, text: string): void => useActivity.setState((s) => ({ messages: text ? { ...s.messages, [id]: text } : without(s.messages, id) }))
 
 /** Terminals that began to work before their shell said which program it runs. */
 const unnamed = new Set<string>()
@@ -74,7 +77,7 @@ const read = new Map<string, { status: unknown; refs: unknown; commits: unknown;
 function begin(id: string, repo: string, start: number, found: boolean): void {
   const tab = tabAt(repo)
   const turn = startTurn(repo, start, found || !tab ? null : lookOf(tab))
-  useActivity.setState((s) => ({ turns: { ...s.turns, [id]: turn }, left: without(s.left, id) }))
+  useActivity.setState((s) => ({ turns: { ...s.turns, [id]: turn }, left: without(s.left, id), open: s.open === id ? null : s.open }))
   void api.getIdentity(repo).then(({ email }) => update(id, start, (t) => ({ ...t, me: email })), () => undefined)
   if (tab && turn.last) read.set(id, { status: tab.status, refs: tab.refs, commits: tab.commits, turn: start })
   else read.delete(id)
@@ -153,7 +156,8 @@ export function followAgents(): void {
     const turn = turnOf(info.id)
     unnamed.delete(info.id)
     if (info.state === 'working' && (was !== 'needs-you' || !turn)) {
-      const repo = tabOf(info, tabs)?.path
+      const tab = tabOf(info, tabs)
+      const repo = tab?.info?.plain ? undefined : tab?.path
       if (!agentIn(info)) unnamed.add(info.id)
       else if (repo) begin(info.id, repo, info.since ?? Date.now(), !started)
     } else if (info.state !== 'working' && info.state !== 'needs-you' && turn?.state === 'working') {
@@ -168,7 +172,7 @@ export function followAgents(): void {
     ending.delete(id)
     worktrees.delete(id)
     read.delete(id)
-    useActivity.setState((s) => ({ turns: without(s.turns, id), left: without(s.left, id), crowded: without(s.crowded, id) }))
+    useActivity.setState((s) => ({ turns: without(s.turns, id), left: without(s.left, id), open: s.open === id ? null : s.open, messages: without(s.messages, id) }))
   }
 }
 
@@ -181,6 +185,7 @@ export function useAgentActivity(): void {
     const offs = [
       useTerminals.subscribe((s, p) => {
         if (s.infos !== p.infos || s.ready !== p.ready) followAgents()
+        if (s.infos !== p.infos) deliver()
       }),
       useApp.subscribe((s, p) => {
         if (s.tabs !== p.tabs) lookAll()

@@ -107,7 +107,7 @@ export function UpdateNotice() {
                   variant="primary"
                   icon={<Download size={13} />}
                   loading={status.state === 'downloading'}
-                  title={
+                  data-tip={
                     fromPage
                       ? 'Open the release page to download and install it.'
                       : 'Download the update. You choose when Adar restarts to install it.'

@@ -15,7 +15,7 @@
   gap: 10px;
   min-height: 48px;
   padding: 6px 12px 6px 10px;
-  background: var(--bg-1);
+  background: var(--bg-0);
   border-bottom: 1px solid var(--border);
   flex-wrap: wrap;
 }
@@ -26,9 +26,6 @@
   font-size: var(--fs-md);
   font-weight: 600;
   color: var(--text-0);
-}
-.ib-title svg {
-  color: var(--accent);
 }
 .ib-toggle {
   display: inline-flex;
@@ -43,10 +40,6 @@
   font: inherit;
   font-size: var(--fs-sm);
   cursor: pointer;
-}
-.ib-toggle span {
-  font: 500 var(--fs-xs) var(--font-mono);
-  color: var(--text-3);
 }
 .ib-toggle-on {
   background: color-mix(in srgb, var(--lane-3) var(--wash), transparent);
@@ -63,10 +56,6 @@
 .ib-filter {
   width: 240px;
 }
-.ib-when-all {
-  font-size: var(--fs-xs);
-  white-space: nowrap;
-}
 
 .ib-list {
   flex: 1;
@@ -80,7 +69,7 @@
 .ib-group {
   flex: none;
   border-radius: var(--radius);
-  background: var(--bg-1);
+  background: var(--bg-0);
   border: 1px solid var(--border);
   overflow: hidden;
 }
@@ -90,19 +79,9 @@
   gap: 8px;
   padding: 9px 12px;
   border-bottom: 1px solid var(--border);
-  font-size: var(--fs-xs);
-  font-weight: 600;
-  letter-spacing: var(--tracking-caps);
-  text-transform: uppercase;
+  font-size: var(--fs-sm);
+  font-weight: 500;
   color: var(--text-2);
-}
-.ib-gh b {
-  color: var(--text-0);
-}
-.ib-gh-hint {
-  letter-spacing: 0;
-  text-transform: none;
-  font-weight: 400;
 }
 .ib-r {
   display: grid;
@@ -162,8 +141,9 @@
 }
 .ib-n {
   flex: none;
-  font: 500 var(--fs-sm) var(--font-mono);
-  color: var(--text-3);
+  font: 500 var(--fs-sm) var(--font-ui);
+  color: var(--text-2);
+  font-variant-numeric: tabular-nums;
 }
 .ib-t b {
   font-weight: 500;
@@ -217,7 +197,7 @@
   --tag-ink: var(--lane-6-ink);
 }
 .ib-pill-mut {
-  --tag: var(--text-3);
+  --tag: var(--text-2);
   --tag-ink: var(--text-2);
 }
 .ib-checks {
@@ -226,7 +206,7 @@
 }
 .ib-when {
   font-size: var(--fs-xs);
-  color: var(--text-3);
+  color: var(--text-2);
   text-align: right;
   white-space: nowrap;
 }
@@ -253,4 +233,9 @@
 }
 .ib-fold:disabled {
   cursor: default;
+}
+.ib-others {
+  margin: 0 12px;
+  font-size: var(--fs-sm);
+  color: var(--text-2);
 }

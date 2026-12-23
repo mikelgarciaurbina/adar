@@ -1,11 +1,11 @@
 import type { BrowserWindow, NativeTheme } from 'electron'
 import type { ThemeSetting } from '@shared/types'
 
-/** `--chrome` of theme.css, which the main process cannot read: what shows behind the page as it opens or is resized. */
-const CHROME = { dark: '#060606', light: '#dbdad8' }
+/** `--bg-0` of theme.css, which the main process cannot read: what shows behind the page as it opens or is resized. */
+const BACKGROUND = { dark: '#0c0c0c', light: '#fbfaf8' }
 
 export function windowBackground(dark: boolean): string {
-  return dark ? CHROME.dark : CHROME.light
+  return dark ? BACKGROUND.dark : BACKGROUND.light
 }
 
 export function followTheme(

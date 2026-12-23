@@ -31,7 +31,9 @@ test('all pages are discoverable and link to translations and guides in their ow
         const dest = site + routes[locale === 'x-default' ? 'en' : locale];
         assert.ok(html.includes('hreflang="' + locale + '" href="' + dest + '"'), dest);
       }
-      for (const guide of GUIDE_KEYS) {
+      const library = new URL(ROUTES.library[lang], site).pathname;
+      assert.ok(html.includes('href="' + library + '"'), path + ' → ' + library);
+      if (key === 'library') for (const guide of GUIDE_KEYS) {
         const guidePath = new URL(ROUTES[guide][lang], site).pathname;
         assert.ok(html.includes('href="' + guidePath + '"'), path + ' → ' + guidePath);
       }

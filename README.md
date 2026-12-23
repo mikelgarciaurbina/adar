@@ -5,7 +5,8 @@
 <h1 align="center">Adar</h1>
 
 <p align="center">
-  <b>Adar is a free, open-source Git GUI for macOS, Windows and Linux, built for developers working with Git, pull requests and AI coding agents like Claude Code and Codex.</b><br>
+  <b>Your terminal, with the graph and the files beside it.</b><br>
+  Adar is a free, open-source terminal for working with AI agents such as Claude Code and Codex, with a Git client and a file editor built in. For macOS, Windows and Linux.<br>
   GitHub, GitLab, Bitbucket, Azure DevOps or your own server.
 </p>
 
@@ -19,7 +20,7 @@
 
 [Features](https://adargit.com/features) · [Pricing](https://adargit.com/pricing) · [Security and privacy](https://adargit.com/security) · [About Adar](https://adargit.com/about)
 
-> *Adar* means **branch** — and **antler** — in Basque (euskara). The logo is both: antlers drawn with git lanes.
+> *Adar* means **branch** — and **antler** — in Basque (euskara). The logo is a deer whose head is a terminal's `>`.
 
 ![Adar screenshot](docs/screenshot.png)
 
@@ -28,50 +29,50 @@ the terminal — SSH keys, the macOS Keychain, `gh auth`, credential helpers, Gi
 proxy servers, no restrictions on which repositories you can open. When git needs a username, token or SSH
 passphrase, Adar asks for it in a dialog and git stores it with your usual credential helper.
 
-Adar is an independent, clean-room project inspired by GitKraken's UX. It contains no GitKraken code, assets or
-branding and is not affiliated with GitKraken or Axosoft. [Compare Adar and GitKraken Desktop](https://adargit.com/gitkraken-alternative).
-
 ## Work on parallel branches
 
 - [Create a Git worktree](https://adargit.com/git-worktrees) to fix a bug in another tab while your unfinished edits stay in place.
-- [Run Claude Code or Codex](https://adargit.com/claude-code-and-codex) in the built-in terminal and see when a session needs your input.
-- [Review an agent's changes](https://adargit.com/agents) before a pull request, copy line comments into the chat, then review only what changed.
+- [Run Claude Code or Codex](https://adargit.com/agents) in the built-in terminal and see when a session needs your input.
+- [Review an agent's changes](https://adargit.com/review-ai-generated-code) before a pull request, copy line comments into the chat, then review only what changed.
 - [Recover lost commits](https://adargit.com/recover-lost-commits) after a reset or branch deletion by creating a branch from the reflog.
 
 ## Features
 
-- **Commit graph** with coloured lanes, avatars, branch/tag/remote labels, your uncommitted changes and stashes; one search
-  for messages, authors, SHAs, branches and tags, and others for files and changed code; smooth scrolling through tens of thousands of commits.
+### Terminal and agents
+
+- **Your own shell, with a button for each agent**: Claude Code, Codex, Gemini CLI and Grok start in the project's folder with the
+  account you already use. Split the terminal, add tabs, drop a screenshot on it.
+- **Who needs you**: a dot on the tab of an agent that waits for your answer or has finished, and a notification that takes you to
+  that terminal (Claude Code and an up-to-date Codex, on macOS and Linux).
 - **Since you asked**: while an agent works, a small card over its terminal says what changes in the project — files,
   a new branch, commits, a push, another worktree —, and every agent's row in the agents view does too.
+- **Every agent in one place**: who needs your answer, who is working and who finished, across all your projects, with
+  what each one has changed so far.
+- **Terminals that come back**: quit Adar or update it, and its terminals open again where they were, with each Claude
+  Code and Codex back in its own conversation (macOS and Linux).
+- **Tab groups**: keep a project's repositories (say api, app and landing) together under a named, coloured chip;
+  collapse them, and reopen the whole group in one click from the welcome screen, the **+** menu or the palette.
+
+### Git
+
+- **Commit graph** with coloured lanes, avatars, branch/tag/remote labels, your uncommitted changes and stashes; one search
+  for messages, authors, SHAs, branches and tags, and others for files and changed code; smooth scrolling through tens of thousands of commits.
 - **Since your last visit**: back after a few hours, a line above the graph says what is new, how much of it an agent
   made and which pull requests wait for you.
 - **Drag & drop** a branch onto another to merge, rebase, fast-forward or push.
 - **Pull request reviews** on GitHub, GitLab, Bitbucket and Azure DevOps. Follow threads, mark files as viewed and
   see incoming reviews across open repositories in one inbox.
+- **Your changes** in one list, where ticking a file stages it, or in two, Changes and Staged. By file, block or line, and a
+  stash of everything, of some files or only of what is staged (Git 2.35 or newer).
 - **Left panel**: local and remote branches grouped in folders, tags, stashes and submodules, with filtering,
   ahead/behind counters and hide/solo branches in the graph.
 - **Staging** by file, hunk or individual lines; discard changes; ignore files.
 - **Commits**: summary + description, amend, "stage all & commit", commit and push in one click, pre-filled merge messages, and **edit the message of
   any commit on your branch** in place (with a warning and a force-push shortcut when it was already pushed).
 - **Diffs** unified or side by side, changed hunks or the full file, syntax highlighting and intra-line changes;
-  image diffs; file history and blame. A commit's files read one after another.
-- **Markdown preview**: read a `.md` file as it will look — a plan your agent just wrote, a README — with its outline,
-  tables, task lists and highlighted code, following the file while it is being written. Open one from the Finder
-  (*Open With → Adar*), with `adar notes.md`, with ⌘-click on its path in Adar's terminal, or with *Preview* on a
-  changed file's diff.
-- **Every agent in one place**: who needs your answer, who is working and who finished, across all your projects, with
-  what each one has changed so far.
-- **Terminals that come back**: quit Adar or update it, and its terminals open again where they were, with each Claude
-  Code and Codex back in its own conversation (macOS and Linux).
-- **Edit files in Adar**: a quick fix, a `.env` your agent will not touch, a line you spotted while reviewing — without
-  opening another editor. The *Files* view has the repository's tree on the left (ignored files included), the file
-  in the middle and the changes panel on the right, so you edit, save, see it among the changes and commit. Open a
-  file from *Edit* on its diff, by name in the palette (⌘P), with ⌘-click on a path your agent printed
-  (`src/main/index.ts:120` opens at that line) or with *Open With → Adar* from the Finder. Syntax colours, find and
-  replace, several cursors; a file an agent rewrites meanwhile is never written over without telling you. It is an
-  editor, not an IDE: no completion, no language server.
-- **Merge conflict tool** (A / B / editable output) and a banner to continue, skip or abort merges, rebases,
+  image diffs; file history and blame. A commit's files read one after another, under the
+  graph, and following it as you go from commit to commit.
+- **Merge conflict tool** (each side, and the result you can edit) and a banner to continue, skip or abort merges, rebases,
   cherry-picks and reverts.
 - **Visual interactive rebase**: pick, reword, edit, squash, fixup, drop and drag to reorder.
 - **Remotes**: fetch (also in the background), pull (ff-only / merge / rebase), push with upstream, force-push with lease,
@@ -79,16 +80,31 @@ branding and is not affiliated with GitKraken or Axosoft. [Compare Adar and GitK
 - **Undo / redo** for git actions (checkout, commits, merges, rebases, pulls, branches, tags, resets, stashes…).
 - **What to do next**: one main button that changes with the repository — push, pull, create a pull request — and, with
   everything committed, the steps that make sense from there.
-- **Tab groups**: keep a project's repositories (say api, app and landing) together under a named, coloured chip;
-  collapse them, and reopen the whole group in one click from the welcome screen, the **+** menu or the palette.
+- **Safe by default**: destructive actions ask first and can be undone, and repositories whose configuration would make
+  git run commands (hooks, `core.fsmonitor`, credential helpers…) are only opened after you trust them.
+
+### Files and the rest
+
+- **Markdown preview**: read a `.md` file as it will look — a plan your agent just wrote, a README — with its outline,
+  tables, task lists and highlighted code, following the file while it is being written. Open one from the Finder
+  (*Open With → Adar*), with `adar notes.md`, with ⌘-click on its path in Adar's terminal, or with *Preview* on a
+  changed file's diff.
+- **Edit files in Adar**: a quick fix, a `.env` your agent will not touch, a line you spotted while reviewing — without
+  opening another editor. The *Files* view has the repository's tree on the left (ignored files included), the file
+  in the middle and the changes panel on the right, so you edit, save, see it among the changes and commit. Open a
+  file from *Edit* on its diff, by name in the palette (⌘P), with ⌘-click on a path your agent printed
+  (`src/main/index.ts:120` opens at that line) or with *Open With → Adar* from the Finder. Syntax colours, find and
+  replace, several cursors, and pictures shown as they are; a file an agent rewrites meanwhile is never written over without telling you. It is an
+  editor, not an IDE: no completion, no language server.
 - **Menu bar icon** (macOS): the antlers light up while Adar fetches and show a dot when new commits arrive; click them
   for the active project's branch and latest commits on their lanes, with Pull and Push and a project switcher. Optional
   notifications when a fetch brings new commits to the checked-out branch.
 - **Command palette** (⌘P), tabs for several repositories, dark and light themes,
   keyboard shortcuts.
 - **In-app updates** from GitHub Releases (*Adar → Check for Updates…*).
-- **Safe by default**: destructive actions ask first and can be undone, and repositories whose configuration would make
-  git run commands (hooks, `core.fsmonitor`, credential helpers…) are only opened after you trust them.
+
+Adar is an independent, clean-room project inspired by GitKraken's UX. It contains no GitKraken code, assets or
+branding and is not affiliated with GitKraken or Axosoft. [Compare Adar and GitKraken Desktop](https://adargit.com/gitkraken-alternative).
 
 ## Download
 
@@ -144,7 +160,7 @@ adar docs/plan.md # a Markdown file: shows its preview
 adar src/app.ts   # any other file of text: opens it to edit
 ```
 
-Install the command once from **Adar → Install Command Line Tool…** (or *Settings → Integrations*). It links
+Install the command once from **Adar → Install Command Line Tool…** (or *Settings → General*). It links
 `adar` into `/opt/homebrew/bin` or `/usr/local/bin` (asking for your password only if neither is writable). If Adar is
 already running the repository opens in a new tab. You can also drop a folder on Adar's Dock icon.
 

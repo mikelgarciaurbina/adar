@@ -3,8 +3,9 @@
 // was about.
 
 import type { TerminalViewMode } from '@shared/terminal'
-import { isGroupOwner } from '@shared/terminal'
+import { isGroupOwner, terminalViewOf } from '@shared/terminal'
 import { isElectron } from '@renderer/api/client'
+import { toast } from '@renderer/components/common/toast'
 import type { Direction } from '@renderer/components/terminal/layout'
 import {
   clearTerminal,
@@ -20,6 +21,7 @@ import {
   openTerminal,
   resizeSplit,
   splitFocused,
+  stepCommand,
   stepTermTab,
   toggleZoom,
   useTerminals,
@@ -31,18 +33,14 @@ import { AGENTS_VIEW, useApp } from '@renderer/store/appStore'
 export const terminalsAvailable = isElectron
 
 export function viewOf(path: string): TerminalViewMode {
-  return terminalsAvailable ? (useApp.getState().settings.terminalViews[path] ?? 'graph') : 'graph'
+  return terminalsAvailable ? terminalViewOf(useApp.getState().settings.terminalViews, path) : 'graph'
 }
 
 export function setTerminalView(path: string, view: TerminalViewMode): void {
   if (!terminalsAvailable) return
   const s = useApp.getState()
-  if ((s.settings.terminalViews[path] ?? 'graph') === view) return
-  const views = { ...s.settings.terminalViews }
-  // The graph is what a tab shows unless told otherwise: nothing to keep for it.
-  if (view === 'graph') delete views[path]
-  else views[path] = view
-  void s.updateSettings({ terminalViews: views })
+  if (viewOf(path) === view) return
+  void s.updateSettings({ terminalViews: { ...s.settings.terminalViews, [path]: view } })
   if (view !== 'graph') focusTerminalSoon(path)
 }
 
@@ -128,6 +126,13 @@ export function leaveTerminals(owner: string): void {
 export function clearFocusedTerminal(): void {
   const id = currentTerminal(terminalOwner())
   if (id) clearTerminal(id)
+}
+
+export function stepFocusedCommand(dir: 1 | -1): void {
+  const id = currentTerminal(terminalOwner())
+  if (!id) return
+  focusTerminal(id)
+  if (!stepCommand(id, dir)) toast.info('Adar knows where each command starts in zsh, once one has run')
 }
 
 export function findInTerminal(): void {

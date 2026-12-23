@@ -263,15 +263,6 @@ export function buildTodo(entries: readonly RebaseEntry[]): RebaseTodoItem[] {
 
 // ── Summary ────────────────────────────────────────────────────────────────
 
-/** "5 commits: 3 pick, 1 squash, 1 drop". */
-export function summarize(entries: readonly RebaseEntry[]): string {
-  const counts = new Map<RebaseAction, number>()
-  for (const e of entries) counts.set(e.action, (counts.get(e.action) ?? 0) + 1)
-  const parts = REBASE_ACTIONS.filter((a) => counts.get(a.action)).map((a) => `${counts.get(a.action)} ${a.action}`)
-  const head = `${entries.length} commit${entries.length === 1 ? '' : 's'}`
-  return parts.length ? `${head}: ${parts.join(', ')}` : head
-}
-
 /** Number of commits the rebased branch will have in the rewritten range. */
 export function resultCount(entries: readonly RebaseEntry[]): number {
   return entries.filter((e) => e.action !== 'drop' && !isMeld(e.action)).length

@@ -1,5 +1,5 @@
 import type { Locale, TutorialKey, ProductKey } from '../routes';
-export type Destination = TutorialKey | ProductKey | 'roadmap' | 'design' | 'worktrees';
+export type Destination = TutorialKey | ProductKey | 'roadmap' | 'design' | 'worktrees' | 'agents';
 
 export interface ProductCopy {
   title: string;

@@ -74,7 +74,7 @@ test('the guide index and tutorial routes accept the existing privacy-preserving
 });
 
 test('guide events only accept applicable routes and never carry free text or installer IDs', () => {
-  for (const [event, page] of [['scroll75','worktrees'], ['command_copy','terminal'], ['demo','history'], ['exercise','undo']]) {
+  for (const [event, page] of [['scroll75','worktrees'], ['command_copy','agents'], ['demo','history'], ['exercise','undo']]) {
     const data = [event, page, 'es', 'direct', '-'];
     const metric = data.join(',');
     assert.deepEqual(send(metric), [204, [{ indexes: [page], blobs: [...data, '-'] }]]);
@@ -85,6 +85,7 @@ test('guide events only accept applicable routes and never carry free text or in
     }
     assert.deepEqual(send(metric.replace(page, 'home')), [400, []]);
   }
+  assert.deepEqual(send('view,terminal,en,google,-'), [400, []]);
   assert.deepEqual(send('exercise,inbox,en,google,-'), [400, []]);
   assert.deepEqual(send('demo,recovery,en,google,-'), [400, []]);
 });

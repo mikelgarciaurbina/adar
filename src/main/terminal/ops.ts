@@ -8,7 +8,7 @@ import { openableFile, readTerminalImage } from './files'
 import type { TerminalManager } from './manager'
 import { missingLaunchers } from './programs'
 
-type TerminalMethods = 'terminalOpen' | 'terminalAttach' | 'terminalWrite' | 'terminalRun' | 'terminalMissing' | 'terminalResize' | 'terminalAck' | 'terminalSeen' | 'terminalClose' | 'terminalList' | 'terminalImage' | 'terminalOpenFile' | 'notifyTerminal'
+type TerminalMethods = 'terminalOpen' | 'terminalAttach' | 'terminalWrite' | 'terminalPut' | 'terminalRun' | 'terminalMissing' | 'terminalResize' | 'terminalAck' | 'terminalSeen' | 'terminalClose' | 'terminalList' | 'terminalImage' | 'terminalOpenFile' | 'notifyTerminal'
 
 export function createTerminalOps(services: {
   terminals: TerminalManager | null
@@ -30,6 +30,9 @@ export function createTerminalOps(services: {
     },
     async terminalWrite(id, data) {
       need().write(id, data)
+    },
+    async terminalPut(id, text, paste) {
+      return need().put(id, text, paste === true)
     },
     async terminalRun(id, launcher) {
       return need().run(id, launcher)

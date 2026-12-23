@@ -3,7 +3,7 @@
 import { describe, expect, it } from 'vitest'
 import type { DraftInfo, FileListing } from '@shared/files'
 import type { DiffHunk, DiffLine, WorkingStatus } from '@shared/types'
-import { buildTree, changedLines, changeMarks, countLabel, detectIndent, draftRowId, findFiles, folderFor, foldersAbove, isChosen, lineOfChange, nodeAt, positionLabel, rowId, shownRows, targetOf, visibleRows, type ShownRow, type TreeNode } from './model'
+import { buildTree, changedLines, changeMarks, countLabel, detectIndent, draftRowId, findFiles, folderFor, foldersAbove, isChosen, lineOfChange, nodeAt, oddities, rowId, shownRows, startLists, targetOf, visibleRows, type ShownRow, type TreeNode } from './model'
 
 const listing = (over: Partial<FileListing> = {}): FileListing => ({ files: [], ignored: [], folders: [], repositories: [], empty: [], truncated: false, ...over })
 
@@ -171,6 +171,12 @@ describe('how a file is indented', () => {
     expect(detectIndent('a:\n  b:\n    c: 1\n  d:\n    e: 2\n   odd: 3\n')).toEqual({ tabs: false, size: 2 })
   })
 
+  it('says only what is out of the ordinary', () => {
+    const plain = { eol: '\n' as const, bom: false, indent: detectIndent('a\n  b\n  c\n') }
+    expect(oddities(plain)).toEqual([])
+    expect(oddities({ eol: '\r\n', bom: true, indent: detectIndent('a\n  b\n\tc\n') })).toEqual(['Windows line endings (CRLF)', 'Byte order mark (BOM)', 'Tabs and spaces mixed'])
+  })
+
   it('reads Windows line endings the same', () => {
     expect(detectIndent('a {\r\n    b\r\n}\r\n')).toEqual({ tabs: false, size: 4 })
   })
@@ -247,12 +253,6 @@ describe('what the editor says', () => {
     expect(countLabel({ total: 0, current: 0, more: false }, '')).toBe('')
     expect(countLabel(null, 'x')).toBe('')
   })
-
-  it('tells where the cursor is', () => {
-    expect(positionLabel(12, 4, 0, 0)).toBe('Ln 12, Col 4')
-    expect(positionLabel(12, 4, 9, 1)).toBe('Ln 12, Col 4 (9 selected)')
-    expect(positionLabel(12, 4, 90, 3)).toBe('Ln 12, Col 4 (90 selected, 3 lines)')
-  })
 })
 
 describe('what the tree shows', () => {
@@ -324,5 +324,26 @@ describe('what the tree shows', () => {
     expect(folderFor(rows[1], root)).toBe('')
     expect(folderFor(undefined, root)).toBe('')
     expect(folderFor(show({ query: 'rates' })[0], root)).toBe('src/lib')
+  })
+})
+
+describe('what the Files view starts with', () => {
+  const change = (path: string, status: 'modified' | 'deleted' | 'untracked' = 'modified') => ({ path, status })
+
+  it('lists what changed, the latest first, without what is no longer there', () => {
+    const { changed } = startLists([change('a.ts'), change('gone.ts', 'deleted'), change('b.ts', 'untracked'), change('vendor/', 'untracked')], { 'a.ts': 10, 'b.ts': 20 }, [], null)
+    expect(changed).toEqual([
+      { path: 'b.ts', status: 'untracked', at: 20 },
+      { path: 'a.ts', status: 'modified', at: 10 }
+    ])
+  })
+
+  it('lists what was opened before, once and only while it is there', () => {
+    const opened = ['a.ts', 'old.ts', '.env', 'src/x.ts']
+    expect(startLists([change('a.ts')], {}, opened, listing({ files: ['a.ts', 'src/x.ts'], ignored: ['.env'] })).before.map((f) => f.path)).toEqual(['.env', 'src/x.ts'])
+    expect(startLists([], {}, opened, null).before).toEqual([])
+    expect(startLists([], {}, ['dist/a.js', 'distant.js'], listing({ folders: ['dist'] })).before.map((f) => f.path)).toEqual(['dist/a.js'])
+    expect(startLists([change('vendor/lib')], {}, [], listing({ repositories: ['vendor/lib'] })).changed).toEqual([])
+    expect(startLists([], {}, opened, listing({ truncated: true })).before).toHaveLength(4)
   })
 })

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { badgeCount, busyLabelsFor, distinctParents, formatGitVersion, groupWidth, headLabel, isBusyFor, isFullscreenWindow, latestProgressWithPrefix, pendingUpdateVersion, pickProgress, reorderIndex, tabHints, tabWidth, tildify, toUnixSeconds } from './chrome'
+import { badgeCount, distinctParents, formatGitVersion, groupWidth, headLabel, isBusyFor, isFullscreenWindow, latestProgressWithPrefix, pendingUpdateVersion, pickProgress, reorderIndex, tabHints, tabWidth, tildify, toUnixSeconds } from './chrome'
 import type { UpdateStatus } from '@shared/update'
 
 function move<T>(arr: T[], from: number, to: number): T[] {
@@ -50,10 +50,8 @@ describe('progress & busy', () => {
     expect(latestProgressWithPrefix(progress, 'pull')).toBeNull()
   })
 
-  it('lists busy labels for the active repo', () => {
+  it('knows what is busy in a repo', () => {
     const busy = { 'push:/repo': 'Pushing…', 'fetch:/other': 'Fetching…', 'clone:clone-1': 'Cloning…', 'fetch:/repo/sub': 'x' }
-    expect(busyLabelsFor(busy, '/repo')).toEqual(['Pushing…', 'Cloning…'])
-    expect(busyLabelsFor(busy, null)).toEqual(['Cloning…'])
     expect(isBusyFor(busy, 'push', '/repo')).toBe(true)
     expect(isBusyFor(busy, 'pull', '/repo')).toBe(false)
   })
@@ -230,17 +228,17 @@ describe('tabHints', () => {
 
 describe('tab widths', () => {
   it('follow the name, within limits', () => {
-    expect(tabWidth({ name: 'alf' })).toBe('clamp(92px, 2.76ch + 56px, 240px)')
-    expect(tabWidth({ name: 'landing', mainWorktree: '/p/basoa' }, 'work')).toBe('clamp(92px, 11.36ch + 132px, 240px)')
+    expect(tabWidth({ name: 'alf' })).toBe('clamp(92px, 2.76ch + 60px, 240px)')
+    expect(tabWidth({ name: 'landing', mainWorktree: '/p/basoa' }, 'work')).toBe('clamp(92px, 11.36ch + 136px, 240px)')
   })
 
   it('give wide letters the room of two', () => {
-    expect(tabWidth({ name: '日本語' })).toBe('clamp(92px, 5.52ch + 56px, 240px)')
-    expect(tabWidth({ name: 'WWW' })).toBe('clamp(92px, 3.73ch + 56px, 240px)')
+    expect(tabWidth({ name: '日本語' })).toBe('clamp(92px, 5.52ch + 60px, 240px)')
+    expect(tabWidth({ name: 'WWW' })).toBe('clamp(92px, 3.73ch + 60px, 240px)')
   })
 
   it('add up in a group, and leave a folded one to its label', () => {
-    expect(groupWidth('mirai', ['112px', '120px'], false)).toBe('calc(min(160px, 4.92ch + 52px) + 32px + 112px + 2px + 120px + 2px)')
+    expect(groupWidth('mirai', ['112px', '120px'], false)).toBe('calc(min(160px, 4.92ch + 52px) + 4px + 112px + 2px + 120px + 2px)')
     expect(groupWidth('mirai', ['112px'], true)).toContain('4.92ch + 77px')
     expect(groupWidth('mirai', [], true)).toBe('auto')
   })

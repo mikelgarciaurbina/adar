@@ -1,0 +1,91 @@
+import type { Tutorial } from './types';
+
+export const notify: Tutorial = {
+  icon: 'bell',
+  commands: ['claude --version', "printf '\\a'"],
+  docs: ['terminalConfig', 'hooks', 'iterm'],
+  related: ['terminals', 'agents', 'parallel'],
+  copy: {
+    en: {
+      alt: 'Adar’s settings, with the notifications to receive: commits, pull requests and agents.',
+      title: 'Get notified when Claude Code needs you | Adar',
+      description: 'Get an alert when Claude Code waits for an answer or finishes, in iTerm2, Ghostty, any other terminal or Adar. A hook to copy and what to check.',
+      question: 'How do I get notified when Claude Code needs me?',
+      answer: 'Claude Code sends desktop notifications by itself in Ghostty, Kitty and iTerm2, where the profile must allow them. In other terminals, set `preferredNotifChannel` to `terminal_bell` or add a Notification hook. In Adar, on macOS and Linux, its button is enough: a dot on the tab says when Claude Code waits, and a click on the notification takes you to that terminal.',
+      prompt: 'Where do you run it?',
+      rows: [
+        ['Ghostty, Kitty or iTerm2', 'Leave `preferredNotifChannel` at `auto`. In iTerm2, open the profile’s Terminal settings and allow notifications sent by programs. Claude Code finds the terminal by itself.'],
+        ['Another terminal', 'Set `preferredNotifChannel` to `terminal_bell` in Claude Code’s settings to ring the terminal’s bell, or add the Notification hook below to run a command of yours. The hook works in any terminal.'],
+        ['Adar', 'Start Claude Code from its button. While you look at something else, its tab gets a dot when it has finished and one with a halo when it needs you, and Adar notifies you while you are elsewhere. This works on macOS and Linux.'],
+      ],
+      steps: [
+        ['Allow the notifications', 'Your system decides first. Check that the terminal app, or Adar, may send notifications and that no focus mode is hiding them.'],
+        ['Choose who tells you', 'Keep one channel. If your terminal already notifies you, a hook that does the same gives you two alerts for each question.'],
+        ['Make it ask', 'Ask Claude Code for something that needs your approval, such as running a command, and switch to another app. The alert should arrive while it waits.'],
+        ['Answer in the right place', 'Read what it wants to do before you accept. With several sessions open, a sound alone does not say which one is waiting. Look for the tab with the status mark.'],
+      ],
+      before: 'Before Claude Code 2.1.326, some sessions over SSH or inside tmux needed the channel set by hand. The second command rings the bell: if you notice nothing, your terminal has it turned off.',
+      after: 'The bell should sound or mark the tab. If the bell works but Claude Code stays silent, look at `preferredNotifChannel` in its settings. In PowerShell, `printf` may not exist.',
+      faq: [
+        ['Why does nothing arrive inside tmux?', 'tmux holds back these messages unless its `allow-passthrough` option is on. Claude Code’s documentation has the line to add. Restart Claude Code after changing it.'],
+        ['Does it work for Codex too?', 'In Adar, yes: an up-to-date Codex reports the same three states on macOS and Linux. The Claude Code settings on this page do not change Codex.'],
+        ['And on Windows?', 'Adar’s launcher does not add the Claude Code hooks on Windows. Set `terminal_bell` or your own Notification hook in Claude Code.'],
+      ],
+      cta: 'Let your agents call you',
+    },
+    es: {
+      alt: 'Los ajustes de Adar, con las notificaciones que quieres recibir: commits, pull requests y agentes.',
+      title: 'Recibe un aviso cuando Claude Code te necesite | Adar',
+      description: 'Recibe un aviso cuando Claude Code espere tu respuesta o termine, en iTerm2, Ghostty, cualquier otra terminal o Adar. Con un hook para copiar.',
+      question: '¿Cómo recibo un aviso cuando Claude Code me necesita?',
+      answer: 'Claude Code envía notificaciones de escritorio por sí solo en Ghostty, Kitty e iTerm2, donde el perfil debe permitirlas. En otras terminales, pon `preferredNotifChannel` en `terminal_bell` o añade un hook Notification. En Adar, en macOS y Linux, basta con su botón: un punto en la pestaña dice cuándo espera Claude Code, y un clic en la notificación te lleva a esa terminal.',
+      prompt: '¿Dónde lo ejecutas?',
+      rows: [
+        ['Ghostty, Kitty o iTerm2', 'Deja `preferredNotifChannel` en `auto`. En iTerm2, abre los ajustes Terminal del perfil y permite las notificaciones que envían los programas. Claude Code reconoce la terminal por sí solo.'],
+        ['Otra terminal', 'Pon `preferredNotifChannel` en `terminal_bell` en los ajustes de Claude Code para que suene la campana de la terminal, o añade el hook Notification de más abajo para ejecutar un comando tuyo. El hook funciona en cualquier terminal.'],
+        ['Adar', 'Lanza Claude Code desde su botón. Mientras miras otra cosa, su pestaña muestra un punto cuando ha terminado y un punto con halo cuando te necesita, y Adar te avisa. Funciona en macOS y Linux.'],
+      ],
+      steps: [
+        ['Permite las notificaciones', 'Primero decide tu sistema. Comprueba que la terminal, o Adar, puede enviar notificaciones y que ningún modo de concentración las oculta.'],
+        ['Elige quién te avisa', 'Quédate con un solo canal. Si tu terminal ya te avisa, un hook que haga lo mismo te dará dos avisos por cada pregunta.'],
+        ['Haz que pregunte', 'Pide a Claude Code algo que necesite tu permiso, como ejecutar un comando, y cambia de aplicación. El aviso debería llegar mientras espera.'],
+        ['Responde en el sitio correcto', 'Lee lo que quiere hacer antes de aceptar. Con varias sesiones abiertas, un sonido no dice cuál está esperando. Busca la pestaña con la marca de estado.'],
+      ],
+      before: 'Antes de Claude Code 2.1.326, algunas sesiones por SSH o dentro de tmux necesitaban elegir el canal a mano. El segundo comando hace sonar la campana: si no notas nada, tu terminal la tiene desactivada.',
+      after: 'La campana debería sonar o marcar la pestaña. Si la campana funciona pero Claude Code no avisa, mira `preferredNotifChannel` en sus ajustes. En PowerShell puede que `printf` no exista.',
+      faq: [
+        ['¿Por qué no llega nada dentro de tmux?', 'tmux retiene estos mensajes salvo que tenga activada la opción `allow-passthrough`. La documentación de Claude Code trae la línea que hay que añadir. Reinicia Claude Code después de cambiarla.'],
+        ['¿Sirve también para Codex?', 'En Adar, sí: un Codex actualizado informa de los mismos tres estados en macOS y Linux. Los ajustes de Claude Code de esta página no cambian los de Codex.'],
+        ['¿Y en Windows?', 'El lanzador de Adar no añade los hooks de Claude Code en Windows. Configura `terminal_bell` o tu propio hook Notification en Claude Code.'],
+      ],
+      cta: 'Deja que tus agentes te llamen',
+    },
+    eu: {
+      alt: 'Adarren ezarpenak, jaso nahi dituzun jakinarazpenekin: commitak, pull requestak eta agenteak.',
+      title: 'Jaso abisua Claude Codek behar zaituenean | Adar',
+      description: 'Jaso abisua Claude Code zure erantzunaren zain dagoenean edo amaitzean, iTerm2n, Ghosttyn, beste edozein terminaletan edo Adarren. Hook bat kopiatzeko.',
+      question: 'Nola jaso abisua Claude Codek behar nauenean?',
+      answer: 'Claude Codek bere kabuz bidaltzen ditu mahaigaineko jakinarazpenak Ghosttyn, Kittyn eta iTerm2n; azken honetan, profilak baimendu behar ditu. Beste terminaletan, jarri `preferredNotifChannel` aukeran `terminal_bell` edo gehitu Notification hook bat. Adarren, macOS eta Linuxen, haren botoia nahikoa da: fitxako puntu batek esaten du Claude Code noiz dagoen zain, eta jakinarazpenean klik egiteak terminal horretara eramaten zaitu.',
+      prompt: 'Non exekutatzen duzu?',
+      rows: [
+        ['Ghostty, Kitty edo iTerm2', 'Utzi `preferredNotifChannel` `auto` balioarekin. iTerm2n, ireki profilaren Terminal ezarpenak eta baimendu programek bidaltzen dituzten jakinarazpenak. Claude Codek bere kabuz ezagutzen du terminala.'],
+        ['Beste terminal bat', 'Jarri `preferredNotifChannel` aukeran `terminal_bell` Claude Coderen ezarpenetan terminalaren kanpaia jotzeko, edo gehitu beheko Notification hooka zure komando bat exekutatzeko. Hookak edozein terminaletan funtzionatzen du.'],
+        ['Adar', 'Abiarazi Claude Code haren botoitik. Beste zerbaiti begira zaudela, haren fitxak puntu bat erakusten du amaitu duenean, eta haloa duen puntu bat behar zaituenean, eta Adarrek abisatzen dizu. macOS eta Linuxen funtzionatzen du.'],
+      ],
+      steps: [
+        ['Baimendu jakinarazpenak', 'Lehenik zure sistemak erabakitzen du. Egiaztatu terminalak, edo Adarrek, jakinarazpenak bidal ditzakeela eta kontzentrazio-modu batek ez dituela ezkutatzen.'],
+        ['Aukeratu nork abisatuko dizun', 'Geratu kanal bakarrarekin. Zure terminalak lehendik abisatzen badizu, gauza bera egiten duen hook batek bi abisu emango dizkizu galdera bakoitzeko.'],
+        ['Egin ezazu galdetzea', 'Eskatu Claude Coderi zure baimena behar duen zerbait, adibidez komando bat exekutatzea, eta joan beste aplikazio batera. Abisuak zain dagoen bitartean iritsi beharko luke.'],
+        ['Erantzun leku egokian', 'Irakurri zer egin nahi duen onartu aurretik. Hainbat saio irekita, soinu batek ez du esaten zein dagoen zain. Bilatu egoera-marka duen fitxa.'],
+      ],
+      before: 'Claude Code 2.1.326 baino lehen, SSH bidezko edo tmux barruko saio batzuetan kanala eskuz aukeratu behar zen. Bigarren komandoak kanpaia jotzen du: ezer nabaritzen ez baduzu, zure terminalak desgaituta dauka.',
+      after: 'Kanpaiak jo edo fitxa markatu beharko luke. Kanpaiak funtzionatzen badu baina Claude Codek abisatzen ez badu, begiratu `preferredNotifChannel` haren ezarpenetan. PowerShellen baliteke `printf` ez egotea.',
+      faq: [
+        ['Zergatik ez da ezer iristen tmuxen barruan?', 'tmuxek mezu horiek atxikitzen ditu `allow-passthrough` aukera aktibatuta ez badago. Claude Coderen dokumentazioak dakar gehitu beharreko lerroa. Berrabiarazi Claude Code aldatu ondoren.'],
+        ['Codexerako ere balio al du?', 'Adarren, bai: Codex eguneratu batek hiru egoera berak jakinarazten ditu macOS eta Linuxen. Orri honetako Claude Code ezarpenek ez dute Codex aldatzen.'],
+        ['Eta Windowsen?', 'Adarren abiarazleak ez ditu Claude Coderen hookak gehitzen Windowsen. Konfiguratu `terminal_bell` edo zure Notification hooka Claude Coden.'],
+      ],
+      cta: 'Utzi zure agenteei zuri deitzen',
+    },
+  },
+};

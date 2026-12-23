@@ -108,7 +108,7 @@ describe('"Restart to update"', () => {
     expect(dialogs.confirm).toHaveBeenCalledTimes(1)
 
     useApp.setState({ tabs: [tab('/r/app')] })
-    editorCache.set(cacheKeyOf('/r/app', 'src/x.ts'), { merged: 'm', choices: ['ours'], manualText: null, current: 0 })
+    editorCache.set(cacheKeyOf('/r/app', 'src/x.ts'), { merged: 'm', state: {} as never })
     await installUpdate()
     expect(dialogs.confirm).toHaveBeenCalledTimes(2)
     expect(updatesMock.updateInstall).not.toHaveBeenCalled()

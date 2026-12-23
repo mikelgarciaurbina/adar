@@ -2,7 +2,7 @@ import { forwardRef, type ButtonHTMLAttributes, type ReactNode } from 'react'
 
 type Variant = 'default' | 'primary' | 'danger' | 'ghost'
 
-export interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
+export interface ButtonProps extends Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'title'> {
   variant?: Variant
   size?: 'sm' | 'md'
   icon?: ReactNode
@@ -27,7 +27,7 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
   )
 })
 
-export interface IconButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
+export interface IconButtonProps extends Omit<ButtonHTMLAttributes<HTMLButtonElement>, 'title'> {
   /** Tooltip / aria-label. */
   label: string
   active?: boolean
@@ -42,7 +42,7 @@ export const IconButton = forwardRef<HTMLButtonElement, IconButtonProps>(functio
     <button
       ref={ref}
       type={type}
-      title={label}
+      data-tip={label}
       aria-label={label}
       className={`ui-icon-btn ui-icon-btn-${size}${active ? ' ui-active' : ''}${className ? ' ' + className : ''}`}
       {...rest}

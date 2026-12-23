@@ -28,7 +28,7 @@ export async function openWorkReview(path: string, repo?: string): Promise<void>
   besideTerminal(path)
   const reviewed = !!review().reviewed[workKeyOf(path)]
   store().setCenter(path, { kind: 'work-review', mode: reviewed ? 'since' : 'all', tab: 'files' })
-  if (store().rightCollapsed) store().toggleRight()
+  store().showRight()
   void loadWorkReview(path, { force: true })
 }
 

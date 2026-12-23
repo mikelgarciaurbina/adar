@@ -14,18 +14,21 @@ export type Client = keyof typeof names;
 
 const labels = {
   en: {
+    notice: 'Adar is an independent project, not affiliated with or endorsed by the makers of the other products on this page. Their names and trademarks belong to their owners.',
     checked: 'Sources checked', commercial: 'Commercial use', community: 'Worktrees (community)', choose: (client: string) => `Choose ${client} if…`, feature: 'Workflow', seeAll: 'Compare all seven Git clients',
     plans: 'Pricing', features: 'Features', platforms: 'Installation', repo: 'Source code', clone: 'Local clones',
     agents: 'Agents', accounts: 'Accounts', version: 'Git versions', mac: 'Mac releases', win: 'Windows releases',
     review: 'Code review', lines: 'Partial commits', history: 'History',
   },
   es: {
+    notice: 'Adar es un proyecto independiente, sin relación con quienes hacen los demás productos de esta página ni respaldo suyo. Sus nombres y marcas pertenecen a sus propietarios.',
     checked: 'Fuentes consultadas el', commercial: 'Uso comercial', community: 'Worktrees (comunidad)', choose: (client: string) => `Elige ${client} si…`, feature: 'Uso', seeAll: 'Comparar los siete clientes Git',
     plans: 'Precios', features: 'Funciones', platforms: 'Instalación', repo: 'Código fuente', clone: 'Clones locales',
     agents: 'Agentes', accounts: 'Cuentas', version: 'Versiones de Git', mac: 'Versiones para Mac', win: 'Versiones para Windows',
     review: 'Revisión de código', lines: 'Commits parciales', history: 'Historial',
   },
   eu: {
+    notice: 'Adar proiektu independentea da, orri honetako beste produktuen egileekin loturarik eta haien babesik gabea. Haien izenak eta markak jabeenak dira.',
     checked: 'Iturriak egiaztatuta', commercial: 'Erabilera komertziala', community: 'Worktreeak (komunitatea)', choose: (client: string) => `Noiz aukeratu ${client}?`, feature: 'Zeregina', seeAll: 'Alderatu zazpi Git bezeroak',
     plans: 'Prezioak', features: 'Ezaugarriak', platforms: 'Instalazioa', repo: 'Iturburu kodea', clone: 'Tokiko klonak',
     agents: 'Agenteak', accounts: 'Kontuak', version: 'Git bertsioak', mac: 'Macerako bertsioak', win: 'Windowserako bertsioak',

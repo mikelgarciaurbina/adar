@@ -4,7 +4,7 @@
 // the command palette.
 
 import { useEffect, useState, type FormEvent } from 'react'
-import { Info, Pin, Shield, X } from 'lucide-react'
+import { Info, Shield, X } from 'lucide-react'
 import { keptIn, loadProtectedBranches, setKept, useKeepRules, useProtectedBranches, type ProtectedBranches } from '@renderer/actions/cleanup'
 import { openConnect } from '@renderer/actions/pulls'
 import { Button } from '@renderer/components/common/Button'
@@ -70,22 +70,10 @@ export function KeptBranchesDialog({ repo, onClose }: { repo: string; onClose():
 
   return (
     <Modal
-      title={
-        <span className="md-title">
-          <Pin size={16} /> Branches never cleaned up
-        </span>
-      }
+      title="Branches never cleaned up"
       className="md-modal md-kept"
       width={560}
       onClose={onClose}
-      footer={
-        <>
-          <span className="md-footer-start md-cleanup-undo">Saved in {keptIn(repo)}, so its worktrees share it.</span>
-          <Button variant="primary" onClick={onClose}>
-            Done
-          </Button>
-        </>
-      }
     >
       <div className="md-cleanup-body">
         <p className="md-cleanup-lead">
@@ -102,7 +90,7 @@ export function KeptBranchesDialog({ repo, onClose }: { repo: string; onClose():
                   {r.kind === 'base' ? 'default branch' : r.kind === 'protected' ? `protected on ${service}` : 'kept by you'}
                 </span>
                 {r.kind === 'mine' ? (
-                  <button type="button" className="ui-icon-btn md-kept-rm" aria-label={`Stop keeping ${r.name}`} title="Stop keeping it" onClick={() => void setKept(repo, r.name, false)}>
+                  <button type="button" className="ui-icon-btn md-kept-rm" aria-label={`Stop keeping ${r.name}`} data-tip="Stop keeping it" onClick={() => void setKept(repo, r.name, false)}>
                     <X size={14} />
                   </button>
                 ) : (

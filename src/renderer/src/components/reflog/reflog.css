@@ -16,13 +16,8 @@
   gap: 10px;
   min-height: 44px;
   padding: 0 10px 0 14px;
-  background: var(--bg-1);
+  background: var(--bg-0);
   border-bottom: 1px solid var(--border);
-}
-
-.rl-title-icon {
-  flex: none;
-  color: var(--accent);
 }
 
 .rl-title {
@@ -35,18 +30,9 @@
 .rl-ref {
   width: auto;
   max-width: 220px;
-  height: 26px;
+  height: var(--control-h);
   padding: 0 8px;
-  font: 500 var(--fs-sm) var(--font-mono);
-}
-
-.rl-count {
-  min-width: 0;
-  overflow: hidden;
   font-size: var(--fs-sm);
-  color: var(--text-3);
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 .rl-spacer {
@@ -66,90 +52,55 @@
   flex: 1;
   min-height: 0;
   overflow: auto;
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  padding: 14px 16px;
   outline: none;
+  padding: 8px 0;
 }
 
 .rl-group {
-  flex: none;
-  border-radius: var(--radius-lg);
-  background: var(--bg-1);
-  border: 1px solid var(--border);
-  overflow: hidden;
+  padding-bottom: 12px;
 }
 
 .rl-gh {
   display: flex;
   align-items: center;
   gap: 10px;
-  padding: 10px 12px;
-  border-bottom: 1px solid var(--border);
-}
-
-.rl-gt {
-  flex: 1;
-  min-width: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
+  min-height: 36px;
+  padding: 0 16px;
+  font-size: var(--fs-sm);
+  color: var(--text-2);
 }
 
 .rl-gtitle {
-  font-size: var(--fs-md);
-  font-weight: 500;
-  color: var(--text-0);
-}
-
-.rl-gdetail {
+  min-width: 0;
   overflow: hidden;
-  font-size: var(--fs-xs);
-  color: var(--text-3);
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
 .rl-kept {
   flex: none;
-  font-size: var(--fs-xs);
-  color: var(--text-3);
+  color: var(--warning);
   white-space: nowrap;
 }
 
-/* What left a group behind: reset (ember), deleted branch (heather), no branch (sun), rewritten and the rest (muted). */
-.rl-kind-reset {
-  --tag: var(--lane-5);
-  --tag-ink: var(--lane-5-ink);
-}
-
-.rl-kind-deleted {
-  --tag: var(--lane-4);
-  --tag-ink: var(--lane-4-ink);
-}
-
-.rl-kind-detached {
-  --tag: var(--lane-6);
-  --tag-ink: var(--lane-6-ink);
-}
-
-.rl-kind-rewritten,
-.rl-kind-other {
-  --tag: var(--text-3);
-  --tag-ink: var(--text-2);
-}
-
 .rl-row {
-  display: grid;
-  grid-template-columns: 14px minmax(0, 1fr) auto auto 76px 64px;
+  display: flex;
   align-items: center;
-  column-gap: 10px;
-  width: 100%;
-  height: 34px;
-  padding: 0 12px;
-  border: 0;
+  gap: 12px;
+  height: 40px;
+  padding-right: 16px;
   border-bottom: 1px solid var(--border);
+}
+
+.rl-row-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  height: 100%;
+  padding: 0 0 0 16px;
+  border: 0;
   background: transparent;
   color: var(--text-1);
   font-size: var(--fs-md);
@@ -157,8 +108,8 @@
   cursor: pointer;
 }
 
-.rl-row:last-child {
-  border-bottom: 0;
+.rl-row-main .rl-subject {
+  flex: 1;
 }
 
 .rl-row:hover,
@@ -168,28 +119,7 @@
 
 .rl-row.rl-row-sel,
 .rl-move.rl-row-sel {
-  --text-3: var(--text-2);
   background: var(--bg-4);
-}
-
-.rl-dot {
-  width: 9px;
-  height: 9px;
-  border-radius: 50%;
-  background: var(--bg-1);
-  border: 2px solid var(--dot, var(--text-3));
-}
-
-.rl-dot-reset {
-  --dot: var(--lane-5);
-}
-
-.rl-dot-deleted {
-  --dot: var(--lane-4);
-}
-
-.rl-dot-detached {
-  --dot: var(--lane-6);
 }
 
 .rl-subject {
@@ -199,34 +129,21 @@
   white-space: nowrap;
 }
 
-.rl-note-tag {
-  font-size: var(--fs-xs);
-  color: var(--text-3);
-  white-space: nowrap;
-}
-
 .rl-who {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  font-size: var(--fs-xs);
+  font-size: var(--fs-sm);
   color: var(--text-2);
   white-space: nowrap;
 }
 
 .rl-when {
   font-size: var(--fs-xs);
-  color: var(--text-3);
+  color: var(--text-2);
   white-space: nowrap;
 }
 
-.rl-row .rl-when {
-  text-align: right;
-}
-
 .rl-sha {
-  font: 500 var(--fs-xs) var(--font-mono);
-  color: var(--text-3);
+  font: 500 var(--fs-sm) var(--font-name);
+  color: var(--text-2);
   text-align: right;
 }
 
@@ -235,7 +152,7 @@
   align-items: center;
   gap: 10px;
   width: 100%;
-  padding: 9px 12px;
+  padding: 9px 16px;
   border: 0;
   background: transparent;
   color: var(--text-2);
@@ -250,47 +167,7 @@
 
 .rl-fold svg {
   flex: none;
-  color: var(--text-3);
-}
-
-.rl-deeper {
-  display: flex;
-  align-items: center;
-  border-bottom: 1px solid var(--border);
-}
-
-.rl-deeper:last-child {
-  border-bottom: 0;
-}
-
-.rl-deeper .rl-row {
-  flex: 1;
-  min-width: 0;
-  border-bottom: 0;
-}
-
-.rl-deeper-btn {
-  flex: none;
-  margin-right: 10px;
-}
-
-.rl-foot {
-  flex: none;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 9px 16px;
-  border-top: 1px solid var(--border);
-  background: var(--bg-1);
-  font-size: var(--fs-xs);
-  color: var(--text-3);
-}
-
-.rl-working {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  white-space: nowrap;
+  color: var(--text-2);
 }
 
 /* Every move */
@@ -305,7 +182,7 @@
 .rl-th,
 .rl-move {
   display: grid;
-  grid-template-columns: 104px 96px minmax(0, 1.1fr) minmax(0, 1.3fr) 64px 56px;
+  grid-template-columns: 104px minmax(0, 1fr) minmax(0, 1.2fr) 64px 40px;
   align-items: center;
   column-gap: 14px;
   padding: 0 16px;
@@ -316,19 +193,9 @@
   flex: none;
   height: 30px;
   border-bottom: 1px solid var(--border);
-  font-size: var(--fs-xs);
-  font-weight: 600;
-  letter-spacing: var(--tracking-caps);
-  text-transform: uppercase;
-  color: var(--text-2);
-}
-
-.rl-th-count {
-  justify-self: end;
+  font-size: var(--fs-sm);
   font-weight: 500;
-  letter-spacing: 0;
-  text-transform: none;
-  white-space: nowrap;
+  color: var(--text-2);
 }
 
 .rl-moves-scroll {
@@ -354,22 +221,6 @@
   color: var(--text-2);
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-
-.rl-act {
-  justify-self: start;
-}
-
-/* Only the moves that rewrite or leave commits behind have a colour. */
-.rl-act-reset {
-  --tag: var(--lane-5);
-  --tag-ink: var(--lane-5-ink);
-}
-
-.rl-act-rebase,
-.rl-act-amend {
-  --tag: var(--lane-6);
-  --tag-ink: var(--lane-6-ink);
 }
 
 .rl-lost {

@@ -2,7 +2,7 @@
 // (the dot on a project's tab or a group's label) and the notifications for what an agent in one says.
 
 import type { AppSettings, TabGroup, WorkingStatus } from '@shared/types'
-import { AGENT_KINDS, AGENT_NAMES, agentOfCommand, isGroupOwner, topState, wslDistroOf, type AgentKind, type AgentRunState, type TerminalInfo, type TerminalLauncher, type TerminalNotice } from '@shared/terminal'
+import { AGENT_NAMES, agentIn, agentOfCommand, isGroupOwner, topState, wslDistroOf, type AgentKind, type AgentRunState, type TerminalInfo, type TerminalLauncher, type TerminalNotice } from '@shared/terminal'
 import { lostReminders } from '@shared/reminders'
 import { pluralize } from '@renderer/lib/format'
 import { groupOf } from '@renderer/lib/tabGroups'
@@ -78,7 +78,6 @@ export function tabLabel(info: TerminalInfo | undefined, folder: string): TabLab
   return { text: placeOf(info.cwd, folder) || info.process || 'shell', detail: '' }
 }
 
-/** A split tab names all its panes, so its words stay when the focus moves; how many they are is the count beside it. */
 function splitLabel(panes: ReadonlyArray<TerminalInfo | undefined>, folder: string): TabLabel {
   return { text: [...new Set(panes.map((p) => tabLabel(p, folder).text))].join(' + '), detail: '' }
 }
@@ -102,11 +101,14 @@ export function shortFolder(cwd: string): string {
   return m ? `~${cwd.slice(m[1].length)}` : cwd
 }
 
-/** The state of an owner's terminals taken together. */
-export function ownerState(infos: Record<string, TerminalInfo>, owner: string): AgentRunState | null {
-  const states: Array<AgentRunState | null> = []
-  for (const t of Object.values(infos)) if (t.owner === owner) states.push(t.state)
-  return topState(states)
+/** What an owner's terminals have to tell the user: one needs them or finished, and they were not `told`. An agent at work is no news. */
+export function ownerNews(infos: Record<string, TerminalInfo>, owner: string, told: readonly string[] = []): AgentRunState | null {
+  return topState(Object.values(infos).map((t) => (t.owner === owner && t.state !== 'working' && !told.includes(t.id) ? t.state : null)))
+}
+
+/** The terminals with nothing to tell: in sight now, or seen when they finished. What needs the user is news again once out of sight. */
+export function toldAfter(before: readonly string[], infos: Record<string, TerminalInfo>, inSight: (id: string) => boolean): string[] {
+  return Object.keys(infos).filter((id) => inSight(id) || (infos[id].state === 'finished' && before.includes(id)))
 }
 
 /** How many terminals an owner has running. */
@@ -178,14 +180,10 @@ export function offeredLaunchers(launchers: readonly TerminalLauncher[], missing
   return launchers.filter((l) => wsl || !agentOfCommand(l.command) || (missing !== null && !missing.includes(l.id)))
 }
 
-export function agentIn(info: TerminalInfo | undefined): AgentKind | null {
-  if (!info?.busy) return null
-  const byName = AGENT_KINDS.find((k) => AGENT_NAMES[k] === info.name)
-  return byName ?? agentOfCommand(info.process) ?? agentOfCommand(info.command)
+/** Is a launcher's mark enough to know it by? Not for a second one of the same agent ("resume" → `claude --resume`). */
+export function markSays(launcher: TerminalLauncher): boolean {
+  const agent = agentOfCommand(launcher.command)
+  return !!agent && AGENT_NAMES[agent] === launcher.name
 }
 
-/** Does a row say something from column `from` on? Not what a prompt draws at its right end: a few signs, far from the rest. */
-export function reaches(row: string, from: number): boolean {
-  if (!row.slice(from).trim()) return false
-  return !/\s{8,}\S(?:.{0,10}\S)?\s*$/.test(row)
-}
+export { agentIn }

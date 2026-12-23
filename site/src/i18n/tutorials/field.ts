@@ -14,6 +14,30 @@ interface Field {
 }
 
 const topics: Record<Topic, Field> = {
+  terminals: {
+    level: 'starter', file: 'main/terminal/manager.ts',
+    cta: ["Try Adar beside your terminal","Prueba Adar junto a tu terminal","Probatu Adar zure terminalaren ondoan"],
+    title: ["Compare them with the same task","Compáralas con la misma tarea","Alderatu zeregin berarekin"],
+    lead: ["Start an agent in each of three projects in your usual terminal and work on something else for ten minutes. Then answer three questions: who is waiting, what each one changed and which commits have not been pushed. Repeat it in Adar and keep the one where the answers took less time.","Lanza un agente en tres proyectos desde tu terminal habitual y dedícate a otra cosa durante diez minutos. Después responde a tres preguntas: quién está esperando, qué ha cambiado cada uno y qué commits faltan por subir. Repítelo en Adar y quédate con la que te haya dado antes las respuestas.","Abiarazi agente bana hiru proiektutan zure ohiko terminalean eta aritu beste zerbaitetan hamar minutuz. Gero erantzun hiru galderari: nor dagoen zain, zer aldatu duen bakoitzak eta zein commit dauden igotzeke. Errepikatu Adarren eta geratu erantzunak azkarren eman dizkizunarekin."],
+    faq: [
+      [["Can I open the same repository in both?","¿Puedo abrir el mismo repositorio en las dos?","Biltegi bera bietan ireki al dezaket?"],
+       ["Yes. Both work on the same folder, and Adar’s graph follows the commits you make outside it. Avoid two agents writing in the same folder at once: give each one a worktree.","Sí. Las dos trabajan en la misma carpeta, y el grafo de Adar sigue los commits que hagas fuera. Evita que dos agentes escriban a la vez en la misma carpeta: dale a cada uno un worktree.","Bai. Biek karpeta berean lan egiten dute, eta Adarren grafoak kanpoan egiten dituzun commitak jarraitzen ditu. Saihestu bi agentek karpeta berean aldi berean idaztea: eman bakoitzari worktree bat."]],
+      [["Does Adar send what my agent prints anywhere?","¿Envía Adar a algún sitio lo que imprime mi agente?","Bidaltzen al du Adarrek nonbaitera nire agenteak idazten duena?"],
+       ["No. Adar reads it on your computer to show the state of the terminal. The agent itself talks to its provider, as it does in any other terminal.","No. Adar lo lee en tu ordenador para mostrar el estado de la terminal. El agente sí habla con su proveedor, igual que en cualquier otra terminal.","Ez. Adarrek zure ordenagailuan irakurtzen du terminalaren egoera erakusteko. Agenteak berak bere hornitzailearekin hitz egiten du, beste edozein terminaletan bezala."]],
+    ],
+  },
+  notify: {
+    level: 'starter', file: 'main/terminal/manager.ts',
+    cta: ["Get your agents’ alerts in Adar","Recibe en Adar los avisos de tus agentes","Jaso zure agenteen abisuak Adarren"],
+    title: ["A Notification hook to copy","Un hook Notification para copiar","Kopiatzeko Notification hook bat"],
+    lead: ["This one is for macOS. Merge it into ~/.claude/settings.json without removing what is there, then start a new session. On Linux, use notify-send as the command. Read any hook before you copy it, since it runs with your permissions. In Adar on macOS and Linux you do not need it.","Este es para macOS. Añádelo a ~/.claude/settings.json sin quitar lo que ya haya y empieza una sesión nueva. En Linux, usa notify-send como comando. Lee cualquier hook antes de copiarlo, porque se ejecuta con tus permisos. En Adar, en macOS y Linux, no te hace falta.","Hau macOSerako da. Gehitu ~/.claude/settings.json fitxategira lehendik dagoena kendu gabe, eta hasi saio berri bat. Linuxen, erabili notify-send komandoa. Irakurri edozein hook kopiatu aurretik, zure baimenekin exekutatzen baita. Adarren, macOS eta Linuxen, ez duzu behar."],
+    faq: [
+      [["Can I hear only when it needs me, and not when it finishes?","¿Puedo recibir el aviso solo cuando me necesita y no cuando termina?","Behar nauenean bakarrik jaso al dezaket abisua, eta ez amaitzean?"],
+       ["In Claude Code, use a Notification hook and no Stop hook: Stop runs at the end of every turn. In Adar, the Agents switch covers both.","En Claude Code, usa un hook Notification y ningún hook Stop: Stop se ejecuta al final de cada turno. En Adar, el ajuste Agents incluye los dos.","Claude Coden, erabili Notification hook bat eta ez Stop hookik: Stop txanda bakoitzaren amaieran exekutatzen da. Adarren, Agents aukerak biak hartzen ditu."]],
+      [["Which of my sessions is waiting?","¿Cuál de mis sesiones está esperando?","Nire saioetatik zein dago zain?"],
+       ["In Adar, the robot on the tab bar lists them all, the ones that need you first. In iTerm2, its Claude Code integration shows the status of each session.","En Adar, el robot de la barra de pestañas las lista todas, primero las que te necesitan. En iTerm2, su integración con Claude Code muestra el estado de cada sesión.","Adarren, fitxa-barrako robotak guztiak zerrendatzen ditu, behar zaituztenak lehenik. iTerm2n, Claude Coderako integrazioak saio bakoitzaren egoera erakusten du."]],
+    ],
+  },
   parallel: {
     level: 'medium', file: 'renderer/src/actions/worktrees.tsx',
     cta: ["Run agents in Adar","Organiza tus agentes en Adar","Antolatu agenteak Adarren"],
@@ -66,7 +90,7 @@ const topics: Record<Topic, Field> = {
     level: 'starter', file: 'renderer/src/components/pulls/ConnectDialog.tsx',
     cta: ["Open your review inbox in Adar","Organiza tus PR en Adar","Antolatu PRak Adarren"],
     title: ["Connect each service","Conecta cada servicio","Konektatu zerbitzu bakoitza"],
-    lead: ["Choose the provider for each open repository in Settings → Integrations. Authorize the correct host and account, then open Reviews. Keep credentials out of Git URLs and screenshots.","En Settings → Integrations elige el proveedor de cada repositorio abierto. Autoriza la cuenta y el servidor correctos y abre Reviews. Mantén las credenciales fuera de las URL de Git y de las capturas.","Settings → Integrations atalean aukeratu irekitako biltegi bakoitzaren hornitzailea. Baimendu kontu eta zerbitzari zuzenak eta ireki Reviews. Ez jarri kredentzialik Git URLetan edo pantaila-argazkietan."],
+    lead: ["Choose the provider for each open repository in Settings → Accounts. Authorize the correct host and account, then open Pull Requests. Keep credentials out of Git URLs and screenshots.","En Settings → Accounts elige el proveedor de cada repositorio abierto. Autoriza la cuenta y el servidor correctos y abre Pull Requests. Mantén las credenciales fuera de las URL de Git y de las capturas.","Settings → Accounts atalean aukeratu irekitako biltegi bakoitzaren hornitzailea. Baimendu kontu eta zerbitzari zuzenak eta ireki Pull Requests. Ez jarri kredentzialik Git URLetan edo pantaila-argazkietan."],
     faq: [
       [["Why can I push but see no PRs?","¿Por qué puedo hacer push pero no veo las PR?","Zergatik egin dezaket push PRak ikusi gabe?"],
        ["SSH access can work independently of the provider API. Check the remote host, organization, account and API permissions. Compare one known open PR with the same account in the browser.","El acceso SSH puede funcionar independientemente de la API. Comprueba servidor, organización, cuenta y permisos de API. Contrasta una PR abierta conocida con la misma cuenta en el navegador.","SSH sarbideak APIaz aparte funtziona dezake. Egiaztatu zerbitzaria, erakundea, kontua eta API baimenak. Alderatu ezagutzen duzun PR ireki bat nabigatzailean kontu berarekin."]],
@@ -140,7 +164,7 @@ const topics: Record<Topic, Field> = {
        ["Commit each branch, then merge the branches one at a time into a clean integration branch. Run the combined tests before merging the PR. Remove a folder only after checking for local edits and ignored files.","Haz commit en cada rama e intégralas una a una en una rama de integración limpia. Ejecuta las pruebas conjuntas antes de fusionar la PR. Antes de quitar una carpeta revisa las ediciones locales y los archivos ignorados.","Egin commita adar bakoitzean eta bateratu banan-banan integrazio-adar garbi batean. Exekutatu proba bateratuak PRa bateratu aurretik. Karpeta kendu aurretik begiratu tokiko aldaketak eta ezikusitako fitxategiak."]],
     ],
   },
-  terminal: {
+  agents: {
     level: 'starter', file: 'main/terminal/manager.ts',
     cta: ["Run your terminals in Adar","Abre tus terminales en Adar","Ireki terminalak Adarren"],
     title: ["Check your local tools","Comprueba tus herramientas locales","Egiaztatu tokiko tresnak"],
@@ -156,7 +180,7 @@ const topics: Record<Topic, Field> = {
     level: 'medium', file: 'renderer/src/actions/reflog.tsx',
     cta: ["Find lost commits in Adar","Recupera commits en Adar","Berreskuratu commitak Adarren"],
     title: ["How do I verify a recovered commit?","¿Cómo compruebo el commit recuperado?","Nola egiaztatu berreskuratutako commita?"],
-    lead: ["The sample ID 56cfd96 belongs to the screenshot. Replace it with your own ID. Compare the patch, parent and date before creating a branch. Check that the branch points to the same full ID before restoring anything else.","El identificador 56cfd96 corresponde a la captura. Sustitúyelo por el tuyo. Compara el parche, el padre y la fecha antes de crear la rama. Comprueba que apunta al mismo identificador completo antes de restaurar nada más.","56cfd96 pantaila-argazkiko identifikatzailea da. Ordeztu zurearekin. Alderatu adabakia, gurasoa eta data adarra sortu aurretik. Begiratu identifikatzaile oso bera duen ezer gehiago leheneratu aurretik."],
+    lead: ["The sample ID 437a873 belongs to the screenshot. Replace it with your own ID. Compare the patch, parent and date before creating a branch. Check that the branch points to the same full ID before restoring anything else.","El identificador 437a873 corresponde a la captura. Sustitúyelo por el tuyo. Compara el parche, el padre y la fecha antes de crear la rama. Comprueba que apunta al mismo identificador completo antes de restaurar nada más.","437a873 pantaila-argazkiko identifikatzailea da. Ordeztu zurearekin. Alderatu adabakia, gurasoa eta data adarra sortu aurretik. Begiratu identifikatzaile oso bera duen ezer gehiago leheneratu aurretik."],
     faq: [
       [["Why is the reflog empty in a new clone?","¿Por qué está vacío el reflog en un clon nuevo?","Zergatik dago refloga hutsik klon berri batean?"],
        ["Reflogs are local. Look in the original clone and the worktree that ran the operation. Check a teammate’s existing branch or backup if the object is missing locally.","Los reflogs son locales. Busca en el clon original y en el worktree donde realizaste la operación. Si falta el objeto, comprueba si otro miembro del equipo conserva una rama o una copia.","Reflogak tokikoak dira. Bilatu jatorrizko klonean eta eragiketa egin zenuen worktreean. Objektua falta bada, begiratu taldekide batek adar bat edo kopia bat duen."]],

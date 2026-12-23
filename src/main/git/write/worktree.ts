@@ -1,11 +1,13 @@
 // Working tree & index: staging, discarding, partial patches, commits, .gitignore.
 
 import { isUtf8 } from 'node:buffer'
+import { randomUUID } from 'node:crypto'
 import { constants as fsConstants, promises as fs } from 'node:fs'
 import path from 'node:path'
 import { AdarError } from '@shared/errors'
 import type { GitContext } from '../context'
 import type { WriteOps } from '../ops'
+import { gitPath } from '../runner'
 import { appendIgnorePattern, normalizeIgnorePattern } from './gitignore'
 import {
   assertHead,
@@ -274,6 +276,8 @@ export function createWorktreeOps(ctx: GitContext): WorktreeOps {
       const o = opts ?? { message: '' }
       const message = typeof o.message === 'string' ? o.message : ''
       if (!message.trim()) throw invalid('Commit message is required')
+      const only = o.paths === undefined ? null : repoPaths(repo, o.paths)
+      if (only && !only.length) throw invalid('No files to commit')
       return ctx.exclusive(repo, async () => {
         await assertHead(ctx, repo, o.expect)
         const args = ['commit', '-F', '-', '--cleanup=whitespace']
@@ -281,7 +285,20 @@ export function createWorktreeOps(ctx: GitContext): WorktreeOps {
         if (o.allowEmpty) args.push('--allow-empty')
         if (o.noVerify) args.push('--no-verify')
         if (o.signoff) args.push('--signoff')
-        const res = await ctx.git(repo, args, { input: message, allowFailure: true })
+        let added: string[] = []
+        let list: string | null = null
+        if (only) {
+          added = await lsFiles(ctx, repo, ['--others', '--exclude-standard'], only)
+          if (added.length) await ctx.git(repo, ['add', '-N', ...PATHSPEC_STDIN], { input: pathspecInput(added), env: LITERAL_ENV })
+          list = path.join(await ctx.ensureTmpDir(), `commit-${randomUUID()}`)
+          await fs.writeFile(list, pathspecInput(only), { mode: 0o600 })
+          args.push('--only', `--pathspec-from-file=${gitPath(repo, list)}`, '--pathspec-file-nul')
+        }
+        const res = await ctx.git(repo, args, { input: message, allowFailure: true, ...(only && { env: LITERAL_ENV }) })
+        if (list) await fs.rm(list, { force: true })
+        if (res.code !== 0 && added.length) {
+          await ctx.git(repo, ['rm', '--cached', '-q', ...PATHSPEC_STDIN], { input: pathspecInput(added), env: LITERAL_ENV, allowFailure: true })
+        }
         if (res.code !== 0) {
           const out = `${res.stdout}\n${res.stderr}`
           if (/nothing to commit|nothing added to commit|no changes added to commit/i.test(out)) {

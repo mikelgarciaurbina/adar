@@ -253,6 +253,13 @@ describe('lanesInRange', () => {
 })
 
 describe('dayStarts', () => {
+  it('names the day on its first commit only', () => {
+    const now = new Date(2026, 11, 16, 12).getTime()
+    const on = (sha: string, day: number, hour: number, parent?: string) => ({ ...commit(sha, ...(parent ? [parent] : [])), authorDate: new Date(2025, 9, day, hour).getTime() / 1000 })
+    const m = model([on('D', 10, 18, 'C'), on('C', 10, 9, 'B'), on('B', 9, 12, 'A'), on('A', 9, 8)])
+    expect([...dayStarts(m.rows, now).keys()]).toEqual(['D', 'B'])
+  })
+
   it('opens each period once and names the day again when author dates go back', () => {
     const now = new Date(2026, 11, 16, 12).getTime()
     const at = (sha: string, day: number, parent?: string) => ({ ...commit(sha, ...(parent ? [parent] : [])), authorDate: new Date(2026, 11, day, 10).getTime() / 1000 })

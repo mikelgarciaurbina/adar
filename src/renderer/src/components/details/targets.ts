@@ -63,28 +63,6 @@ export function oldestFirst(commits: readonly Pick<Commit, 'sha'>[], shas: reado
   })
 }
 
-export interface StatBlocks {
-  add: number
-  del: number
-  neutral: number
-}
-
-/** GitHub-style 5-block bar: how many blocks are green / red / grey for the given counts. */
-export function statBlocks(additions: number, deletions: number, blocks = 5): StatBlocks {
-  const a = Math.max(0, additions || 0)
-  const d = Math.max(0, deletions || 0)
-  const total = a + d
-  if (total === 0) return { add: 0, del: 0, neutral: blocks }
-  // Fewer filled blocks for tiny changes so the bar conveys size as well as ratio.
-  const filled = Math.min(blocks, Math.max(1, Math.ceil(Math.log10(total + 1) * (blocks / 3))))
-  let add = Math.round((a / total) * filled)
-  if (a > 0 && add === 0) add = 1
-  if (d > 0 && add === filled) add = filled - 1
-  if (add > filled) add = filled
-  const del = filled - add
-  return { add, del, neutral: blocks - filled }
-}
-
 /** Sum of additions/deletions over files (missing counts are treated as 0). */
 export function sumStats(files: readonly FileChange[]): { additions: number; deletions: number } {
   let additions = 0

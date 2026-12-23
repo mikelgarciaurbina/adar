@@ -52,7 +52,7 @@
   user-select: text;
 }
 .pal-input::placeholder {
-  color: var(--text-3);
+  color: var(--text-2);
 }
 .pal-results {
   flex: 1;
@@ -81,7 +81,6 @@
   cursor: default;
 }
 .pal-item.pal-active {
-  --text-3: var(--text-2);
   background: var(--bg-4);
 }
 .pal-item-icon {
@@ -92,7 +91,7 @@
   color: var(--text-2);
 }
 .pal-active .pal-item-icon {
-  color: var(--accent);
+  color: var(--text-0);
 }
 .pal-item-text {
   flex: 1;
@@ -114,21 +113,23 @@
   text-overflow: ellipsis;
   white-space: nowrap;
   font-size: var(--fs-xs);
-  color: var(--text-3);
+  color: var(--text-2);
 }
 .pal-item-path {
   direction: rtl;
   text-align: left;
-  font-family: var(--font-mono);
-  font-size: var(--fs-xs);
+  font-size: var(--fs-sm);
 }
 .pal-match {
   background: transparent;
-  color: var(--accent);
-  font-weight: 700;
+  color: inherit;
+  font-weight: 600;
 }
 .pal-item-kbd {
   flex: none;
+  font: inherit;
+  font-size: var(--fs-sm);
+  color: var(--text-2);
 }
 .pal-empty {
   padding: 24px 12px;
@@ -136,23 +137,6 @@
   color: var(--text-2);
   font-size: var(--fs-sm);
 }
-.pal-footer {
-  flex: none;
-  display: flex;
-  align-items: center;
-  gap: 14px;
-  padding: 6px 12px;
-  border-top: 1px solid var(--border);
-  font-size: var(--fs-xs);
-  color: var(--text-2);
-}
-.pal-footer .ui-kbd {
-  margin-right: 3px;
-}
-.pal-footer-count {
-  margin-right: auto;
-}
-
 /* This input sits in a container that already shows focus; beat the global :focus-visible ring. */
 .pal-input:focus-visible {
   outline: none;

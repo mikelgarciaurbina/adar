@@ -6,6 +6,8 @@ import { useVisits } from '@renderer/components/since/sinceStore'
 import { AgentsView } from '@renderer/components/agents/AgentsView'
 import { Resizer, RowResizer } from '@renderer/components/common/Resizer'
 import { ToastHost } from '@renderer/components/common/toast'
+import { Avatar } from '@renderer/components/common/Avatar'
+import { TooltipHost, type PersonPicture } from '@renderer/components/common/Tooltip'
 import { Spinner } from '@renderer/components/common/Button'
 import { ConflictView } from '@renderer/components/conflicts/ConflictView'
 import { OperationBanner } from '@renderer/components/conflicts/OperationBanner'
@@ -13,8 +15,6 @@ import { RightPanel } from '@renderer/components/details/RightPanel'
 import { BlameView } from '@renderer/components/diff/BlameView'
 import { DiffView } from '@renderer/components/diff/DiffView'
 import { FileHistoryView } from '@renderer/components/diff/FileHistoryView'
-import { CommitGraph } from '@renderer/components/graph/CommitGraph'
-import { StatusBar } from '@renderer/components/layout/StatusBar'
 import { TabBar } from '@renderer/components/layout/TabBar'
 import { Toolbar } from '@renderer/components/layout/Toolbar'
 import { Welcome } from '@renderer/components/layout/Welcome'
@@ -31,6 +31,7 @@ import { InboxView } from '@renderer/components/pulls/InboxView'
 import { useAgentActivity } from '@renderer/components/agents/activityStore'
 import { useAgentSync } from '@renderer/components/agents/agentStore'
 import { ChangesView } from '@renderer/components/diff/ChangesView'
+import { changesKey, GraphAndChanges } from '@renderer/components/diff/GraphAndChanges'
 import { LeftPanel } from '@renderer/components/sidebar/LeftPanel'
 import { GroupWorkspace } from '@renderer/components/terminal/GroupView'
 import { TerminalWorkspace } from '@renderer/components/terminal/TerminalView'
@@ -44,9 +45,11 @@ import { projectColor } from '@renderer/lib/tabGroups'
 import { useLanes } from '@renderer/store/laneStore'
 import { useStarPrompt } from '@renderer/actions/star'
 import { showTerminal, terminalsAvailable } from '@renderer/actions/terminal'
-import { useAutoFetch, useBackendEvents, useGlobalShortcuts, useOpenRequests, useRefreshOnFocus, useTheme } from '@renderer/hooks/useAppEffects'
+import { useAutoFetch, useBackendEvents, useFolderWatch, useGlobalShortcuts, useOpenRequests, useRefreshOnFocus, useTheme } from '@renderer/hooks/useAppEffects'
 import { AGENTS_VIEW, useActiveTab, useApp, type RepoTab } from '@renderer/store/appStore'
+import { leftShown, NARROW_PX, rightShown } from '@renderer/store/panels'
 import type { TabGroup } from '@shared/types'
+import { terminalViewOf } from '@shared/terminal'
 
 function CenterPanel({ tab }: { tab: RepoTab }) {
   const view = tab.center
@@ -54,7 +57,8 @@ function CenterPanel({ tab }: { tab: RepoTab }) {
     case 'diff':
       return <DiffView key={JSON.stringify(view.target)} tab={tab} target={view.target} siblings={view.siblings} />
     case 'changes':
-      return <ChangesView key={JSON.stringify({ ...view.targets[0], path: '', oldPath: '' })} tab={tab} view={view} />
+      if (view.below) return <GraphAndChanges tab={tab} />
+      return <ChangesView key={changesKey(view)} tab={tab} view={view} />
     case 'conflict':
       return <ConflictView key={view.path} tab={tab} path={view.path} />
     case 'rebase':
@@ -74,23 +78,22 @@ function CenterPanel({ tab }: { tab: RepoTab }) {
     case 'files':
       return <FilesView tab={tab} view={view} />
     default:
-      return <CommitGraph tab={tab} />
+      return <GraphAndChanges tab={tab} />
   }
 }
 
 function RepoWorkspace({ tab }: { tab: RepoTab }) {
-  const leftCollapsed = useApp((s) => s.leftCollapsed)
-  const rightCollapsed = useApp((s) => s.rightCollapsed)
+  const plain = !!tab.info?.plain
+  const right = useApp((s) => !plain && rightShown(s, tab.center.kind))
   const leftWidth = useApp((s) => s.settings.leftPanelWidth)
   const rightWidth = useApp((s) => s.settings.rightPanelWidth)
   const updateSettings = useApp((s) => s.updateSettings)
   // A review has its own file list on the left, and so has the Files view (its tree); the inbox spans the window.
-  const wide = tab.center.kind === 'inbox'
-  const left = !leftCollapsed && tab.center.kind !== 'review' && tab.center.kind !== 'work-review' && tab.center.kind !== 'files' && !wide
-  const right = !rightCollapsed && !wide
+  const left = useApp((s) => leftShown(s, tab.center.kind))
   // What the tab shows: the graph, the terminal, or the graph with the terminal docked under it.
-  const view = useApp((s) => (terminalsAvailable ? (s.settings.terminalViews[tab.path] ?? 'graph') : 'graph'))
+  const view = useApp((s) => (terminalsAvailable ? terminalViewOf(s.settings.terminalViews, tab.path) : 'graph'))
   const dock = useApp((s) => s.settings.terminalDockHeight)
+  useFolderWatch(plain ? tab.path : null, view !== 'terminal')
 
   if (view === 'terminal') {
     return (
@@ -98,7 +101,7 @@ function RepoWorkspace({ tab }: { tab: RepoTab }) {
         <Toolbar tab={tab} />
         <div className="app-main">
           <ErrorBoundary area="the terminal" resetKey={tab.path}>
-            <TerminalWorkspace owner={tab.path} cwd={tab.path} />
+            <TerminalWorkspace owner={tab.path} cwd={tab.path} bare />
           </ErrorBoundary>
         </div>
       </>
@@ -152,12 +155,24 @@ function RepoWorkspace({ tab }: { tab: RepoTab }) {
   )
 }
 
+function useNarrow(): void {
+  useEffect(() => {
+    const query = window.matchMedia(`(max-width: ${NARROW_PX - 1}px)`)
+    const follow = () => useApp.getState().setNarrow(query.matches)
+    follow()
+    query.addEventListener('change', follow)
+    return () => query.removeEventListener('change', follow)
+  }, [])
+}
+
 function useAccent(group: TabGroup | null): void {
   const color = useApp((s) => group?.color ?? (s.activePath ? projectColor(s.settings, s.activePath) : null) ?? s.settings.accentColor)
   const sha = useApp((s) => s.tabs.find((t) => t.path === s.activePath)?.refs?.head.sha)
   const lane = useLanes((s) => (sha ? s.tips[useApp.getState().activePath ?? '']?.get(sha) : undefined))
   useAccentTokens(color, lane)
 }
+
+const tipPicture: PersonPicture = (who) => <Avatar {...who} size={32} />
 
 export function App() {
   const ready = useApp((s) => s.ready)
@@ -184,6 +199,7 @@ export function App() {
   useVisits()
   useStarPrompt(ready)
   useAccent(group)
+  useNarrow()
   useTerminalSync(showTerminal)
 
   return (
@@ -202,7 +218,6 @@ export function App() {
       ) : (
         <Welcome />
       )}
-      <StatusBar />
       <ModalHost />
       <CommandPalette />
       <CredentialDialog />
@@ -213,6 +228,7 @@ export function App() {
       <MarkdownReader />
       <FileSheet />
       <ToastHost />
+      <TooltipHost picture={tipPicture} />
     </div>
   )
 }

@@ -6,7 +6,7 @@
   height: 34px;
   padding: 0 8px 0 12px;
   border-bottom: 1px solid var(--border);
-  background: var(--bg-1);
+  background: var(--bg-0);
   font-size: var(--fs-sm);
   color: var(--text-1);
   white-space: nowrap;
@@ -14,7 +14,7 @@
 }
 .since-bar > svg {
   flex: none;
-  color: var(--accent);
+  color: var(--text-2);
 }
 .since-bar b {
   font-weight: 600;

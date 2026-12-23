@@ -1,12 +1,12 @@
 ---
-import type { Related } from '../i18n/tutorials/types';
+import type { Topic } from '../i18n/tutorials/types';
 import type { Locale } from '../i18n/routes';
 import { library, topicInfo } from '../i18n/tutorials';
 import { pageUrl } from '../i18n/config';
 import Icon from './Icon.astro';
 import '../styles/tutorials.css';
 
-interface Props { lang: Locale; pages: Related[] }
+interface Props { lang: Locale; pages: Topic[] }
 const { lang, pages } = Astro.props;
 const t = library[lang];
 ---

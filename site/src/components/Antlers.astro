@@ -13,24 +13,22 @@ const bez = (a: P, b: P, c: P, d: P, t: number): P => {
   const u = 1 - t;
   return [0, 1].map((k) => u * u * u * a[k] + 3 * u * u * t * b[k] + 3 * u * t * t * c[k] + t * t * t * d[k]) as P;
 };
-// The left beam of the Adar mark above its fork (two cubic segments); the right one is its mirror image.
-const SEG1: [P, P, P, P] = [[22.5, 40.7], [14.5, 36.7], [11.4, 31], [11, 23]];
-const SEG2: [P, P, P, P] = [[11, 23], [10.7, 17], [10, 13.5], [8.4, 10]];
+// The left beam of the Adar mark, from its fork up; the right one is its mirror image.
+const SEG1: [P, P, P, P] = [[32, 44], [27.3, 39.7], [22.7, 35.3], [18, 31]];
+const SEG2: [P, P, P, P] = [[18, 31], [12, 26], [9, 20], [9, 8]];
 const beamAt = (u: number): P => (u < 0.5 ? bez(...SEG1, u * 2) : bez(...SEG2, (u - 0.5) * 2));
+// Where on the beam each tine grows, and how far, in the order they come.
+const GROWTH: [number, number, number][] = [[0.5, 5, -16.5], [0.22, 3, -13], [0.76, 4.5, -11]];
 const f = (n: number) => n.toFixed(1);
 
 function antlers(tines: number) {
-  const us = tines === 1 ? [0.42] : Array.from({ length: tines }, (_, k) => 0.34 + (k * 0.36) / Math.max(1, tines - 1));
-  const left = us.map((u, k) => {
+  const left = GROWTH.slice(0, tines).map(([u, dx, dy]) => {
     const [x, y] = beamAt(u);
-    const len = 1 - k * 0.2;
-    const dx = 12 * len, dy = -11 * len;
-    return { d: `M${f(x)} ${f(y)}C${f(x + dx * 0.15)} ${f(y + dy * 0.5)} ${f(x + dx * 0.62)} ${f(y + dy * 0.85)} ${f(x + dx)} ${f(y + dy)}`, tip: [x + dx, y + dy] as P };
+    return `M${f(x)} ${f(y)}C${f(x)} ${f(y + dy * 0.4)} ${f(x + dx * 0.45)} ${f(y + dy * 0.7)} ${f(x + dx)} ${f(y + dy)}`;
   });
   const mirror = (d: string) => d.replace(/(-?\d+\.?\d*) (-?\d+\.?\d*)/g, (_, x, y) => `${f(64 - Number(x))} ${y}`);
   return {
-    tines: [...left.map((t) => t.d), ...left.map((t) => mirror(t.d))],
-    tips: [...left.map((t) => t.tip), ...left.map((t) => [64 - t.tip[0], t.tip[1]] as P)],
+    tines: [...left, ...left.map(mirror)],
   };
 }
 const sets = chrono.map((release, i) => ({ release, ...antlers(Math.min(i, 3)) }));
@@ -40,15 +38,10 @@ const sets = chrono.map((release, i) => ({ release, ...antlers(Math.min(i, 3)) }
     {sets.map((s) => (
       <li class:list={['shed', { 'is-latest': s.release === latest }]}>
         <svg viewBox="0 0 64 64" aria-hidden="true">
-          <g fill="none" stroke="currentColor" stroke-width="4.6" stroke-linecap="round">
-            <path d="M32 59.5V50.5" />
-            <path d="M32 50.5C32 44.5 27 43 22.5 40.7C14.5 36.7 11.4 31 11 23C10.7 17 10 13.5 8.4 10" />
-            <path d="M32 50.5C32 44.5 37 43 41.5 40.7C49.5 36.7 52.6 31 53 23C53.3 17 54 13.5 55.6 10" />
+          <g fill="none" stroke="currentColor" stroke-width="4.2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M9 8C9 20 12 26 18 31L32 44L46 31C52 26 55 20 55 8" />
+            <path d="M17 44.6L32 58.5L47 44.6" />
             {s.tines.map((d) => <path d={d} />)}
-          </g>
-          <g fill="currentColor">
-            <circle cx="8.2" cy="9.3" r="4.6" /><circle cx="55.8" cy="9.3" r="4.6" />
-            {s.tips.map(([x, y]) => <circle cx={f(x)} cy={f(y)} r="3.8" />)}
           </g>
         </svg>
         <b class="mono">{s.release.tag}</b>

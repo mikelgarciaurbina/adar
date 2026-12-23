@@ -57,11 +57,11 @@ export function BranchPicker({ tab, anchor, onClose }: { tab: RepoTab; anchor: H
     const remotes = refs.remotes.filter((r) => !r.isSymbolic && !tracked.has(r.name))
     const localRes = fuzzyFilter(locals, query, (b) => b.name, LOCAL_LIMIT)
     const remoteRes = fuzzyFilter(remotes, query, (b) => b.name, REMOTE_LIMIT)
-    const out: Row[] = [{ kind: 'header', label: `Local (${refs.branches.length})` }]
+    const out: Row[] = [{ kind: 'header', label: 'Local' }]
     if (localRes.length) for (const r of localRes) out.push({ kind: 'local', ref: r.item, indexes: r.indexes })
     else out.push({ kind: 'empty', label: query ? 'No matching local branches' : 'No local branches yet' })
     if (remoteRes.length) {
-      out.push({ kind: 'header', label: query ? 'Remote' : `Remote (${remotes.length} not checked out)` })
+      out.push({ kind: 'header', label: 'Remote' })
       for (const r of remoteRes) out.push({ kind: 'remote', ref: r.item, indexes: r.indexes })
     }
     out.push({ kind: 'create' })
@@ -191,7 +191,7 @@ export function BranchPicker({ tab, anchor, onClose }: { tab: RepoTab; anchor: H
               )
             const ref = row.ref
             return (
-              <div key={vi.key} {...common} title={ref.upstream ? `${ref.name} → ${ref.upstream}` : ref.name}>
+              <div key={vi.key} {...common} data-tip={ref.upstream ? `${ref.name} → ${ref.upstream}` : ref.name}>
                 <span className="tb-popover-icon">
                   {row.kind === 'local' ? ref.isHead ? <Check size={14} className="tb-head-check" /> : <GitBranch size={14} /> : <Cloud size={14} />}
                 </span>

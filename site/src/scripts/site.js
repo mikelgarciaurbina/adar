@@ -1,5 +1,4 @@
-// Behaviour shared by every page: navigation, scroll reveals, copy buttons, tilt cards, the star count.
-import { repo, formatCount } from './github.js';
+// Behaviour shared by every page: navigation, scroll reveals, copy buttons, tilt cards.
 import './metrics.js';
 
 document.documentElement.classList.remove('no-js');
@@ -41,10 +40,6 @@ export function announce(text) {
   if (!announcer) return;
   announcer.textContent = '';
   setTimeout(() => { announcer.textContent = text; }, 50);
-}
-
-export function fill(key, value) {
-  document.querySelectorAll(`[data-gh="${key}"]`).forEach((el) => { el.textContent = value; });
 }
 
 // Navigation
@@ -145,8 +140,3 @@ if (matchMedia('(hover: hover) and (pointer: fine)').matches) {
     });
   });
 }
-
-// Live numbers
-repo().then((r) => {
-  if (r.stars > 0) fill('stars', formatCount(r.stars)); // a bare "0" next to the star button helps no one
-}).catch(() => {});

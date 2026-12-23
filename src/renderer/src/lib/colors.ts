@@ -68,7 +68,7 @@ export function laneForString(s: string): number {
 /** Background and text colours of an avatar-like badge for `s`. */
 export function badgeColorsFor(s: string): { background: string; color: string } {
   const lane = laneForString(s)
-  return { background: `color-mix(in srgb, ${laneColor(lane)} 22%, var(--bg-1))`, color: laneInk(lane) }
+  return { background: `color-mix(in srgb, ${laneColor(lane)} 22%, var(--bg-0))`, color: laneInk(lane) }
 }
 
 export function initials(name: string): string {

@@ -1,4 +1,4 @@
-// The hero scene: one cloud of glowing points that grows into a pair of deer antlers and, as the page
+// The hero scene: one cloud of glowing points that grows into the deer of the logo and, as the page
 // scrolls, re-forms into a tree branch and then into a git graph — the three meanings of "adar".
 // Plain WebGL2, no libraries. createScene() returns null when WebGL2 is not available.
 
@@ -125,31 +125,22 @@ const C = {
 // ── Forms ───────────────────────────────────────────────────
 function antlers() {
   const f = new Form();
-  const root = [0, -1.75, 0];
-  const fork = [0, -1.3, 0];
   const bone = mul(C.bone, 0.72);
-  const stem = f.strand(segment(root, fork, 10), { r0: 0.085, r1: 0.08, c0: bone });
-  f.node(root, 0.1, C.moss, 0);
-  for (const s of [1, -1]) {
-    const X = (p) => [p[0] * s, p[1], p[2]];
-    const beam = f.strand(spline([fork, X([0.34, -1.1, -0.04]), X([0.84, -0.74, -0.16]), X([1.2, -0.15, -0.28]),
-      X([1.32, 0.55, -0.3]), X([1.24, 1.2, -0.18]), X([1.0, 1.72, 0.02])]),
-      { r0: 0.078, r1: 0.03, c0: bone, c1: mix(bone, C.fern, 0.7), parent: stem });
-    f.node(beam.end, 0.078, C.fern, beam.t1);
-    // [where on the beam, two offsets for the tine's shape, radius]
-    const tines = [
-      [0.3, [-0.04, 0.24, 0.34], [-0.1, 0.56, 0.56], 0.046],
-      [0.5, [-0.24, 0.34, 0.12], [-0.5, 0.82, 0.16], 0.05],
-      [0.62, [-0.18, 0.3, 0.06], [-0.3, 0.62, 0.08], 0.038],
-      [0.8, [-0.16, 0.26, 0.04], [-0.28, 0.5, 0.05], 0.032],
-      [0.9, [0.12, 0.24, -0.06], [0.2, 0.46, -0.1], 0.028],
-    ];
-    for (const [u, d1, d2, r] of tines) {
-      const p = beam.at(u);
-      const t = f.strand(spline([p, add(p, X(mul(d1, 0.5))), add(p, X(d1)), add(p, X(d2))], 14),
-        { r0: r, r1: r * 0.32, c0: bone, c1: mix(bone, C.fern, 0.85), parent: beam, at: u });
-      f.node(t.end, 0.064, C.fern, t.t1);
-    }
+  const at = ([x, y], z = 0) => [(x - 32) / 14.4, (33.25 - y) / 14.4, z];
+  const line = (pts, o) => {
+    const s = f.strand(pts, o);
+    // The points of the nodes go along the line: the mark has no commits at its tips.
+    for (let k = 0; k <= 16; k++) f.node(s.at(k / 16), s.r0 + (s.r1 - s.r0) * (k / 16), mix(s.c0, s.c1, k / 16), s.t0 + (s.len * k) / 16);
+    return s;
+  };
+  for (const side of [1, -1]) {
+    const X = ([x, y], z) => at([32 + (x - 32) * side, y], z);
+    line(segment(X([32, 58.5], 0.2), X([47, 44.6], 0.05), 16), { r0: 0.15, r1: 0.15, c0: mul(C.moss, 0.8), c1: bone });
+    const beam = line(join(segment(X([32, 44], 0.1), X([46, 31], -0.1), 16),
+      bezier(X([46, 31], -0.1), X([52, 26], -0.2), X([55, 20], -0.3), X([55, 8], -0.25))),
+      { r0: 0.15, r1: 0.13, c0: bone, c1: mix(bone, C.fern, 0.8), t0: 0.7 });
+    line(bezier(X([46, 31], -0.1), X([46, 26.3], 0), X([44.7, 20.7], 0.15), X([41.5, 14], 0.3)),
+      { r0: 0.14, r1: 0.13, c0: bone, c1: mix(bone, C.fern, 0.9), parent: beam, at: 0.5 });
   }
   return f.fit();
 }
@@ -367,7 +358,7 @@ export function createScene(canvas, opts = {}) {
   });
   if (!gl) return null;
   const reduced = opts.reducedMotion ?? matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const small = Math.min(screen.width, screen.height) < 700 || (navigator.hardwareConcurrency || 8) <= 4;
+  const small = Math.min(screen.width, screen.height) < 700;
   const N = opts.count ?? (small ? 17000 : 38000);
   const nDust = Math.round(N * 0.1), nNode = Math.round(N * 0.16), nStrand = N - nDust - nNode;
   const names = opts.forms ?? ['antlers', 'tree', 'graph'];

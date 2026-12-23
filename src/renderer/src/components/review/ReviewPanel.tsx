@@ -1,24 +1,21 @@
-// Right panel while a pull request is being reviewed: the review itself (the comments kept for it, the verdict,
-// the summary, Submit), who reviewed it and how, and its checks.
-
 import { useState } from 'react'
-import { CircleCheck, CircleDashed, CircleX, Clock, ExternalLink, MessageSquareWarning, Trash2, UserCheck } from 'lucide-react'
+import { CircleCheck, CircleDashed, CircleX, Clock, MessageSquareWarning, Trash2, UserCheck } from 'lucide-react'
 import { openWebPage } from '@renderer/actions/pulls'
 import { keyOf, removeDraft, submitReview } from '@renderer/actions/review'
 import { Avatar } from '@renderer/components/common/Avatar'
 import { Button, IconButton } from '@renderer/components/common/Button'
 import { usePulls } from '@renderer/components/pulls/pullStore'
-import { checksLabel, providerName, pullRef } from '@renderer/lib/pulls'
+import { checksLabel } from '@renderer/lib/pulls'
 import { useApp, type RepoTab } from '@renderer/store/appStore'
 import type { ReviewEvent } from '@shared/review'
 import { linesLabel } from './parts'
 import { useDrafts, useReviewEntry } from './reviewStore'
 import './review.css'
 
-const VERDICTS: Array<{ event: ReviewEvent; label: string; hint: string }> = [
-  { event: 'comment', label: 'Comment', hint: 'Feedback without a verdict' },
-  { event: 'approve', label: 'Approve', hint: 'Ready to merge as far as you are concerned' },
-  { event: 'request-changes', label: 'Request changes', hint: 'Must be addressed before merging' }
+const VERDICTS: Array<{ event: ReviewEvent; label: string }> = [
+  { event: 'comment', label: 'Comment' },
+  { event: 'approve', label: 'Approve' },
+  { event: 'request-changes', label: 'Request changes' }
 ]
 
 export function ReviewPanel({ tab, number }: { tab: RepoTab; number: number }) {
@@ -50,27 +47,14 @@ export function ReviewPanel({ tab, number }: { tab: RepoTab; number: number }) {
 
   return (
     <div className="det-panel rv-panel">
-      <div className="ui-panel-header det-header">
-        <span className="det-header-label">Review</span>
-        <span className="det-sha">{pr ? pullRef(pr) : `#${number}`}</span>
-        <span className="det-spacer" />
-        {pr && (
-          <button type="button" className="ui-link pr-open-link" onClick={() => openWebPage(pr.url)}>
-            Open on {providerName(pr)} <ExternalLink size={12} />
-          </button>
-        )}
-      </div>
       <div className="rv-panel-body">
         {open && (
           <section className="rv-rs" id="rv-your-review">
-            <h4>
-              Your review <span>{drafts.length ? `${drafts.length} pending` : ''}</span>
-            </h4>
-            {drafts.length > 0 ? (
+            {drafts.length > 0 && (
               <div className="rv-pends">
                 {drafts.map((d, i) => (
                   <div key={i} className="rv-pend">
-                    <button type="button" className="rv-pend-main" onClick={() => show(d.path)} title="Show it in the diff">
+                    <button type="button" className="rv-pend-main" onClick={() => show(d.path)} data-tip="Show it in the diff">
                       <small>
                         {d.path.split('/').pop()} · {linesLabel(d.side, d.line, d.startLine)}
                       </small>
@@ -82,32 +66,27 @@ export function ReviewPanel({ tab, number }: { tab: RepoTab; number: number }) {
                   </div>
                 ))}
               </div>
-            ) : (
-              <p className="rv-hint">Click + next to a line to comment on it. Comments added to the review are sent together when you submit it.</p>
             )}
             <div className="rv-verdict" role="radiogroup" aria-label="Verdict">
               {VERDICTS.filter((v) => !entry.data || entry.data.features.events.includes(v.event)).map((v) => {
                 const disabled = own && v.event !== 'comment'
                 return (
-                  <label key={v.event} className={`rv-vo${event === v.event ? ' rv-vo-on' : ''}${disabled ? ' rv-vo-off' : ''}`} title={disabled ? 'Not on your own pull request' : undefined}>
+                  <label key={v.event} className={`rv-vo${event === v.event ? ' rv-vo-on' : ''}${disabled ? ' rv-vo-off' : ''}`} data-tip={disabled ? 'Not on your own pull request' : pr?.provider === 'azure' && v.event !== 'comment' ? `Votes “${v.event === 'approve' ? 'Approved' : 'Waiting for author'}”` : undefined}>
                     <input type="radio" name={`verdict-${number}`} checked={event === v.event} disabled={disabled} onChange={() => setEvent(v.event)} />
-                    <span>
-                      {v.label}
-                      <small>{pr?.provider === 'azure' && v.event !== 'comment' ? `Votes “${v.event === 'approve' ? 'Approved' : 'Waiting for author'}”` : v.hint}</small>
-                    </span>
+                    <span>{v.label}</span>
                   </label>
                 )
               })}
             </div>
-            <textarea className="rv-textarea rv-summary" placeholder="Leave a summary (optional)" value={body} onChange={(e) => setBody(e.target.value)} />
+            <textarea className="rv-textarea rv-summary" aria-label="Summary" placeholder="Summary. Click + on a line to comment there." value={body} onChange={(e) => setBody(e.target.value)} />
             <Button
               variant="primary"
               loading={busy}
               disabled={needsWords || !entry.range}
-              title={needsWords ? 'Write a summary or add a comment first' : undefined}
+              data-tip={needsWords ? 'Write a summary or add a comment first' : undefined}
               onClick={() => void submit()}
             >
-              Submit review{drafts.length ? ` · ${drafts.length}` : ''}
+              Submit review
             </Button>
           </section>
         )}
@@ -155,7 +134,7 @@ export function ReviewPanel({ tab, number }: { tab: RepoTab; number: number }) {
                 ) : (
                   <CircleDashed size={13} className="rv-muted" />
                 )}
-                <span className="rv-check-name" title={c.name}>
+                <span className="rv-check-name" data-tip={c.name}>
                   {c.name}
                 </span>
                 {c.url && (

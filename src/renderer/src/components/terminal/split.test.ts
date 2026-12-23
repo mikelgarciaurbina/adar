@@ -16,24 +16,28 @@ const api = vi.hoisted(() => ({
 }))
 vi.mock('@renderer/api/client', async (original) => ({ ...(await original<typeof import('@renderer/api/client')>()), api }))
 // xterm.js needs a page; a terminal started here is only kept, never drawn.
+const { terminalFocus } = vi.hoisted(() => ({ terminalFocus: vi.fn() }))
 vi.mock('@xterm/xterm', () => ({
   Terminal: class {
     unicode = { activeVersion: '' }
     loadAddon(): void {}
+    parser = { registerOscHandler() {}, registerCsiHandler() {}, registerEscHandler() {} }
     registerLinkProvider(): void {}
     onData(): void {}
     onBinary(): void {}
     onResize(): void {}
     onSelectionChange(): void {}
     attachCustomKeyEventHandler(): void {}
-    focus(): void {}
+    focus = terminalFocus
   }
 }))
 
 vi.stubGlobal('requestAnimationFrame', (run: () => void) => (run(), 0))
 vi.stubGlobal('CSS', { escape: (s: string) => s })
 vi.stubGlobal('getComputedStyle', () => ({ getPropertyValue: () => '' }))
+let dialog: object | null = null
 vi.stubGlobal('document', {
+  querySelector: () => dialog,
   documentElement: {},
   createElement: () => ({ className: '', addEventListener() {}, remove() {} }),
   hasFocus: () => false,
@@ -61,6 +65,19 @@ const info = (id: string, cwd: string): TerminalInfo => ({
   startedAt: 0
 })
 const tabs = () => workspaceOf(OWNER).tabs
+
+describe('the keyboard', () => {
+  it('goes to a new terminal, but never from an open dialog', async () => {
+    api.terminalOpen.mockResolvedValue(info('t9', OWNER))
+    terminalFocus.mockClear()
+    dialog = {}
+    await openTerminal(OWNER, OWNER)
+    expect(terminalFocus).not.toHaveBeenCalled()
+    dialog = null
+    await openTerminal(OWNER, OWNER)
+    expect(terminalFocus).toHaveBeenCalled()
+  })
+})
 
 describe('splitting a terminal', () => {
   beforeEach(() => {

@@ -3,8 +3,8 @@ import type { Translations } from './types';
 
 export const about: Translations = {
   en: {
-    title: "About Adar · The open-source Git client by Mikel García",
-    description: "Meet the creator of Adar, learn what the Basque name means and trace the project from its first commit to worktrees, agent reviews and terminals.",
+    title: "About Adar · The open-source terminal by Mikel García",
+    description: "Meet the creator of Adar, learn what the Basque name means and trace the project from a Git client to a terminal for AI agents.",
     heading: "What is Adar?",
     answer: identity.en.summary,
     caption: "In Basque, adar means both a branch and an antler.",
@@ -24,7 +24,8 @@ export const about: Translations = {
     ],
     detailTitle: "How the project works",
     sections: [
-      ["One name, two shapes", "A tree branch forks. A deer’s antler does too. Look closely at the Adar mark and you can follow the same paths as in a Git graph, with a dot wherever a commit would sit. The logo and the colours are part of Adar’s Basoa design system.", "design"],
+      ["From Git client to terminal", "Adar began as a Git client. Once agents were writing the code, the terminal became the place to start and the graph the way to check them. Every project now opens on its terminal, with the graph and the files one click away.", "agents"],
+      ["One name, two shapes", "A tree branch forks. A deer’s antler does too. Look closely at the Adar mark and you can follow the same paths as in a Git graph, with a dot wherever a commit would sit. The logo and the colours are part of Adar’s design system.", "design"],
       ["Your existing Git workflow", "Open a folder you already use in the terminal. Adar reads its branches, remotes and local changes through your installed Git. You can move between the graph, editor and terminal without importing the project into a separate service.", "features"],
       ["An independent open-source project", "Mikel García created Adar and published its source under the MIT license. The code, roadmap and release notes are public. To propose a change, check existing GitHub issues first and include a small example that others can reproduce.", "roadmap"],
     ],
@@ -37,8 +38,8 @@ export const about: Translations = {
     cta: "Explore the project behind Adar",
   },
   es: {
-    title: "Sobre Adar · El cliente Git de código abierto de Mikel García",
-    description: "Conoce al creador de Adar, el significado de su nombre en euskera y su evolución desde el primer commit hasta los worktrees y la revisión de agentes.",
+    title: "Sobre Adar · La terminal de código abierto de Mikel García",
+    description: "Conoce al creador de Adar, el significado de su nombre en euskera y su evolución de cliente de Git a terminal para agentes de IA.",
     heading: "¿Qué es Adar?",
     answer: identity.es.summary,
     caption: "En euskera, adar puede referirse a la rama de un árbol o al asta de un ciervo.",
@@ -54,10 +55,11 @@ export const about: Translations = {
       ["27 oct 2026","2f120c7","Los worktrees permitieron abrir una segunda rama en su propia carpeta sin tocar los cambios pendientes de la primera."],
       ["3 nov 2026","6c06687","La vista del reflog permitió localizar commits que habían quedado fuera del grafo tras un reset, un rebase o el borrado de una rama."],
       ["6 nov 2026","5f5ed64","Se incorporó la revisión local del trabajo de un agente, con comentarios por línea antes de abrir una pull request."],
-      ["22 nov 2026","4948e13","Las terminales integradas situaron una shell o un agente junto al grafo de Git. Así puedes seguir los cambios de la rama mientras se ejecuta una tarea."],
+      ["22 nov 2026","4948e13","Las terminales integradas situaron un shell o un agente junto al grafo de Git. Así puedes seguir los cambios de la rama mientras se ejecuta una tarea."],
     ],
     detailTitle: "Cómo funciona el proyecto",
     sections: [
+      ["De cliente de Git a terminal", "Adar empezó como cliente de Git. Cuando los agentes empezaron a escribir el código, la terminal pasó a ser el punto de partida, y el grafo, la forma de comprobar su trabajo. Ahora cada proyecto se abre en su terminal, con el grafo y los archivos a un clic.", "agents"],
       ["Un nombre, dos formas", "Una rama de árbol se bifurca, igual que la cornamenta de un ciervo. Si sigues las líneas del símbolo de Adar, verás los recorridos de un grafo de Git con puntos donde irían los commits. Tanto el símbolo como los colores forman parte de Basoa, el sistema de diseño del proyecto.", "design"],
       ["Tu forma de trabajar con Git", "Abre una carpeta que ya utilices en la terminal. Adar lee las ramas, los remotos y los cambios locales a través de tu propio Git. Puedes pasar del grafo al editor o a la terminal sin importar el proyecto a otro servicio.", "features"],
       ["Un proyecto independiente y abierto", "Mikel García creó Adar y publicó el código bajo licencia MIT. El código, la hoja de ruta y las notas de cada versión son públicos. Si quieres proponer una mejora, revisa las incidencias de GitHub e incluye un ejemplo pequeño que otros puedan reproducir.", "roadmap"],
@@ -71,8 +73,8 @@ export const about: Translations = {
     cta: "Conoce el proyecto detrás de Adar",
   },
   eu: {
-    title: "Adarri buruz · Mikel Garcíaren kode irekiko Git bezeroa",
-    description: "Ezagutu Adarren sortzailea, izenaren esanahia eta lehen commitetik worktreeetaraino eta agenteen berrikuspenetaraino egindako ibilbidea.",
+    title: "Adarri buruz · Mikel Garcíaren kode irekiko terminala",
+    description: "Ezagutu Adarren sortzailea, izenaren esanahia eta Git bezerotik AA agenteentzako terminalera egindako bidea.",
     heading: "Zer da Adar?",
     answer: identity.eu.summary,
     caption: "Adar hitzak zuhaitzaren adarra zein oreinarena izendatzen ditu.",
@@ -92,6 +94,7 @@ export const about: Translations = {
     ],
     detailTitle: "Nola funtzionatzen du proiektuak?",
     sections: [
+      ["Git bezerotik terminalera", "Adar Git bezero gisa hasi zen. Agenteek kodea idazten hasi zirenean, terminala abiapuntu bihurtu zen, eta grafoa haien lana egiaztatzeko modua. Orain proiektu bakoitza bere terminalean irekitzen da, grafoa eta fitxategiak klik batera dituela.", "agents"],
       ["Izen bat, bi forma", "Zuhaitzaren adarra bitan banatzen da, oreinaren adarra bezala. Adarren ikurraren lerroei jarraituz gero, Git grafo bateko bideak ikusiko dituzu, commiten lekuan puntuak dituztela. Ikurra eta koloreak Basoa diseinu-sistemaren parte dira.", "design"],
       ["Git erabiltzeko zure modua", "Ireki terminalean erabiltzen duzun karpeta bat. Adarrek adarrak, urrunekoak eta tokiko aldaketak irakurtzen ditu zure Git bidez. Grafotik editorera edo terminalera joan zaitezke proiektua beste zerbitzu batera inportatu gabe.", "features"],
       ["Kode irekiko proiektu independentea", "Mikel Garcíak Adar sortu eta kodea MIT lizentziarekin argitaratu zuen. Kodea, bide-orria eta bertsioen oharrak publikoak dira. Aldaketa bat proposatzeko, begiratu GitHubeko gaiak eta gehitu besteek errepika dezaketen adibide txiki bat.", "roadmap"],

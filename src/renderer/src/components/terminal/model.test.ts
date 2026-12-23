@@ -3,7 +3,7 @@
 import { describe, expect, it } from 'vitest'
 import { DEFAULT_SETTINGS, type WorkingStatus } from '@shared/types'
 import type { TerminalInfo } from '@shared/terminal'
-import { changesText, closeQuestion, labelText, noticeFor, ownerCount, ownerState, shortFolder, shouldNotify, tabLabel, tabLabels, taskOf, terminalLabel, whereOf, reaches } from './model'
+import { changesText, closeQuestion, labelText, noticeFor, ownerCount, ownerNews, toldAfter, shortFolder, shouldNotify, tabLabel, tabLabels, taskOf, terminalLabel, whereOf } from './model'
 
 const info = (over: Partial<TerminalInfo> = {}): TerminalInfo => ({
   id: 't1',
@@ -125,12 +125,23 @@ describe('terminals in the UI', () => {
     expect(labelText(tabLabels([{ name: 'work', panes: [agent, zsh] }], zsh.cwd)[0])).toBe('work')
   })
 
-  it('adds an owner’s terminals up to its most urgent state', () => {
+  it('tells the most urgent news of an owner’s terminals: not an agent at work, nor what is in sight', () => {
     const infos = { a: info({ id: 'a', state: 'working' }), b: info({ id: 'b', state: 'finished' }), c: info({ id: 'c', owner: 'group:g1', state: 'needs-you' }) }
-    expect(ownerState(infos, '/p/landing')).toBe('finished')
-    expect(ownerState(infos, 'group:g1')).toBe('needs-you')
-    expect(ownerState(infos, '/p/api')).toBeNull()
+    expect(ownerNews(infos, '/p/landing')).toBe('finished')
+    expect(ownerNews(infos, '/p/landing', ['b'])).toBeNull()
+    expect(ownerNews(infos, 'group:g1')).toBe('needs-you')
+    expect(ownerNews(infos, 'group:g1', ['c'])).toBeNull()
+    expect(ownerNews(infos, '/p/api')).toBeNull()
     expect(ownerCount(infos, '/p/landing')).toBe(2)
+  })
+
+  it('does not tell again what finished in sight, but does what still needs the user', () => {
+    const now = (state: 'working' | 'finished' | 'needs-you') => ({ a: info({ id: 'a', state }) })
+    const seen = toldAfter([], now('finished'), () => true)
+    expect(toldAfter(seen, now('finished'), () => false)).toEqual(['a'])
+    expect(toldAfter([], now('finished'), () => false)).toEqual([])
+    expect(toldAfter(seen, now('needs-you'), () => false)).toEqual([])
+    expect(toldAfter(toldAfter(seen, now('working'), () => false), now('finished'), () => false)).toEqual([])
   })
 
   it('says where a terminal is and what changed there', () => {
@@ -177,13 +188,4 @@ describe('terminals in the UI', () => {
     expect(closeQuestion([shell], true, running, now, 'en-GB')).toBe('')
     expect(closeQuestion([], true, running, now, 'en-GB')).toBe('')
   })
-})
-
-it('tells text that reaches the corner from what a prompt draws there', () => {
-  const pad = (left: string, right: string) => left.padEnd(100 - right.length) + right
-  expect(reaches('short', 60)).toBe(false)
-  expect(reaches(pad('demo (main) claude', '★ ✱'), 60)).toBe(false)
-  expect(reaches(pad('demo', '12:30:11'), 60)).toBe(false)
-  expect(reaches('x'.repeat(80), 60)).toBe(true)
-  expect(reaches(pad('demo', 'a whole sentence there'), 60)).toBe(true)
 })

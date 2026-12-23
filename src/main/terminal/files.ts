@@ -5,26 +5,11 @@
 import { promises as fs } from 'node:fs'
 import path from 'node:path'
 import { AdarError } from '@shared/errors'
+import { IMAGE_TYPES, MAX_IMAGE_BYTES } from '@shared/files'
 import type { TerminalImage } from '@shared/terminal'
-
-/** Pictures Adar can show, by extension. */
-export const IMAGE_TYPES: Readonly<Record<string, string>> = {
-  png: 'image/png',
-  jpg: 'image/jpeg',
-  jpeg: 'image/jpeg',
-  gif: 'image/gif',
-  webp: 'image/webp',
-  svg: 'image/svg+xml',
-  bmp: 'image/bmp',
-  avif: 'image/avif',
-  ico: 'image/x-icon'
-}
 
 /** What a link may open with its app besides those: pictures Adar cannot show itself, web pages, PDFs. */
 const DOCUMENTS = new Set(['tif', 'tiff', 'heic', 'html', 'htm', 'pdf'])
-
-/** The largest picture read to show (bytes); a larger one is only opened with its app. */
-export const MAX_IMAGE_BYTES = 25 * 1024 * 1024
 
 const invalid = (message: string) => new AdarError({ message, code: 'INVALID_ARGUMENT' })
 

@@ -6,7 +6,7 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { useApp, type AppState } from '@renderer/store/appStore'
 import { DEFAULT_SETTINGS, type RepoInfo } from '@shared/types'
-import { AccentPicker, SettingsModal } from './SettingsModal'
+import { AccentPicker } from './SettingsModal'
 
 vi.mock('@renderer/components/common/Modal', () => ({
   Modal: ({ title, children, footer, className }: { title: ReactNode; children: ReactNode; footer?: ReactNode; className?: string }) => (
@@ -81,36 +81,27 @@ describe('ModalHost', () => {
     expect(render(null)).toBe('')
   })
 
-  it('renders the clone modal with a derived folder name and the private-repo note', () => {
+  it('renders the clone modal with the folder named after the repository', () => {
     const html = render({ kind: 'clone', url: 'git@github.com:org/private-repo.git' })
     expect(html).toContain('Clone a repository')
-    expect(html).toContain('value="private-repo"')
-    expect(html).toContain('value="/Users/me/Projects"')
-    expect(html).toContain('Private repositories work too')
-    expect(html).toContain('SSH')
+    expect(html).toContain('value="~/Projects/private-repo"')
+    expect(html.match(/<input/g)).toHaveLength(2)
   })
 
   it('renders init, open and about', () => {
-    expect(render({ kind: 'init' })).toContain('value="main"')
+    expect(render({ kind: 'init' }).match(/<input/g)).toHaveLength(2)
     expect(render({ kind: 'open' })).toContain('Repository folder')
     const about = render({ kind: 'about' })
-    expect(about).toContain('not affiliated with GitKraken/Axosoft')
-    expect(about).toContain('2.47.1')
+    expect(about).toContain('0.1.0 · git 2.47.1')
+    expect(about).toContain('“Branch” and “antler” in Basque.')
   })
 
-  it('shows the open-source repository, license and an update check in about', () => {
+  it('leads to the repository, its star and an update check from about, and closes only with its ×', () => {
     const about = render({ kind: 'about' })
-    expect(about).toContain('href="https://github.com/mikelgarciaurbina/adar"')
-    expect(about).toContain('github.com/mikelgarciaurbina/adar<')
-    expect(about).toContain('MIT License')
-    expect(about).toContain('Check for Updates…')
-  })
-
-  it('offers a star on GitHub in about, which opens the page without a GitHub sign-in', () => {
-    const about = render({ kind: 'about' })
-    expect(about).toContain('Star on GitHub')
-    expect(about).toContain('title="Opens Adar’s page on GitHub, where you can star it"')
-    expect(about).not.toContain('Starred · thank you')
+    expect(about).toContain('data-tip="github.com/mikelgarciaurbina/adar"')
+    expect(about).toContain('aria-label="Star Adar on GitHub"')
+    expect(about).toContain('Check for updates')
+    expect(about).not.toContain('>Close<')
   })
 
   it("renders What's new: the running version and its notes, without the Install section", () => {
@@ -168,7 +159,6 @@ describe('ModalHost', () => {
     expect(html).toContain('Matches no branch yet')
     expect(html).toContain('aria-label="Stop keeping pre"')
     expect(html).not.toContain('aria-label="Stop keeping prod"')
-    expect(html).toContain('Saved in adar, so its worktrees share it.')
 
     said({ [repo]: { service: 'GitHub', state: 'off', patterns: [] } })
     expect(render({ kind: 'kept-branches', repo })).toContain('Turn on pull requests to also keep the branches protected on GitHub.')
@@ -177,38 +167,26 @@ describe('ModalHost', () => {
     said({})
   })
 
-  it('renders every settings section entry and the general controls', () => {
+  it('has four sections, each with only what cannot be changed where it shows', () => {
     const html = render({ kind: 'settings' })
-    for (const s of ['General', 'Graph', 'Diff', 'Terminal', 'Integrations', 'Git']) expect(html).toContain(`>${s}<`)
-    expect(html).toContain('Auto-fetch')
-    expect(html).toContain('Every 5 minutes')
-    expect(html).not.toContain('Launchers')
+    expect([...html.matchAll(/md-settings-nav-item[^>]*>([^<]+)</g)].map((m) => m[1])).toEqual(['General', 'Terminal', 'Git', 'Accounts'])
+    for (const row of ['Theme', 'Accent', 'Author pictures', 'Commits', 'Pull requests', 'Agents', 'Editor']) expect(html).toContain(`>${row}</`)
+    for (const gone of ['Zoom', 'Dates', 'Confirm dangerous', 'Gaua', 'Search settings']) expect(html).not.toContain(gone)
     const terminal = render({ kind: 'settings', section: 'terminal' })
-    expect(terminal).toContain('Launchers')
-    expect(terminal).toContain('Claude Code')
     expect(terminal).toContain('<code>codex</code>')
-    expect(terminal).toContain('Let agents say what they are doing')
-    expect(terminal).toContain('10,000 lines')
-    expect(terminal).toContain('An agent finishes its task')
     expect(terminal).toContain('Hold a key for its accents')
-    expect(render({ kind: 'settings', section: 'integrations' })).toContain('Ghostty')
-    expect(render({ kind: 'settings', section: 'graph' })).toContain('Commits per page')
-    const diff = render({ kind: 'settings', section: 'diff' })
-    expect(diff).toContain('Context lines')
-    expect(diff).toContain('>Unified<')
-    expect(diff).toContain('>Split<')
-    expect(diff).not.toContain('>Hunk<')
-    expect(diff).toContain('Show full file by default')
-    expect(diff).toContain('aria-label="Show full file by default"')
+    for (const gone of ['Scrollback', 'Blinking', 'Dim the panes', 'in any case', 'Follow the shell', 'Let agents say']) expect(terminal).not.toContain(gone)
+    expect(render({ kind: 'settings', section: 'git' })).toMatch(/aria-checked="true" aria-label="Fetch in the background"/)
+    expect(render({ kind: 'settings', section: 'accounts' })).toContain('Follow what you review or comment on')
   })
 
-  it('searches every section of the settings, and says where each one is', () => {
-    const html = renderToStaticMarkup(<SettingsModal initialQuery="notif review" />)
-    expect(html).toContain('<mark class="md-found">Review</mark> requests')
-    expect(html).toContain('<span class="md-row-section">General</span>')
-    expect(html).not.toContain('Auto-fetch')
-    const graph = renderToStaticMarkup(<SettingsModal initialQuery="commits per page" />)
-    expect(graph).toContain('<span class="md-row-section">Graph</span>')
+  it('has one switch for settings kept apart, on while any of them is', () => {
+    const agents = (patch: object) => {
+      seed({ settings: { ...DEFAULT_SETTINGS, ...patch } })
+      return /aria-checked="(\w+)" aria-label="Agents"/.exec(render({ kind: 'settings' }))?.[1]
+    }
+    expect(agents({ notifyAgentCommits: false })).toBe('true')
+    expect(agents({ notifyAgentCommits: false, notifyTerminalNeedsYou: false, notifyTerminalFinished: false })).toBe('false')
   })
 
   it('renders the update controls in Settings → General', () => {
@@ -242,13 +220,6 @@ describe('ModalHost', () => {
     expect(html).not.toContain('>Update<')
   })
 
-  it('reflects diff settings in the controls', () => {
-    seed({ settings: { ...DEFAULT_SETTINGS, diffViewMode: 'split', diffFullFile: true } })
-    const diff = render({ kind: 'settings', section: 'diff' })
-    expect(diff).toMatch(/aria-checked="true"[^>]*>Split</)
-    expect(diff).toMatch(/aria-checked="true" aria-label="Show full file by default"/)
-  })
-
   it('lists recent repositories that are not open in the open modal, with hints for equal names', () => {
     seed({
       recent: [
@@ -258,7 +229,7 @@ describe('ModalHost', () => {
       ]
     })
     const html = render({ kind: 'open' })
-    expect(html).not.toContain('title="/Users/me/Projects/adar"') // already open as a tab
+    expect(html).not.toContain('data-tip="/Users/me/Projects/adar"') // already open as a tab
     expect(html).toContain('md-quick-hint">a<')
     expect(html).toContain('md-quick-hint">b<')
   })
@@ -319,7 +290,7 @@ describe('AccentPicker', () => {
 
   it('marks the one in use, and opens the picker only for a colour of your own', () => {
     const sea = renderToStaticMarkup(<AccentPicker value="sea" />)
-    expect(chosen(sea)).toEqual(['Sea'])
+    expect(chosen(sea)).toEqual(['Blue'])
     expect(sea).not.toContain('ui-colour-sv')
     const own = renderToStaticMarkup(<AccentPicker value="#00b8c4" />)
     expect(chosen(own)).toEqual(['Custom…'])

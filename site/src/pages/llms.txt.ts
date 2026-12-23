@@ -1,16 +1,15 @@
 // An experimental index of public documentation, built from the same localized copy as the site.
-import { product } from '../i18n/product';
+import { identity, product } from '../i18n/product';
 import { isProduct, absoluteUrl, EDITIONS, isTutorial, LOCALES, LOCALE_INFO, markdownUrl } from '../i18n/config';
 import { guides } from '../i18n/guides';
 import { home } from '../i18n/home';
 import { agents } from '../i18n/agents';
 import { library, tutorials } from '../i18n/tutorials';
-import { terminal } from '../i18n/terminal';
 import { roadmap } from '../i18n/roadmap';
 import { design } from '../i18n/design';
 import { REPO_URL } from '../lib/url';
 
-const pages = { home, agents, roadmap, design };
+const pages = { home, roadmap, design };
 const link = (name: string, href: string, note: string) => `- [${name}](${href}): ${note}`;
 
 export function GET() {
@@ -21,7 +20,7 @@ export function GET() {
     });
     for (const key of EDITIONS) {
       const { title, description } = isProduct(key) ? product[key][lang]
-        : key === 'terminal' ? terminal[lang].meta
+        : key === 'agents' ? agents[lang].meta
         : key === 'library' ? library[lang]
         : isTutorial(key) ? tutorials[key].copy[lang]
         : guides[key][lang];
@@ -31,8 +30,8 @@ export function GET() {
   });
 
   const text = [
-    '# Adar', '> ' + home.en.hero.lede,
-    'Adar is an MIT-licensed desktop Git client for macOS (Apple silicon), Windows x64 and Linux x86-64. The app interface is in English. Its website is available in English, Spanish and Basque.',
+    '# Adar', '> ' + identity.en.summary,
+    'Adar is an MIT-licensed desktop terminal with a Git client and a file editor, for macOS (Apple silicon), Windows x64 and Linux x86-64. The app interface is in English. Its website is available in English, Spanish and Basque.',
     ...sections,
     '## Optional',
     [link('GitHub', REPO_URL, 'Source code and build instructions.'),

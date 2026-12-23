@@ -1,10 +1,10 @@
-// Read-only file list for commits, stashes and comparisons: header with change
-// stats + Path/Tree toggle, then the (virtualised) list. Clicking a file opens
-// all of them one after another in the centre panel, at that one.
+// Read-only file list for commits, stashes and comparisons (virtualised). Clicking a file opens
+// all of them one after another under the graph (in its place where it is not drawn), at that one.
 
 import { useCallback, useMemo, type ReactNode } from 'react'
 import { FileX } from 'lucide-react'
 import * as actions from '@renderer/actions/git'
+import { LineCounts } from '@renderer/components/common/LineCounts'
 import { showContextMenu } from '@renderer/components/common/ContextMenu'
 import { useApp, type RepoTab } from '@renderer/store/appStore'
 import type { FileChange } from '@shared/types'
@@ -13,9 +13,9 @@ import { useReading } from '@renderer/components/diff/ChangesView'
 import { FileList } from './FileList'
 import { displayOrder } from './fileTree'
 import { readOnlyFileMenu } from './menus'
-import { ErrorBlock, LoadingBlock, StatsSummary, ViewModeToggle } from './parts'
+import { ErrorBlock, listViewItems, LoadingBlock } from './parts'
 import { activePathIn, blameRev, makeTarget, sameScope, sumStats, type ChangeScope } from './targets'
-import { useFileViewMode } from './viewMode'
+import { useFileViewMode, viewModeFor } from './viewMode'
 
 export interface ChangesFileListProps {
   tab: RepoTab
@@ -28,13 +28,11 @@ export interface ChangesFileListProps {
   additions?: number
   deletions?: number
   ariaLabel: string
-  /** Extra controls at the left of the header (replaces the stats while loading). */
-  headerExtra?: ReactNode
 }
 
-export function ChangesFileList({ tab, scope, files, loading, error, onRetry, additions, deletions, ariaLabel, headerExtra }: ChangesFileListProps) {
+export function ChangesFileList({ tab, scope, files, loading, error, onRetry, additions, deletions, ariaLabel }: ChangesFileListProps) {
   const repo = tab.path
-  const mode = useFileViewMode((s) => s.mode)
+  const mode = viewModeFor(useFileViewMode((s) => s.mode), files?.length ?? 0)
   // Scope objects are usually created inline; key memoisation on their content.
   const scopeKey = JSON.stringify(scope)
   const stableScope = useMemo(() => JSON.parse(scopeKey) as ChangeScope, [scopeKey])
@@ -55,7 +53,11 @@ export function ChangesFileList({ tab, scope, files, loading, error, onRetry, ad
     (f: FileChange) => {
       const cur = useApp.getState().tabs.find((t) => t.path === repo)?.center
       if (cur?.kind === 'diff' || siblings.length > MAX_FILES) actions.openDiff(repo, makeTarget(stableScope, f), siblings, cur?.kind === 'diff' && sameScope(cur.target, siblings[0]) ? cur.back : undefined)
-      else actions.openChanges(repo, ordered, siblings, f.path)
+      else {
+        const commits = useApp.getState().tabs.find((t) => t.path === repo)?.commits ?? []
+        const drawn = cur?.kind === 'graph' && (stableScope.kind !== 'commit' || commits.some((c) => c.sha === stableScope.sha))
+        actions.openChanges(repo, ordered, siblings, f.path, cur?.kind === 'changes' ? cur.below : drawn || undefined)
+      }
     },
     [repo, stableScope, siblings, ordered]
   )
@@ -97,21 +99,18 @@ export function ChangesFileList({ tab, scope, files, loading, error, onRetry, ad
         onActivate={open}
         onFocusFile={onFocusFile}
         onRowContextMenu={onContextMenu}
+        onDirContextMenu={(_, e) => showContextMenu(e, listViewItems())}
       />
     )
 
   return (
     <div className="det-files">
-      <div className="det-files-head">
-        {headerExtra}
-        {files && !error ? (
-          <StatsSummary files={files.length} additions={totals.additions} deletions={totals.deletions} />
-        ) : (
-          <span className="det-files-title">Files</span>
-        )}
-        <span className="det-spacer" />
-        <ViewModeToggle />
-      </div>
+      {files && files.length > 1 && !error && (
+        <div className="det-files-head">
+          <span>{files.length} files</span>
+          <LineCounts additions={totals.additions} deletions={totals.deletions} />
+        </div>
+      )}
       {body}
     </div>
   )

@@ -3,25 +3,25 @@
 
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
-import { ArrowLeft, ArrowRight, ChevronDown, CircleArrowUp, Copy, Download, Folder, FolderInput, FolderOpen, FolderPlus, GitBranch, Layers, Palette, Plus, RefreshCw, SquareTerminal, Terminal, X } from 'lucide-react'
+import { ArrowLeft, ArrowRight, ChevronDown, ChevronRight, CircleArrowUp, Code, Copy, Download, Folder, FolderInput, FolderOpen, FolderPlus, GitBranch, Layers, Network, Palette, Plus, RefreshCw, SquareTerminal, Terminal, UserRound, X } from 'lucide-react'
 import { isElectron, isMac, platform } from '@renderer/api/client'
 import * as git from '@renderer/actions/git'
-import { closeGroup, fetchGroup, forgetGroup, newGroup, openGroup, renameGroup, setGroupColor, setTabColor } from '@renderer/actions/groups'
+import { clickGroup, closeGroup, fetchGroup, forgetGroup, newGroup, openGroup, renameGroup, setGroupColor, setTabColor } from '@renderer/actions/groups'
 import { showContextMenu, showMenuBelow, type MenuItem } from '@renderer/components/common/ContextMenu'
 import { getCommand } from '@renderer/commands'
 import { useUpdates } from '@renderer/components/update/updateStore'
 import { focusTerminalSoon, terminalsAvailable } from '@renderer/actions/terminal'
-import { ownerState } from '@renderer/components/terminal/model'
+import { ownerNews } from '@renderer/components/terminal/model'
 import { AgentsButton } from '@renderer/components/agents/AgentsButton'
 import { StateDot } from '@renderer/components/terminal/parts'
-import { useTerminals } from '@renderer/components/terminal/terminalStore'
+import { useNews, useTerminals } from '@renderer/components/terminal/terminalStore'
 import { groupOwner, topState } from '@shared/terminal'
-import { customColorsInUse, GROUP_COLOR_LABELS, groupLine } from '@renderer/lib/groupColors'
+import { customColorsInUse, GROUP_COLOR_LABELS, groupInk, groupLine } from '@renderer/lib/groupColors'
 import { isMod, shortcutLabel } from '@renderer/lib/keys'
 import { dropPlacement, groupOf, tabSegments } from '@renderer/lib/tabGroups'
 import { useApp } from '@renderer/store/appStore'
 import { TAB_GROUP_COLORS, type GroupColor, type TabGroup } from '@shared/types'
-import { groupWidth, pendingUpdateVersion, tabHints, tabWidth } from './chrome'
+import { distinctParents, groupWidth, pendingUpdateVersion, tabHints, tabWidth } from './chrome'
 import { GroupColourPopover } from './GroupColourPopover'
 import { groupStyle } from './GroupTray'
 import { useWindowFullscreen } from './hooks'
@@ -105,16 +105,25 @@ export function openGroupItems(): MenuItem[] {
   ]
 }
 
-/** Items of the "+" menu, also reused by the toolbar's repository dropdown. */
+function recentItems(): MenuItem[] {
+  const s = useApp.getState()
+  const open = new Set(s.tabs.map((t) => t.path))
+  const recent = [...s.recent].sort((a, b) => b.lastOpened - a.lastOpened).filter((r) => !open.has(r.path)).slice(0, 8)
+  if (!recent.length) return []
+  const hints = distinctParents(recent)
+  return [{ type: 'separator' }, { type: 'header', label: 'Recent' }, ...recent.map((r): MenuItem => ({ label: hints.has(r.path) ? `${r.name} — ${hints.get(r.path)}` : r.name, onClick: () => git.openRepoAt(r.path) }))]
+}
+
 export function repoLifecycleItems(): MenuItem[] {
   const s = useApp.getState()
   return [
-    { label: 'Open Repository…', icon: <FolderOpen size={14} />, shortcut: shortcutOf('open-repo'), onClick: () => git.openRepoDialog() },
-    { label: 'Open by Path…', icon: <FolderInput size={14} />, shortcut: shortcutOf('open-repo-path'), onClick: () => s.openModal({ kind: 'open' }) },
+    { label: 'Open Folder…', icon: <FolderOpen size={14} />, shortcut: shortcutOf('open-repo'), onClick: () => git.openRepoDialog() },
+    ...(isElectron ? [] : [{ label: 'Open by Path…', icon: <FolderInput size={14} />, onClick: () => s.openModal({ kind: 'open' }) }]),
     ...(isElectron && platform === 'win32' ? [{ label: 'Open in WSL…', icon: <Terminal size={14} />, onClick: () => git.openWslRepoDialog() }] : []),
     { label: 'Clone Repository…', icon: <Download size={14} />, shortcut: shortcutOf('clone-repo'), onClick: () => s.openModal({ kind: 'clone' }) },
     { label: 'Init Repository…', icon: <FolderPlus size={14} />, shortcut: shortcutOf('init-repo'), onClick: () => s.openModal({ kind: 'init' }) },
-    ...openGroupItems()
+    ...openGroupItems(),
+    ...recentItems()
   ]
 }
 
@@ -124,12 +133,13 @@ interface TabLite {
   /** A linked worktree: the main worktree's path ('' otherwise). */
   mainWorktree: string
   branch: string
+  plain: boolean
 }
 
 export function TabBar() {
   // Select a primitive key so the bar only re-renders when paths/names change,
   // not on every status/log refresh of a tab.
-  const tabsKey = useApp((s) => s.tabs.map((t) => `${t.path}\u0000${t.name}\u0000${t.info?.mainWorktree ?? ''}\u0000${t.info?.head.branch ?? ''}`).join('\u0001'))
+  const tabsKey = useApp((s) => s.tabs.map((t) => `${t.path}\u0000${t.name}\u0000${t.info?.mainWorktree ?? ''}\u0000${t.info?.head.branch ?? ''}\u0000${t.info?.plain ? 1 : ''}`).join('\u0001'))
   const activePath = useApp((s) => s.activePath)
   const groupView = useApp((s) => s.groupView)
   const busyKey = useApp((s) => Object.keys(s.busy).join('\u0001'))
@@ -137,8 +147,8 @@ export function TabBar() {
     () =>
       tabsKey
         ? tabsKey.split('\u0001').map((k) => {
-            const [path, name, mainWorktree = '', branch = ''] = k.split('\u0000')
-            return { path, name, mainWorktree, branch }
+            const [path, name, mainWorktree = '', branch = '', plain = ''] = k.split('\u0000')
+            return { path, name, mainWorktree, branch, plain: !!plain }
           })
         : [],
     [tabsKey]
@@ -273,8 +283,16 @@ export function TabBar() {
       { type: 'separator' },
       ...(groupOf(groups, tab.path) ? [] : [tabColourItem(tab, anchor)]),
       ...groupItems(tab),
+      ...((tab.plain
+        ? []
+        : [
+            { type: 'separator' },
+            { label: 'Manage Remotes…', icon: <Network size={14} />, onClick: () => useApp.getState().openModal({ kind: 'remotes', repo: tab.path }) },
+            { label: 'Author Identity…', icon: <UserRound size={14} />, onClick: () => useApp.getState().openModal({ kind: 'identity', repo: tab.path }) }
+          ]) as MenuItem[]),
       { type: 'separator' },
       { label: isMac ? 'Reveal in Finder' : 'Show in Folder', icon: <FolderOpen size={14} />, onClick: () => git.showInFolder(tab.path) },
+      { label: 'Open in Editor', icon: <Code size={14} />, onClick: () => git.openInEditor(tab.path) },
       { label: 'Open in Terminal', icon: <SquareTerminal size={14} />, onClick: () => git.openInTerminal(tab.path) },
       { label: 'Copy Path', icon: <Copy size={14} />, onClick: () => git.copyText(tab.path, 'Path copied') }
     ])
@@ -409,7 +427,7 @@ export function TabBar() {
         )
       },
       { label: group.collapsed ? 'Expand' : 'Collapse', onClick: () => st.updateGroup(group.id, { collapsed: !group.collapsed }) },
-      ...(terminalsAvailable ? [{ label: 'Open the Group’s Terminal', icon: <SquareTerminal size={14} />, onClick: () => (st.setGroupView(groupOwner(group.id)), focusTerminalSoon(groupOwner(group.id))) }] : []),
+      ...(terminalsAvailable ? [{ label: 'Open the Group', icon: <SquareTerminal size={14} />, onClick: () => (st.setGroupView(groupOwner(group.id)), focusTerminalSoon(groupOwner(group.id))) }] : []),
       ...moveItems(group),
       ...(openCount < group.repos.length ? [{ label: 'Open All Repositories', onClick: () => void openGroup(group.id) }] : []),
       {
@@ -437,7 +455,7 @@ export function TabBar() {
     // While a group's own view is in front, no tab is.
     const active = tab.path === activePath && !groupView
     const isBusy = busyRepos.has(tab.path)
-    const color = group ? null : colourPreview?.id === tab.path ? colourPreview.color : tabColors[tab.path]
+    const color = colourPreview?.id === (group?.id ?? tab.path) ? colourPreview?.color : (group?.color ?? tabColors[tab.path])
     const groupHere = !group && groupDrop?.key === `tab:${tab.path}` ? groupDrop : null
     const indicator = groupHere
       ? groupHere.after
@@ -455,12 +473,12 @@ export function TabBar() {
           if (el) tabEls.current.set(tab.path, el)
           else tabEls.current.delete(tab.path)
         }}
-        className={`tb-tab${active ? ' tb-tab-active' : ''}${isBusy ? ' tb-tab-busy' : ''}${group ? ' tb-tab-grouped' : ''}${color ? ' tb-tab-coloured' : ''}${indicator}`}
-        style={{ ...(color ? groupStyle(color) : {}), flexBasis: tabWidth(tab, hints.get(tab.path)) }}
+        className={`tb-tab${active ? ' tb-tab-active' : ''}${isBusy ? ' tb-tab-busy' : ''}${group ? ' tb-tab-grouped' : ''}${color && !group ? ' tb-tab-coloured' : ''}${indicator}`}
+        style={{ ...(color && !group ? groupStyle(color) : {}), flexBasis: tabWidth(tab, hints.get(tab.path)) }}
         role="tab"
         aria-selected={active}
         tabIndex={active ? 0 : -1}
-        title={[
+        data-tip={[
           tab.path,
           tab.mainWorktree ? `Worktree of ${tab.mainWorktree}${tab.branch ? ` · ${tab.branch}` : ''}` : null,
           group ? `Group: ${group.name || 'Unnamed group'}` : null
@@ -509,11 +527,11 @@ export function TabBar() {
           }
         }}
       >
+        <TabDot path={tab.path} color={color} />
         <span className="tb-tab-name">
           {tab.name}
           {hints.has(tab.path) && <span className="tb-tab-hint">{hints.get(tab.path)}</span>}
         </span>
-        <TabTerminalDot path={tab.path} />
         {tab.mainWorktree && (
           <span className="tb-tab-worktree" aria-label="Worktree">
             <GitBranch size={10} />
@@ -524,7 +542,7 @@ export function TabBar() {
           className="tb-tab-close"
           tabIndex={-1}
           aria-label={`Close ${tab.name}`}
-          title={`Close${shortcutOf('close-tab') ? ` (${shortcutOf('close-tab')})` : ''}`}
+          data-tip={`Close${shortcutOf('close-tab') ? ` (${shortcutOf('close-tab')})` : ''}`}
           onMouseDown={(e) => e.stopPropagation()}
           onClick={(e) => {
             e.stopPropagation()
@@ -568,12 +586,11 @@ export function TabBar() {
               }}
               onDrop={(e) => isGroupDrag(e) && groupDrag !== group.id && onGroupDrop(e, seg.tabs[0].index)}
             >
-              <button
-                className="tb-group-chip"
-                title={`${label}: ${seg.tabs.map((x) => x.tab.name).join(', ')}\nClick to ${group.collapsed ? 'expand' : 'collapse'}, drag to move the group, right-click for options`}
-                aria-expanded={!group.collapsed}
-                aria-label={`Group ${label}, ${seg.tabs.length} ${seg.tabs.length === 1 ? 'tab' : 'tabs'}`}
-                onClick={() => useApp.getState().updateGroup(group.id, { collapsed: !group.collapsed })}
+              <GroupChip
+                group={group}
+                label={label}
+                tabs={seg.tabs.map((x) => x.tab)}
+                front={groupView === groupOwner(group.id)}
                 onContextMenu={(e) => onChipContextMenu(e, group)}
                 draggable
                 onDragStart={(e) => {
@@ -593,20 +610,14 @@ export function TabBar() {
                 }}
                 onDragLeave={() => setChipDrop((d) => (d === group.id ? null : d))}
                 onDrop={(e) => onChipDrop(e, group)}
-              >
-                {group.collapsed ? <Folder className="tb-group-mark" size={13} /> : <FolderOpen className="tb-group-mark" size={13} />}
-                <span className="tb-group-name">{label}</span>
-                {group.collapsed && seg.tabs.length > 1 && <span className="ui-badge">{seg.tabs.length}</span>}
-                {group.collapsed && <GroupTabsDot paths={seg.tabs.map((x) => x.tab.path)} />}
-              </button>
-              {terminalsAvailable && <GroupTerminalButton group={group} label={label} front={groupView === groupOwner(group.id)} />}
+              />
               {shown.map((x) => renderTab(x.tab, x.index, group))}
             </div>
           )
         })}
         <button
           className="tb-tab-add"
-          title="Open, clone or init a repository"
+          data-tip="Open, clone or init a repository"
           aria-label="New tab"
           onClick={(e) => showMenuBelow(e.currentTarget, repoLifecycleItems())}
         >
@@ -615,7 +626,7 @@ export function TabBar() {
       </div>
       {reserveTrafficLights && <div className="tb-tabbar-grip" />}
       {overflow && (
-        <button className="tb-tab-list" title="All open repositories" aria-label="All open repositories" onClick={(e) => showMenuBelow(e.currentTarget, tabListItems())}>
+        <button className="tb-tab-list" data-tip="All open repositories" aria-label="All open repositories" onClick={(e) => showMenuBelow(e.currentTarget, tabListItems())}>
           <ChevronDown size={15} />
         </button>
       )}
@@ -623,7 +634,7 @@ export function TabBar() {
       {updateVersion && (
         <button
           className="tb-update-pill"
-          title={`Adar ${updateVersion} ${updateReady ? 'is ready to install' : 'is available'} — see what's new`}
+          data-tip={`Adar ${updateVersion} ${updateReady ? 'is ready to install' : 'is available'}\nSee what's new`}
           onClick={() => useUpdates.getState().setNotesOpen(true)}
         >
           <CircleArrowUp size={12} />
@@ -647,35 +658,43 @@ export function TabBar() {
   )
 }
 
-/** What the agents in a tab's terminals are doing: working, needs you or finished (the most urgent of them). */
-function TabTerminalDot({ path }: { path: string }) {
-  const state = useTerminals((s) => ownerState(s.infos, path))
-  return state ? <StateDot state={state} /> : null
+function TabDot({ path, color }: { path: string; color?: GroupColor }) {
+  const news = useNews(path)
+  const accent = useApp((s) => s.settings.accentColor)
+  return news && <StateDot state={news} color={groupInk(color ?? accent)} />
 }
 
-/** A collapsed group hides its tabs: their dots add up on its label. */
-function GroupTabsDot({ paths }: { paths: string[] }) {
-  const state = useTerminals((s) => topState(paths.map((p) => ownerState(s.infos, p))))
-  return state ? <StateDot state={state} /> : null
+interface GroupChipProps extends React.HTMLAttributes<HTMLDivElement> {
+  group: TabGroup
+  label: string
+  tabs: TabLite[]
+  front: boolean
 }
 
-/** The group's own terminals, started in the folder its repositories share: opens their view; says what runs there. */
-function GroupTerminalButton({ group, label, front }: { group: TabGroup; label: string; front: boolean }) {
+function GroupChip({ group, label, tabs, front, ...drag }: GroupChipProps) {
   const owner = groupOwner(group.id)
-  const state = useTerminals((s) => ownerState(s.infos, owner))
+  const folded = group.collapsed
+  const state = useTerminals((s) => topState([owner, ...(folded ? tabs.map((t) => t.path) : [])].map((o) => ownerNews(s.infos, o, s.told))))
+  const fold = () => useApp.getState().updateGroup(group.id, { collapsed: !folded })
+  const Folded = folded ? Folder : FolderOpen
+  const Arrow = folded ? ChevronRight : ChevronDown
   return (
-    <button
-      className={`tb-group-term${front ? ' tb-group-term-on' : ''}`}
-      title={`The terminal of ${label}: a shell in the folder its repositories share`}
-      aria-label={`Open the terminal of the group ${label}`}
-      aria-pressed={front}
-      onClick={() => {
-        useApp.getState().setGroupView(front ? null : owner)
-        if (!front) focusTerminalSoon(owner)
-      }}
-    >
-      <SquareTerminal size={13} />
-      {state && <StateDot state={state} />}
-    </button>
+    <div className="tb-group-chip" {...drag}>
+      <button className="tb-group-fold" data-tip={folded ? 'Show its tabs' : 'Hide its tabs'} aria-label={`${folded ? 'Show' : 'Hide'} the tabs of ${label}`} aria-expanded={!folded} onClick={fold}>
+        <Folded className="tb-group-mark" size={13} />
+        <Arrow className="tb-group-arrow" size={13} />
+      </button>
+      <button
+        className="tb-group-open"
+        data-tip={`${label}: ${tabs.map((t) => t.name).join(', ')}\n${terminalsAvailable ? 'Click to open it, double-click' : 'Click'} to ${folded ? 'show' : 'hide'} its tabs`}
+        aria-label={`Group ${label}, ${tabs.length} ${tabs.length === 1 ? 'tab' : 'tabs'}`}
+        aria-pressed={terminalsAvailable ? front : undefined}
+        onClick={(e) => (terminalsAvailable ? clickGroup(group.id, e.detail) : fold())}
+      >
+        <span className="tb-group-name">{label}</span>
+        {folded && tabs.length > 1 && <span className="ui-badge">{tabs.length}</span>}
+        {state && <StateDot state={state} color="var(--tb-group-ink)" />}
+      </button>
+    </div>
   )
 }

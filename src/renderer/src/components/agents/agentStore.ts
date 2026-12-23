@@ -20,7 +20,7 @@ function notice(events: readonly AgentEvent[]): void {
 /** Keep the main process following the open tabs' repositories, and notify what it sees. */
 export function useAgentSync(): void {
   const ready = useApp((s) => s.ready)
-  const paths = useApp((s) => s.tabs.map((t) => t.path).join('\n'))
+  const paths = useApp((s) => s.tabs.filter((t) => !t.info?.plain).map((t) => t.path).join('\n'))
   const on = useApp((s) => s.settings.notifyAgentCommits)
 
   useEffect(() => {

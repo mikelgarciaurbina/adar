@@ -40,7 +40,7 @@ describe('scanOutput', () => {
   })
 
   it('reads what the shell says it runs, and that it is back at its prompt', () => {
-    expect(scan('\x1b]7717;adar;prompt\x07')).toEqual([{ kind: 'prompt' }])
+    expect(scan('\x1b]7717;adar;prompt\x07', '\x1b]7717;adar;prompt;130\x07')).toEqual([{ kind: 'prompt' }, { kind: 'prompt' }])
     expect(['\x1b[?1;2c', '\x1b[>0;276;0c', '\x1b[12;4R', '\x1b[?2026;2$y', '\x1b]11;rgb:0b0b/0d0d/0c0c\x1b\\', '\x1b[A'].map(typedOf)).toEqual(['', '', '', '', '', '\x1b[A'])
     expect(scan('\x1b]7717;adar;command;npm run dev\x07')).toEqual([{ kind: 'command', command: 'npm run dev' }])
     expect(scan('\x1b]7717;adar;command;echo a; echo b\x07')).toEqual([{ kind: 'command', command: 'echo a; echo b' }])

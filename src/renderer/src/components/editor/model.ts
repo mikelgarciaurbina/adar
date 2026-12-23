@@ -3,7 +3,7 @@
 
 import { fuzzyMatch } from '@renderer/components/palette/fuzzy'
 import type { DraftInfo, FileListing, FolderEntry } from '@shared/files'
-import type { DiffHunk, FileStatusCode, WorkingStatus } from '@shared/types'
+import type { DiffHunk, FileChange, FileStatusCode, WorkingStatus } from '@shared/types'
 
 // ── The tree ───────────────────────────────────────────────────────────────────────────────────────────────────────
 
@@ -84,6 +84,7 @@ export function buildTree(listing: FileListing, loaded: Readonly<Record<string, 
   }
   for (const path of listing.folders) unlisted(path, true)
   for (const path of listing.repositories) unlisted(path, false)
+  for (const path of listing.unread ?? []) unlisted(path, false)
   // Folders with nothing in them (git lists none): there, and empty.
   for (const path of listing.empty) folder(path, false)
   const sort = (node: TreeNode): void => {
@@ -301,6 +302,7 @@ export interface Indent {
   tabs: boolean
   /** Spaces of one level; with tabs, how wide a tab is shown. */
   size: number
+  mixed?: true
 }
 
 /**
@@ -335,7 +337,8 @@ export function detectIndent(text: string): Indent {
     }
     at = end + 1
   }
-  if (tabs > spaces) return { tabs: true, size: 4 }
+  const mixed = tabs && spaces ? { mixed: true as const } : {}
+  if (tabs > spaces) return { tabs: true, size: 4, ...mixed }
   let size = 2
   let best = 0
   for (const [step, count] of steps) {
@@ -344,7 +347,11 @@ export function detectIndent(text: string): Indent {
       best = count
     }
   }
-  return { tabs: false, size: best ? size : 2 }
+  return { tabs: false, size: best ? size : 2, ...mixed }
+}
+
+export function oddities(file: { eol: '\n' | '\r\n'; bom: boolean; indent: Indent }): string[] {
+  return [file.eol === '\r\n' && 'Windows line endings (CRLF)', file.bom && 'Byte order mark (BOM)', file.indent.mixed && 'Tabs and spaces mixed'].filter((s): s is string => !!s)
 }
 
 /** What the find bar asks the editor. */
@@ -362,13 +369,6 @@ export function countLabel(count: { total: number; current: number; more: boolea
   if (!count.total) return 'No results'
   const total = `${count.total}${count.more ? '+' : ''}`
   return count.current ? `${count.current} of ${total}` : total
-}
-
-/** Lines and columns as people count them, from where the cursor is in a line. */
-export function positionLabel(line: number, column: number, selected: number, lines: number): string {
-  const at = `Ln ${line}, Col ${column}`
-  if (selected > 0) return `${at} (${selected} selected${lines > 1 ? `, ${lines} lines` : ''})`
-  return at
 }
 
 /**
@@ -440,4 +440,23 @@ export function targetOf(status: WorkingStatus | null, path: string): { kind: 'u
   const unstaged = status.unstaged.find((f) => f.path === path)
   if (unstaged) return { kind: 'unstaged', untracked: unstaged.status === 'untracked' }
   return status.staged.some((f) => f.path === path) ? { kind: 'staged', untracked: false } : null
+}
+
+const START_FILES = 8
+
+export interface StartFile {
+  path: string
+  status?: FileStatusCode
+  at?: number
+}
+
+/** `opened` waits for the listing, which says what is still there. */
+export function startLists(changes: readonly FileChange[], times: Readonly<Record<string, number>>, opened: readonly string[], listing: FileListing | null): { changed: StartFile[]; before: StartFile[] } {
+  const there = changes.filter((f) => f.status !== 'deleted' && !f.path.endsWith('/') && !listing?.repositories.includes(f.path))
+  const changed = there.map((f): StartFile => ({ path: f.path, status: f.status, at: times[f.path] })).sort((a, b) => (b.at ?? 0) - (a.at ?? 0) || a.path.localeCompare(b.path))
+  const paths = new Set(there.map((f) => f.path))
+  const known = listing && new Set([...listing.files, ...listing.ignored])
+  const unlisted = listing ? [...listing.folders, ...listing.repositories, ...(listing.unread ?? [])] : []
+  const before = known ? opened.filter((p) => !paths.has(p) && (listing.truncated || known.has(p) || unlisted.some((dir) => p.startsWith(`${dir}/`)))) : []
+  return { changed: changed.slice(0, START_FILES), before: before.slice(0, START_FILES).map((path) => ({ path })) }
 }

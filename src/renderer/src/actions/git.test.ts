@@ -21,6 +21,9 @@ const apiMock = vi.hoisted(() => ({
   merge: vi.fn(async () => ({ ok: true, state: 'none', conflicts: [], message: '', moved: { from: 'b'.repeat(40), to: 'c'.repeat(40), branch: 'next' } })),
   reset: vi.fn(async (): Promise<void> => undefined),
   commit: vi.fn(async (): Promise<string> => 'd'.repeat(40)),
+  stashSave: vi.fn(async (_repo: string, _opts: unknown): Promise<void> => undefined),
+  stashApply: vi.fn(async () => ({ ok: true, state: 'none', conflicts: [], message: '' })),
+  getRefs: vi.fn(async () => ({ stashes: [{ sha: 'older', index: 0 }, { sha: 'new', index: 1 }] })),
   getBranchOwnCommits: vi.fn(async (_repo: string, _name: string): Promise<number> => 0)
 }))
 const dialogs = vi.hoisted(() => ({
@@ -32,7 +35,7 @@ const dialogs = vi.hoisted(() => ({
 }))
 const toasts = vi.hoisted(() => ({ success: vi.fn((_m: string) => 7), error: vi.fn(), info: vi.fn(), warning: vi.fn(), loading: vi.fn(() => 1), update: vi.fn(), dismiss: vi.fn() }))
 
-vi.mock('@renderer/api/client', () => ({ api: apiMock, isMac: true, newOpId: () => 'op', onAdarEvent: () => () => undefined }))
+vi.mock('@renderer/api/client', () => ({ api: apiMock, isMac: true, isElectron: true, newOpId: () => 'op', onAdarEvent: () => () => undefined }))
 vi.mock('@renderer/components/common/dialogs', () => dialogs)
 vi.mock('@renderer/components/common/toast', () => ({ toast: toasts }))
 
@@ -40,7 +43,7 @@ import { usePulls } from '@renderer/components/pulls/pullStore'
 import { useApp } from '@renderer/store/appStore'
 import { AdarError } from '@shared/errors'
 import type { PullRequest, RepoPullRequests } from '@shared/hosting'
-import { commit, deleteBranch, merge, push, reset } from './git'
+import { commit, deleteBranch, merge, push, reset, stash } from './git'
 
 const REPO = '/repo'
 
@@ -269,6 +272,19 @@ describe('delete of a branch git calls not fully merged', () => {
   })
 })
 
+describe('stashing only what is staged', () => {
+  it('asks git for that alone, and undoes that very stash', async () => {
+    setBranches([branch('next')])
+    const tab = useApp.getState().tabs[0]
+    useApp.setState({ tabs: [{ ...tab, refs: { ...tab.refs!, stashes: [{ sha: 'new', index: 0 }] as never } }] })
+    await stash(REPO, { staged: true })
+    expect(apiMock.stashSave).toHaveBeenLastCalledWith(REPO, { message: undefined, staged: true })
+    const entry = vi.mocked(useApp.getState().pushHistory).mock.calls[0][1] as HistoryEntry
+    await entry.undo()
+    expect(apiMock.stashApply).toHaveBeenLastCalledWith(REPO, 1, { pop: true, restoreIndex: true })
+  })
+})
+
 describe('undo in the toast', () => {
   const offered = () => (toasts.update.mock.calls.at(-1)![1] as { actions?: { label: string; onClick: () => void }[] }).actions?.[0]
   const entries: HistoryEntry[] = []
@@ -318,5 +334,19 @@ describe('undo in the toast', () => {
     await reset(REPO, 'e'.repeat(40), 'mixed')
     expect(apiMock.reset).toHaveBeenCalledWith(REPO, 'e'.repeat(40), 'mixed', seen)
     expect(entries[1].head).toEqual({ sha: 'e'.repeat(40), branch: 'next' })
+  })
+
+  it('undoes and redoes a commit of some files without the composer or the files as they are now', async () => {
+    const tab = useApp.getState().tabs[0]
+    useApp.setState({ tabs: [{ ...tab, draft: { summary: 'Mine', description: '' }, commits: [{ sha: 'a'.repeat(40), parents: ['b'] }] } as unknown as RepoTab] })
+    await commit(REPO, 'Theirs', { paths: ['a.ts'] })
+    const at = { sha: 'd'.repeat(40), branch: 'next' }
+    const entry = entries.at(-1)!
+    await entry.undo(at)
+    expect(useApp.getState().tabs[0].draft.summary).toBe('Mine')
+    apiMock.commit.mockClear()
+    await entry.redo(at)
+    expect(apiMock.commit).not.toHaveBeenCalled()
+    expect(apiMock.reset).toHaveBeenLastCalledWith(REPO, 'd'.repeat(40), 'soft', at)
   })
 })

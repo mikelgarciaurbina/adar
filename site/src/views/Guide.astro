@@ -19,11 +19,16 @@ import review from '../assets/review.png';
 import graph from '../assets/screenshot.png';
 import worktrees from '../assets/worktrees.png';
 import recovery from '../assets/recover.png';
+import conversation from '../assets/conversation.png';
+import files from '../assets/files.png';
+import light from '../assets/light.png';
+import menu from '../assets/menu.png';
+import staged from '../assets/staged.png';
+import tree from '../assets/tree.png';
 import { absoluteUrl, anchor, downloadUrl, formatDateIn, markdownUrl, pageUrl, type GuideKey, type Locale } from '../i18n/config';
 import { examples, guides, guideUI, plainText } from '../i18n/guides';
 import { home } from '../i18n/home';
-import { ui } from '../i18n/ui';
-import { REPO_URL, SITE_URL, url } from '../lib/url';
+import { SITE_URL, url } from '../lib/url';
 import '../styles/home.css';
 import '../styles/agents.css';
 import '../styles/guides.css';
@@ -41,11 +46,14 @@ const products: Client[] = table ? ['adar', table.client] : directory ? clients 
 const sources = sourcesFor(lang);
 const terminal = 'terminal' in t ? t.terminal : null;
 const screenshot = {
-  alternatives: review, comparison: graph, worktrees, recovery, githubDesktop: review, sourcetree: worktrees, freeGit: graph,
-  linux: worktrees, mac: graph, win: review,
+  alternatives: files, comparison: graph, worktrees, recovery, githubDesktop: conversation, sourcetree: tree, freeGit: staged,
+  linux: menu, mac: light, win: review,
 }[page];
-const windowLabel = screenshot === graph ? 'booking-web — main' : screenshot === review ? 'booking-web — #42' : 'booking-web — main';
-const shot = { page, screenshot, windowLabel, alt: t.alt, caption: t.caption, isWorktree: screenshot === worktrees, lazy: compare };
+const windowLabel = ({
+  alternatives: 'shop — src/lib/rates.ts', comparison: 'shop — main', githubDesktop: 'booking-web — #42', win: 'booking-web — #42',
+  sourcetree: 'checkout-fix — fix/checkout', freeGit: 'checkout — fix/validation', mac: 'shop — main',
+} as Partial<Record<GuideKey, string>>)[page] ?? 'booking-web — main';
+const shot = { page, screenshot, windowLabel, alt: t.alt, caption: t.caption, lazy: compare };
 const example = page === 'worktrees' || page === 'recovery' ? examples[page] : null;
 const f = page === 'worktrees' || page === 'recovery' ? field(page, lang) : null;
 const questions = [...t.questions, ...(f?.questions ?? [])];
@@ -80,10 +88,8 @@ const article = JSON.stringify({
   <main class:list={['guide', { 'guide--compare': compare }]} id="main" tabindex="-1">
     <section class="ag-hero" aria-labelledby="guide-title">
       <div class="wrap ag-hero__inner">
-        <p class="eyebrow rise">{ui[lang].guides[page]}</p>
         <h1 id="guide-title" class="rise" style="--delay:80ms" set:html={t.heading} />
         <p class="ag-hero__lede rise" style="--delay:160ms">{t.intro}</p>
-        {(page === 'worktrees' || page === 'recovery') && <GuideMeta page={page} lang={lang}/>}
         {table && (
           <div class="guide-picks rise" style="--delay:200ms">
             {table.picks.map((reason, i) => (
@@ -95,17 +101,7 @@ const article = JSON.stringify({
           </div>
         )}
         <div class="ag-hero__ctas rise" style="--delay:240ms">
-          {compare ? (
-            <>
-              <a class="btn btn--primary btn--lg" href={`#${anchor('compare', lang)}`}><Icon name="arrow-down" />{t.jump}</a>
-              <a class="btn btn--ghost btn--lg" href={download}><Icon name="download" />{hero.download}</a>
-            </>
-          ) : (
-            <>
-              <a class="btn btn--primary btn--lg" href={download}><Icon name="download" />{hero.download}</a>
-              <a class="btn btn--ghost btn--lg" href={`#${anchor('how', lang)}`}><Icon name="arrow-down" />{t.jump}</a>
-            </>
-          )}
+          <a class="btn btn--ghost btn--lg" href={`#${anchor(compare ? 'compare' : 'how', lang)}`}><Icon name="arrow-down" />{t.jump}</a>
         </div>
         {(page === 'worktrees' || page === 'recovery') && (
           <a class="learn-jump" href={`#${anchor('example', lang)}`}>{extras[page].copy[lang].prompt}<Icon name="arrow-down" size={16} /></a>
@@ -155,6 +151,7 @@ const article = JSON.stringify({
               </div>
             ))}
           </details>
+          <p class="directory-method">{copy.notice}</p>
         </div>
       </section>
     )}
@@ -168,8 +165,8 @@ const article = JSON.stringify({
           {compare && <GuideShot {...shot} />}
           <ol class="ag-steps">
             {t.steps.map(([title, text, control], i) => (
-              <li class="ag-step card reveal" style={`--delay:${i * 70}ms;--c:var(--lane-${i + 1})`}>
-                <span class="ag-step__n mono" aria-hidden="true">{String(i + 1).padStart(2, '0')}</span>
+              <li class="ag-step card reveal" style={`--delay:${i * 70}ms`}>
+                <span class="ag-step__n mono" aria-hidden="true">{i + 1}</span>
                 <h3>{title}</h3>
                 <p set:html={text} />
                 <span class="ag-step__ui mono" lang="en">{control}</span>
@@ -186,7 +183,6 @@ const article = JSON.stringify({
         <div class="wrap cli__grid">
           <GuideCommands commands={example.commands} lang={lang}/>
           <div class="cli__copy reveal">
-            <p class="eyebrow">{labels.terminal}</p>
             <h2 id="terminal-title" set:html={terminal.title} />
             <p set:html={terminal.text} />
             <p>{words(lang)('shell')}</p>
@@ -209,6 +205,7 @@ const article = JSON.stringify({
             </div>
           ))}
         </dl>
+        {(page === 'worktrees' || page === 'recovery') && <GuideMeta page={page} lang={lang}/>}
       </div>
     </section>
 
@@ -217,10 +214,7 @@ const article = JSON.stringify({
         <img src={url('assets/adar-mark.svg')} width="56" height="56" alt="">
         <h2 id="cta-title" set:html={t.cta} />
         <p set:html={hero.fine} />
-        <div class="ag-hero__ctas">
-          <a class="btn btn--primary btn--lg" href={download}><Icon name="download" />{hero.download}</a>
-          <a class="btn btn--ghost btn--lg" href={REPO_URL}><Icon name="star" />{hero.star}<span class="btn__meta" data-gh="stars"></span></a>
-        </div>
+        <a class="btn btn--primary btn--lg" href={download}><Icon name="download" />{hero.download}</a>
       </div>
     </section>
   </main>

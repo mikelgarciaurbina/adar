@@ -11,7 +11,7 @@
 //  - `opId` (optional) lets the renderer correlate 'progress' events.
 
 import type { AgentNotice } from './agents'
-import type { TerminalAttach, TerminalImage, TerminalInfo, TerminalNotice, TerminalOpen, TerminalRun } from './terminal'
+import type { TerminalAttach, TerminalImage, TerminalInfo, TerminalNotice, TerminalOpen, TerminalPut, TerminalRun } from './terminal'
 import type {
   AppInfo,
   AppSettings,
@@ -65,7 +65,7 @@ import type {
 } from './hosting'
 import type { PullNotice, PullReviewData, ReviewAction, ReviewRange, WorkReviewRange } from './review'
 import type { MarkdownFile, MarkdownLink } from './markdown'
-import type { DraftInfo, FileListing, FolderEntry, PathKind, SavedFile, TextFile, TextFileSave } from './files'
+import type { DraftInfo, FileListing, FolderEntry, ImageFile, PathKind, SavedFile, TextFile, TextFileSave } from './files'
 
 export interface AdarApi {
   // ── App / system ────────────────────────────────────────────────────────
@@ -104,6 +104,8 @@ export interface AdarApi {
    * link, Git's own files, and whatever is not UTF-8 text.
    */
   readTextFile(path: string, opts?: { root?: string; unless?: string }): Promise<TextFile | null>
+  /** A picture to show, by its full path (the desktop app only): `root`, `unless` and what is refused as in `readTextFile`. */
+  readImageFile(path: string, opts?: { root?: string; unless?: string }): Promise<ImageFile | null>
   /**
    * Write a file's text back (the desktop app only). Rejects with CONFLICT when the file is no longer the version the
    * editor started from, unless the save says to write over it.
@@ -161,6 +163,8 @@ export interface AdarApi {
    * credential helpers, filters, hooksPath…). Call trustRepo() after the user agrees, then openRepo() again.
    */
   openRepo(path: string): Promise<RepoInfo>
+  /** Desktop app: a folder with no repository. Rejects when git has one there. */
+  openFolder(path: string): Promise<RepoInfo>
   /** Mark a repository (any path inside it) as trusted so openRepo() stops refusing it. */
   trustRepo(path: string): Promise<void>
   /** Stop watching. */
@@ -215,6 +219,8 @@ export interface AdarApi {
   terminalAttach(id: string): Promise<TerminalAttach>
   /** What the user typed or pasted. */
   terminalWrite(id: string, data: string): Promise<void>
+  /** One line for the prompt of the agent that runs there, never sent: nothing is typed unless it says 'put'. */
+  terminalPut(id: string, text: string, paste: boolean): Promise<TerminalPut>
   /** Start a launcher at an open terminal's prompt; nothing is typed there unless it says 'runs'. */
   terminalRun(id: string, launcher: string): Promise<TerminalRun>
   /** The ids of the agents' launchers whose program is not on this computer. */
@@ -263,10 +269,10 @@ export interface AdarApi {
   discardAll(repo: string): Promise<void>
   /** git apply [--cached] [--reverse] with the given unified-diff patch (stdin). */
   applyPatch(repo: string, patch: string, opts?: { cached?: boolean; reverse?: boolean }): Promise<void>
-  /** Returns the new commit sha. */
+  /** Returns the new commit sha. `paths`: these files as they are on disk and nothing else, whatever is staged. */
   commit(
     repo: string,
-    opts: { message: string; amend?: boolean; allowEmpty?: boolean; noVerify?: boolean; signoff?: boolean; expect?: HeadSnapshot }
+    opts: { message: string; amend?: boolean; allowEmpty?: boolean; noVerify?: boolean; signoff?: boolean; expect?: HeadSnapshot; paths?: string[] }
   ): Promise<string>
   /** Full message of HEAD (for amend prefill); '' on unborn branch. */
   getHeadMessage(repo: string): Promise<string>
@@ -351,7 +357,7 @@ export interface AdarApi {
   // ── Stash ───────────────────────────────────────────────────────────────
   stashSave(
     repo: string,
-    opts?: { message?: string; includeUntracked?: boolean; keepIndex?: boolean; paths?: string[] }
+    opts?: { message?: string; includeUntracked?: boolean; keepIndex?: boolean; paths?: string[]; staged?: boolean }
   ): Promise<void>
   /** Apply (or pop) stash@{index}. */
   stashApply(repo: string, index: number, opts?: { pop?: boolean; restoreIndex?: boolean }): Promise<OperationResult>
@@ -519,6 +525,7 @@ export const API_METHODS = [
   'listFiles',
   'listFolder',
   'readTextFile',
+  'readImageFile',
   'saveTextFile',
   'pathKind',
   'pickFile',
@@ -535,6 +542,7 @@ export const API_METHODS = [
   'markdownDefaultApp',
   'setMarkdownDefaultApp',
   'openRepo',
+  'openFolder',
   'trustRepo',
   'closeRepo',
   'initRepo',
@@ -554,6 +562,7 @@ export const API_METHODS = [
   'terminalOpen',
   'terminalAttach',
   'terminalWrite',
+  'terminalPut',
   'terminalRun',
   'terminalMissing',
   'terminalResize',

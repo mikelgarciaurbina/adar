@@ -64,7 +64,7 @@ export async function applyPartial(
   if (!n) return 'cancelled'
   const label = LABELS[mode]
 
-  if (mode === 'discard' && useApp.getState().settings.confirmDangerous) {
+  if (mode === 'discard') {
     const ok = await confirm({ ...discardPrompt(what, n, path), danger: true })
     if (!ok) return 'cancelled'
   }

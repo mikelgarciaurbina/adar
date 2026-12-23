@@ -8,7 +8,6 @@ import {
   orderPair,
   sameScope,
   sameTarget,
-  statBlocks,
   sumStats,
   uniquePathCount,
   withRenameSources
@@ -68,32 +67,6 @@ describe('oldestFirst', () => {
   })
   it('puts unknown shas first (oldest)', () => {
     expect(oldestFirst(commits, ['c3', 'zz'])).toEqual(['zz', 'c3'])
-  })
-})
-
-describe('statBlocks', () => {
-  it('is all neutral without changes', () => {
-    expect(statBlocks(0, 0)).toEqual({ add: 0, del: 0, neutral: 5 })
-  })
-  it('always totals the block count', () => {
-    for (const [a, d] of [
-      [1, 0],
-      [0, 1],
-      [5, 5],
-      [100, 3],
-      [3, 1000],
-      [123456, 654321]
-    ]) {
-      const b = statBlocks(a, d)
-      expect(b.add + b.del + b.neutral).toBe(5)
-      if (a > 0) expect(b.add).toBeGreaterThan(0)
-      if (d > 0 && a + d > 10) expect(b.del).toBeGreaterThan(0)
-    }
-  })
-  it('fills more blocks for bigger changes', () => {
-    expect(statBlocks(1, 0).neutral).toBeGreaterThan(statBlocks(1000, 0).neutral)
-    expect(statBlocks(1000, 0)).toEqual({ add: 5, del: 0, neutral: 0 })
-    expect(statBlocks(0, 1000)).toEqual({ add: 0, del: 5, neutral: 0 })
   })
 })
 

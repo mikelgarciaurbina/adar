@@ -66,7 +66,6 @@ function makeTab(status?: Partial<WorkingStatus>): RepoTab {
 describe('RebaseView', () => {
   it('renders the header with branch and base subject', () => {
     const html = renderToString(<RebaseView tab={makeTab()} base={'9'.repeat(40)} />)
-    expect(html).toContain('Interactive Rebase:')
     expect(html).toContain('feature/x')
     expect(html).toContain('9999999')
     expect(html).toContain('commit number 9')
@@ -74,31 +73,32 @@ describe('RebaseView', () => {
 
   it('says "from root" for ROOT', () => {
     const html = renderToString(<RebaseView tab={makeTab()} base="ROOT" />)
-    expect(html).toContain('from root')
+    expect(html).toContain('from the first commit')
   })
 })
 
 describe('RebaseEditor', () => {
   const commits = [commit(1), commit(2), commit(3)] // oldest first
 
-  it('lists commits newest first with actions and a summary', () => {
+  it('lists commits newest first, each with its action and its SHA', () => {
     const html = renderToString(<RebaseEditor tab={makeTab()} base="ROOT" commits={commits} />)
     const i3 = html.indexOf('commit number 3')
     const i1 = html.indexOf('commit number 1')
     expect(i3).toBeGreaterThan(-1)
     expect(i1).toBeGreaterThan(i3)
-    expect(html).toContain('3 commits: 3 pick')
-    expect(html).toContain('Start Rebase')
+    expect(html).toContain('>Rebase<')
+    expect(html).not.toContain('Rebase to')
+    expect(html).not.toContain('ui-kbd')
     expect(html).toContain('Pick')
-    expect(html).toContain('Grace Hopper')
+    expect(html).not.toContain('ui-avatar')
   })
 
   it('blocks starting with uncommitted changes', () => {
     const html = renderToString(
       <RebaseEditor tab={makeTab({ unstaged: [{ path: 'x', status: 'modified' }] })} base="ROOT" commits={commits} />
     )
-    expect(html).toContain('You have uncommitted changes')
-    expect(html).toMatch(/<button[^>]*disabled=""[^>]*title="Commit or stash your changes/)
+    expect(html).toContain('Commit or stash your changes first.')
+    expect(html).toMatch(/<button[^>]*disabled=""[^>]*data-tip="Commit or stash your changes/)
   })
 })
 
@@ -107,10 +107,9 @@ describe('merge commits in the range (they would be flattened)', () => {
 
   it('shows a prominent warning when the range contains merges', () => {
     const html = renderToString(<RebaseEditor tab={makeTab()} base="ROOT" commits={commits} mergeCount={2} />)
-    expect(html).toContain('Merge commits will be flattened.')
-    expect(html).toContain('This range contains 2 merge commits')
+    expect(html).toContain('2 merge commits are not listed')
     expect(html).toContain('role="alert"')
-    expect(renderToString(<RebaseEditor tab={makeTab()} base="ROOT" commits={commits} />)).not.toContain('flattened')
+    expect(renderToString(<RebaseEditor tab={makeTab()} base="ROOT" commits={commits} />)).not.toContain('not listed')
   })
 
   it('starts without asking (and without flattenMerges) when there are no merges', async () => {

@@ -5,7 +5,7 @@
 
 import type { ReactNode } from 'react'
 import { Pin } from 'lucide-react'
-import { api, isMac, newOpId } from '@renderer/api/client'
+import { api, isMac, newOpId, isElectron } from '@renderer/api/client'
 import { choose, confirm, form, prompt, validateRefName } from '@renderer/components/common/dialogs'
 import { showContextMenu, type MenuItem } from '@renderer/components/common/ContextMenu'
 import { toast } from '@renderer/components/common/toast'
@@ -15,6 +15,7 @@ import { pluralize, summarizeList } from '@renderer/lib/format'
 import { pullNoun, pullRef } from '@renderer/lib/pulls'
 import { cleanMessage } from '@renderer/components/details/message'
 import { openFolderOfRepos, suggestGroup } from './groups'
+import { reachGraph } from './view'
 import { refDropActions } from '@renderer/lib/refDrop'
 import { currentBranch, defaultRemote, localForRemote, mainBranch, remoteBranchName } from '@renderer/lib/refs'
 import { pullNounFor, pullRequestForDrop, shouldOfferPullRequest, usePulls } from '@renderer/components/pulls/pullStore'
@@ -187,7 +188,7 @@ function isOverwriteError(err: unknown): boolean {
 // ── Repository lifecycle ──────────────────────────────────────────────────
 
 export async function openRepoDialog(): Promise<void> {
-  const dir = await api.pickDirectory({ title: 'Open a Git repository' })
+  const dir = await api.pickDirectory({ title: 'Open a folder' })
   if (!dir) return
   await openRepoAt(dir)
 }
@@ -217,10 +218,12 @@ export async function openRepoAt(dir: string): Promise<boolean> {
       // A project folder holding repositories (api, app, landing…): open them as a group.
       const inside = await api.findRepositories(dir).catch(() => [])
       if (inside.length) return openFolderOfRepos(dir, inside)
+      if (isElectron) return openPlainFolder(dir)
       const ok = await confirm({
         title: 'Not a Git repository',
         message: `${dir} is not a Git repository. Initialize one here?`,
-        confirmLabel: 'Initialize'
+        confirmLabel: 'Initialize',
+        startOnCancel: true
       })
       if (ok) return initRepoAt(dir)
     } else if (err instanceof AdarError && err.code === 'NOT_FOUND') {
@@ -236,6 +239,16 @@ export async function openRepoAt(dir: string): Promise<boolean> {
           : undefined
       })
     } else toast.error(err)
+    return false
+  }
+}
+
+export async function openPlainFolder(dir: string): Promise<boolean> {
+  try {
+    await store().openRepo(dir, { folder: true })
+    return true
+  } catch (err) {
+    toast.error(err)
     return false
   }
 }
@@ -271,9 +284,9 @@ export async function trustAndOpen(dir: string, err: AdarError): Promise<string 
   }
 }
 
-export async function initRepoAt(dir: string, initialBranch = 'main'): Promise<boolean> {
+export async function initRepoAt(dir: string): Promise<boolean> {
   try {
-    const info = await api.initRepo(dir, { initialBranch })
+    const info = await api.initRepo(dir)
     await store().openRepo(info.path)
     toast.success(`Initialized repository in ${info.name}`)
     return true
@@ -310,8 +323,8 @@ export function openDiff(repo: string, target: DiffTarget, siblings?: DiffTarget
 
 let jumps = 0
 
-export function openChanges(repo: string, files: FileChange[], targets: DiffTarget[], path?: string): void {
-  store().setCenter(repo, { kind: 'changes', files, targets, path, n: ++jumps })
+export function openChanges(repo: string, files: FileChange[], targets: DiffTarget[], path?: string, below?: boolean): void {
+  store().setCenter(repo, { kind: 'changes', files, targets, path, n: ++jumps, ...(below !== undefined && { below }) })
 }
 
 export function openConflict(repo: string, path: string): void {
@@ -327,7 +340,8 @@ export function openBlame(repo: string, path: string, rev?: string): void {
 }
 
 export function focusCommit(repo: string): void {
-  if (store().rightCollapsed) store().toggleRight()
+  reachGraph(repo)
+  store().showRight()
   store().select(repo, { kind: 'wip' })
   setTimeout(() => document.querySelector<HTMLElement>('[data-commit-summary]')?.focus(), 50)
 }
@@ -757,7 +771,7 @@ export async function reset(repo: string, target: string, mode?: ResetMode): Pro
       })) ?? undefined
     if (!chosen) return
   }
-  if (chosen === 'hard' && store().settings.confirmDangerous && isDirty(repo)) {
+  if (chosen === 'hard' && isDirty(repo)) {
     const ok = await confirm({
       title: 'Hard reset with uncommitted changes',
       message: 'All uncommitted changes will be permanently discarded.',
@@ -921,16 +935,17 @@ export async function pushTag(repo: string, name: string): Promise<void> {
 
 // ── Stash ─────────────────────────────────────────────────────────────────
 
-export async function stash(repo: string, opts: { message?: string; askMessage?: boolean; paths?: string[] } = {}): Promise<boolean> {
+export async function stash(repo: string, opts: { message?: string; askMessage?: boolean; paths?: string[]; staged?: boolean } = {}): Promise<boolean> {
   let message = opts.message
   if (opts.askMessage) {
     const m = await prompt({ title: 'Stash changes', label: 'Message (optional)', placeholder: 'WIP', confirmLabel: 'Stash' })
     if (m === null) return false
     message = m || undefined
   }
+  const what = opts.staged ? { message, staged: true } : { message, includeUntracked: true, paths: opts.paths }
   const note: Note = {}
-  const ok = await run(repo, { busy: 'stash', busyLabel: 'Stashing…', note, success: 'Changes stashed' }, () =>
-    api.stashSave(repo, { message, includeUntracked: true, paths: opts.paths }).then(() => true)
+  const ok = await run(repo, { busy: 'stash', busyLabel: 'Stashing…', note, success: opts.staged ? 'Staged changes stashed' : 'Changes stashed' }, () =>
+    api.stashSave(repo, what).then(() => true)
   )
   // Remember which stash entry this created, so undo pops that one even if others were added since.
   let stashSha = ok ? tabOf(repo)?.refs?.stashes[0]?.sha : undefined
@@ -945,7 +960,7 @@ export async function stash(repo: string, opts: { message?: string; askMessage?:
         await refresh(repo)
       },
       redo: async () => {
-        await api.stashSave(repo, { message, includeUntracked: true, paths: opts.paths })
+        await api.stashSave(repo, what)
         stashSha = (await api.getRefs(repo)).stashes[0]?.sha
         await refresh(repo)
       }
@@ -1288,7 +1303,7 @@ export async function ignorePath(repo: string, pattern: string): Promise<void> {
 }
 
 /** Create a commit (or amend). Returns the new sha, or null on failure. */
-export async function commit(repo: string, message: string, opts: { amend?: boolean; noVerify?: boolean } = {}): Promise<string | null> {
+export async function commit(repo: string, message: string, opts: { amend?: boolean; noVerify?: boolean; paths?: string[] } = {}): Promise<string | null> {
   const msg = message.trim()
   if (!msg) {
     toast.error('Commit message is required')
@@ -1302,7 +1317,7 @@ export async function commit(repo: string, message: string, opts: { amend?: bool
   const sha = await run(
     repo,
     { busy: 'commit', busyLabel: 'Committing…', note, success: (s: string) => `${opts.amend ? 'Amended' : 'Committed'} ${s.slice(0, 7)}` },
-    () => api.commit(repo, { message: msg, amend: opts.amend, noVerify: opts.noVerify, ...(opts.amend && { expect: seen }) })
+    () => api.commit(repo, { message: msg, amend: opts.amend, noVerify: opts.noVerify, paths: opts.paths, ...(opts.amend && { expect: seen }) })
   )
   if (!sha) return null
   if (before && (opts.amend || hadParent)) {
@@ -1312,11 +1327,13 @@ export async function commit(repo: string, message: string, opts: { amend?: bool
       undo: async (at) => {
         // Soft reset keeps the committed changes staged.
         await api.reset(repo, opts.amend ? before : `${sha}~1`, 'soft', at)
-        useApp.getState().updateDraft(repo, { summary: msg.split('\n')[0], description: msg.split('\n').slice(2).join('\n') })
+        if (!opts.paths) useApp.getState().updateDraft(repo, { summary: msg.split('\n')[0], description: msg.split('\n').slice(2).join('\n') })
         await refresh(repo)
       },
       redo: async (at) => {
-        await api.commit(repo, { message: msg, amend: opts.amend, noVerify: opts.noVerify, expect: at })
+        // Those files may have been written again since.
+        if (opts.paths) await api.reset(repo, sha, 'soft', at)
+        else await api.commit(repo, { message: msg, amend: opts.amend, noVerify: opts.noVerify, expect: at })
         await refresh(repo)
       }
     }, note)

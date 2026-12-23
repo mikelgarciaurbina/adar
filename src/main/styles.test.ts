@@ -34,11 +34,60 @@ it('defines every token a stylesheet or a component names', () => {
   expect([...named].filter((n) => !defined.has(n))).toEqual([])
 })
 
+it('fills no row of the graph at rest but the commits new since the last visit', () => {
+  const filled = rules.filter((r) => /^graph\.css \.gr-row[\w-]*(?:,|$)/.test(r.where) && r.values.some((v) => v.name.startsWith('background')))
+  expect(filled.map((r) => r.where)).toEqual(['graph.css .gr-row-new'])
+})
+
+it('keeps the text of a conflict from showing through its choices', () => {
+  const use = rules.find((r) => r.where === 'conflicts.css .cf-choices')
+  expect(use?.values).toContainEqual({ name: 'background', value: 'var(--bg-2)' })
+})
+
 it('gives the terminals translucent colours in the only form xterm reads', () => {
   const theme = strip(Object.entries(sheets).find(([f]) => f.endsWith('theme.css'))![1])
   const values = [...theme.matchAll(/--term-(?:selection-inactive|scrollbar|scrollbar-hover): ([^;]+);/g)].map((m) => m[1])
   expect(values).toHaveLength(6)
   for (const v of values) expect(v).toMatch(/^rgba\(\d+, \d+, \d+, 0\.\d+\)$/)
+})
+
+it('leaves no room after a terminal tab on its own in the toolbar', () => {
+  const tabs = rules.find((r) => r.where === 'terminal.css .tm-bar > .tm-tabs')
+  expect(tabs?.values).toContainEqual({ name: 'min-width', value: 'min-content' })
+})
+
+it('centres what changed since you asked in the bar of terminals below', () => {
+  const pill = rules.find((r) => r.where === 'agents.css .ag-pill')
+  expect(pill?.values).toContainEqual({ name: 'align-self', value: 'center' })
+})
+
+/** Elements with a `title` of the system's, by the tag each `title=` is really in. */
+function nativeTitles(tsx: string): string[] {
+  const endOfTag = (from: number): number => {
+    let depth = 0
+    let quote = ''
+    for (let i = from; i < tsx.length; i++) {
+      const c = tsx[i]
+      if (quote) quote = c === quote ? '' : quote
+      else if (depth === 0 && (c === '"' || c === "'")) quote = c
+      else if (c === '{') depth++
+      else if (c === '}') depth--
+      else if (c === '>' && depth === 0) return i
+      if (depth < 0) return i
+    }
+    return tsx.length
+  }
+  return [...tsx.matchAll(/(?<![\w-])title=(?=["'{])/g)].flatMap(({ index }) => {
+    const tag = [...tsx.slice(0, index).matchAll(/<([A-Za-z][\w.]*)(?=\s)/g)].filter((m) => endOfTag(m.index + m[0].length) > index).pop()?.[1]
+    return tag && /^([a-z]|Button$|IconButton$)/.test(tag) ? [tag] : []
+  })
+}
+
+it('says what a thing is with its own tooltip, never the system one', () => {
+  for (const bad of ["<button className={n > 1 ? 'a' : 'b'} title=\"x\">", '<Button icon={<X size={1} />} title="x">', '<span aria-label={`${a} <${b}>`} title={x}>']) expect(nativeTitles(bad)).toHaveLength(1)
+  expect(nativeTitles('<Modal title="x"><button data-tip="x">')).toEqual([])
+  const native = Object.entries(code).flatMap(([file, text]) => nativeTitles(text).map((tag) => `${file} <${tag}>`))
+  expect(native).toEqual([])
 })
 
 describe('scale', () => {
@@ -99,24 +148,21 @@ describe('selection', () => {
     const fill = values.filter((v) => v.name === 'background').map((v) => v.value)
     expect(fill.map((v) => (v === 'var(--det-row-bg)' ? values.find((x) => x.name === '--det-row-bg')!.value : v))).toEqual(['var(--bg-4)'])
     expect(values.filter((v) => v.name === 'box-shadow')).toEqual([])
-    expect(values).toContainEqual({ name: '--text-3', value: 'var(--text-2)' })
   })
 })
 describe('shared pieces', () => {
   const values = (r: (typeof rules)[number]) => Object.fromEntries(r.values.map((v) => [v.name, v.value]))
 
-  it('writes every section title in capitals the same way', () => {
+  it('writes nothing in capitals and nothing heavier than 600', () => {
     // A document's own headings, and the hex field.
     const free = /\.doc-body|\.ui-colour-hex/
-    const titles = rules.filter((r) => values(r)['text-transform'] === 'uppercase' && !free.test(r.where))
-    expect(titles.length).toBeGreaterThan(20)
-    for (const r of titles)
-      expect(values(r), r.where).toMatchObject({ 'font-size': 'var(--fs-xs)', 'font-weight': '600', 'letter-spacing': 'var(--tracking-caps)', color: 'var(--text-2)' })
+    expect(offending((n, v) => n === 'text-transform' && v === 'uppercase').filter((x) => !free.test(x))).toEqual([])
+    expect(offending((n, v) => n === 'font-weight' && /^\d+$/.test(v) && Number(v) > 600).filter((x) => !free.test(x))).toEqual([])
   })
 
   it('takes the share of a colour behind or around something from the named ones', () => {
     // Search marks, table stripes, faint neutral hovers, translucent panels, drop targets and bars drawn as a background.
-    const free = ['mb-body', 'sb-match', 'doc-table', 'tb-tab:hover', 'tb-group-drop', 'gr-row:hover', 'gr-hl', 'cf-banner-sep', 'cf-chunk-first', 'pr-merge-more']
+    const free = ['mb-body', 'sb-match', 'doc-table', 'tb-tab:hover', 'tb-group-drop', 'gr-row:hover', 'gr-hl', 'pr-merge-more']
     const own = offending((n, v) => /^(background|background-color|border(-\w+)*)$/.test(n) && /\d%, transparent\)/.test(v))
     expect(own.filter((x) => !free.some((f) => x.includes(f)))).toEqual([])
   })
@@ -126,7 +172,7 @@ describe('shared pieces', () => {
     expect(selectors.filter((w) => /\.(?!ui-)[a-z]+-seg-(btn|on|active)\b/.test(w))).toEqual([])
     const tag = values(rules.find((r) => r.where === 'common.css .ui-tag')!)
     expect(tag).toMatchObject({ height: 'var(--control-h-row)', 'border-radius': 'var(--radius-sm)' })
-    for (const name of ['.rl-act', '.ib-pill', '.cf-kind', '.md-cleanup-tag', '.sb-worktree-merged'])
+    for (const name of ['.ib-pill', '.md-cleanup-tag', '.sb-worktree-merged'])
       expect(Object.keys(values(rules.find((r) => r.where.endsWith(` ${name}`))!)), name).not.toContain('height')
   })
 
@@ -150,24 +196,11 @@ describe('tabs', () => {
 describe('the active tab', () => {
   it('has its name in the accent and no line between it and the toolbar', () => {
     expect(rules.some((r) => r.where === 'layout.css .tb-tab-coloured:not(.tb-tab-active)')).toBe(true)
-    expect(rules.some((r) => r.where === 'layout.css .tb-tab-coloured')).toBe(false)
+    expect(rules.filter((r) => /(?<!:not\()\.tb-tab-active/.test(r.where)).flatMap((r) => r.values.map((v) => v.name))).not.toContain('box-shadow')
     expect(rules.find((r) => r.where === 'layout.css .tb-tab-active .tb-tab-name')?.values).toMatchObject([{ name: 'color', value: 'var(--accent)' }])
   })
 })
-describe('the current branch', () => {
-  it.each(['details.css .det-branch', 'details.css .det-ref-head', 'rebase.css .rb-ref'])('has its own colour in %s', (where) => {
-    const { values } = rules.find((r) => r.where === where)!
-    expect(values.map((v) => v.value).join(' ')).toContain('var(--ref-head)')
-    expect(values.map((v) => v.value).join(' ')).not.toContain('var(--ref-local)')
-  })
-})
 
-describe('tags', () => {
-  it('colours only the reflog moves that rewrite or leave commits behind', () => {
-    const coloured = rules.filter((r) => r.values.some((v) => v.name === '--tag' && v.value.startsWith('var(--lane-'))).flatMap((r) => r.where.match(/rl-act-\w+/g) ?? [])
-    expect(coloured.sort()).toEqual(['rl-act-amend', 'rl-act-rebase', 'rl-act-reset'])
-  })
-})
 describe('focus', () => {
   it('is always a 2px ring in --focus', () => {
     const rings = rules.filter((r) => /:focus-visible$/.test(r.where)).flatMap((r) => r.values.filter((v) => v.name === 'outline' && !/^(none|0)$/.test(v.value)).map((v) => v.value))
@@ -189,8 +222,7 @@ describe('contrast', () => {
 
   it.each(['dark', 'light'])('keeps small text readable on every surface of the %s theme', (name) => {
     const token = (t: string) => new RegExp(`--${t}: (#[0-9a-f]{6})`).exec(block(name))![1]
-    for (const surface of ['chrome', 'bg-0', 'bg-1', 'bg-2', 'bg-3']) expect(ratio(token('text-3'), token(surface)), `text-3 on ${surface}`).toBeGreaterThanOrEqual(4.5)
-    expect(ratio(token('text-2'), token('bg-4')), 'text-2 on bg-4').toBeGreaterThanOrEqual(4.5)
+    for (const surface of ['bg-0', 'bg-2', 'bg-3', 'bg-4']) expect(ratio(token('text-2'), token(surface)), `text-2 on ${surface}`).toBeGreaterThanOrEqual(4.5)
   })
 
   it.each(['dark', 'light'])("keeps every group's name and every tag readable, on any row, in the %s theme", (name) => {
@@ -206,12 +238,12 @@ describe('contrast', () => {
       return Number(/(\d+)%/.exec(named ? new RegExp(`${named[1]}: [^;]+`).exec(theme)![0] : value)![1]) / 100
     }
     const ink = share('.tb-group-chip', 'color')
-    for (const color of TAB_GROUP_COLORS) expect(ratio(mix(token(`group-${color}-ink`), token('text-0'), ink), token('chrome')), `${color} on its count`).toBeGreaterThanOrEqual(4.5)
-    expect(rules.find((r) => r.where === 'common.css .ui-badge')!.values).toContainEqual({ name: 'background', value: 'var(--chrome)' })
+    for (const color of TAB_GROUP_COLORS) expect(ratio(mix(token(`group-${color}-ink`), token('text-0'), ink), token('bg-0')), `${color} on its count`).toBeGreaterThanOrEqual(4.5)
+    expect(rules.find((r) => r.where === 'common.css .ui-badge')!.values).toContainEqual({ name: 'background', value: 'var(--bg-0)' })
     for (const color of TAB_GROUP_COLORS)
       for (const where of ['.tb-group-chip', '.tb-group-chip:hover'])
         expect(
-          ratio(mix(token(`group-${color}-ink`), token('text-0'), ink), mix(token(`group-${color}`), token('chrome'), share(where, 'background'))),
+          ratio(mix(token(`group-${color}-ink`), token('text-0'), ink), mix(token(`group-${color}`), token('bg-0'), share(where, 'background'))),
           `${color} on ${where}`
         ).toBeGreaterThanOrEqual(4.5)
 
@@ -229,11 +261,33 @@ describe('contrast', () => {
     }
 
     const tag = Object.fromEntries(rules.find((r) => r.where === 'common.css .ui-tag')!.values.map((v) => [v.name, v.value]))
-    const [, washed] = / var\((--[\w-]+)\), var\(--bg-1\)\)$/.exec(tag.background)!
+    const [, washed] = / var\((--[\w-]+)\), var\(--bg-0\)\)$/.exec(tag.background)!
     const wash = Number(new RegExp(`${washed}: (\\d+)%`).exec(theme)![1]) / 100
     const kept = Number(/ (\d+)%, var\(--text-0\)\)$/.exec(tag.color)![1]) / 100
-    const tags = [1, 2, 3, 4, 5, 6].map((n) => [`lane-${n}`, `lane-${n}-ink`]).concat([['accent', 'accent'], ['c-conflict', 'c-conflict'], ['text-3', 'text-2'], ['text-2', 'text-2']])
+    const tags = [1, 2, 3, 4, 5, 6].map((n) => [`lane-${n}`, `lane-${n}-ink`]).concat([['accent', 'accent'], ['danger', 'danger'], ['text-2', 'text-2']])
     for (const [fill, words] of tags)
-      expect(ratio(mix(token(words), token('text-0'), kept), mix(token(fill), token('bg-1'), wash)), `a ${fill} tag`).toBeGreaterThanOrEqual(4.5)
+      expect(ratio(mix(token(words), token('text-0'), kept), mix(token(fill), token('bg-0'), wash)), `a ${fill} tag`).toBeGreaterThanOrEqual(4.5)
   })
+})
+
+it('draws no accent line on the terminal that has the keyboard', () => {
+  expect(rules.filter((r) => /\.tm-pane-(focused|keyboard|alone)/.test(r.where) && r.values.some((v) => v.value.includes('--accent'))).map((r) => r.where)).toEqual([])
+})
+
+it('keeps the mono out of tabs, bars and lists', () => {
+  const bars = /^(layout|sidebar|palette|terminal|agents|menubar)\.css /
+  expect(rules.filter((r) => bars.test(r.where) && r.values.some((v) => v.value.includes('--font-name'))).map((r) => r.where)).toEqual([])
+})
+
+it('draws every Cancel without a border', () => {
+  const cancels = Object.entries(code).flatMap(([file, text]) =>
+    text
+      .split('<Button')
+      .slice(1)
+      .map((b) => b.slice(0, b.indexOf('</Button>')))
+      .filter((b) => /(?:>|\?\? '|: '|\n)\s*Cancel(?:'\})?\s*$/.test(b))
+      .map((b) => ({ file, ghost: b.includes('variant="ghost"') }))
+  )
+  expect(cancels.length).toBeGreaterThan(15)
+  expect(cancels.filter((c) => !c.ghost)).toEqual([])
 })

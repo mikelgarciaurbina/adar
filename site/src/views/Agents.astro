@@ -1,97 +1,131 @@
 ---
-// "Adar + AI agents", in any of the site's languages: how Adar fits working with coding agents, step by step and
-// only with what Adar already does, with the review view and the inbox as they look in the app. Copy: i18n/agents.ts.
-import GuideLinks from '../components/GuideLinks.astro';
+import GuideExtra from '../components/GuideExtra.astro';
 import Base from '../layouts/Base.astro';
 import Icon from '../components/Icon.astro';
-import { Picture } from 'astro:assets';
-import review from '../assets/review.png';
+import AgentShot from '../components/AgentShot.astro';
+import terminalShot from '../assets/agents.png';
+import ask from '../assets/ask.png';
+import commands from '../assets/commands.png';
+import editorShot from '../assets/editor.png';
 import inbox from '../assets/inbox.png';
 import '../styles/home.css';
 import '../styles/agents.css';
-import { REPO_URL, url } from '../lib/url';
-import { anchor, pageUrl, type Locale } from '../i18n/config';
+import { SITE_URL, url } from '../lib/url';
+import { answerSchema } from '../lib/guide-faq';
+import { absoluteUrl, anchor, markdownUrl, pageUrl, type Locale } from '../i18n/config';
 import { agents } from '../i18n/agents';
+import { field } from '../i18n/tutorials/field';
+import { extras } from '../i18n/tutorials/extras';
+import { references, reviewed } from '../i18n/tutorials';
 
 interface Props { lang: Locale }
 const { lang } = Astro.props;
 const t = agents[lang];
-// Each step in a lane colour, as branches are drawn in the app.
-const LANES = [1, 2, 3, 4, 5, 6];
-const NOTES = [
-  { x: 41, y: 5 },
-  { x: 24, y: 10.9 },
-  { x: 55, y: 56 },
-  { x: 98, y: 44.6, right: true },
-];
+const f = field('agents', lang);
+const canonical = absoluteUrl('agents', lang);
+const article = JSON.stringify({
+  '@context': 'https://schema.org', '@type': 'TechArticle', url: canonical,
+  mainEntityOfPage: canonical, inLanguage: lang, dateModified: reviewed,
+  headline: t.hero.title, description: t.meta.description,
+  image: new URL(terminalShot.src, SITE_URL).href, citation: [...references(extras.agents.docs, lang).map(([, href]) => href), f.source],
+  author: { '@type': 'Organization', name: 'Adar', url: SITE_URL },
+  about: { '@type': 'SoftwareApplication', '@id': SITE_URL + '#adar', name: 'Adar' },
+  hasPart: answerSchema(f.questions, canonical, lang),
+}).replace(/</g, '\\u003c');
+const parts = { run: { id: anchor('how', lang), ...t.run }, read: { id: anchor('loop', lang), ...t.read }, ship: { id: anchor('merge', lang), ...t.ship } };
 ---
 <Base lang={lang} page="agents" title={t.meta.title} description={t.meta.description} ogTitle={t.meta.ogTitle} ogDescription={t.meta.ogDescription}>
+  <link slot="head" rel="alternate" type="text/markdown" href={markdownUrl('agents', lang)} />
+  <script slot="head" type="application/ld+json" is:inline set:html={article} />
   <main id="main" tabindex="-1">
     <section class="ag-hero" aria-labelledby="ag-title">
       <div class="wrap ag-hero__inner">
-        <p class="eyebrow rise">{t.hero.eyebrow}</p>
-        <h1 id="ag-title" class="rise" style="--delay:80ms" set:html={t.hero.title} />
-        <p class="ag-hero__lede rise" style="--delay:160ms">{t.hero.lede}</p>
-        <div class="ag-hero__ctas rise" style="--delay:240ms">
-          <a class="btn btn--primary btn--lg" href={pageUrl('home', lang, 'download')}><Icon name="download" />{t.hero.download}</a>
-          <a class="btn btn--ghost btn--lg" href={`#${anchor('loop', lang)}`}><Icon name="arrow-down" />{t.hero.howItWorks}</a>
+        <h1 id="ag-title" class="rise">{t.hero.title}</h1>
+        <p class="ag-hero__lede rise" style="--delay:80ms">{t.hero.lede}</p>
+        <div class="ag-hero__ctas rise" style="--delay:160ms">
+          <a class="learn-jump" href={`#${parts.run.id}`}>{t.hero.howItWorks}<Icon name="arrow-down" size={16} /></a>
+          <a class="learn-jump" href={`#${anchor('notifications', lang)}`}>{extras.agents.copy[lang].prompt}<Icon name="arrow-down" size={16} /></a>
         </div>
       </div>
-      <div class="wrap">
-        <figure class="shot ag-shot is-flat rise" style="--delay:320ms">
-          <div class="shot__glow" aria-hidden="true"></div>
-          <div class="shot__frame">
-            <div class="shot__bar" aria-hidden="true"><i></i><i></i><i></i><span>{t.shot.bar}</span></div>
-            <Picture src={review} formats={['avif', 'webp']} widths={[720, 1080, 1440]} sizes="(max-width: 1240px) calc(100vw - 32px), 1180px"
-              loading="eager" fetchpriority="high" decoding="async" alt={t.shot.alt} />
-          </div>
-          <figcaption class="shot__notes">
-            {NOTES.map((n, i) => (
-              <span class={`shot__note${n.right ? ' shot__note--r' : ''}`} style={`--x:${n.x}%;--y:${n.y}%`} set:html={t.shot.notes[i]} />
-            ))}
-          </figcaption>
-        </figure>
-      </div>
+      <div class="wrap"><AgentShot image={terminalShot} eager {...t.shot} /></div>
     </section>
 
-    <section class="section ag-loop" id={anchor('loop', lang)} aria-labelledby="loop-title">
-      <div class="wrap">
-        <header class="section-head section-head--center">
-          <p class="eyebrow">{t.steps.eyebrow}</p>
-          <h2 id="loop-title" set:html={t.steps.title} />
-          <p>{t.steps.text}</p>
-        </header>
-        <ol class="ag-steps">
-          {t.steps.items.map(([title, text, word], i) => (
-            <li class="ag-step card reveal" style={`--delay:${(i % 3) * 70}ms;--c:var(--lane-${LANES[i]})`}>
-              <span class="ag-step__n mono" aria-hidden="true">{String(i + 1).padStart(2, '0')}</span>
-              <h3>{title}</h3>
-              <p set:html={text} />
-              <span class="ag-step__ui mono" lang="en">{word}</span>
-            </li>
-          ))}
-        </ol>
-        <a class="ag-next__link" href={pageUrl('terminal', lang)}>{t.steps.more}<Icon name="arrow-right" size={16} /></a>
-      </div>
-    </section>
-
-    <section class="section ag-inbox" aria-label={t.inbox.caption}>
-      <div class="wrap">
-        <figure class="shot ag-shot reveal">
-          <div class="shot__frame">
-            <div class="shot__bar" aria-hidden="true"><i></i><i></i><i></i><span>{t.inbox.bar}</span></div>
-            <Picture src={inbox} formats={['avif', 'webp']} widths={[720, 1080, 1440]} sizes="(max-width: 1240px) calc(100vw - 32px), 1180px"
-              loading="lazy" decoding="async" alt={t.inbox.alt} />
+    {(['run', 'read', 'ship'] as const).map((key) => (
+      <Fragment>
+        <section class="section ag-part" id={parts[key].id} aria-labelledby={`${key}-title`}>
+          <div class="wrap">
+            <header class="section-head">
+              <h2 id={`${key}-title`}>{parts[key].title}</h2>
+              <p>{parts[key].text}</p>
+            </header>
+            <ul class:list={['ag-steps', { 'ag-steps--two': parts[key].items.length === 4 }]}>
+              {parts[key].items.map(([title, text, word], i) => (
+                <li class="ag-step card reveal" style={`--delay:${(i % 3) * 70}ms`}>
+                  <h3>{title}</h3>
+                  <p set:html={text} />
+                  <span class="ag-step__ui mono" lang="en">{word}</span>
+                </li>
+              ))}
+            </ul>
+            {key === 'run' && <AgentShot image={commands} alt={t.run.alt} bar={t.run.bar} caption={t.run.caption} />}
+            {key === 'read' && <AgentShot image={ask} {...t.review} />}
+            {key === 'ship' && <AgentShot image={inbox} {...t.inbox} />}
           </div>
-          <figcaption class="ag-caption">{t.inbox.caption}</figcaption>
-        </figure>
-      </div>
-    </section>
+        </section>
+
+        {key === 'run' && (
+          <section class="section tx-rem" id={anchor('reminders', lang)} aria-labelledby="reminders-title">
+            <div class="wrap tx-rem__grid">
+              <div class="tx-rem__copy reveal">
+                <h2 id="reminders-title">{t.reminders.title}</h2>
+                <p>{t.reminders.text}</p>
+                <ul class="ticks tx-rem__ticks">
+                  {['alarm', 'shield', 'undo', 'bell'].map((icon, i) => <li><Icon name={icon} /><span set:html={t.reminders.ticks[i]} /></li>)}
+                </ul>
+                <p class="tx-rem__note" set:html={t.reminders.note} />
+              </div>
+              <div class="tx-rem__art reveal" style="--delay:80ms" aria-hidden="true" data-nosnippet>
+                <div class="tmx">
+                  <div class="tmx__tabs">
+                    <span class="tmx__tab is-active"><b class="st st--done"></b>Claude Code<em>Round the nightly rate</em><Icon name="alarm" /></span>
+                    <span class="tmx__tab"><b class="st st--working"></b>Codex</span>
+                  </div>
+                  <div class="tmx__out">
+                    <p style="--i:0"><span class="p">›</span> Tomorrow at nine, run the tests again</p>
+                    <p style="--i:1" class="dim">Scheduled for tomorrow at 9:00</p>
+                  </div>
+                </div>
+                <div class="tx-rem__ask">
+                  <b>Close this terminal?</b>
+                  <p>Claude Code is still running in it and will be stopped. A reminder for tomorrow at 9:00 will be lost with it, unless that session is resumed before then (<span>claude --resume</span>).</p>
+                  <div><span>Cancel</span><b>Close</b></div>
+                </div>
+              </div>
+            </div>
+          </section>
+        )}
+
+        {key === 'read' && (
+          <section class="section tx-editor" id={anchor('editor', lang)} aria-labelledby="editor-title">
+            <div class="wrap">
+              <header class="section-head">
+                <h2 id="editor-title">{t.editor.title}</h2>
+                <p>{t.editor.text}</p>
+              </header>
+              <AgentShot image={editorShot} alt={t.editor.alt} bar={t.editor.bar} caption={t.editor.caption} />
+              <dl class="tx-points">
+                {t.editor.items.map(([title, text]) => <div class="reveal"><dt>{title}</dt><dd set:html={text} /></div>)}
+              </dl>
+            </div>
+          </section>
+        )}
+      </Fragment>
+    ))}
 
     <section class="section ag-yours" aria-labelledby="yours-title">
       <div class="wrap ag-yours__grid">
         <div class="reveal">
-          <h2 id="yours-title" set:html={t.yours.title} />
+          <h2 id="yours-title">{t.yours.title}</h2>
           <p>{t.yours.text}</p>
         </div>
         <ul class="ticks ag-ticks reveal" style="--delay:80ms">
@@ -100,35 +134,15 @@ const NOTES = [
       </div>
     </section>
 
-    <section class="section ag-next" aria-labelledby="next-title">
-      <div class="wrap">
-        <header class="section-head">
-          <p class="eyebrow">{t.next.eyebrow}</p>
-          <h2 id="next-title" set:html={t.next.title} />
-        </header>
-        <div class="ag-next__grid">
-          {t.next.items.map(([title, text], i) => (
-            <article class="ag-soon card reveal" style={`--delay:${i * 60}ms`}>
-              <span class="ref" style="--ref:var(--lane-3)">{t.next.tag}</span>
-              <h3>{title}</h3>
-              <p>{text}</p>
-            </article>
-          ))}
-        </div>
-        <a class="ag-next__link" href={pageUrl('roadmap', lang, 'next')}>{t.next.link}<Icon name="arrow-right" size={16} /></a>
-      </div>
-    </section>
+    <GuideExtra lang={lang} page="agents" />
 
-    <GuideLinks lang={lang} pages={['parallel', 'aiReview', 'since']} />
     <section class="section ag-cta" aria-labelledby="cta-title">
       <div class="wrap ag-cta__inner reveal">
         <img src={url('assets/adar-mark.svg')} width="56" height="56" alt="" aria-hidden="true">
-        <h2 id="cta-title" set:html={t.cta.title} />
+        <h2 id="cta-title">{t.cta.title}</h2>
         <p>{t.cta.text}</p>
-        <div class="ag-hero__ctas">
-          <a class="btn btn--primary btn--lg" href={pageUrl('home', lang, 'download')}><Icon name="download" />{t.cta.download}</a>
-          <a class="btn btn--ghost btn--lg" href={REPO_URL}><Icon name="star" />{t.cta.github}<span class="btn__meta" data-gh="stars"></span></a>
-        </div>
+        <a class="btn btn--primary btn--lg" href={pageUrl('home', lang, 'download')}><Icon name="download" />{t.cta.download}</a>
+        <p class="tx-legal">{t.legal}</p>
       </div>
     </section>
   </main>

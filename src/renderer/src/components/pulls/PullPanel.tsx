@@ -101,7 +101,7 @@ function PullDetails({ tab, pr, data }: { tab: RepoTab; pr: PullRequest; data: R
             type="button"
             className={`pr-follow${following ? ' pr-follow-on' : ''}`}
             aria-pressed={following}
-            title={following ? 'Following: a dot and a notification when it changes after your review or comment. Click to stop.' : 'Follow it: a dot and a notification when it changes'}
+            data-tip={following ? 'Following\nA dot and a notification when it changes after your review or comment. Click to stop.' : 'Follow it\nA dot and a notification when it changes'}
             onClick={() => setFollowing(repo, pr, !following)}
           >
             {following ? <Bell size={12} /> : <BellOff size={12} />}
@@ -120,7 +120,7 @@ function PullDetails({ tab, pr, data }: { tab: RepoTab; pr: PullRequest; data: R
             <PullStateIcon state={pr.state} size={11} />
             {stateLabel(pr)}
           </span>
-          <span className="pr-branch" title={`${fork}${pr.headRef}`}>
+          <span className="pr-branch" data-tip={`${fork}${pr.headRef}`}>
             {fork}
             {pr.headRef}
           </span>
@@ -266,7 +266,7 @@ function PullCommits({ repo, pr, remote }: { repo: string; pr: PullRequest; remo
           key={c.sha}
           type="button"
           className="pr-commit-row"
-          title={typeof list === 'object' && list.local ? `${c.subject}\nSelect it in the graph` : `${c.subject}\nOpen it on ${providerName(pr)}`}
+          data-tip={typeof list === 'object' && list.local ? `${c.subject}\nSelect it in the graph` : `${c.subject}\nOpen it on ${providerName(pr)}`}
           onClick={() => open(c)}
         >
           <span className="pr-sha">{c.sha.slice(0, 7)}</span>
@@ -325,7 +325,7 @@ function PullStatus({ pr, data }: { pr: PullRequest; data: RepoPullRequests }) {
                   ) : (
                     <CircleDashed size={13} className="pr-muted" />
                   )}
-                  <span className="pr-check-name" title={c.name}>
+                  <span className="pr-check-name" data-tip={c.name}>
                     {c.name}
                   </span>
                   {c.url && (
@@ -426,12 +426,12 @@ function PullActions(props: {
       )
     ),
     !props.elsewhere && !props.isCheckedOut && (
-      <Button key="worktree" icon={<FolderGit2 size={13} />} title="Check it out in a new folder next to this one, and open it" onClick={() => void worktreeForPull(repo, pr)}>
+      <Button key="worktree" icon={<FolderGit2 size={13} />} data-tip="Check it out in a new folder next to this one, and open it" onClick={() => void worktreeForPull(repo, pr)}>
         In a worktree
       </Button>
     ),
     pr.mergeable === 'conflicts' && (
-      <Button key="bring" title={`Merge ${pr.baseRef} into ${pr.headRef} here and resolve the conflicts, then Push`} onClick={() => void bringBaseIn(repo, pr, data)}>
+      <Button key="bring" data-tip={`Merge ${pr.baseRef} into ${pr.headRef} here and resolve the conflicts, then Push`} onClick={() => void bringBaseIn(repo, pr, data)}>
         Bring {pr.baseRef} in…
       </Button>
     ),
@@ -451,7 +451,7 @@ function PullActions(props: {
           variant={reviewFirst ? 'primary' : 'default'}
           className="pr-review-main"
           icon={<FileDiff size={14} />}
-          title="Review its changes here: comment on lines, approve or request changes"
+          data-tip="Review its changes here: comment on lines, approve or request changes"
           onClick={() => openReview(repo, pr.number)}
         >
           Review changes

@@ -11,10 +11,10 @@ import { relativeTime, shortSha } from '@renderer/lib/format'
 import { localForRemote } from '@renderer/lib/refs'
 import type { Ref, RefsResult } from '@shared/types'
 import { remoteWebUrl } from '@shared/remoteUrl'
-import { splitMatch, type Row, type SectionId } from './tree'
-import { ownerState, STATE_TITLE } from '@renderer/components/terminal/model'
+import { splitMatch, type RemoteNode, type Row, type SectionId } from './tree'
+import { STATE_TITLE } from '@renderer/components/terminal/model'
 import { StateDot } from '@renderer/components/terminal/parts'
-import { useTerminals } from '@renderer/components/terminal/terminalStore'
+import { useNews } from '@renderer/components/terminal/terminalStore'
 import { pullRef } from '@renderer/lib/pulls'
 
 export type HiddenState = 'none' | 'some' | 'all'
@@ -140,7 +140,7 @@ function ActionButton({ label, onClick, active, children }: { label: string; onC
     <button
       type="button"
       className={`sb-act${active ? ' sb-act-on' : ''}`}
-      title={label}
+      data-tip={label}
       aria-label={label}
       tabIndex={-1}
       onMouseDown={keepFocus}
@@ -164,6 +164,19 @@ function EyeToggle({ state, onToggle, what }: { state: HiddenState; onToggle: ()
   )
 }
 
+function RemoteActions({ node, busy, hidden, onFetch, onToggle }: { node: RemoteNode; busy: boolean; hidden: HiddenState; onFetch: () => void; onToggle: () => void }) {
+  return (
+    <>
+      {!busy && (
+        <ActionButton label={`Fetch ${node.name}`} onClick={onFetch}>
+          <RefreshCw size={12} />
+        </ActionButton>
+      )}
+      {node.leafCount > 0 && <EyeToggle state={hidden} onToggle={onToggle} what={`all ${node.name} branches`} />}
+    </>
+  )
+}
+
 type WorktreeRowData = Extract<Row, { kind: 'worktree' }>
 
 /** A worktree: its folder (and what an agent in its terminals is doing), then its branch. */
@@ -171,7 +184,7 @@ function WorktreeRow({ row, common, classes, pending, q, h }: { row: WorktreeRow
   const wt = row.node.worktree
   const merged = row.node.merged
   // A worktree open as a tab may have terminals of its own.
-  const state = useTerminals((s) => ownerState(s.infos, wt.path))
+  const state = useNews(wt.path)
   const cls = [...classes]
   if (wt.isCurrent) cls.push('sb-worktree-current')
   if (wt.missing) cls.push('sb-worktree-missing')
@@ -179,8 +192,7 @@ function WorktreeRow({ row, common, classes, pending, q, h }: { row: WorktreeRow
     .filter(Boolean)
     .join('\n')
   return (
-    <div {...common} className={cls.join(' ')} title={title}>
-      <span className="sb-chevron-space" />
+    <div {...common} className={cls.join(' ')} data-tip={title}>
       <span className="sb-icon sb-icon-worktree">{pending ? <span className="ui-spinner ui-spinner-sm" /> : <FolderGit2 size={13} />}</span>
       <span className="sb-worktree-lines">
         <span className="sb-worktree-line">
@@ -189,7 +201,7 @@ function WorktreeRow({ row, common, classes, pending, q, h }: { row: WorktreeRow
           </span>
           <span className="sb-spacer" />
           {wt.locked && (
-            <span className="sb-worktree-note" title="Locked: git keeps it even when its folder is away">
+            <span className="sb-worktree-note" role="img" aria-label="Locked" data-tip={'Locked\nGit keeps it even when its folder is away'}>
               <Lock size={11} />
             </span>
           )}
@@ -199,7 +211,7 @@ function WorktreeRow({ row, common, classes, pending, q, h }: { row: WorktreeRow
             <span className="sb-worktree-note">this tab</span>
           ) : (
             !!wt.changes && (
-              <span className="sb-worktree-dirty" title={`${wt.changes} ${wt.changes === 1 ? 'file has' : 'files have'} changes`}>
+              <span className="sb-worktree-dirty" data-tip={`${wt.changes} ${wt.changes === 1 ? 'file has' : 'files have'} changes`}>
                 ● {wt.changes}
               </span>
             )
@@ -207,7 +219,7 @@ function WorktreeRow({ row, common, classes, pending, q, h }: { row: WorktreeRow
         </span>
         <span className="sb-worktree-line sb-worktree-sub">
           {merged ? (
-            <span className="ui-tag sb-worktree-merged" title={`${pullRef(merged)} ${merged.title} was merged: the worktree can go`}>
+            <span className="ui-tag sb-worktree-merged" data-tip={`${pullRef(merged)} ${merged.title} was merged: the worktree can go`}>
               <GitMerge size={10} />
               merged
             </span>
@@ -244,7 +256,7 @@ function WorktreeRow({ row, common, classes, pending, q, h }: { row: WorktreeRow
 
 export const RowView = memo(function RowView(props: RowViewProps) {
   const { row, h, q } = props
-  const indent = 4 + row.depth * 12
+  const indent = row.depth ? 10 + (row.depth - 1) * 16 : 6
   const classes = ['sb-row', `sb-${row.kind}`]
   if (props.sticky) classes.push('sb-sticky')
   if (props.selected) classes.push('sb-selected')
@@ -272,14 +284,16 @@ export const RowView = memo(function RowView(props: RowViewProps) {
 
   switch (row.kind) {
     case 'section': {
-      const canAdd = row.id === 'local' || row.id === 'remote' || row.id === 'tags' || row.id === 'pulls' || row.id === 'worktrees'
+      const remote = row.remote
+      const canAdd = row.id === 'local' || (row.id === 'remote' && !remote) || row.id === 'tags' || row.id === 'pulls' || row.id === 'worktrees'
       const addLabel = row.id === 'local' ? 'Create branch' : row.id === 'worktrees' ? 'New worktree' : row.id === 'remote' ? 'Add remote' : row.id === 'pulls' ? `Create ${row.title.slice(0, -1).toLowerCase()}` : 'Create tag at HEAD'
       return (
-        <div {...common} className={classes.join(' ')} aria-expanded={row.expanded}>
+        <div {...common} className={classes.join(' ')} aria-expanded={row.expanded} data-tip={remote?.url ?? undefined}>
           <Chevron expanded={row.expanded} />
           <span className="sb-section-title">{row.title}</span>
           <span className="sb-spacer" />
-          <span className="sb-actions">
+          <span className={`sb-actions${remote && props.hidden === 'all' ? ' sb-actions-pinned' : ''}`}>
+            {remote && <RemoteActions node={remote} busy={props.busy} hidden={props.hidden} onFetch={() => h.fetch(remote.name)} onToggle={() => h.toggleHidden(row)} />}
             {canAdd && !props.addDisabled && (
               <ActionButton label={addLabel} onClick={() => h.add(row.id)}>
                 <Plus size={13} />
@@ -296,7 +310,7 @@ export const RowView = memo(function RowView(props: RowViewProps) {
             <button
               type="button"
               className="sb-cleanup"
-              title={`${props.cleanup === 1 ? '1 branch is' : `${props.cleanup} branches are`} already in the main branch · Clean up…`}
+              data-tip={`${props.cleanup === 1 ? '1 branch is' : `${props.cleanup} branches are`} already in the main branch\nClean up…`}
               aria-label="Clean up branches"
               onClick={(e) => {
                 e.stopPropagation()
@@ -304,18 +318,17 @@ export const RowView = memo(function RowView(props: RowViewProps) {
               }}
             >
               <BrushCleaning size={11} />
-              {props.cleanup}
+              {props.cleanup > 1 && props.cleanup}
             </button>
           )}
-          {!(row.id === 'pulls' && props.addDisabled) && <span className="sb-count">{row.count}</span>}
+          {!row.expanded && row.count > 1 && !(row.id === 'pulls' && props.addDisabled) && <span className="sb-count">{row.count}</span>}
         </div>
       )
     }
 
     case 'folder':
       return (
-        <div {...common} className={classes.join(' ')} aria-expanded={row.expanded} title={row.node.path}>
-          <Chevron expanded={row.expanded} />
+        <div {...common} className={classes.join(' ')} aria-expanded={row.expanded} data-tip={row.node.label}>
           <span className="sb-icon sb-icon-folder">{row.expanded ? <FolderOpen size={14} /> : <Folder size={14} />}</span>
           <span className="sb-name">
             <Highlight text={row.node.label} q={q} />
@@ -332,7 +345,7 @@ export const RowView = memo(function RowView(props: RowViewProps) {
       const web = node.url ? remoteWebUrl(node.url) : null
       const host = web ? hostOf(web) : null
       return (
-        <div {...common} className={classes.join(' ')} aria-expanded={row.expanded} title={node.url ? `${node.name}\n${node.url}` : node.name}>
+        <div {...common} className={classes.join(' ')} aria-expanded={row.expanded} data-tip={node.url ? `${node.name}\n${node.url}` : node.name}>
           <Chevron expanded={row.expanded} />
           <span className="sb-icon sb-icon-remote" aria-hidden>
             <Cloud size={14} />
@@ -343,15 +356,10 @@ export const RowView = memo(function RowView(props: RowViewProps) {
           <span className="sb-spacer" />
           {host && <span className="sb-host">{host}</span>}
           <span className={`sb-actions${props.hidden === 'all' ? ' sb-actions-pinned' : ''}`}>
-            {!props.busy && (
-              <ActionButton label={`Fetch ${node.name}`} onClick={() => h.fetch(node.name)}>
-                <RefreshCw size={12} />
-              </ActionButton>
-            )}
-            {node.leafCount > 0 && <EyeToggle state={props.hidden} onToggle={() => h.toggleHidden(row)} what={`all ${node.name} branches`} />}
+            <RemoteActions node={node} busy={props.busy} hidden={props.hidden} onFetch={() => h.fetch(node.name)} onToggle={() => h.toggleHidden(row)} />
           </span>
-          {props.busy && <span className="ui-spinner ui-spinner-sm sb-busy" title={`Fetching ${node.name}…`} />}
-          <span className="sb-count sb-count-dim">{row.count}</span>
+          {props.busy && <span className="ui-spinner ui-spinner-sm sb-busy" role="img" aria-label={`Fetching ${node.name}…`} data-tip={`Fetching ${node.name}…`} />}
+          {!row.expanded && row.count > 1 && <span className="sb-count sb-count-dim">{row.count}</span>}
         </div>
       )
     }
@@ -387,25 +395,24 @@ export const RowView = memo(function RowView(props: RowViewProps) {
           onDragLeave={(e) => h.dragLeave(row, e)}
           onDrop={(e) => h.drop(row, e)}
         >
-          <span className="sb-chevron-space" />
           <span className={`sb-icon sb-icon-${isHead ? 'head' : ref.type}`}>{icon}</span>
-          <span className="sb-name" title={title}>
+          <span className="sb-name" data-tip={title}>
             <Highlight text={row.node.label} q={q} />
           </span>
           <span className="sb-spacer" />
           {(ahead > 0 || behind > 0) && (
-            <span className="sb-ab" title={`${aheadBehindText(ref)} vs ${ref.upstream}`}>
+            <span className="sb-ab" data-tip={`${aheadBehindText(ref)} vs ${ref.upstream}`}>
               {ahead > 0 && <span>↑{ahead}</span>}
               {behind > 0 && <span>↓{behind}</span>}
             </span>
           )}
           {isLocal && ref.worktree && (
-            <span className="sb-worktree-mark" title={`Checked out in the worktree ${ref.worktree}`}>
+            <span className="sb-worktree-mark" role="img" aria-label={`Checked out in the worktree ${ref.worktree}`} data-tip={`Checked out in the worktree ${ref.worktree}`}>
               <FolderGit2 size={12} />
             </span>
           )}
           {isLocal && ref.upstreamGone && (
-            <span className="sb-warn" title={`Upstream ${ref.upstream ?? ''} no longer exists on the remote`}>
+            <span className="sb-warn" role="img" aria-label={`Upstream ${ref.upstream ?? ''} no longer exists on the remote`} data-tip={`Upstream ${ref.upstream ?? ''} no longer exists on the remote`}>
               <TriangleAlert size={12} />
             </span>
           )}
@@ -423,8 +430,7 @@ export const RowView = memo(function RowView(props: RowViewProps) {
 
     case 'head':
       return (
-        <div {...common} className={classes.join(' ')} title={row.node.sha ? `Detached HEAD at ${row.node.sha}` : row.node.label}>
-          <span className="sb-chevron-space" />
+        <div {...common} className={classes.join(' ')} data-tip={row.node.sha ? `Detached HEAD at ${row.node.sha}` : row.node.label}>
           <span className="sb-icon sb-icon-head">
             <Check size={14} strokeWidth={3} />
           </span>
@@ -438,11 +444,10 @@ export const RowView = memo(function RowView(props: RowViewProps) {
       const s = row.node.stash
       return (
         <div {...common} className={classes.join(' ')}>
-          <span className="sb-chevron-space" />
           <span className="sb-icon sb-icon-stash">
             <Archive size={13} />
           </span>
-          <span className="sb-name" title={`${s.ref}${s.date ? ` · ${relativeTime(s.date)}` : ''}\n${s.message}`}>
+          <span className="sb-name" data-tip={`${s.ref}\n${s.message}${s.date ? `\n${relativeTime(s.date)}` : ''}`}>
             <Highlight text={row.node.label} q={q} />
           </span>
         </div>
@@ -455,15 +460,14 @@ export const RowView = memo(function RowView(props: RowViewProps) {
         sm.status === 'uninitialized' ? 'Not initialized' : sm.status === 'modified' ? 'Checked out at a different commit' : sm.status === 'conflict' ? 'Merge conflict' : 'Up to date'
       return (
         <div {...common} className={`${classes.join(' ')}${sm.status === 'uninitialized' ? ' sb-uninit' : ''}`}>
-          <span className="sb-chevron-space" />
           <span className="sb-icon sb-icon-submodule">
             <Box size={13} />
           </span>
-          <span className="sb-name" title={`${sm.path}\n${sm.url}\n${statusLabel}${sm.sha ? ` · ${shortSha(sm.sha)}` : ''}`}>
+          <span className="sb-name" data-tip={`${sm.path}\n${sm.url}\n${statusLabel}${sm.sha ? ` · ${shortSha(sm.sha)}` : ''}`}>
             <Highlight text={row.node.label} q={q} />
           </span>
           <span className="sb-spacer" />
-          {sm.status !== 'initialized' && <span className={`sb-dot sb-dot-${sm.status}`} title={statusLabel} />}
+          {sm.status !== 'initialized' && <span className={`sb-dot sb-dot-${sm.status}`} role="img" aria-label={statusLabel} data-tip={statusLabel} />}
         </div>
       )
     }
@@ -471,8 +475,7 @@ export const RowView = memo(function RowView(props: RowViewProps) {
     case 'pull': {
       const pr = row.node.pull
       return (
-        <div {...common} className={`${classes.join(' ')} sb-pull-${pr.state}`} title={pullTitle(pr)}>
-          <span className="sb-chevron-space" />
+        <div {...common} className={`${classes.join(' ')} sb-pull-${pr.state}`} data-tip={pullTitle(pr)}>
           <span className="sb-icon sb-icon-pull">{props.pending ? <span className="ui-spinner ui-spinner-sm" /> : <PullStateIcon state={pr.state} size={13} />}</span>
           <span className="sb-name">
             <Highlight text={row.node.label} q={q} />
@@ -492,7 +495,6 @@ export const RowView = memo(function RowView(props: RowViewProps) {
     case 'pull-prompt':
       return (
         <div {...common} className={classes.join(' ')}>
-          <span className="sb-chevron-space" />
           <span className="sb-icon sb-icon-pull">
             <GitPullRequest size={13} />
           </span>
@@ -503,7 +505,6 @@ export const RowView = memo(function RowView(props: RowViewProps) {
     case 'hint':
       return (
         <div data-index={props.index} style={style} className="sb-row sb-hint" role="presentation">
-          <span className="sb-chevron-space" />
           <span className="sb-hint-text">{row.text}</span>
         </div>
       )

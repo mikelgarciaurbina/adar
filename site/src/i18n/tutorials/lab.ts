@@ -26,12 +26,17 @@ export const scenarios: Partial<Record<TutorialKey, { commands: string[]; output
   },
 };
 
+const notificationHook = JSON.stringify({ hooks: { Notification: [{ hooks: [{
+  type: 'command', command: `osascript -e 'display notification "Claude Code needs you"'`,
+}] }] } }, null, 2);
+
 export function lab(page: Topic, lang: Locale) {
   const w = words(lang);
   const scenario = page in scenarios ? scenarios[page as TutorialKey] : undefined;
   const commands = scenario ? [...setup, ...scenario.commands]
-    : page === 'parallel' ? ['claude --worktree login'] : page === 'terminal' ? versions : [];
+    : page === 'parallel' ? ['claude --worktree login'] : page === 'agents' ? versions : [];
   const samples: Partial<Record<Topic, string>> = {
+    notify: notificationHook,
     parallel: 'app-login    task/login    3001\napp-tests    task/tests    3002\napp-docs     task/docs     3003',
     since: 'old-base → 31c4812 → 9255c0b (reviewed)\nnew-base → 9c9a513 → d2e00cb (rebased) → 1c4d43e (current)',
     aiReview: '− return nights >= 2\n+ return nights >= (weekend ? 2 : 1)\n\n' + w('weekday') + ' · 1 → true\n' + w('weekend') + ' · 1 → false · 2 → true',
@@ -40,7 +45,7 @@ export function lab(page: Topic, lang: Locale) {
     conflicts: 'return nights >= (holiday ? 3 : 2)\n\n' + w('ordinary') + ' · 1 → false · 2 → true\n' + w('holiday') + ' · 2 → false · 3 → true',
     history: '47be868  Change minimum stay\n- export const minNights = 1\n+ export const minNights = 2',
     worktrees: '/Projects/booking-web   11f73bd [main]\n/Projects/checkout-fix  11f73bd [fix/checkout]',
-    recovery: '56cfd96  HEAD@{1} → recovered/checkout',
+    recovery: '437a873  HEAD@{1} → recovered/checkout',
   };
   return { commands, scenario, sample: samples[page] };
 }

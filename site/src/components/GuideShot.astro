@@ -8,19 +8,17 @@ interface Props {
   windowLabel: string;
   alt: string;
   caption: string;
-  isWorktree: boolean;
   lazy: boolean;
 }
-const { page, screenshot, windowLabel, alt, caption, isWorktree, lazy } = Astro.props;
-const cropped = isWorktree || page === 'recovery';
+const { page, screenshot, windowLabel, alt, caption, lazy } = Astro.props;
 ---
 <figure class="shot ag-shot rise" style="--delay:320ms">
   <div class="shot__glow" aria-hidden="true"></div>
-  <a class:list={['shot__frame', { 'shot--worktrees': isWorktree }]} href={screenshot.src} data-shot-for={page}>
+  <a class="shot__frame" href={screenshot.src} data-shot-for={page}>
     <div class="shot__bar" aria-hidden="true"><i></i><i></i><i></i><span>{windowLabel}</span></div>
     <Picture src={screenshot} formats={['avif', 'webp']} widths={[720, 1080, 1440]}
-      sizes={`${cropped ? '(max-width: 600px) 200vw, ' : ''}${lazy ? '(min-width: 960px) 60vw, ' : ''}(max-width: 1240px) calc(100vw - 32px), 1180px`}
+      sizes={`${lazy ? '(min-width: 960px) 60vw, ' : ''}(max-width: 1240px) calc(100vw - 32px), 1180px`}
       loading={lazy ? 'lazy' : 'eager'} fetchpriority={lazy ? 'auto' : 'high'} decoding="async" alt={alt} />
   </a>
-  <figcaption class="ag-caption">{caption}</figcaption>
+  <figcaption class="ag-caption" set:html={caption} />
 </figure>

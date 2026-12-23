@@ -456,7 +456,7 @@ export function createHostingOps(ctx: GitContext, services: Pick<SystemServices,
   const requireProvider = async (repo: string): Promise<{ at: HostingRemote; provider: PullProvider }> => {
     const { at, provider } = await providerFor(repo)
     if (!at) throw invalid('This repository has no GitHub, GitLab, Bitbucket or Azure DevOps remote')
-    if (!provider) throw invalid('Pull requests are off for this repository. Turn them on in Settings → Integrations.')
+    if (!provider) throw invalid('Pull requests are off for this repository. Turn them on in Settings → Accounts.')
     return { at, provider }
   }
 

@@ -128,7 +128,7 @@ export function GroupColourPopover(props: {
             role="radio"
             aria-checked={color === c}
             aria-label={GROUP_COLOR_LABELS[c]}
-            title={GROUP_COLOR_LABELS[c]}
+            data-tip={GROUP_COLOR_LABELS[c]}
             className={`tb-colour-swatch${color === c ? ' tb-colour-swatch-on' : ''}`}
             style={{ '--swatch': groupLine(c) } as React.CSSProperties}
             onClick={() => pick(c)}
@@ -149,7 +149,7 @@ export function GroupColourPopover(props: {
                 key={c.color}
                 type="button"
                 aria-label={c.group ? `${c.color.toUpperCase()}, ${c.group}` : c.color.toUpperCase()}
-                title={c.group ? `${c.color.toUpperCase()} · ${c.group}` : c.color.toUpperCase()}
+                data-tip={c.group ? `${c.color.toUpperCase()} · ${c.group}` : c.color.toUpperCase()}
                 className={`tb-colour-swatch${color === c.color ? ' tb-colour-swatch-on' : ''}`}
                 style={{ '--swatch': c.color } as React.CSSProperties}
                 onClick={() => pick(c.color)}
@@ -164,14 +164,14 @@ export function GroupColourPopover(props: {
           <div className="tb-colour-theme" data-theme="dark">
             <Preview name={name} color={color} />
             <span className="tb-colour-cap">
-              <span>Gaua</span>
+              <span>Dark</span>
               {variants && <span>{variants.night.toUpperCase()}</span>}
             </span>
           </div>
           <div className="tb-colour-theme" data-theme="light">
             <Preview name={name} color={color} />
             <span className="tb-colour-cap">
-              <span>Eguna</span>
+              <span>Light</span>
               {variants && <span>{variants.day.toUpperCase()}</span>}
             </span>
           </div>

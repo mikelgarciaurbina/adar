@@ -15,10 +15,10 @@ export const pricing: Translations = {
     tableTitle: "What could still cost money?",
     columns: ["What you use","Adar fee","What to expect"],
     rows: [
+      ["Claude Code and Codex","€0 for the terminal","You install and authorize each agent separately. Its provider may charge for a subscription or usage. Adar includes no model credits."],
       ["Local Git","€0","Work on existing clones, stage lines, resolve conflicts and recover commits with your installed Git."],
       ["Private repositories","€0","Your hosting provider manages access, storage and any subscription fees. Existing credentials still apply."],
       ["Team reviews","€0 per seat","Adar charges nothing for the review inbox. Your organization decides who can read, comment or merge."],
-      ["Claude Code and Codex","€0 for the terminal","You install and authorize each agent separately. Its provider may charge for a subscription or usage. Adar includes no model credits."],
     ],
     detailTitle: "Two ways to use the same license",
     sections: [
@@ -47,10 +47,10 @@ export const pricing: Translations = {
     tableTitle: "¿Qué puede tener un coste adicional?",
     columns: ["Qué utilizas","Coste de Adar","Qué incluye y de qué depende"],
     rows: [
+      ["Claude Code y Codex","0 € por la terminal","Instalas y autorizas cada agente por separado. Su proveedor puede cobrar por suscripción o consumo. Adar no incluye créditos para modelos."],
       ["Git local","0 €","Trabaja con tus clones, prepara líneas, resuelve conflictos y recupera commits con el Git de tu equipo."],
       ["Repositorios privados","0 €","Tu proveedor gestiona el acceso, el almacenamiento y las posibles cuotas. Puedes seguir usando tus credenciales habituales."],
       ["Revisiones en equipo","0 € por usuario","Adar incluye la bandeja de revisiones. Tu organización decide quién puede leer, comentar o integrar cambios."],
-      ["Claude Code y Codex","0 € por la terminal","Instalas y autorizas cada agente por separado. Su proveedor puede cobrar por suscripción o consumo. Adar no incluye créditos para modelos."],
     ],
     detailTitle: "Dos formas de usar la misma licencia",
     sections: [
@@ -79,10 +79,10 @@ export const pricing: Translations = {
     tableTitle: "Zerk izan dezake aparteko kostua?",
     columns: ["Zer erabiltzen duzun","Adarren prezioa","Zer hartzen duen barne"],
     rows: [
+      ["Claude Code eta Codex","0 € terminalagatik","Agente bakoitza bereiz instalatu eta baimendu behar duzu. Hornitzaileak harpidetza edo erabilera kobra dezake. Adarrek ez dakar modeloetarako krediturik."],
       ["Tokiko Git","0 €","Erabili instalatuta duzun Git klonekin lan egiteko, lerroak prestatzeko, gatazkak ebazteko eta commitak berreskuratzeko."],
       ["Biltegi pribatuak","0 €","Hornitzaileak kudeatzen ditu sarbidea, biltegiratzea eta harpidetza-kostuak. Ohiko kredentzialak erabil ditzakezu."],
       ["Taldeko berrikuspenak","0 € erabiltzaileko","Adarrek berrikuspenen sarrera-ontzia barne hartzen du. Erakundeak erabakitzen du nork irakurri, iruzkindu edo bateratu dezakeen."],
-      ["Claude Code eta Codex","0 € terminalagatik","Agente bakoitza bereiz instalatu eta baimendu behar duzu. Hornitzaileak harpidetza edo erabilera kobra dezake. Adarrek ez dakar modeloetarako krediturik."],
     ],
     detailTitle: "Lizentzia bera erabiltzeko bi modu",
     sections: [

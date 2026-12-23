@@ -32,7 +32,7 @@ export const alternatives: Record<Locale, Alternatives> = {
   en: {
     title: '7 Git clients compared for Linux, Mac and Windows | Adar',
     description: 'Compare Adar, Fork, GitHub Desktop, GitKraken, SmartGit, Sourcetree and Tower. Filter by OS and the cost of using private repositories at work.',
-    heading: 'Which Git client <span class="serif">fits your workflow?</span>',
+    heading: 'Which Git client fits your workflow?',
     intro: 'For a private repository at work, Adar, GitHub Desktop and Sourcetree are free. Of those three, Adar ships an official Linux build. On Mac and Windows, start with GitHub Desktop for multiple GitHub accounts or Sourcetree for Git-flow.',
     jump: 'Compare all 7',
     directory: {
@@ -50,9 +50,9 @@ export const alternatives: Record<Locale, Alternatives> = {
       },
       more: 'Compare two clients in detail',
     },
-    stepsTitle: 'Try the same task <span class="serif">in two clients.</span>',
-    alt: 'Adar showing a pull request with two new commits since the first review and an open discussion beside the diff.',
-    caption: 'A practical test for reviewers. Can you find the two commits added after you left a comment on pull request #42?',
+    stepsTitle: 'Try the same task in two clients.',
+    alt: 'Adar’s Files view: the repository’s files on the left and src/card/charge.ts open in the middle, with marks on the lines that changed, and Claude Code’s terminal below.',
+    caption: 'The terminal, the graph and the files share one window. In the client you use now, how many programs does the same task take?',
     steps: [
       ['Open a familiar clone', 'Check the current branch and uncommitted files. Fetch from your private remote to confirm access. Finish any merge or rebase in the client where you started it.', 'Fetch'],
       ['Interrupt your work', 'With edits still pending, open a second branch in its own worktree. Check whether you can find both folders and switch back without stashing.', 'Worktrees'],
@@ -66,12 +66,12 @@ export const alternatives: Record<Locale, Alternatives> = {
       ['Do I need a different client for GitLab or Bitbucket?', 'Any client that can access your Git remote can handle commits and pushes. For a review inside the app, check your exact host and plan. Adar supports GitLab.com, self-managed GitLab, Bitbucket Cloud and Bitbucket Data Center.'],
       ['Will I have to migrate my repositories?', 'On the same machine, open the existing Git folder in the new app. Your branches, stashes and commits stay there. Check sign-in, SSH access and commit identity separately. Client preferences do not travel with the clone.'],
     ],
-    cta: 'Try Adar with <span class="serif">your own repository.</span>',
+    cta: 'Try Adar with your own repository.',
   },
   es: {
     title: 'Comparativa de 7 clientes Git para Linux, Mac y Windows | Adar',
     description: 'Compara Adar, Fork, GitHub Desktop, GitKraken, SmartGit, Sourcetree y Tower. Filtra por sistema y por uso gratuito de repositorios privados en el trabajo.',
-    heading: '¿Qué cliente Git <span class="serif">te conviene?</span>',
+    heading: '¿Qué cliente Git te conviene?',
     intro: 'Adar, GitHub Desktop y Sourcetree son gratuitos para trabajar con repositorios privados. De los tres, Adar ofrece una versión oficial para Linux. En Mac y Windows, prueba GitHub Desktop si usas varias cuentas de GitHub o Sourcetree si sigues Git-flow.',
     jump: 'Ver los 7 clientes',
     directory: {
@@ -89,9 +89,9 @@ export const alternatives: Record<Locale, Alternatives> = {
       },
       more: 'Compara dos clientes en detalle',
     },
-    stepsTitle: 'Prueba la misma tarea <span class="serif">en dos clientes.</span>',
-    alt: 'Adar muestra una pull request con dos commits nuevos tras la primera revisión y un hilo de comentarios junto a los cambios.',
-    caption: 'Una prueba para quien revisa código. ¿Puedes localizar los dos commits que llegaron después de tu comentario en la pull request 42?',
+    stepsTitle: 'Prueba la misma tarea en dos clientes.',
+    alt: 'La vista Files de Adar: los archivos del repositorio a la izquierda y src/card/charge.ts abierto en el centro, con marcas en las líneas que han cambiado, y la terminal de Claude Code debajo.',
+    caption: 'La terminal, el grafo y los archivos comparten ventana. En el cliente que usas ahora, ¿cuántos programas te hacen falta para la misma tarea?',
     steps: [
       ['Abre un clon conocido', 'Comprueba la rama actual y los archivos sin confirmar. Haz fetch del remoto privado para verificar el acceso. Termina cualquier merge o rebase en el cliente donde lo empezaste.', 'Fetch'],
       ['Interrumpe el trabajo', 'Con cambios pendientes, abre otra rama en su propio worktree. Comprueba si puedes localizar las dos carpetas y volver a la primera sin hacer stash.', 'Worktrees'],
@@ -105,12 +105,12 @@ export const alternatives: Record<Locale, Alternatives> = {
       ['¿Necesito otro cliente para GitLab o Bitbucket?', 'Puedes hacer commits y push con cualquier cliente que tenga acceso al remoto. Para revisar código dentro de la aplicación, comprueba el servidor y el plan concretos. Adar admite GitLab.com, GitLab en tu servidor, Bitbucket Cloud y Bitbucket Data Center.'],
       ['¿Tengo que migrar mis repositorios?', 'En el mismo equipo, abre la carpeta de Git en el nuevo cliente. Las ramas, los stashes y los commits siguen ahí. Comprueba la sesión, el acceso SSH y la identidad de los commits por separado. Las preferencias de cada aplicación se guardan fuera del clon.'],
     ],
-    cta: 'Prueba Adar con <span class="serif">tu repositorio.</span>',
+    cta: 'Prueba Adar con tu repositorio.',
   },
   eu: {
     title: '7 Git bezero alderatuta Linux, Mac eta Windowserako | Adar',
     description: 'Alderatu Adar, Fork, GitHub Desktop, GitKraken, SmartGit, Sourcetree eta Tower. Iragazi sistemaren arabera eta ikusi zein diren doakoak lanean biltegi pribatuak erabiltzeko.',
-    heading: 'Zein Git bezero <span class="serif">komeni zaizu?</span>',
+    heading: 'Zein Git bezero komeni zaizu?',
     intro: 'Adar, GitHub Desktop eta Sourcetree doakoak dira lanean biltegi pribatuak erabiltzeko. Hiruretatik Adarrek du Linuxerako bertsio ofiziala. Macen eta Windowsen, probatu GitHub Desktop GitHubeko hainbat kontu badituzu edo Sourcetree Git-flow erabiltzen baduzu.',
     jump: 'Alderatu 7 bezeroak',
     directory: {
@@ -128,9 +128,9 @@ export const alternatives: Record<Locale, Alternatives> = {
       },
       more: 'Alderatu bi bezero xehetasunez',
     },
-    stepsTitle: 'Probatu zeregin bera <span class="serif">bi bezerotan.</span>',
-    alt: 'Adarrek pull request bat erakusten du, lehen berrikuspenetik bi commit berri eta aldaketen ondoan iruzkin hari bat dituela.',
-    caption: 'Kodea berrikusteko proba bat. Aurkituko dituzu 42. pull requestean iruzkina utzi ondoren iritsi diren bi commitak?',
+    stepsTitle: 'Probatu zeregin bera bi bezerotan.',
+    alt: 'Adarren Files ikuspegia: biltegiko fitxategiak ezkerrean eta src/card/charge.ts irekita erdian, aldatutako lerroak markatuta, eta Claude Coderen terminala behean.',
+    caption: 'Terminalak, grafoak eta fitxategiek leiho bera partekatzen dute. Orain erabiltzen duzun bezeroan, zenbat programa behar dituzu lan bererako?',
     steps: [
       ['Ireki ezagutzen duzun klona', 'Egiaztatu uneko adarra eta gordetzeko dituzun fitxategiak. Egin fetch urruneko biltegi pribatutik sarbidea egiaztatzeko. Amaitu mergea edo rebasea hasi zenuen bezeroan.', 'Fetch'],
       ['Utzi lana une batez', 'Aldaketak gorde aurretik, ireki beste adar bat bere worktreean. Begiratu bi karpetak aurkitu eta lehenengora itzul zaitezkeen stashik egin gabe.', 'Worktrees'],
@@ -144,6 +144,6 @@ export const alternatives: Record<Locale, Alternatives> = {
       ['Beste bezero bat behar dut GitLab edo Bitbucket erabiltzeko?', 'Urruneko biltegirako sarbidea duen edozein bezerorekin egin ditzakezu commitak eta igo. Kodea aplikazioan berrikusteko, egiaztatu zerbitzaria eta plana. Adarrek GitLab.com, zerbitzari propioko GitLab, Bitbucket Cloud eta Bitbucket Data Center onartzen ditu.'],
       ['Biltegiak migratu behar ditut?', 'Ordenagailu berean, ireki Git karpeta bezero berrian. Adarrak, stashak eta commitak bertan geratzen dira. Egiaztatu saioa, SSH sarbidea eta commiten egilearen datuak banaka. Aplikazioaren hobespenak klonetik kanpo gordetzen dira.'],
     ],
-    cta: 'Probatu Adar <span class="serif">zure biltegiarekin.</span>',
+    cta: 'Probatu Adar zure biltegiarekin.',
   },
 };

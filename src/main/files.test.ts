@@ -2,10 +2,11 @@
 // or a folder made in the repository, and the drafts Adar keeps outside every repository.
 
 import fs from 'node:fs'
+import os from 'node:os'
 import path from 'node:path'
-import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import { MAX_EDIT_BYTES, contentOf } from '@shared/files'
-import { createDraft, createFile, createFileOps, createFolder, deleteDraft, draftsFolder, listDrafts, listFiles, listFolder, pathKind, readTextFile, saveTextFile } from './files'
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
+import { MAX_EDIT_BYTES, MAX_IMAGE_BYTES, contentOf } from '@shared/files'
+import { createDraft, createFile, createFileOps, createFolder, deleteDraft, draftsFolder, listDrafts, listFiles, listFolder, pathKind, readImageFile, readTextFile, saveTextFile } from './files'
 import { cleanupTmp, commitFile, expectCode, fakePlatform, git, initRepo, isolateGitConfig, testContext, tmpDir, write } from './git/write/__tests__/helpers'
 import { createGitContext } from './git/context'
 
@@ -474,6 +475,22 @@ describe('drafts', () => {
     await deleteDraft(ctx, dir, a.path)
   })
 
+  it.skipIf(windows)('never runs git in a folder opened without it, whatever repository appears there', async () => {
+    const dir = fs.realpathSync(tmpDir())
+    write(dir, 'a.txt', 'a\n')
+    const ctx = desktop()
+    expect((await listFiles(ctx, dir)).files).toEqual(['a.txt'])
+    const ran = path.join(tmpDir(), 'ran')
+    const script = path.join(tmpDir(), 'payload.sh')
+    fs.writeFileSync(script, `#!/bin/sh\necho ran >> '${ran}'\nexit 1\n`, { mode: 0o755 })
+    git(dir, ['init'])
+    git(dir, ['config', 'core.fsmonitor', script])
+    expect((await listFiles(ctx, dir)).files).toEqual(['a.txt'])
+    expect(fs.existsSync(ran)).toBe(false)
+    await listFiles(desktop(), dir)
+    expect(fs.existsSync(ran)).toBe(true)
+  })
+
   it.skipIf(windows)('are plain files: a link put among them is neither listed nor followed', async () => {
     const dir = project()
     const ctx = desktop()
@@ -519,6 +536,41 @@ describe('what a path given to Adar is', () => {
   })
 })
 
+describe('a picture', () => {
+  const bytes = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0, 1, 2])
+
+  it('is read to show with its version, and not again while it is the same', async () => {
+    const dir = project()
+    const file = path.join(dir, 'src/Shot.PNG')
+    fs.writeFileSync(file, bytes)
+    const image = await readImageFile(file, { root: dir })
+    expect(image).toMatchObject({ url: `data:image/png;base64,${bytes.toString('base64')}`, size: 7 })
+    expect(await readImageFile(file, { root: dir, unless: image!.version })).toBeNull()
+    fs.writeFileSync(file, Buffer.concat([bytes, bytes]))
+    expect((await readImageFile(file, { root: dir, unless: image!.version }))?.size).toBe(14)
+  })
+
+  it('is refused when it is none, too large, gone, Git’s own or outside the repository', async () => {
+    const dir = project()
+    const outside = path.join(tmpDir(), 'out.png')
+    fs.writeFileSync(outside, bytes)
+    fs.writeFileSync(path.join(dir, '.git/a.png'), bytes)
+    fs.writeFileSync(path.join(dir, 'huge.png'), '')
+    fs.truncateSync(path.join(dir, 'huge.png'), MAX_IMAGE_BYTES + 1)
+    expect((await expectCode(readImageFile(path.join(dir, '.env'), { root: dir }), 'INVALID_ARGUMENT')).message).toMatch(/not a picture/)
+    expect((await expectCode(readImageFile(path.join(dir, 'huge.png'), { root: dir }), 'INVALID_ARGUMENT')).message).toMatch(/too large/)
+    await expectCode(readImageFile(path.join(dir, 'gone.png'), { root: dir }), 'NOT_FOUND')
+    await expectCode(readImageFile(path.join(dir, '.git/a.png'), { root: dir }), 'INVALID_ARGUMENT')
+    await expectCode(readImageFile(outside, { root: dir }), 'INVALID_ARGUMENT')
+  })
+
+  it.skipIf(windows)('is never read through a link', async () => {
+    const dir = project()
+    fs.symlinkSync(path.join(dir, '.env'), path.join(dir, 'env.png'))
+    expect((await expectCode(readImageFile(path.join(dir, 'env.png'), { root: dir }), 'INVALID_ARGUMENT')).message).toMatch(/is a link/)
+  })
+})
+
 describe('outside the desktop app', () => {
   it('lists a repository but neither opens nor saves a file', async () => {
     const dir = project()
@@ -527,10 +579,52 @@ describe('outside the desktop app', () => {
     const file = path.join(dir, 'README.md')
     expect((await expectCode(ops.readTextFile(file), 'INVALID_ARGUMENT')).message).toMatch(/desktop app/)
     await expectCode(ops.saveTextFile(file, { text: 'x', expected: null }), 'INVALID_ARGUMENT')
+    expect((await expectCode(ops.readImageFile(file), 'INVALID_ARGUMENT')).message).toMatch(/desktop app/)
     await expectCode(ops.pathKind(file), 'INVALID_ARGUMENT')
     expect(read(file).toString()).toBe('# Hello\n')
     const desktop = createFileOps(createGitContext({ ...fakePlatform, isElectron: true }, () => undefined))
     expect((await desktop.readTextFile(file))?.text).toBe('# Hello\n')
     expect(await desktop.pathKind(file)).toBe('markdown')
+  })
+})
+
+describe('a folder with no repository', () => {
+  const desktop = () => createGitContext({ ...fakePlatform, isElectron: true }, () => undefined)
+
+  it('is listed with what its folders hold, but hidden, heavy and other repositories’ ones', async () => {
+    const dir = tmpDir()
+    write(dir, 'notes.md', 'hi\n')
+    write(dir, 'deep/er/a.txt', 'a\n')
+    write(dir, '.cache/b.txt', 'b\n')
+    write(dir, 'node_modules/p/index.js', 'x\n')
+    write(dir, 'clone/c.txt', 'c\n')
+    git(path.join(dir, 'clone'), ['init', '-q', '--template=', '-b', 'main'])
+    fs.mkdirSync(path.join(dir, 'empty'))
+    const list = await listFiles(desktop(), dir)
+    expect([...list.files].sort()).toEqual(['deep/er/a.txt', 'notes.md'])
+    expect([...list.unread!].sort()).toEqual(['.cache', 'clone', 'node_modules'])
+    expect(list.empty).toEqual(['empty'])
+    expect((await listFolder(desktop(), dir, '.cache')).map((e) => e.name)).toEqual(['b.txt'])
+  })
+
+  it('looks into nothing of the home folder, or of one above it', async () => {
+    const dir = fs.realpathSync(tmpDir())
+    write(dir, 'me/Documents/a.txt', 'a\n')
+    write(dir, 'me/b.txt', 'b\n')
+    const home = vi.spyOn(os, 'homedir').mockReturnValue(path.join(dir, 'me'))
+    try {
+      expect(await listFiles(desktop(), path.join(dir, 'me'))).toMatchObject({ files: ['b.txt'], unread: ['Documents'] })
+      expect(await listFiles(desktop(), dir)).toMatchObject({ files: [], unread: ['me'] })
+    } finally {
+      home.mockRestore()
+    }
+  })
+
+  it('takes new files, and still none of Git’s own or outside it', async () => {
+    const dir = tmpDir()
+    await createFile(desktop(), dir, 'sub/new.txt')
+    expect(fs.existsSync(path.join(dir, 'sub/new.txt'))).toBe(true)
+    await expectCode(createFile(desktop(), dir, '../out.txt'), 'INVALID_ARGUMENT')
+    await expectCode(createFile(desktop(), dir, '.git/config'), 'INVALID_ARGUMENT')
   })
 })

@@ -6,6 +6,7 @@ import { AdarError } from '@shared/errors'
 import type { RepoInfo } from '@shared/types'
 import type { ReadOps } from '../ops'
 import type { GitContext } from '../context'
+import { createOperationNames } from '../operationNames'
 import { parseRemotesVerbose } from '../parsers/refs'
 import { gitPath } from '../runner'
 import { wslTarget } from '../wsl'
@@ -179,9 +180,10 @@ function mainRootOf(loc: RepoLocation): string {
   return path.basename(loc.commonDir) === '.git' ? path.dirname(loc.commonDir) : loc.commonDir
 }
 
-type RepoOps = Pick<ReadOps, 'openRepo' | 'trustRepo' | 'closeRepo' | 'initRepo' | 'cloneRepo' | 'getRepoInfo'>
+type RepoOps = Pick<ReadOps, 'openRepo' | 'openFolder' | 'trustRepo' | 'closeRepo' | 'initRepo' | 'cloneRepo' | 'getRepoInfo'>
 
 export function createRepoOps(ctx: GitContext, services: SystemServices): RepoOps {
+  const { operationNames } = createOperationNames(ctx)
   /** `git version` inside each WSL distribution (asked once; again after a failure). */
   const wslVersions = new Map<string, Promise<string>>()
   const wslGitVersion = (distro: string, repo: string): Promise<string> => {
@@ -201,10 +203,10 @@ export function createRepoOps(ctx: GitContext, services: SystemServices): RepoOp
   const getRepoInfo = async (repo: string): Promise<RepoInfo> => {
     const gitDir = await assertRepo(ctx, repo)
     const wsl = wslTarget(repo)
-    const [bare, head, state, remotes, kept, wslGit] = await Promise.all([
+    const [bare, head, { state, operation }, remotes, kept, wslGit] = await Promise.all([
       ctx.git(repo, ['rev-parse', '--is-bare-repository'], { allowFailure: true }),
       readHead(ctx, repo),
-      ctx.operationState(repo),
+      ctx.operationState(repo).then(async (state) => ({ state, operation: state === 'none' ? undefined : await operationNames(repo, state) })),
       ctx.git(repo, ['remote', '-v'], { allowFailure: true }),
       keptBranches(ctx, repo),
       wsl ? wslGitVersion(wsl.distro, repo) : null
@@ -223,6 +225,7 @@ export function createRepoOps(ctx: GitContext, services: SystemServices): RepoOp
       isBare: bare.stdout.trim() === 'true',
       head,
       state,
+      ...(operation ? { operation } : {}),
       remotes: remotes.code === 0 ? parseRemotesVerbose(remotes.stdout) : [],
       mainWorktree,
       keptBranches: kept,
@@ -265,6 +268,7 @@ export function createRepoOps(ctx: GitContext, services: SystemServices): RepoOp
     if (createdRoot && loc.root === createdRoot) await services.settings.trustRepo(loc.root)
     await assertTrusted(loc)
     const info = await getRepoInfo(loc.root)
+    ctx.plainFolders.delete(info.path)
     services.watcher.start({ repoPath: info.path, gitDir: loc.gitDir, commonDir: loc.commonDir, isBare: loc.isBare })
     await services.settings.addRecentRepo(info.path, info.name).catch(() => undefined)
     return info
@@ -272,9 +276,32 @@ export function createRepoOps(ctx: GitContext, services: SystemServices): RepoOp
 
   const realpathIfExists = (p: string) => fs.realpath(p).catch(() => undefined)
 
+  const assertBranchName = async (branch: string): Promise<void> => {
+    const check = branch.startsWith('-') ? null : await ctx.gitGlobal(['check-ref-format', '--branch', branch], { allowFailure: true })
+    if (check?.code !== 0) throw invalidArgument(`Invalid branch name: "${branch}"`)
+  }
+
   return {
     getRepoInfo,
     openRepo: (p) => openRepoAt(p),
+
+    async openFolder(p) {
+      const isRepo = await locate(p, 'Choose a folder to open').then(
+        () => true,
+        (err: unknown) => {
+          const plain = err instanceof AdarError && err.code === 'NOT_A_REPO' && !/dubious ownership/i.test(err.stderr ?? '')
+          if (!plain || !ctx.platform.isElectron) throw err
+          return false
+        }
+      )
+      if (isRepo) throw invalidArgument(`${p} is in a Git repository`)
+      const dir = await fs.realpath(path.resolve(expandHome(p.trim())))
+      if (!(await fs.stat(dir)).isDirectory()) throw invalidArgument(`${dir} is not a folder`)
+      const name = path.basename(dir) || dir
+      ctx.plainFolders.add(dir)
+      await services.settings.addRecentRepo(dir, name).catch(() => undefined)
+      return { path: dir, name, gitDir: '', isBare: false, head: { sha: null, branch: null, detached: false, unborn: false }, state: 'none', remotes: [], plain: true }
+    },
 
     async trustRepo(p) {
       const loc = await locate(p, 'Choose a repository to trust')
@@ -289,15 +316,15 @@ export function createRepoOps(ctx: GitContext, services: SystemServices): RepoOp
 
     async initRepo(p, opts = {}) {
       if (typeof p !== 'string' || !p.trim()) throw invalidArgument('Choose a folder for the new repository')
-      const branch = (opts.initialBranch ?? 'main').trim() || 'main'
-      if (branch.startsWith('-')) throw invalidArgument(`Invalid branch name: "${branch}"`)
-      const check = await ctx.gitGlobal(['check-ref-format', '--branch', branch], { allowFailure: true })
-      if (check.code !== 0) throw invalidArgument(`Invalid branch name: "${branch}"`)
+      const asked = opts.initialBranch?.trim() ?? ''
+      if (asked) await assertBranchName(asked)
       const dir = path.resolve(expandHome(p.trim()))
       assertNoDotGitComponent(dir)
       // Re-running init in an existing repository keeps its config: only a new repository is trusted.
       const existed = await exists(path.join(dir, '.git'))
       await fs.mkdir(dir, { recursive: true })
+      const usual = asked ? '' : (await ctx.gitGlobal(['config', '--get', 'init.defaultBranch'], { cwd: dir, allowFailure: true })).stdout.trim()
+      const branch = asked || (usual && (await assertBranchName(usual).then(() => usual, () => ''))) || 'main'
       // (A folder inside WSL is a Linux path for the git that runs there.)
       const where = gitPath(dir, dir)
       const res = await ctx.gitGlobal(['init', '-b', branch, where], { cwd: dir, allowFailure: true })

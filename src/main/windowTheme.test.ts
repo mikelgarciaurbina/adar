@@ -4,12 +4,12 @@ import { describe, expect, it, vi } from 'vitest'
 import { followTheme, windowBackground } from './windowTheme'
 
 const css = readFileSync(join(__dirname, '../renderer/src/styles/theme.css'), 'utf8')
-const chromeOf = (theme: string) => new RegExp(`\\[data-theme='${theme}'\\][^}]*--chrome: (#[0-9a-f]{6})`).exec(css)?.[1]
+const backgroundOf = (theme: string) => new RegExp(`\\[data-theme='${theme}'\\][^}]*--bg-0: (#[0-9a-f]{6})`).exec(css)?.[1]
 
 describe('windowBackground', () => {
-  it('is the tab bar colour of each theme', () => {
-    expect(windowBackground(true)).toBe(chromeOf('dark'))
-    expect(windowBackground(false)).toBe(chromeOf('light'))
+  it('is the background of each theme', () => {
+    expect(windowBackground(true)).toBe(backgroundOf('dark'))
+    expect(windowBackground(false)).toBe(backgroundOf('light'))
   })
 })
 

@@ -1,5 +1,5 @@
-// Per-viewer UI persistence for the left panel (collapsed sections, folder
-// expansion per repo). localStorage can be missing or throw (private mode,
+// Per-viewer UI persistence for the left panel (open sections and
+// folders of each repo). localStorage can be missing or throw (private mode,
 // blocked storage), so every access is guarded and falls back to defaults.
 
 import { SECTION_ORDER, type FolderChoices, type SectionId } from './tree'
@@ -17,33 +17,27 @@ function defaultStorage(): KV | null {
   }
 }
 
-export const sectionStorageKey = (id: SectionId): string => `adar.sb.section.${id}.collapsed`
+export const sectionStorageKey = (repo: string): string => `adar.sb.sections.${repo}`
 export const folderStorageKey = (repo: string): string => `adar.sb.folders.${repo}`
 /** Before 0.14.3: folders whose state differed from their default, which moved with the checked-out branch. */
 const legacyTreeStorageKey = (repo: string): string => `adar.sb.tree.${repo}`
 
-export function loadCollapsedSections(storage: KV | null = defaultStorage()): Set<SectionId> {
-  const out = new Set<SectionId>()
-  if (!storage) return out
-  for (const id of SECTION_ORDER) {
-    try {
-      if (storage.getItem(sectionStorageKey(id)) === '1') out.add(id)
-    } catch {
-      /* storage unavailable */
-    }
+export function loadCollapsedSections(repo: string, storage: KV | null = defaultStorage()): Set<SectionId> {
+  let open: unknown = null
+  try {
+    open = JSON.parse(storage?.getItem(sectionStorageKey(repo)) ?? 'null')
+  } catch {
+    /* storage unavailable, or not what was saved */
   }
-  return out
+  const shown: readonly unknown[] = Array.isArray(open) ? open : ['local']
+  return new Set(SECTION_ORDER.filter((id) => !shown.includes(id)))
 }
 
-export function saveCollapsedSections(collapsed: ReadonlySet<SectionId>, storage: KV | null = defaultStorage()): void {
-  if (!storage) return
-  for (const id of SECTION_ORDER) {
-    try {
-      if (collapsed.has(id)) storage.setItem(sectionStorageKey(id), '1')
-      else storage.removeItem(sectionStorageKey(id))
-    } catch {
-      /* storage unavailable or full */
-    }
+export function saveCollapsedSections(repo: string, collapsed: ReadonlySet<SectionId>, storage: KV | null = defaultStorage()): void {
+  try {
+    storage?.setItem(sectionStorageKey(repo), JSON.stringify(SECTION_ORDER.filter((id) => !collapsed.has(id))))
+  } catch {
+    /* storage unavailable or full */
   }
 }
 

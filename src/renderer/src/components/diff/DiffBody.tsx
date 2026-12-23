@@ -3,6 +3,9 @@
 
 import type { MutableRefObject } from 'react'
 import { Binary, FileText, FileWarning } from 'lucide-react'
+import { askItems } from '@renderer/actions/askAgent'
+import { placeOf } from '@renderer/components/agents/ask'
+import { showContextMenu } from '@renderer/components/common/ContextMenu'
 import { Button, EmptyState } from '@renderer/components/common/Button'
 import type { DiffTarget, DiffViewMode, FileDiff } from '@shared/types'
 import { DiffRenderer, type ChangeNav, type DiffRendererHandle, type DiffStaging } from './DiffRenderer'
@@ -91,6 +94,10 @@ export function DiffBody(props: DiffBodyProps) {
       resetKey={resetKey}
       autoFocus={autoFocus}
       onChangeNav={onChangeNav}
+      onLineMenu={(e, line) => {
+        const items = askItems(placeOf(repo, target, diff.path || target.path, line))
+        if (items.length) showContextMenu(e, items)
+      }}
     />
   )
 }

@@ -42,7 +42,7 @@ export function PullChip({ pr, onClick, hash = false }: { pr: PullRequest; onCli
     <button
       type="button"
       className={`pr-chip pr-chip-${pr.state}`}
-      title={pullTitle(pr)}
+      data-tip={pullTitle(pr)}
       onClick={(e) => {
         e.stopPropagation()
         onClick(e)
@@ -67,7 +67,7 @@ function NewSegment({ pr }: { pr: PullRequest }) {
   const news = usePullNews(repo, pr)
   if (!news?.updated) return null
   return (
-    <span className="pr-chip-new" title={news.label ?? 'Changed since you looked'} aria-label={news.label ?? 'Changed since you looked'}>
+    <span className="pr-chip-new" data-tip={news.label ?? 'Changed since you looked'} aria-label={news.label ?? 'Changed since you looked'}>
       <i />
       {news.newCommits || ''}
     </span>

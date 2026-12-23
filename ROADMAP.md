@@ -87,7 +87,12 @@ in the conversation it was in · every agent running in Adar's terminals in one 
 each has changed since you asked · what changed while an agent works, on a card over its terminal · what is new since
 your last visit, above the graph · one main button that changes with the repository, and the next steps once everything
 is committed · commit and push in one click · undo for merges, rebases, pulls, cherry-picks and reverts · all the files
-of a commit read one after another, generated and long ones folded · a search in the settings · Focus Mode.
+of a commit read one after another, generated and long ones folded · a search in the settings · Focus Mode · a terminal
+first: Terminal, Graph and Files are the views of a project's tab, and any folder opens as one, with or without a
+repository · an agent answered, and its changes read and committed, from its terminal, and asked about a line of them ·
+from one command to another in the terminal · conflicts resolved in the text itself · a commit's changes under the
+graph · pictures in the Files view · uncommitted changes in one list, or in Changes and Staged · a stash of only what
+is staged.
 
 ---
 

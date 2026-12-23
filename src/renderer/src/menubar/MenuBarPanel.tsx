@@ -16,7 +16,7 @@ import { computeGraph } from '@renderer/components/graph/layout'
 import { buildDisplayRows, hasWorkingChanges, lanesInRange, type DisplayModel, type DisplayRow } from '@renderer/components/graph/model'
 import { colorOf, graphContentWidth } from '@renderer/components/graph/geometry'
 import { GraphCell } from '@renderer/components/graph/GraphCell'
-import { badgesOf, fetchedLabel, groupOf, incomingShas, pickProject, projectSections, shortAge, type ProjectBadges } from './model'
+import { badgesOf, fetchedLabel, groupOf, incomingShas, projectCandidates, projectSections, shortAge, type ProjectBadges } from './model'
 
 const PINNED_KEY = 'adar-menubar-project'
 /** Commits loaded per project and rows shown (the WIP row counts). */
@@ -65,6 +65,18 @@ interface Note {
   actions?: Array<{ label: string; run(): void }>
 }
 
+async function firstRepo(candidates: readonly string[]): Promise<string | null> {
+  for (const path of candidates) {
+    try {
+      await menuBar.menuBarUseRepo(path)
+      return path
+    } catch (err) {
+      if (toErrorPayload(err).code !== 'NOT_A_REPO') return path
+    }
+  }
+  return candidates[0] ?? null
+}
+
 export function MenuBarPanel() {
   const [settings, setSettings] = useState<AppSettings | null>(null)
   const [recent, setRecent] = useState<RecentRepo[]>([])
@@ -93,7 +105,8 @@ export function MenuBarPanel() {
       setRecent(r)
       setLastFetch(state.lastFetch)
       setNow(Date.now())
-      const target = pickProject(pin, full, r)
+      const target = await firstRepo(projectCandidates(pin, full, r))
+      if (id !== request.current) return
       setRepo(target)
       if (!target) {
         setProject(null)
@@ -111,7 +124,7 @@ export function MenuBarPanel() {
     } catch (err) {
       if (id !== request.current) return
       setProject(null)
-      setError(toErrorPayload(err).code === 'UNTRUSTED_REPO' ? 'Adar has not been allowed to open this repository yet.' : describeError(err))
+      setError(toErrorPayload(err).code === 'NOT_A_REPO' ? 'This folder has no repository.' : toErrorPayload(err).code === 'UNTRUSTED_REPO' ? 'Adar has not been allowed to open this repository yet.' : describeError(err))
     } finally {
       if (id === request.current) setLoaded(true)
     }
@@ -236,13 +249,13 @@ export function MenuBarPanel() {
               type="button"
               className={`mb-icon-btn${busy === 'fetch' ? ' mb-spinning' : ''}`}
               aria-label="Fetch"
-              title="Fetch all remotes"
+              data-tip="Fetch all remotes"
               disabled={!project || !!busy}
               onClick={fetch}
             >
               <RefreshCw size={15} />
             </button>
-            <button type="button" className="mb-icon-btn" aria-label="Open in Adar" title="Open in Adar" disabled={!repo} onClick={() => openInAdar()}>
+            <button type="button" className="mb-icon-btn" aria-label="Open in Adar" data-tip="Open in Adar" disabled={!repo} onClick={() => openInAdar()}>
               <ArrowUpRight size={16} />
             </button>
           </>
@@ -282,7 +295,7 @@ export function MenuBarPanel() {
           )}
           <footer className="mb-footer">
             <span className="mb-fetched">{project ? fetchedLabel(lastFetch[project.repo], now) : ''}</span>
-            <button type="button" className="mb-icon-btn" aria-label="Menu" title="Notifications, settings, quit" onClick={() => void menuBar.menuBarShowMenu()}>
+            <button type="button" className="mb-icon-btn" aria-label="Menu" data-tip="Notifications, settings, quit" onClick={() => void menuBar.menuBarShowMenu()}>
               <Ellipsis size={16} />
             </button>
             <button type="button" className="mb-btn" onClick={() => openInAdar()}>
@@ -301,7 +314,7 @@ function ProjectButton({ repo, settings, open, onClick }: { repo: string | null;
   const group = repo && settings ? groupOf(settings, repo) : null
   const tile = repo ? badgeColorsFor(repo) : null
   return (
-    <button type="button" className={`mb-project${open ? ' mb-project-open' : ''}`} aria-haspopup="listbox" aria-expanded={open} title="Switch project" onClick={onClick}>
+    <button type="button" className={`mb-project${open ? ' mb-project-open' : ''}`} aria-haspopup="listbox" aria-expanded={open} data-tip="Switch project" onClick={onClick}>
       <span className="mb-project-tile" style={tile ? { color: tile.color, background: `color-mix(in srgb, ${laneColor(laneForString(repo!))} 16%, transparent)` } : undefined}>
         <FolderGit2 size={15} />
       </span>
@@ -343,7 +356,7 @@ function BranchBar({ project, color, upstreamName, behind, ahead, busy, onPull, 
     <div className="mb-branch">
       <span className="mb-branch-dot" style={{ ['--mb-lane' as string]: colorOf(color) }} />
       <span className="mb-branch-text">
-        <span className="mb-branch-name" title={name}>
+        <span className="mb-branch-name" data-tip={name}>
           {name}
         </span>
         <span className="mb-branch-up">
@@ -360,11 +373,11 @@ function BranchBar({ project, color, upstreamName, behind, ahead, busy, onPull, 
       </span>
       {upstreamName && (
         <>
-          <button type="button" className={`mb-btn${pushPrimary ? ' mb-btn-primary' : ' mb-btn-ghost'}`} disabled={!!busy || ahead === 0} title={ahead ? `Push ${pluralize(ahead, 'commit')} to ${upstreamName}` : 'Nothing to push'} onClick={onPush}>
+          <button type="button" className={`mb-btn${pushPrimary ? ' mb-btn-primary' : ' mb-btn-ghost'}`} disabled={!!busy || ahead === 0} data-tip={ahead ? `Push ${pluralize(ahead, 'commit')} to ${upstreamName}` : 'Nothing to push'} onClick={onPush}>
             {pushPrimary && <ArrowUpFromLine size={13} />}
             {busy === 'push' ? 'Pushing…' : ahead ? `Push ${ahead}` : 'Push'}
           </button>
-          <button type="button" className={`mb-btn${behind ? ' mb-btn-primary' : ' mb-btn-ghost'}`} disabled={!!busy} title={behind ? `Pull ${pluralize(behind, 'commit')} from ${upstreamName}` : `Pull from ${upstreamName}`} onClick={onPull}>
+          <button type="button" className={`mb-btn${behind ? ' mb-btn-primary' : ' mb-btn-ghost'}`} disabled={!!busy} data-tip={behind ? `Pull ${pluralize(behind, 'commit')} from ${upstreamName}` : `Pull from ${upstreamName}`} onClick={onPull}>
             {behind > 0 && <ArrowDownToLine size={13} />}
             {busy === 'pull' ? 'Pulling…' : behind ? `Pull ${behind}` : 'Pull'}
           </button>
@@ -435,10 +448,10 @@ function MiniGraph({ project, model, upstreamSha, upstreamName, now }: MiniGraph
           <div
             key={row.key}
             className={`mb-row${isIncoming ? ' mb-row-incoming' : ''}`}
-            title={row.kind === 'commit' ? `${row.commit.subject}\n${row.commit.authorName} · ${row.commit.shortSha}${isIncoming ? '\nNot pulled yet' : ''}` : undefined}
+            data-tip={row.kind === 'commit' ? `${row.commit.subject}\n${row.commit.authorName} · ${row.commit.shortSha}${isIncoming ? '\nNot pulled yet' : ''}` : undefined}
           >
             <span className="mb-row-graph">
-              <GraphCell row={row} h={ROW_H} width={width} connector={false} head={row.kind === 'commit' && row.commit.sha === headSha} />
+              <GraphCell row={row} h={ROW_H} width={width} head={row.kind === 'commit' && row.commit.sha === headSha} />
             </span>
             {row.kind === 'wip' ? (
               <span className="mb-row-text">
@@ -568,7 +581,7 @@ function Switcher({ settings, recent, pinned, current, onChoose, onClose }: Swit
                   aria-selected={selected}
                   data-active={active === i}
                   className={`mb-option${selected ? ' mb-option-selected' : ''}`}
-                  title={p.path}
+                  data-tip={p.path}
                   onMouseEnter={() => setActive(i)}
                   onClick={() => onChoose(p.path)}
                 >

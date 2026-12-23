@@ -1,31 +1,23 @@
-// Commit composer pinned at the bottom of the staging area (GitKraken style):
-// Summary + Description, amend toggle, primary commit button, "Commit and
-// push", identity line and in-progress operation hints. The draft lives in
-// tab.draft so it survives selection changes and tab switches.
+// Commit composer pinned at the bottom of the changes: the message and one Commit button, with what else it can do
+// behind its arrow. The draft lives in tab.draft so it survives selection changes and tab switches.
 
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
-import { ArrowUp, Check, GitMerge, Info, TriangleAlert, UserPen } from 'lucide-react'
+import { ArrowUp, ChevronDown, ListChecks, TriangleAlert, UserPen } from 'lucide-react'
 import { api } from '@renderer/api/client'
 import * as actions from '@renderer/actions/git'
 import { Button } from '@renderer/components/common/Button'
+import { showMenuBelow, type MenuItem } from '@renderer/components/common/ContextMenu'
 import { toast } from '@renderer/components/common/toast'
 import { pluralize } from '@renderer/lib/format'
 import { isMod, shortcutLabel } from '@renderer/lib/keys'
 import { currentBranch } from '@renderer/lib/refs'
 import { useApp, type CommitDraft, type RepoTab } from '@renderer/store/appStore'
+import { resolveBusyKey } from '@renderer/components/conflicts/resolveFlow'
 import { useIdentity } from './identity'
 import { prefillMergeMessage } from './mergeDraft'
 import { joinMessage, splitMessage, summaryLength, SUMMARY_SOFT_LIMIT, type SplitMessage } from './message'
 
-/** "A rebase is in progress…": the operation with its article. */
-const OP_NAME: Record<string, string> = {
-  rebase: 'A rebase',
-  'rebase-interactive': 'An interactive rebase',
-  'cherry-pick': 'A cherry-pick',
-  revert: 'A revert',
-  am: 'A patch application'
-}
-
+const COUNT_FROM = 12
 const DESC_MAX_HEIGHT = 220
 
 export interface CommitComposerProps {
@@ -33,6 +25,7 @@ export interface CommitComposerProps {
   staged: number
   unstaged: number
   conflicted: number
+  counts?: boolean
   /** Set when the repository cannot be read (tab.error): the draft stays editable but nothing can be committed. */
   unavailable?: string
 }
@@ -45,10 +38,44 @@ function getDraft(repo: string): CommitDraft {
   return getTab(repo)?.draft ?? { summary: '', description: '', amend: false }
 }
 
-export function CommitComposer({ tab, staged, unstaged, conflicted, unavailable }: CommitComposerProps) {
+interface ComposerMenuState {
+  amend: boolean
+  forces: boolean
+  offerPush: boolean
+  pushBlocked: string | null
+  canPrimary: boolean
+  canStage: boolean
+  inFlight: boolean
+  canAmend: boolean
+  who: string
+}
+
+export function composerMenu(s: ComposerMenuState, run: { push(): void; stageAll(): void; amend(): void; identity(): void }): MenuItem[] {
+  return [
+    ...(s.offerPush
+      ? [
+          {
+            label: s.pushBlocked ? `Commit and push (${s.pushBlocked})` : `Commit and ${s.forces ? 'force push' : 'push'}`,
+            icon: <ArrowUp size={14} />,
+            shortcut: shortcutLabel('Mod+Alt+Enter'),
+            disabled: !s.canPrimary || !!s.pushBlocked,
+            onClick: run.push
+          }
+        ]
+      : []),
+    { label: s.amend ? 'Stage all and amend' : 'Stage all and commit', icon: <ListChecks size={14} />, shortcut: shortcutLabel('Mod+Shift+Enter'), disabled: !s.canStage || s.inFlight, onClick: run.stageAll },
+    { type: 'separator' },
+    { label: 'Amend the last commit', checked: s.amend, disabled: !s.canAmend, onClick: run.amend },
+    { type: 'separator' },
+    { label: s.who ? `Committing as ${s.who}…` : 'Set who commits…', icon: <UserPen size={14} />, onClick: run.identity }
+  ]
+}
+
+export function CommitComposer({ tab, staged, unstaged, conflicted, counts, unavailable }: CommitComposerProps) {
   const repo = tab.path
   const draft = tab.draft
   const busy = useApp((s) => !!s.busy[`commit:${repo}`] || !!s.busy[`continue:${repo}`])
+  const held = useApp((s) => !!s.busy[`abort:${repo}`] || resolveBusyKey(repo) in s.busy)
   const identity = useIdentity(repo)
   const [working, setWorking] = useState(false)
   const summaryRef = useRef<HTMLInputElement>(null)
@@ -62,7 +89,6 @@ export function CommitComposer({ tab, staged, unstaged, conflicted, unavailable 
   // A merge cannot be amended (git refuses): ignore a leftover amend flag until it is over.
   const amend = draft.amend && !inMerge
   const unborn = tab.info?.head.unborn ?? tab.refs?.head.unborn ?? false
-  const hasSummary = draft.summary.trim().length > 0
   const inFlight = busy || working
 
   const len = summaryLength(draft.summary)
@@ -85,19 +111,12 @@ export function CommitComposer({ tab, staged, unstaged, conflicted, unavailable 
   }, [opState, repo])
 
   // ── Button state ─────────────────────────────────────────────────────────
-  let primaryLabel: string
-  if (mergeMode) primaryLabel = 'Commit merge'
-  else if (amend) primaryLabel = staged > 0 ? `Amend with ${pluralize(staged, 'file')}` : 'Amend'
-  else primaryLabel = staged > 0 ? `Commit ${pluralize(staged, 'file')}` : 'Commit'
-
-  const canCommit = !unavailable && !inFlight && conflicted === 0 && (mergeMode || ((staged > 0 || amend) && hasSummary))
-  const showStageAll = !unavailable && !mergeMode && conflicted === 0 && staged === 0 && unstaged > 0
-  const canStageAll = showStageAll && !inFlight && hasSummary
-  // Nothing staged (and not amending): "Stage all & commit" is the only way to commit, so it
-  // becomes the single primary button instead of sitting under a disabled one.
-  const stageAllPrimary = showStageAll && !amend
-  const stageAllLabel = amend ? 'Stage all & amend' : `Commit all ${unstaged === 1 ? '1 file' : `${unstaged} files`}`
-  const canPrimary = stageAllPrimary ? canStageAll : canCommit
+  const anySelected = staged > 0 || amend
+  const all = staged === 0 && unstaged > 0 && !amend
+  const canStage = !unavailable && !held && !mergeMode && conflicted === 0 && unstaged > 0
+  const canCommit = !unavailable && !inFlight && !held && conflicted === 0 && (mergeMode || anySelected)
+  const canPrimary = canCommit || (canStage && all && !inFlight)
+  const primaryLabel = inMerge ? 'Commit merge' : amend ? 'Amend' : all ? 'Commit all' : counts && staged ? `Commit ${pluralize(staged, 'file')}` : 'Commit'
   const branch = currentBranch(tab.refs)
   // Amending what was pushed needs a force push, which the toolbar then offers: never in the same gesture.
   const offerPush = !!branch && !!tab.info?.remotes.length && !amend && !unavailable
@@ -106,15 +125,7 @@ export function CommitComposer({ tab, staged, unstaged, conflicted, unavailable 
   const forces = behind > 0 && !!branch?.rewritten
   const pushBlocked = behind > 0 && !forces ? `Pull first: ${branch!.upstream} has ${pluralize(behind, 'commit')} you do not have` : null
 
-  let hint: { text: string; tone: 'muted' | 'warn' } | null = null
-  if (unavailable) hint = { text: unavailable, tone: 'warn' }
-  else if (conflicted > 0) hint = { text: `Resolve ${conflicted} conflicted file${conflicted === 1 ? '' : 's'} before committing`, tone: 'warn' }
-  else if (mergeMode) hint = null
-  else if (stageAllPrimary) hint = { text: hasSummary ? 'Nothing is staged: every change will be committed' : 'Enter a commit summary, or stage files', tone: 'muted' }
-  else if (staged === 0 && !amend) hint = { text: 'No changes to commit', tone: 'muted' }
-  else if (!hasSummary) hint = { text: 'Enter a commit summary', tone: 'muted' }
-
-  const otherOp = !mergeMode && opState !== 'none' && opState !== 'merge' && opState !== 'bisect' ? OP_NAME[opState] : undefined
+  const problem = unavailable ?? (conflicted > 0 && !inMerge ? `Resolve ${pluralize(conflicted, 'conflict')} before committing` : null)
 
   // ── Actions ──────────────────────────────────────────────────────────────
   const finishMerge = async (): Promise<boolean> => {
@@ -138,12 +149,11 @@ export function CommitComposer({ tab, staged, unstaged, conflicted, unavailable 
   }
 
   const doCommit = async (stageAllFirst: boolean): Promise<boolean> => {
-    if (inFlight || unavailable) return false
+    if (inFlight || held || unavailable) return false
     if (mergeMode) return finishMerge()
     const d = getDraft(repo)
     if (!d.summary.trim()) {
       summaryRef.current?.focus()
-      toast.info('Enter a commit summary first')
       return false
     }
     setWorking(true)
@@ -173,7 +183,7 @@ export function CommitComposer({ tab, staged, unstaged, conflicted, unavailable 
   }
 
   const commitAndPush = async () => {
-    if (await doCommit(stageAllPrimary)) await actions.push(repo, { branch: branch!.name })
+    if (await doCommit(all)) await actions.push(repo, { branch: branch!.name })
   }
 
   const toggleAmend = async (on: boolean) => {
@@ -207,11 +217,11 @@ export function CommitComposer({ tab, staged, unstaged, conflicted, unavailable 
       e.preventDefault()
       if (e.altKey && offerPush) {
         if (canPrimary && !pushBlocked) void commitAndPush()
-        else toast.info(pushBlocked ?? hint?.text ?? 'Nothing to commit')
-      } else if (e.shiftKey && showStageAll) void doCommit(true)
+        else toast.info(pushBlocked ?? problem ?? 'Nothing to commit')
+      } else if (e.shiftKey && canStage) void doCommit(true)
       else if (canCommit) void doCommit(false)
-      else if (showStageAll && hasSummary) toast.info(`Nothing is staged. Press ${shortcutLabel('Mod+Shift+Enter')} to stage all changes and commit.`)
-      else if (hint) toast.info(hint.text)
+      else if (all) toast.info(`Nothing is staged. Press ${shortcutLabel('Mod+Shift+Enter')} to stage all changes and commit.`)
+      else toast.info(problem ?? 'Nothing to commit')
       return
     }
     if (e.key === 'Enter' && e.currentTarget === summaryRef.current && !e.shiftKey && !e.altKey) {
@@ -221,145 +231,79 @@ export function CommitComposer({ tab, staged, unstaged, conflicted, unavailable 
     }
   }
 
-  const missingIdentity = identity && !identity.error && identity.identity && (!identity.identity.name.trim() || !identity.identity.email.trim())
+  const who = identity?.identity
+  const missingIdentity = !!identity && (identity.error || !who?.name.trim() || !who.email.trim())
+  const setIdentity = () => useApp.getState().openModal({ kind: 'identity', repo })
+
+  const moreItems = () =>
+    composerMenu(
+      { amend, forces, offerPush, pushBlocked, canPrimary, canStage, inFlight, canAmend: !unborn && !inFlight && (!unavailable || draft.amend), who: who && !missingIdentity ? who.name : '' },
+      { push: () => void commitAndPush(), stageAll: () => void doCommit(true), amend: () => void toggleAmend(!amend), identity: setIdentity }
+    )
+
+  const mergeTitle = conflicted > 0 ? 'Resolve every conflict to finish the merge' : `Finish the merge (${shortcutLabel('Mod+Enter')})`
+  const primaryTitle = `${all ? 'Stage every change and commit' : amend ? 'Replace the last commit' : 'Commit what is staged'} (${shortcutLabel(all ? 'Mod+Shift+Enter' : 'Mod+Enter')})${who && !missingIdentity ? `\nAs ${who.name} <${who.email}>` : ''}`
 
   return (
     <div className="det-composer" aria-label="Commit">
-      <div className="det-composer-head">
-        <span className="det-composer-title">{mergeMode ? 'Merge commit' : amend ? 'Amend commit' : 'Commit'}</span>
-        <span className="det-spacer" />
-        <label
-          className={`det-amend${unborn || inMerge || unavailable ? ' det-disabled' : ''}`}
-          title={
-            unborn
-              ? 'There is no commit to amend yet'
-              : inMerge
-                ? 'A merge in progress cannot be amended: commit the merge (or abort it) first'
-                : 'Replace the last commit with the staged changes and this message'
-          }
-        >
+      <div className="det-message-box">
+        <div className="det-summary">
           <input
-            type="checkbox"
-            checked={amend}
-            // Turning amend off stays possible while unavailable (it only edits the draft).
-            disabled={unborn || inMerge || inFlight || (!!unavailable && !draft.amend)}
-            onChange={(e) => void toggleAmend(e.target.checked)}
+            ref={summaryRef}
+            data-commit-summary=""
+            className="det-summary-input"
+            placeholder="Summary"
+            aria-label="Commit summary"
+            value={draft.summary}
+            spellCheck
+            onChange={(e) => update({ summary: e.target.value })}
+            onKeyDown={onKeyDown}
           />
-          <span>Amend previous commit</span>
-        </label>
-      </div>
-
-      {otherOp && (
-        <div className="det-composer-note">
-          <Info size={13} />
-          <span>{otherOp} is in progress. When you are done, use Continue in the banner above.</span>
+          {remaining <= COUNT_FROM && (
+            <span className={`det-summary-count${remaining < 0 ? ' det-warn' : ''}`} data-tip={`${len} characters (keep summaries within ${SUMMARY_SOFT_LIMIT})`}>
+              {remaining}
+            </span>
+          )}
         </div>
-      )}
-      {mergeMode && (
-        <div className="det-composer-note">
-          <GitMerge size={13} />
-          <span>All conflicts are resolved. Commit to conclude the merge (the message is optional).</span>
-        </div>
-      )}
-
-      <div className="det-summary">
-        <input
-          ref={summaryRef}
-          data-commit-summary=""
-          className="ui-input det-summary-input"
-          placeholder={mergeMode ? 'Merge commit summary (optional)' : 'Summary'}
-          aria-label="Commit summary"
-          value={draft.summary}
+        <textarea
+          ref={descRef}
+          className="det-desc"
+          placeholder="Description"
+          aria-label="Commit description"
+          rows={2}
+          value={draft.description}
           spellCheck
-          onChange={(e) => update({ summary: e.target.value })}
+          onChange={(e) => update({ description: e.target.value })}
           onKeyDown={onKeyDown}
         />
-        <span className={`det-summary-count${remaining < 0 ? ' det-warn' : ''}`} title={`${len} characters (keep summaries within ${SUMMARY_SOFT_LIMIT})`}>
-          {remaining}
-        </span>
       </div>
-      <textarea
-        ref={descRef}
-        className="ui-input det-desc"
-        placeholder="Description"
-        aria-label="Commit description"
-        rows={3}
-        value={draft.description}
-        spellCheck
-        onChange={(e) => update({ description: e.target.value })}
-        onKeyDown={onKeyDown}
-      />
 
       <div className="det-commit-row">
-        {stageAllPrimary ? (
-          <Button
-            variant="primary"
-            className="det-commit-btn"
-            icon={<Check size={14} />}
-            loading={inFlight}
-            disabled={!canStageAll}
-            title={`Stage all changes and commit (${shortcutLabel('Mod+Shift+Enter')})`}
-            onClick={() => void doCommit(true)}
-          >
-            {stageAllLabel}
-            <kbd className="det-commit-kbd">{shortcutLabel('Mod+Shift+Enter')}</kbd>
-          </Button>
-        ) : (
-          <Button
-            variant="primary"
-            className="det-commit-btn"
-            icon={mergeMode ? <GitMerge size={14} /> : <Check size={14} />}
-            loading={inFlight}
-            disabled={!canCommit}
-            title={`${primaryLabel} (${shortcutLabel('Mod+Enter')})`}
-            onClick={() => void doCommit(false)}
-          >
-            {primaryLabel}
-            <kbd className="det-commit-kbd">{shortcutLabel('Mod+Enter')}</kbd>
-          </Button>
-        )}
-        {offerPush && (
-          <Button
-            className="det-commit-btn"
-            icon={<ArrowUp size={14} />}
-            disabled={!canPrimary || !!pushBlocked}
-            title={pushBlocked ?? `Commit, then ${forces ? 'force push' : 'push'} ${branch.name} (${shortcutLabel('Mod+Alt+Enter')})`}
-            onClick={() => void commitAndPush()}
-          >
-            Commit and push
-          </Button>
-        )}
-      </div>
-      {showStageAll && !stageAllPrimary && (
-        <Button className="det-commit-btn det-stage-commit-btn" disabled={!canStageAll} title={`Stage all changes and commit (${shortcutLabel('Mod+Shift+Enter')})`} onClick={() => void doCommit(true)}>
-          {stageAllLabel}
-        </Button>
-      )}
-      {hint && !inFlight && <div className={`det-composer-hint${hint.tone === 'warn' ? ' det-warn' : ''}`}>{hint.text}</div>}
-
-      <div className="det-identity">
-        {unavailable ? (
-          <span className="det-identity-line det-muted">&nbsp;</span>
-        ) : missingIdentity || identity?.error ? (
-          <button type="button" className="det-identity-warn" onClick={() => useApp.getState().openModal({ kind: 'identity', repo })}>
+        {problem ? (
+          <span className="det-commit-note det-warn">{problem}</span>
+        ) : missingIdentity ? (
+          <button type="button" className="det-commit-note det-warn" onClick={setIdentity}>
             <TriangleAlert size={12} />
-            <span>{identity?.error ? 'Could not read your Git identity' : 'Author name/email not set'} — set identity…</span>
+            <span>{identity.error ? 'Could not read who commits' : 'Set who commits: name and email'}</span>
           </button>
-        ) : identity?.identity ? (
-          <button
-            type="button"
-            className="det-identity-line"
-            title={`Identity from ${identity.identity.scope} config — click to change`}
-            onClick={() => useApp.getState().openModal({ kind: 'identity', repo })}
-          >
-            <UserPen size={12} />
-            <span>Committing as</span>
-            <strong>{identity.identity.name}</strong>
-            <span className="det-identity-email">{identity.identity.email}</span>
-          </button>
-        ) : (
-          <span className="det-identity-line det-muted">&nbsp;</span>
-        )}
+        ) : null}
+        <span className="det-spacer" />
+        <span className={inMerge ? undefined : 'ui-split'}>
+          <Button variant={canCommit ? 'primary' : undefined} loading={inFlight} disabled={!canPrimary} data-tip={inMerge ? mergeTitle : primaryTitle} onClick={() => void doCommit(all)}>
+            {primaryLabel}
+          </Button>
+          {!inMerge && (
+            <Button
+              variant={canCommit ? 'primary' : undefined}
+              className="ui-split-more"
+              data-tip="Commit and push, stage all, amend"
+              aria-label="Commit and push, stage all, amend"
+              onClick={(e) => showMenuBelow(e.currentTarget.parentElement ?? e.currentTarget, moreItems())}
+            >
+              <ChevronDown size={13} />
+            </Button>
+          )}
+        </span>
       </div>
     </div>
   )

@@ -1,15 +1,9 @@
-// File diff that replaces the graph in the centre panel (GitKraken style):
-// header with path / status / target, previous / next change, layout (unified / split),
-// full-file toggle, history / blame, an options menu (whitespace, context,
-// editor, copy path), whole-file, hunk, change-block and line staging.
-// The header is always one line: the path gives way first, then labels become icons (diff.css),
-// and in a very narrow panel the layout, full file, history and blame move into the options menu.
-
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from 'react'
-import { AlertTriangle, ChevronDown, ChevronUp, Eye, History, Minus, Plus, ScanText, SquarePen, Trash2, X } from 'lucide-react'
-import { api, isMac } from '@renderer/api/client'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { AlertTriangle, ChevronDown, ChevronUp, Eye, FileDiff as FileDiffIcon, History, ScanText, SquarePen, Trash2, X } from 'lucide-react'
+import { api } from '@renderer/api/client'
 import * as git from '@renderer/actions/git'
 import { editFromDiff } from '@renderer/actions/editor'
+import { liveSiblings, wipSiblings, type WipKind } from '@renderer/components/details/wipList'
 import { lineOfChange } from '@renderer/components/editor/model'
 import { Button, EmptyState, IconButton, Spinner } from '@renderer/components/common/Button'
 import { isEditableTarget } from '@renderer/lib/keys'
@@ -24,14 +18,13 @@ import { EncodingNote } from './EncodingNote'
 import type { ChangeNav, DiffRendererHandle, DiffStaging } from './DiffRenderer'
 import { remapKeys, selectionFromKeys, validKeys } from './diffModel'
 import type { MenuItem } from '@renderer/components/common/ContextMenu'
-import { ChangeStats, DiffMoreButton, FullFileToggle, PathLabel, StatusBadge, ViewModeSwitch, viewMenuItems } from './parts'
+import { DiffMoreButton, FileBar } from './parts'
 import { applyPartial, type PartialUnit } from './staging'
 import { setFullFile, toggleFullFile, useDiffPrefs } from './prefs'
 import { blameRev, modeChangeText, nextChangedSibling, sameTarget, stillChanged, viewShowsTarget } from './targets'
 import './diff.css'
 
 const tabOf = (repo: string) => useApp.getState().tabs.find((t) => t.path === repo)
-const altKey = isMac ? '⌥' : 'Alt+'
 
 function statusFileOf(status: WorkingStatus | null, target: DiffTarget): FileStatusCode | null {
   if (!status) return null
@@ -42,27 +35,9 @@ function statusFileOf(status: WorkingStatus | null, target: DiffTarget): FileSta
 
 const isEmptyDiff = (d: FileDiff) => !d.hunks.length && !d.binary && !d.isImage && !d.tooLarge && !modeChangeText(d)
 
-/** Below this width the bar keeps the file, its changes and its actions; the view options go into the "⋯" menu. */
-const FOLD_BELOW = 470
-
-/** Whether an element is narrower than `width` (false until it is measured). */
-function useNarrower(ref: RefObject<HTMLElement | null>, width: number): boolean {
-  const [narrow, setNarrow] = useState(false)
-  useLayoutEffect(() => {
-    const el = ref.current
-    if (!el || typeof ResizeObserver === 'undefined') return
-    const check = () => setNarrow(el.clientWidth > 0 && el.clientWidth < width)
-    check()
-    const observer = new ResizeObserver(check)
-    observer.observe(el)
-    return () => observer.disconnect()
-  }, [ref, width])
-  return narrow
-}
-
 export function DiffView({ tab, target, siblings }: { tab: RepoTab; target: DiffTarget; siblings?: DiffTarget[] }) {
   const repo = tab.path
-  const { mode, fullFile, ignoreWhitespace, context, contextLines } = useDiffPrefs()
+  const { mode, fullFile, ignoreWhitespace, context } = useDiffPrefs()
   const targetKey = JSON.stringify(target)
   const stagingKind = target.kind === 'unstaged' || target.kind === 'staged' ? target.kind : null
 
@@ -84,8 +59,6 @@ export function DiffView({ tab, target, siblings }: { tab: RepoTab; target: Diff
   const navigateFromGen = useRef(0)
   const handle = useRef<DiffRendererHandle | null>(null)
   const rootRef = useRef<HTMLDivElement>(null)
-  const barRef = useRef<HTMLDivElement>(null)
-  const folded = useNarrower(barRef, FOLD_BELOW)
   const propsRef = useRef({ siblings, target })
   propsRef.current = { siblings, target }
 
@@ -113,17 +86,18 @@ export function DiffView({ tab, target, siblings }: { tab: RepoTab; target: Diff
   // ── Navigation ────────────────────────────────────────────────────────────
   // The arrows walk the changes of this file (like GitKraken); other files are picked in the right
   // panel's file list, or with [ and ].
-  const siblingIndex = useMemo(() => (siblings ? siblings.findIndex((s) => sameTarget(s, target)) : -1), [siblings, target])
   const jumpChange = useCallback((dir: 1 | -1) => handle.current?.jumpChange(dir), [])
 
   const back = tab.center.kind === 'diff' ? tab.center.back : undefined
   const goSibling = useCallback(
     (dir: 1 | -1) => {
-      if (!siblings || siblingIndex < 0 || !ownsCenter()) return
-      const next = siblings[siblingIndex + dir]
-      if (next) git.openDiff(repo, next, siblings, back?.kind === 'changes' ? { ...back, path: next.path } : back)
+      const list = liveSiblings(repo, tabOf(repo)?.status, target, siblings)
+      const at = list?.findIndex((s) => sameTarget(s, target)) ?? -1
+      if (!list || at < 0 || !ownsCenter()) return
+      const next = list[at + dir]
+      if (next) git.openDiff(repo, next, list, back?.kind === 'changes' ? { ...back, path: next.path } : back)
     },
-    [repo, siblings, siblingIndex, ownsCenter, back]
+    [repo, siblings, target, ownsCenter, back]
   )
 
   const close = useCallback(() => (back ? useApp.getState().setCenter(repo, back) : git.showGraph(repo)), [repo, back])
@@ -131,8 +105,10 @@ export function DiffView({ tab, target, siblings }: { tab: RepoTab; target: Diff
   /** After the file ran out of changes for this target: next / previous changed sibling, else where closing goes. */
   const leaveEmpty = useCallback(() => {
     if (!ownsCenter()) return
-    const { siblings: sibs, target: cur } = propsRef.current
-    const next = nextChangedSibling(sibs, cur, tabOf(repo)?.status)
+    const { siblings: stored, target: cur } = propsRef.current
+    const now = tabOf(repo)?.status
+    const sibs = liveSiblings(repo, now, cur, stored)
+    const next = nextChangedSibling(sibs, cur, now)
     if (next) git.openDiff(repo, next, sibs)
     else close()
   }, [repo, ownsCenter, close])
@@ -255,14 +231,14 @@ export function DiffView({ tab, target, siblings }: { tab: RepoTab; target: Diff
           git.openDiff(
             repo,
             { kind: 'staged', path },
-            st.staged.map((f) => ({ kind: 'staged', path: f.path })),
+            wipSiblings(repo, st, { kind: 'staged', path }),
             back
           )
         } else if (action === 'unstage' && st.unstaged.some((f) => f.path === path)) {
           git.openDiff(
             repo,
             { kind: 'unstaged', path },
-            st.unstaged.map((f) => ({ kind: 'unstaged', path: f.path })),
+            wipSiblings(repo, st, { kind: 'unstaged', path }),
             back
           )
         } else if (!stillChanged(st, target)) {
@@ -323,147 +299,57 @@ export function DiffView({ tab, target, siblings }: { tab: RepoTab; target: Diff
   const textual = !diff || (!diff.isImage && !diff.binary)
   const modeText = diff ? modeChangeText(diff) : null
   const selCount = selected.size
-  const canBlame = exists && !uncommittedNew
   /** A Markdown file can be read as it will look. */
   const canPreview = isMarkdownPath(path) && (!diff || (!diff.binary && !diff.tooLarge))
   const previewing = preview && canPreview && !!diff
   /** Edit the file in Adar, at the change the view is on (the first one from the top of the file). */
   const edit = () => void editFromDiff(repo, path, diff && textual ? lineOfChange(diff.hunks, changeNav?.index ?? -1) : undefined)
-  /** What a very narrow bar leaves out, as the first items of its "⋯" menu. */
-  const foldedItems: MenuItem[] | undefined = folded
-    ? [
-        ...(canPreview ? [{ label: previewing ? 'Show the changes' : 'Preview', icon: <Eye size={14} />, onClick: () => setPreview(!previewing) }, { type: 'separator' } as MenuItem] : []),
-        ...(textual && !previewing ? [...viewMenuItems(mode, fullFile), { type: 'separator' } as MenuItem] : []),
-        ...(exists ? [{ label: 'Edit', icon: <SquarePen size={14} />, onClick: edit } as MenuItem] : []),
-        { label: 'File history', icon: <History size={14} />, onClick: () => git.openFileHistory(repo, path) },
-        { label: uncommittedNew ? 'Blame (not committed yet)' : 'Blame', icon: <ScanText size={14} />, disabled: !canBlame, onClick: () => git.openBlame(repo, path, blameRev(target)) }
-      ]
-    : undefined
+  const other: WipKind | null = stagingKind && !conflicted ? (stagingKind === 'unstaged' ? 'staged' : 'unstaged') : null
+  const showOther = () => {
+    const st = tabOf(repo)?.status
+    if (st && other) git.openDiff(repo, { kind: other, path }, wipSiblings(repo, st, { kind: other, path }), back)
+  }
+  const first: MenuItem[] = [
+    ...(other && tab.status?.[other].some((f) => f.path === path) ? [{ label: other === 'staged' ? 'Show what is staged' : 'Show what is not staged', icon: <FileDiffIcon size={14} />, onClick: showOther }] : []),
+    ...(canPreview ? [{ label: 'Preview', icon: <Eye size={14} />, checked: previewing, onClick: () => setPreview(!previewing) }] : []),
+    ...(exists ? [{ label: 'Edit', icon: <SquarePen size={14} />, onClick: edit }] : []),
+    { label: 'File history', icon: <History size={14} />, onClick: () => git.openFileHistory(repo, path) },
+    ...(exists && !uncommittedNew ? [{ label: 'Blame', icon: <ScanText size={14} />, onClick: () => git.openBlame(repo, path, blameRev(target)) }] : [])
+  ]
+  const last: MenuItem[] =
+    stagingKind === 'unstaged' && !conflicted ? [{ label: 'Discard changes…', icon: <Trash2 size={14} />, danger: true, disabled: busy, onClick: () => void fileAction('discard') }] : []
+  const changesLabel = changeNav ? `Change ${Math.max(0, changeNav.index) + 1} of ${changeNav.count}` : undefined
 
   return (
     <div className="diff-view" ref={rootRef}>
       <div className="diff-header">
-        {/* One line: the file and its stats, then navigation, view options and the file's actions. */}
-        <div className="diff-toolbar diff-bar" ref={barRef}>
-          <StatusBadge status={fileStatus} />
-          <PathLabel path={path} />
-          {oldPath && oldPath !== path && (
-            <span className="diff-renamed" title={`Renamed from ${oldPath}`}>
-              ← {oldPath}
-            </span>
-          )}
-          {loading && diff && <Spinner size="sm" />}
-          {diff && !diff.binary && <ChangeStats additions={diff.additions} deletions={diff.deletions} />}
-          <span className="diff-tb-sep" />
-          {!previewing && changeNav && changeNav.count > 0 && (
-            <div className="diff-nav" role="group" aria-label="Changes in this file">
-              <IconButton size="sm" label={`Previous change (P or ${altKey}↑)`} disabled={changeNav.index <= 0} onClick={() => jumpChange(-1)}>
+        <FileBar status={fileStatus} path={path} oldPath={oldPath} stats={diff && !diff.binary ? diff : null} loading={loading && !!diff}>
+          {!previewing && changeNav && changeNav.count > 1 && (
+            <div className="diff-nav" role="group" aria-label={changesLabel}>
+              <IconButton size="sm" label="Previous change (P)" disabled={changeNav.index <= 0} onClick={() => jumpChange(-1)}>
                 <ChevronUp size={15} />
               </IconButton>
-              <span className="diff-nav-count" title={`${changeNav.count} ${changeNav.count === 1 ? 'change' : 'changes'} in this file`}>
-                {changeNav.index >= 0 ? changeNav.index + 1 : '–'} / {changeNav.count}
-              </span>
-              <IconButton
-                size="sm"
-                label={`Next change (N or ${altKey}↓)`}
-                disabled={changeNav.index >= changeNav.count - 1}
-                onClick={() => jumpChange(1)}
-              >
+              <IconButton size="sm" label="Next change (N)" disabled={changeNav.index >= changeNav.count - 1} onClick={() => jumpChange(1)}>
                 <ChevronDown size={15} />
               </IconButton>
             </div>
           )}
-          {canPreview && !folded && (
-            <button
-              type="button"
-              className={`diff-toggle${previewing ? ' diff-toggle-on' : ''}`}
-              aria-pressed={previewing}
-              title={previewing ? 'Showing the document as it reads: click to show its changes' : 'Preview: the document as it reads'}
-              onClick={() => setPreview(!previewing)}
-            >
-              <Eye size={14} />
-              <span>Preview</span>
-            </button>
-          )}
-          {textual && !folded && !previewing && (
-            <>
-              <ViewModeSwitch value={mode} />
-              <FullFileToggle value={fullFile} />
-              <span className="diff-tb-sep" />
-            </>
-          )}
-          {!folded && (
-            <>
-              {exists && (
-                <Button size="sm" variant="ghost" className="diff-tb-btn" icon={<SquarePen size={14} />} onClick={edit} title="Edit this file in Adar, at this change">
-                  Edit
-                </Button>
-              )}
-              <Button
-                size="sm"
-                variant="ghost"
-                className="diff-tb-btn"
-                icon={<History size={14} />}
-                onClick={() => git.openFileHistory(repo, path)}
-                title="File history"
-              >
-                History
-              </Button>
-              <Button
-                size="sm"
-                variant="ghost"
-                className="diff-tb-btn"
-                icon={<ScanText size={14} />}
-                disabled={!canBlame}
-                onClick={() => git.openBlame(repo, path, blameRev(target))}
-                title={uncommittedNew ? 'Not committed yet: nothing to blame' : 'Blame: who changed each line'}
-              >
-                Blame
-              </Button>
-            </>
-          )}
-          <DiffMoreButton
-            repo={repo}
-            path={path}
-            canOpen={exists}
-            ignoreWhitespace={ignoreWhitespace}
-            contextLines={contextLines}
-            fullFile={fullFile}
-            folded={foldedItems}
-          />
-          <span className="diff-spacer" />
-          {conflicted && (
-            <Button size="sm" variant="primary" className="diff-act" icon={<AlertTriangle size={14} />} title="Resolve Conflict" onClick={() => git.openConflict(repo, path)}>
-              Resolve Conflict
+          {conflicted ? (
+            <Button size="sm" onClick={() => git.openConflict(repo, path)}>
+              Resolve
             </Button>
-          )}
-          {!conflicted && stagingKind === 'unstaged' && (
-            <>
-              <Button
-                size="sm"
-                variant="ghost"
-                className="diff-btn-danger"
-                icon={<Trash2 size={14} />}
-                title="Discard File"
-                disabled={busy}
-                onClick={() => void fileAction('discard')}
-              >
-                Discard File
+          ) : (
+            stagingKind && (
+              <Button size="sm" disabled={busy} onClick={() => void fileAction(stagingKind === 'unstaged' ? 'stage' : 'unstage')}>
+                {stagingKind === 'unstaged' ? 'Stage' : 'Unstage'}
               </Button>
-              <Button size="sm" variant="primary" className="diff-act" icon={<Plus size={14} />} title="Stage File" disabled={busy} onClick={() => void fileAction('stage')}>
-                Stage File
-              </Button>
-            </>
+            )
           )}
-          {!conflicted && stagingKind === 'staged' && (
-            <Button size="sm" className="diff-act" icon={<Minus size={14} />} title="Unstage File" disabled={busy} onClick={() => void fileAction('unstage')}>
-              Unstage File
-            </Button>
-          )}
-          <IconButton label="Close (Esc)" onClick={close}>
-            <X size={16} />
+          <DiffMoreButton repo={repo} path={path} exists={exists} textual={textual && !previewing} first={first} last={last} />
+          <IconButton size="sm" label="Close (Esc)" onClick={close}>
+            <X size={15} />
           </IconButton>
-        </div>
+        </FileBar>
         {modeText && diff && diff.hunks.length > 0 && <div className="diff-info">{modeText}</div>}
         {diff && <EncodingNote diff={diff} staging={!!stagingKind && !conflicted} />}
       </div>
@@ -516,19 +402,18 @@ export function DiffView({ tab, target, siblings }: { tab: RepoTab; target: Diff
                   size="sm"
                   variant="ghost"
                   className="diff-btn-danger"
-                  icon={<Trash2 size={13} />}
                   disabled={busy}
                   onClick={() => applySelected('discard')}
                 >
-                  Discard Lines
+                  Discard
                 </Button>
-                <Button size="sm" variant="primary" icon={<Plus size={13} />} loading={busy} onClick={() => applySelected('stage')}>
-                  Stage Lines
+                <Button size="sm" loading={busy} onClick={() => applySelected('stage')}>
+                  Stage
                 </Button>
               </>
             ) : (
-              <Button size="sm" variant="primary" icon={<Minus size={13} />} loading={busy} onClick={() => applySelected('unstage')}>
-                Unstage Lines
+              <Button size="sm" loading={busy} onClick={() => applySelected('unstage')}>
+                Unstage
               </Button>
             )}
             <IconButton size="sm" label="Clear selection (Esc)" onClick={() => setSelected(new Set())}>

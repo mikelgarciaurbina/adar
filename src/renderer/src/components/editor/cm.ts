@@ -78,7 +78,7 @@ const theme = EditorView.theme({
   '.cm-selectionBackground': { backgroundColor: 'var(--term-selection-inactive)' },
   '&.cm-focused > .cm-scroller > .cm-selectionLayer .cm-selectionBackground': { backgroundColor: 'color-mix(in srgb, var(--accent) 26%, transparent)' },
   '.cm-activeLine': { backgroundColor: 'var(--ed-active-line)' },
-  '.cm-gutters': { backgroundColor: 'var(--bg-0)', color: 'var(--text-3)', border: 'none', borderRight: '1px solid var(--border)' },
+  '.cm-gutters': { backgroundColor: 'var(--bg-0)', color: 'var(--text-2)', border: 'none', borderRight: '1px solid var(--border)' },
   '.cm-lineNumbers .cm-gutterElement': { padding: '0 10px 0 16px', minWidth: '2ch' },
   '.cm-activeLineGutter': { backgroundColor: 'var(--ed-active-line)', color: 'var(--text-1)' },
   '.cm-selectionMatch': { backgroundColor: 'var(--ed-same-word)' },
@@ -97,14 +97,14 @@ const colours = HighlightStyle.define([
   { tag: [t.comment, t.quote], color: 'var(--text-2)', fontStyle: 'italic' },
   { tag: [t.keyword, t.modifier, t.self, t.operatorKeyword], color: 'var(--ref-stash)' },
   { tag: [t.string, t.special(t.string), t.regexp, t.character, t.monospace], color: 'var(--c-added)' },
-  { tag: [t.number, t.bool, t.null, t.atom, t.unit, t.color], color: 'var(--c-conflict)' },
+  { tag: [t.number, t.bool, t.null, t.atom, t.unit, t.color], color: 'var(--warning)' },
   { tag: [t.function(t.variableName), t.function(t.propertyName), t.propertyName, t.macroName], color: 'var(--code-accent)' },
   { tag: [t.typeName, t.className, t.namespace, t.standard(t.variableName), t.standard(t.tagName)], color: 'var(--c-modified)' },
   { tag: [t.tagName, t.attributeName, t.definition(t.propertyName), t.special(t.variableName), t.labelName], color: 'var(--c-deleted)' },
   { tag: [t.meta, t.annotation, t.processingInstruction, t.escape, t.special(t.brace)], color: 'var(--code-accent)' },
   { tag: [t.operator, t.punctuation, t.separator], color: 'var(--text-1)' },
-  { tag: t.heading, color: 'var(--code-accent)', fontWeight: '700' },
-  { tag: t.strong, fontWeight: '700' },
+  { tag: t.heading, color: 'var(--text-0)', fontWeight: '600' },
+  { tag: t.strong, fontWeight: '600' },
   { tag: t.emphasis, fontStyle: 'italic' },
   { tag: t.strikethrough, textDecoration: 'line-through' },
   { tag: [t.link, t.url], color: 'var(--code-accent)', textDecoration: 'underline' },
@@ -177,10 +177,11 @@ const keys = keymap.of([
 ])
 
 /** An editor's state for a file's text. It is kept while the file is open, in or out of the page. */
-export function createState(text: string, opts: { indent: Indent; readOnly: boolean; wrap: boolean }): EditorState {
+export function createState(text: string, opts: { indent: Indent; readOnly: boolean; wrap: boolean; extra?: Extension }): EditorState {
   return EditorState.create({
     doc: text,
     extensions: [
+      opts.extra ?? [],
       keys,
       changes,
       gutter({ class: 'ed-changes', markers: (view) => view.state.field(changes) }),

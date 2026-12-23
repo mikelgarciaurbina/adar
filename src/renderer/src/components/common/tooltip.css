@@ -1,0 +1,59 @@
+.ui-tip {
+  position: fixed;
+  z-index: 4000;
+  left: 0;
+  top: 0;
+  width: max-content;
+  max-width: min(380px, calc(100vw - 16px));
+  padding: 4px 8px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  background: var(--bg-tip);
+  box-shadow: var(--shadow-1);
+  color: var(--text-0);
+  font-family: var(--font-ui);
+  font-size: var(--fs-sm);
+  font-weight: 500;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+  pointer-events: none;
+  animation: ui-tip-in 0.08s var(--ease);
+}
+@keyframes ui-tip-in {
+  from {
+    opacity: 0;
+  }
+}
+.ui-tip-keys {
+  margin-left: 10px;
+}
+.ui-tip-keys,
+.ui-tip-detail {
+  color: var(--text-2);
+  font-weight: 400;
+}
+.ui-tip-keys {
+  white-space: nowrap;
+}
+.ui-tip-text,
+.ui-tip-detail {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 4;
+}
+.ui-tip-detail {
+  white-space: pre-wrap;
+  -webkit-line-clamp: 10;
+}
+.ui-tip-person {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 12px 8px 8px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .ui-tip {
+    animation: none;
+  }
+}

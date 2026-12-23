@@ -5,51 +5,37 @@
 import {
   Archive,
   ArchiveRestore,
-  Check,
   Cherry,
   CircleDot,
   Cloud,
   Copy,
   Crosshair,
-  Download,
   ExternalLink,
-  EyeOff,
   FolderGit2,
-  Focus,
   GitBranch,
   GitCompare,
-  GitMerge,
-  GitPullRequestArrow,
-  Link2,
   ListOrdered,
-  Monitor,
   Pencil,
   Plus,
   RotateCcw,
   Tag,
   Trash,
-  Undo2,
-  Upload
+  Undo2
 } from 'lucide-react'
-import { keepMenuItem } from '@renderer/actions/cleanup'
 import * as git from '@renderer/actions/git'
 import { forgetMissingWorktrees, openWorktree, removeWorktreeAt, useWorktrees } from '@renderer/actions/worktrees'
-import { branchPullItems } from '@renderer/components/pulls/menus'
+import { branchOrTagMenu } from '@renderer/components/sidebar/menus'
 import type { MenuItem } from '@renderer/components/common/ContextMenu'
 import { useMessageEdit } from '@renderer/lib/messageEdit'
-import { currentBranch, remoteBranchName } from '@renderer/lib/refs'
+import { currentBranch } from '@renderer/lib/refs'
 import { useApp, type RepoTab } from '@renderer/store/appStore'
-import type { Commit, Ref, Stash } from '@shared/types'
+import type { Commit, Stash } from '@shared/types'
 import { isAncestor, oldestFirst, pillText, type Pill } from './model'
 
 const I = 14
 const store = () => useApp.getState()
 const tabOf = (repo: string): RepoTab | undefined => store().tabs.find((t) => t.path === repo)
 const short = (sha: string) => sha.slice(0, 7)
-
-function hasRemotes(tab: RepoTab | undefined): boolean {
-  return !!tab?.info?.remotes.length
-}
 
 function pillIcon(p: Pill) {
   switch (p.kind) {
@@ -62,7 +48,7 @@ function pillIcon(p: Pill) {
     case 'worktree':
       return <FolderGit2 size={I} />
     default:
-      return p.isHead ? <Check size={I} /> : <Monitor size={I} />
+      return <GitBranch size={I} />
   }
 }
 
@@ -97,69 +83,8 @@ export function refMenu(repo: string, pill: Pill): MenuItem[] {
         : { label: 'Remove worktree…', icon: <Trash size={I} />, danger: true, disabled: locked, onClick: () => void removeWorktreeAt(repo, w.path) }
     ]
   }
-  const cur = currentBranch(refs)
-  const name = ref.name
-  const isLocal = pill.kind === 'branch'
-  const isCurrent = isLocal && !!ref.isHead
-  const items: MenuItem[] = []
-
-  if (!isCurrent) items.push({ label: `Checkout ${name}`, icon: <Crosshair size={I} />, onClick: () => void git.checkoutRef(repo, ref) })
-  if (cur && !isCurrent && cur.name !== name) {
-    items.push(
-      { label: `Merge ${name} into ${cur.name}`, icon: <GitMerge size={I} />, onClick: () => git.merge(repo, name) },
-      { label: `Rebase ${cur.name} onto ${name}`, icon: <GitPullRequestArrow size={I} />, onClick: () => git.rebase(repo, name) }
-    )
-  }
-  if (isLocal && ref.upstream && !ref.upstreamGone && (ref.behind ?? 0) > 0 && !ref.ahead) {
-    const upstream = ref.upstream
-    items.push({ label: `Fast-forward ${name} to ${upstream}`, icon: <Download size={I} />, onClick: () => git.fastForward(repo, name, upstream) })
-  }
-  if (isCurrent) {
-    items.push(
-      { type: 'separator' },
-      { label: 'Pull', icon: <Download size={I} />, onClick: () => git.pull(repo) },
-      { label: 'Push', icon: <Upload size={I} />, onClick: () => git.push(repo) }
-    )
-  } else if (isLocal && hasRemotes(tab)) {
-    items.push({ type: 'separator' }, { label: `Push ${name}`, icon: <Upload size={I} />, onClick: () => git.push(repo, { branch: name }) })
-  }
-
-  if (pill.kind === 'branch' || pill.kind === 'remote') items.push(...branchPullItems(repo, [ref, ...pill.remotes], refs))
-
-  items.push({ type: 'separator' })
-  if (isLocal) {
-    items.push(
-      { label: `Set upstream for ${name}…`, icon: <Link2 size={I} />, onClick: () => git.setUpstreamDialog(repo, ref) },
-      { label: `Rename ${name}…`, icon: <Pencil size={I} />, onClick: () => git.renameBranch(repo, ref) }
-    )
-  }
-  if (pill.kind === 'branch' || pill.kind === 'remote') items.push(keepMenuItem(repo, isLocal ? name : remoteBranchName(ref)))
-  if (isLocal) items.push({ label: `Delete ${name}…`, icon: <Trash size={I} />, danger: true, onClick: () => git.deleteBranch(repo, ref) })
-  const remoteRefs: Ref[] = pill.kind === 'remote' ? [ref] : pill.remotes
-  for (const r of remoteRefs) {
-    items.push({ label: `Delete ${r.name} from remote…`, icon: <Trash size={I} />, danger: true, onClick: () => git.deleteRemoteBranch(repo, r) })
-  }
-  if (pill.kind === 'tag') {
-    if (hasRemotes(tab)) items.push({ label: `Push tag ${name}`, icon: <Upload size={I} />, onClick: () => git.pushTag(repo, name) })
-    items.push({ label: `Delete tag ${name}…`, icon: <Trash size={I} />, danger: true, onClick: () => git.deleteTag(repo, ref) })
-  }
-
-  items.push(
-    { type: 'separator' },
-    { label: 'Create branch here…', icon: <GitBranch size={I} />, onClick: () => git.createBranch(repo, ref.sha) },
-    { label: `Copy ${pill.kind === 'tag' ? 'tag' : 'branch'} name`, icon: <Copy size={I} />, onClick: () => git.copyText(name, `Copied ${name}`) },
-    { type: 'separator' }
-  )
-  const all = [ref, ...pill.remotes]
-  items.push({
-    label: `Hide ${name} from graph`,
-    icon: <EyeOff size={I} />,
-    onClick: () => store().setRefsHidden(repo, all.map((r) => r.fullName), true)
-  })
-  const solo = tab?.soloRef ?? null
-  if (solo === ref.fullName) items.push({ label: 'Un-solo', icon: <Focus size={I} />, checked: true, onClick: () => store().setSoloRef(repo, null) })
-  else items.push({ label: `Solo ${name}`, icon: <Focus size={I} />, onClick: () => store().setSoloRef(repo, ref.fullName) })
-  return items
+  if (!refs) return []
+  return branchOrTagMenu({ repo, refs, remotes: tab?.info?.remotes ?? [], hidden: new Set(tab?.hiddenRefs), soloRef: tab?.soloRef ?? null }, ref)
 }
 
 // ── Commits ────────────────────────────────────────────────────────────────
@@ -217,7 +142,7 @@ export function commitMenu(repo: string, commit: Commit, pills: readonly Pill[] 
         onClick: () => {
           const st = store()
           st.select(repo, { kind: 'commit', sha: commit.sha })
-          if (st.rightCollapsed) st.toggleRight()
+          st.showRight()
           useMessageEdit.getState().start(repo, commit.sha)
         }
       })
@@ -268,7 +193,7 @@ export function multiCommitMenu(repo: string, shas: readonly string[]): MenuItem
       label: `Compare ${short(selected[0].sha)} ↔ ${short(selected[1].sha)}`,
       icon: <GitCompare size={I} />,
       onClick: () => {
-        if (store().rightCollapsed) store().toggleRight()
+        store().showRight()
       }
     })
   }
@@ -314,9 +239,8 @@ export function wipMenu(repo: string): MenuItem[] {
   ]
 }
 
-// ── Header ─────────────────────────────────────────────────────────────────
 
-export function headerMenu(repo: string, onResetWidths: () => void): MenuItem[] {
+export function viewMenu(repo: string, onResetWidths: () => void): MenuItem[] {
   const s = store()
   const { graphColumns: cols, graphShowRemotes, graphShowTags, graphShowStashes } = s.settings
   const toggleCol = (k: keyof typeof cols) => void s.updateSettings({ graphColumns: { ...cols, [k]: !cols[k] } })

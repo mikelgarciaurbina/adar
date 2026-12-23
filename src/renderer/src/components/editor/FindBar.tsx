@@ -85,7 +85,7 @@ export function FindBar({ docKey, request, tick, readOnly, onClose }: { docKey: 
       type="button"
       className={`ed-find-toggle${options[key] ? ' ed-find-on' : ''}`}
       aria-pressed={options[key]}
-      title={label}
+      data-tip={label}
       aria-label={label}
       onMouseDown={(e) => e.preventDefault()}
       onClick={() => setOptions((o) => ({ ...o, [key]: !o[key] }))}
@@ -102,7 +102,7 @@ export function FindBar({ docKey, request, tick, readOnly, onClose }: { docKey: 
           type="button"
           className="ed-find-fold"
           aria-expanded={replacing}
-          title={replacing ? 'Hide replace' : 'Replace'}
+          data-tip={replacing ? 'Hide replace' : 'Replace'}
           aria-label={replacing ? 'Hide replace' : 'Replace'}
           onMouseDown={(e) => e.preventDefault()}
           onClick={() => setReplacing((r) => !r)}
@@ -129,13 +129,13 @@ export function FindBar({ docKey, request, tick, readOnly, onClose }: { docKey: 
           <span className={`ed-find-count${!valid || (text && count && !count.total) ? ' ed-find-none' : ''}`} aria-live="polite">
             {says}
           </span>
-          <button type="button" className="ed-find-button" title="Previous (⇧Enter)" aria-label="Previous match" disabled={!count?.total} onMouseDown={(e) => e.preventDefault()} onClick={() => step(-1)}>
+          <button type="button" className="ed-find-button" data-tip="Previous (⇧Enter)" aria-label="Previous match" disabled={!count?.total} onMouseDown={(e) => e.preventDefault()} onClick={() => step(-1)}>
             <ChevronUp size={15} />
           </button>
-          <button type="button" className="ed-find-button" title="Next (Enter)" aria-label="Next match" disabled={!count?.total} onMouseDown={(e) => e.preventDefault()} onClick={() => step(1)}>
+          <button type="button" className="ed-find-button" data-tip="Next (Enter)" aria-label="Next match" disabled={!count?.total} onMouseDown={(e) => e.preventDefault()} onClick={() => step(1)}>
             <ChevronDown size={15} />
           </button>
-          <button type="button" className="ed-find-button" title="Close (Esc)" aria-label="Close find" onClick={onClose}>
+          <button type="button" className="ed-find-button" data-tip="Close (Esc)" aria-label="Close find" onClick={onClose}>
             <X size={15} />
           </button>
         </div>
@@ -150,10 +150,10 @@ export function FindBar({ docKey, request, tick, readOnly, onClose }: { docKey: 
               onChange={(e) => setOptions((o) => ({ ...o, replace: e.target.value }))}
               onKeyDown={(e) => onKeyDown(e, 'replace')}
             />
-            <button type="button" className="ed-find-text" disabled={!count?.total} onMouseDown={(e) => e.preventDefault()} onClick={replaceOne} title="Replace this one (Enter)">
+            <button type="button" className="ed-find-text" disabled={!count?.total} onMouseDown={(e) => e.preventDefault()} onClick={replaceOne} data-tip="Replace this one (Enter)">
               Replace
             </button>
-            <button type="button" className="ed-find-text" disabled={!count?.total} onMouseDown={(e) => e.preventDefault()} onClick={replaceAll} title="Replace every one">
+            <button type="button" className="ed-find-text" disabled={!count?.total} onMouseDown={(e) => e.preventDefault()} onClick={replaceAll} data-tip="Replace every one">
               All
             </button>
           </div>

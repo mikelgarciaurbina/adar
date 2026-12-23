@@ -15,10 +15,10 @@ import { pluralize } from '@renderer/lib/format'
 import { currentBranch } from '@renderer/lib/refs'
 import { commonFolder, folderName, groupFolder } from '@renderer/lib/tabGroups'
 import { useApp, type RepoTab } from '@renderer/store/appStore'
-import { ownerState, shortFolder } from './model'
+import { shortFolder } from './model'
 import { StateDot } from './parts'
-import { TerminalWorkspace } from './TerminalView'
-import { useTerminals } from './terminalStore'
+import { TerminalBar, TerminalWorkspace } from './TerminalView'
+import { useNews } from './terminalStore'
 import './terminal.css'
 
 async function chooseFolder(group: TabGroup): Promise<void> {
@@ -27,7 +27,7 @@ async function chooseFolder(group: TabGroup): Promise<void> {
 }
 
 function RepoRow({ path, tab }: { path: string; tab: RepoTab | undefined }) {
-  const state = useTerminals((s) => ownerState(s.infos, path))
+  const state = useNews(path)
   const cur = currentBranch(tab?.refs ?? null)
   const head = tab?.refs?.head ?? tab?.info?.head
   const branch = head?.branch ?? (head?.sha ? head.sha.slice(0, 7) : '')
@@ -37,7 +37,7 @@ function RepoRow({ path, tab }: { path: string; tab: RepoTab | undefined }) {
   return (
     <button
       className="tm-repo"
-      title={tab ? `${path}\nOpen its tab` : `${path}\nNot open: click to open it`}
+      data-tip={tab ? `${path}\nOpen its tab` : `${path}\nNot open: click to open it`}
       onClick={() => (tab ? useApp.getState().setActive(path) : void git.openRepoAt(path))}
     >
       <FolderGit2 size={15} className="tm-repo-icon" />
@@ -50,6 +50,8 @@ function RepoRow({ path, tab }: { path: string; tab: RepoTab | undefined }) {
         <span className="tm-repo-line tm-repo-detail">
           {!tab ? (
             'not open'
+          ) : tab.info?.plain ? (
+            'no repository'
           ) : (
             <>
               <span className={changed ? 'tm-repo-changed' : undefined}>{changed ? `${pluralize(changed, 'file')} changed` : 'no changes'}</span>
@@ -88,7 +90,7 @@ export function GroupWorkspace({ group }: { group: TabGroup }) {
     <>
       <div className="tb-toolbar tm-group-bar" style={groupStyle(group.color)}>
         <div className="tb-toolbar-left">
-          <button className="tb-dropdown" title="Rename the group" onClick={() => void renameGroup(group.id)}>
+          <button className="tb-dropdown" data-tip="Rename the group" onClick={() => void renameGroup(group.id)}>
             <span className="tb-dropdown-value">
               <span className="tb-group-mark" aria-hidden="true" />
               <span className="tb-dropdown-text">{label}</span>
@@ -97,15 +99,16 @@ export function GroupWorkspace({ group }: { group: TabGroup }) {
           <span className="tb-dropdown-sep" aria-hidden="true">
             /
           </span>
-          <button className="tb-dropdown" title={`${folder}${group.folder ? '' : `\nThe folder its repositories share (${commonFolder(group.repos)})`}`} onClick={(e) => folderMenu(e.currentTarget)}>
+          <button className="tb-dropdown" data-tip={`${folder}${group.folder ? '' : `\nThe folder its repositories share (${commonFolder(group.repos)})`}`} onClick={(e) => folderMenu(e.currentTarget)}>
             <span className="tb-dropdown-value">
               <span className="tb-dropdown-text tm-group-folder">{shortFolder(folder)}</span>
               <ChevronDown size={13} />
             </span>
           </button>
+          <TerminalBar owner={owner} cwd={folder} />
         </div>
         <div className="tb-toolbar-right">
-          <button className="tb-util" title="Settings" aria-label="Settings" onClick={() => useApp.getState().openModal({ kind: 'settings', section: 'terminal' })}>
+          <button className="tb-util" data-tip="Settings" aria-label="Settings" onClick={() => useApp.getState().openModal({ kind: 'settings', section: 'terminal' })}>
             <Settings size={16} />
           </button>
         </div>
@@ -128,7 +131,7 @@ export function GroupWorkspace({ group }: { group: TabGroup }) {
           </>
         )}
         <ErrorBoundary area="the terminal" resetKey={owner}>
-          <TerminalWorkspace owner={owner} cwd={folder} />
+          <TerminalWorkspace owner={owner} cwd={folder} bare />
         </ErrorBoundary>
       </div>
     </>

@@ -11,13 +11,14 @@ export function sectionOf(view: TerminalViewMode, center: CenterView['kind']): S
   return center === 'files' ? 'files' : 'graph'
 }
 
+const isPlain = (repo: string) => !!useApp.getState().tabs.find((t) => t.path === repo)?.info?.plain
 const centerOf = (repo: string) => useApp.getState().tabs.find((t) => t.path === repo)?.center
 
 export function showSection(repo: string, to: Section): void {
   if (to === 'terminal') return setTerminalView(repo, 'terminal')
   if (viewOf(repo) === 'terminal') setTerminalView(repo, 'graph')
   const center = centerOf(repo)
-  if (to === 'files') {
+  if (to === 'files' || isPlain(repo)) {
     if (center?.kind !== 'files') showFiles(repo)
     return
   }
@@ -26,9 +27,13 @@ export function showSection(repo: string, to: Section): void {
   if (centerOf(repo)?.kind !== 'graph') useApp.getState().setCenter(repo, { kind: 'graph' })
 }
 
+export function reachGraph(repo: string): void {
+  if (viewOf(repo) === 'terminal' || centerOf(repo)?.kind === 'inbox') showSection(repo, 'graph')
+}
+
 /** The Files view, and back to where it was opened from. */
 export function toggleFiles(repo: string): void {
-  if (viewOf(repo) !== 'terminal' && centerOf(repo)?.kind === 'files') closeFiles(repo)
+  if (viewOf(repo) !== 'terminal' && centerOf(repo)?.kind === 'files') isPlain(repo) ? showSection(repo, 'terminal') : closeFiles(repo)
   else showSection(repo, 'files')
 }
 

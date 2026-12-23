@@ -1,7 +1,7 @@
 import { expect, it } from 'vitest'
 import menu from '../../../../main/index.ts?raw'
 import { COMMANDS, getCommand } from '@renderer/commands'
-import { shortcutGroups } from './shortcuts'
+import { findShortcuts, shortcutGroups } from './shortcuts'
 
 const rowsOf = (desktop: boolean) => shortcutGroups(desktop).flatMap((g) => g.rows)
 
@@ -27,4 +27,11 @@ it('knows every shortcut the native menu has', () => {
   const views = [...menu.matchAll(/'(view-\w+)', isMac \? 'Cmd\+(Alt\+\d)' : '(Alt\+\d)'/g)]
   expect(views).toHaveLength(3)
   for (const [, id, mac, other] of views) expect([`Mod+${mac}`, other], id).toContain(getCommand(id)?.shortcut)
+})
+
+it('finds a shortcut by any of its words, whatever their case or accents', () => {
+  const found = (q: string) => findShortcuts(shortcutGroups(true), q).flatMap((g) => g.rows.map((r) => r.label))
+  expect(found('the graph SHOW')).toContain('Show the Graph')
+  expect(found('términal split')).toContain('Split Terminal Right')
+  expect(found('nothing like it')).toEqual([])
 })

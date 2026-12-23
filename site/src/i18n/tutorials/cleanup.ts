@@ -7,7 +7,7 @@ export const cleanup: Tutorial = {
   related: ['recovery', 'worktrees', 'inbox'],
   copy: {
     en: {
-      alt: 'Clean up branches lists four local branches already in main. The remote section remains unchecked.',
+      alt: 'Clean up branches lists four local branches already in main. The branches on origin stay folded and untouched.',
       title: 'Delete merged Git branches safely after a squash | Adar',
       description: 'Identify merged branches, check squash merges against the PR and spot unpushed commits. Clean up local branches without confusing them with remote ones.',
       question: 'How do I safely delete merged Git branches?',
@@ -34,7 +34,7 @@ export const cleanup: Tutorial = {
       cta: 'Inspect branches before cleaning up',
     },
     es: {
-      alt: 'Clean up branches muestra cuatro ramas locales ya integradas en main. La sección de ramas remotas está sin marcar.',
+      alt: 'Clean up branches muestra cuatro ramas locales ya integradas en main. Las ramas de origin siguen plegadas, sin tocar.',
       title: 'Eliminar ramas de Git tras un merge o squash | Adar',
       description: 'Identifica las ramas ya integradas, contrasta los squash con sus PR y detecta commits sin subir antes de limpiar ramas locales y remotas.',
       question: '¿Cómo elimino ramas de Git ya integradas sin perder trabajo?',
@@ -61,7 +61,7 @@ export const cleanup: Tutorial = {
       cta: 'Comprueba tus ramas antes de limpiarlas',
     },
     eu: {
-      alt: 'Clean up branches atalak main adarrean bateratutako tokiko lau adar erakusten ditu. Urrunekoen atala markatu gabe dago.',
+      alt: 'Clean up branches atalak main adarrean bateratutako tokiko lau adar erakusten ditu. Originekoak tolestuta daude, ukitu gabe.',
       title: 'Git adarrak ezabatu merge edo squash baten ondoren | Adar',
       description: 'Aurkitu bateratutako adarrak, alderatu squash bidezko aldaketak PRarekin eta egiaztatu bidali gabeko commitak garbiketa egin aurretik.',
       question: 'Nola ezabatu bateratutako Git adarrak lana galdu gabe?',

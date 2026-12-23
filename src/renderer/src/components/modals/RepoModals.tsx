@@ -1,23 +1,22 @@
 // Clone / Init / Open repository modals.
 
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { Download, FolderGit2, FolderOpen, FolderPlus, Globe, HardDrive, KeyRound, Lock } from 'lucide-react'
+import { FolderGit2 } from 'lucide-react'
 import { newOpId } from '@renderer/api/client'
 import * as git from '@renderer/actions/git'
 import { Button } from '@renderer/components/common/Button'
 import { Modal } from '@renderer/components/common/Modal'
-import { validateRefName } from '@renderer/components/common/dialogs'
 import { readJson, writeJson } from '@renderer/components/palette/storage'
 import { distinctParents, tildify } from '@renderer/components/layout/chrome'
 import { useApp } from '@renderer/store/appStore'
 import {
-  cloneUrlKind,
   cloneUrlWarning,
   expandHome,
   isAbsolutePath,
   joinPath,
   normalizePathInput,
   repoNameFromUrl,
+  splitTarget,
   validateCloneUrl,
   validateFolderName
 } from './cloneUrl'
@@ -65,45 +64,34 @@ function useMounted() {
 
 // ── Clone ─────────────────────────────────────────────────────────────────
 
-const KIND_LABEL = { https: 'HTTPS', ssh: 'SSH', git: 'git://', file: 'file://', local: 'Local path' } as const
-
 export function CloneModal({ initialUrl }: { initialUrl?: string }) {
   const home = useApp((s) => s.appInfo?.homeDir)
   const [opId, setOpId] = useState<string | null>(null)
   const progress = useApp((s) => (opId ? s.progress[opId] : undefined))
   const [url, setUrl] = useState(initialUrl ?? '')
   const [parent, setParent] = useDefaultParent()
-  const [name, setName] = useState(() => repoNameFromUrl(initialUrl ?? ''))
-  const [nameEdited, setNameEdited] = useState(false)
+  const [into, setInto] = useState<string | null>(null)
   const [touched, setTouched] = useState(false)
   const [cloning, setCloning] = useState(false)
   const [failed, setFailed] = useState(false)
   const mounted = useMounted()
 
   const urlError = validateCloneUrl(url)
-  const pError = parentError(parent)
-  const nError = validateFolderName(name)
-  const hasErrors = !!(urlError || pError || nError)
-  const kind = url.trim() ? cloneUrlKind(url) : null
+  const folder = into ?? tildify(joinPath(expandHome(parent, home), repoNameFromUrl(url)), home)
+  const target = splitTarget(expandHome(normalizePathInput(folder), home))
+  const intoError = parentError(target.parent) ?? (into === null && !repoNameFromUrl(url) ? null : validateFolderName(target.name))
+  const hasErrors = !!(urlError || intoError)
   const warning = !urlError ? cloneUrlWarning(url) : null
-  const parentAbs = expandHome(parent, home)
-  const target = joinPath(parentAbs, name.trim())
-
-  const onUrlChange = (v: string) => {
-    setUrl(v)
-    setFailed(false)
-    if (!nameEdited) setName(repoNameFromUrl(v))
-  }
 
   const submit = async () => {
     setTouched(true)
     if (hasErrors || cloning) return
     setCloning(true)
     setFailed(false)
-    writeJson(PARENT_KEY, parent.trim())
+    writeJson(PARENT_KEY, target.parent)
     const id = newOpId('clone')
     setOpId(id)
-    const ok = await git.cloneRepo(url.trim(), parentAbs, name.trim(), id)
+    const ok = await git.cloneRepo(url.trim(), target.parent, target.name, id)
     if (!mounted.current) return
     setCloning(false)
     setOpId(null)
@@ -112,22 +100,16 @@ export function CloneModal({ initialUrl }: { initialUrl?: string }) {
     } else setFailed(true)
   }
 
-  const showErr = (e: string | null) => (touched || (e && url.trim()) ? e : null)
-
   return (
     <Modal
-      title={
-        <span className="md-title">
-          <Download size={16} /> Clone a repository
-        </span>
-      }
+      title="Clone a repository"
       className="md-modal md-clone"
       width={560}
       dismissable={!cloning}
       onClose={() => closeIfTopmost('md-clone')}
       footer={
         <>
-          <Button onClick={() => closeIfTopmost('md-clone')}>{cloning ? 'Hide' : 'Cancel'}</Button>
+          <Button variant="ghost" onClick={() => closeIfTopmost('md-clone')}>{cloning ? 'Hide' : 'Cancel'}</Button>
           <Button variant="primary" onClick={() => void submit()} loading={cloning} disabled={touched && hasErrors}>
             {cloning ? 'Cloning…' : 'Clone'}
           </Button>
@@ -142,44 +124,30 @@ export function CloneModal({ initialUrl }: { initialUrl?: string }) {
         }}
       >
         <TextField
-          label="Repository URL"
+          label="URL"
           value={url}
-          onChange={onUrlChange}
-          placeholder="https://github.com/org/repo.git  or  git@github.com:org/repo.git"
+          onChange={(v) => {
+            setUrl(v)
+            setFailed(false)
+          }}
+          placeholder="git@github.com:org/repo.git"
           monospace
           autoFocus
           disabled={cloning}
           error={touched ? urlError : url.trim() && urlError && url.trim().length > 6 ? urlError : null}
           hint={warning ?? undefined}
-          trailing={
-            kind && !urlError ? (
-              <span className={`ui-tag md-kind-${kind}`}>
-                {kind === 'ssh' ? <KeyRound size={11} /> : kind === 'local' || kind === 'file' ? <HardDrive size={11} /> : kind === 'https' ? <Lock size={11} /> : <Globe size={11} />}
-                {KIND_LABEL[kind]}
-              </span>
-            ) : null
-          }
         />
         <PathField
-          label="Where to clone to"
-          value={parent}
-          onChange={setParent}
-          error={showErr(pError)}
-          disabled={cloning}
-          placeholder={home ? joinPath(home, 'Projects') : '/path/to/folder'}
-          pickerTitle="Choose where to clone the repository"
-        />
-        <TextField
-          label="Folder name"
-          value={name}
-          onChange={(v) => {
-            setName(v)
-            setNameEdited(v.trim() !== '' && v !== repoNameFromUrl(url))
+          label="Into"
+          value={folder}
+          onChange={setInto}
+          onPick={(dir) => {
+            setParent(dir)
+            setInto(null)
           }}
+          error={touched || into !== null ? intoError : null}
           disabled={cloning}
-          monospace
-          error={touched ? nError : null}
-          hint={name.trim() && !pError ? <span className="md-path-preview">{tildify(target, home)}</span> : undefined}
+          pickerTitle="Choose where to clone the repository"
         />
 
         {cloning && (
@@ -193,18 +161,10 @@ export function CloneModal({ initialUrl }: { initialUrl?: string }) {
         )}
         {failed && !cloning && (
           <div className="md-alert md-alert-error">
-            Clone failed — see the notification for details. Check the URL, your access rights and that the destination folder does not exist yet (or is
-            empty).
+            Could not clone. Check the URL, your access and that the folder does not exist yet.
           </div>
         )}
 
-        <div className="md-note">
-          <Lock size={14} />
-          <span>
-            Private repositories work too. Adar runs your system <code>git</code>, so your SSH keys, macOS Keychain and credential helpers are used. If git
-            needs a username, password / personal access token or SSH passphrase, you will be asked.
-          </span>
-        </div>
         <button type="submit" hidden />
       </form>
     </Modal>
@@ -217,15 +177,13 @@ export function InitModal() {
   const home = useApp((s) => s.appInfo?.homeDir)
   const [parent, setParent] = useDefaultParent()
   const [name, setName] = useState('')
-  const [branch, setBranch] = useState('main')
   const [touched, setTouched] = useState(false)
   const [busy, setBusy] = useState(false)
   const mounted = useMounted()
 
   const pError = parentError(parent)
   const nError = validateFolderName(name)
-  const bError = validateRefName(branch)
-  const hasErrors = !!(pError || nError || bError)
+  const hasErrors = !!(pError || nError)
   const parentAbs = expandHome(parent, home)
   const target = joinPath(parentAbs, name.trim())
 
@@ -234,7 +192,7 @@ export function InitModal() {
     if (hasErrors || busy) return
     setBusy(true)
     writeJson(PARENT_KEY, parent.trim())
-    const ok = await git.initRepoAt(target, branch.trim())
+    const ok = await git.initRepoAt(target)
     if (!mounted.current) return
     setBusy(false)
     if (ok && useApp.getState().modal?.kind === 'init') useApp.getState().closeModal()
@@ -242,19 +200,15 @@ export function InitModal() {
 
   return (
     <Modal
-      title={
-        <span className="md-title">
-          <FolderPlus size={16} /> Start a local repository
-        </span>
-      }
+      title="New repository"
       className="md-modal md-init"
       width={520}
       onClose={() => closeIfTopmost('md-init')}
       footer={
         <>
-          <Button onClick={() => closeIfTopmost('md-init')}>Cancel</Button>
+          <Button variant="ghost" onClick={() => closeIfTopmost('md-init')}>Cancel</Button>
           <Button variant="primary" onClick={() => void submit()} loading={busy} disabled={touched && hasErrors}>
-            Create repository
+            Create
           </Button>
         </>
       }
@@ -268,22 +222,12 @@ export function InitModal() {
       >
         <TextField label="Name" value={name} onChange={setName} placeholder="my-project" autoFocus monospace disabled={busy} error={touched ? nError : null} />
         <PathField
-          label="Initialize in"
+          label="In"
           value={parent}
           onChange={setParent}
           error={touched ? pError : null}
           disabled={busy}
           pickerTitle="Choose the parent folder"
-          hint={name.trim() && !pError ? <span className="md-path-preview">{tildify(target, home)}</span> : 'The new folder is created inside this one.'}
-        />
-        <TextField
-          label="Initial branch"
-          value={branch}
-          onChange={setBranch}
-          monospace
-          disabled={busy}
-          error={touched || branch.trim() ? bError : null}
-          hint="Usually main or master."
         />
         <button type="submit" hidden />
       </form>
@@ -344,17 +288,13 @@ export function OpenModal() {
 
   return (
     <Modal
-      title={
-        <span className="md-title">
-          <FolderOpen size={16} /> Open a repository
-        </span>
-      }
+      title="Open a repository"
       className="md-modal md-open"
       width={540}
       onClose={() => closeIfTopmost('md-open')}
       footer={
         <>
-          <Button onClick={() => closeIfTopmost('md-open')}>Cancel</Button>
+          <Button variant="ghost" onClick={() => closeIfTopmost('md-open')}>Cancel</Button>
           <Button variant="primary" onClick={submit} loading={busy} disabled={touched && !!error}>
             Open
           </Button>
@@ -383,7 +323,7 @@ export function OpenModal() {
           <div className="md-quick">
             <div className="md-quick-title">Recent</div>
             {quick.map((r) => (
-              <button key={r.path} type="button" className="md-quick-item" disabled={busy} onClick={() => void openAt(r.path)} title={r.path}>
+              <button key={r.path} type="button" className="md-quick-item" disabled={busy} onClick={() => void openAt(r.path)} data-tip={r.path}>
                 <FolderGit2 size={14} />
                 <span className="md-quick-name">{r.name}</span>
                 {hints.has(r.path) && <span className="md-quick-hint">{hints.get(r.path)}</span>}

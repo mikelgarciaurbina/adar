@@ -24,21 +24,27 @@ const throwing = {
 }
 
 describe('collapsed sections', () => {
-  it('round-trips per section', () => {
+  const others = ['pulls', 'remote', 'stashes', 'submodules', 'tags', 'worktrees']
+
+  it('opens a repository on its local branches only', () => {
+    expect([...loadCollapsedSections('/r', memoryStorage())].sort()).toEqual(others)
+  })
+
+  it('remembers what was opened in each repository', () => {
     const s = memoryStorage()
-    saveCollapsedSections(new Set(['tags', 'stashes'] as const), s)
-    expect(s.map.get(sectionStorageKey('tags'))).toBe('1')
-    expect(s.map.has(sectionStorageKey('local'))).toBe(false)
-    expect([...loadCollapsedSections(s)].sort()).toEqual(['stashes', 'tags'])
-    saveCollapsedSections(new Set(), s)
-    expect(loadCollapsedSections(s).size).toBe(0)
+    saveCollapsedSections('/a', new Set(['local', 'stashes'] as const), s)
+    expect([...loadCollapsedSections('/a', s)].sort()).toEqual(['local', 'stashes'])
+    expect([...loadCollapsedSections('/b', s)].sort()).toEqual(others)
+    saveCollapsedSections('/a', new Set(), s)
+    expect(loadCollapsedSections('/a', s).size).toBe(0)
   })
 
   it('survives broken or missing storage', () => {
-    expect(loadCollapsedSections(throwing).size).toBe(0)
-    expect(() => saveCollapsedSections(new Set(['local'] as const), throwing)).not.toThrow()
-    expect(loadCollapsedSections(null).size).toBe(0)
-    expect(() => saveCollapsedSections(new Set(), null)).not.toThrow()
+    const s = memoryStorage()
+    s.map.set(sectionStorageKey('/r'), '{oops')
+    for (const storage of [throwing, null, s]) expect([...loadCollapsedSections('/r', storage)].sort()).toEqual(others)
+    expect(() => saveCollapsedSections('/r', new Set(['local'] as const), throwing)).not.toThrow()
+    expect(() => saveCollapsedSections('/r', new Set(), null)).not.toThrow()
   })
 })
 

@@ -7,11 +7,11 @@
 import './graph.css'
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from 'react'
 import { useVirtualizer } from '@tanstack/react-virtual'
-import { AlertTriangle, ArrowUpRight, Cloud, EyeOff, FileDiff, Focus, GitCommitHorizontal } from 'lucide-react'
+import { AlertTriangle, Columns3, EyeOff, Focus, GitCommitHorizontal } from 'lucide-react'
 import * as git from '@renderer/actions/git'
 import { openWorktree } from '@renderer/actions/worktrees'
 import { Button, EmptyState, Spinner } from '@renderer/components/common/Button'
-import { showContextMenu } from '@renderer/components/common/ContextMenu'
+import { showContextMenu, type MenuItem } from '@renderer/components/common/ContextMenu'
 import { toast } from '@renderer/components/common/toast'
 import { runCommand } from '@renderer/commands'
 import { REF_DRAG_MIME } from '@renderer/lib/dnd'
@@ -32,13 +32,13 @@ import {
   MIN_MSG_CSS_W,
   MIN_MSG_HIDE_W
 } from './geometry'
-import { GraphHeader } from './GraphHeader'
+import { GraphColumns } from './GraphColumns'
 import { useReviewMarks } from '@renderer/components/pulls/PullNews'
 import { GraphRow } from './GraphRow'
 import { GraphSearch } from './GraphSearch'
 import { computeGraph, type LayoutRow } from './layout'
 import { createCommitRevealer } from './reveal'
-import { commitMenu, headerMenu, multiCommitMenu, refMenu, stashMenu, wipMenu } from './menus'
+import { commitMenu, multiCommitMenu, refMenu, stashMenu, viewMenu, wipMenu } from './menus'
 import {
   branchTipColors,
   buildDisplayRows,
@@ -238,12 +238,6 @@ export function CommitGraph({ tab }: { tab: RepoTab }) {
 
   // ── Selection & search state ────────────────────────────────────────────
   const selIndex = findSelectionIndex(model, tab.selection)
-  const selRow = selIndex >= 0 ? model.rows[selIndex] : null
-  const selLane = selRow?.kind === 'commit' ? `${selRow.commit.sha}:${selRow.color}` : ''
-  useEffect(() => {
-    const [sha, color] = selLane.split(':')
-    useLanes.getState().setSelected(path, sha ? { sha, color: Number(color) } : null)
-  }, [path, selLane])
   const multiSet = useMemo(() => (tab.multiSelect.length > 1 ? new Set(tab.multiSelect) : null), [tab.multiSelect])
   const { results, index: resultIndex, query, mode, open: searchOpen } = tab.search
   const marked = useSince((s) => s.repos[path]?.marked ?? null)
@@ -261,22 +255,21 @@ export function CommitGraph({ tab }: { tab: RepoTab }) {
     saveWidths(widths)
   }, [widths])
   const onResize = useCallback((id: ColumnId, w: number | null) => setWidths((prev) => setWidth(prev, id, w)), [])
-  const onFind = useCallback(() => useApp.getState().setSearch(path, { open: true }), [path])
-  const onHeaderMenu = useCallback(
-    (e: React.MouseEvent) => showContextMenu(e, headerMenu(path, () => setWidths({ ...DEFAULT_WIDTHS }))),
+  const onViewMenu = useCallback(
+    (e: React.MouseEvent) => showContextMenu(e, viewMenu(path, () => setWidths({ ...DEFAULT_WIDTHS }))),
     [path]
   )
 
   // Relative dates refresh once a minute.
   useEffect(() => {
-    if (settings.dateFormat !== 'relative' || !settings.graphColumns.date) return
+    if (!settings.graphColumns.date) return
     const id = setInterval(() => setNow(Date.now()), 60_000)
     return () => clearInterval(id)
-  }, [settings.dateFormat, settings.graphColumns.date])
+  }, [settings.graphColumns.date])
 
   const today = new Date(now).toDateString()
   // eslint-disable-next-line react-hooks/exhaustive-deps -- `now` ticks every minute; the periods only change with the day
-  const days = useMemo(() => (settings.dateFormat === 'relative' && settings.graphColumns.date ? dayStarts(model.rows, now) : null), [model.rows, today, settings.dateFormat, settings.graphColumns.date])
+  const days = useMemo(() => (settings.graphColumns.date ? dayStarts(model.rows, now) : null), [model.rows, today, settings.graphColumns.date])
 
   // ── Virtualisation ──────────────────────────────────────────────────────
   const rowsRef = useRef(model.rows)
@@ -312,35 +305,35 @@ export function CommitGraph({ tab }: { tab: RepoTab }) {
     showWip ? laneInView(0) : 0
   )
   const inner = rootW ? rootW - scrollbar : Infinity
-  const cap = autoGraphCap(inner, widths.refs + MIN_MSG_CSS_W)
+  const cap = autoGraphCap(inner, MIN_MSG_CSS_W)
   // Lanes come before the optional columns, which give way first (SHA, date, author)…
   const graphWant = widths.graph ?? autoGraphWidth(fitLanes, { cap, mustShow: mustShowLanes })
   const cols = useMemo(
     () => {
       const { author, date, hash } = settings.graphColumns
-      return fitColumns({ author, date, sha: hash }, { ...widths, author: Math.min(widths.author, AVATAR_W) }, inner - widths.refs - graphWant - MIN_MSG_HIDE_W)
+      return fitColumns({ author, date, sha: hash }, { ...widths, author: Math.min(widths.author, AVATAR_W) }, inner - graphWant - MIN_MSG_HIDE_W)
     },
     [settings.graphColumns, widths, inner, graphWant]
   )
   const others = (cols.date ? widths.date : 0) + (cols.sha ? widths.sha : 0)
-  const authorW = cols.author ? authorWidth(widths.author, inner - widths.refs - graphWant - others) : 0
+  const authorW = cols.author ? authorWidth(widths.author, inner - graphWant - others) : 0
   // …then the graph takes what is left while keeping the messages readable.
-  const graphRoom = inner - widths.refs - authorW - others - MIN_MSG_HIDE_W
+  const graphRoom = inner - authorW - others - MIN_MSG_HIDE_W
   const graphW = widths.graph ?? autoGraphWidth(fitLanes, { cap, available: graphRoom, mustShow: mustShowLanes })
   const drawW = graphContentWidth(model.maxLanes)
   // Real rendered width (flex may shrink a manual width in a cramped panel).
   const colW = graphColW || graphW
   const lanesHidden = countHiddenLanes(viewLanes, colW)
   const headerWidths = useMemo(
-    () => ({ refs: widths.refs, graph: graphW, author: authorW, date: widths.date, sha: widths.sha }),
+    () => ({ graph: graphW, author: authorW, date: widths.date, sha: widths.sha }),
     [widths, graphW, authorW]
   )
-  const fitInput = useRef({ viewLanes, colW, inner, refs: widths.refs })
-  fitInput.current = { viewLanes, colW, inner, refs: widths.refs }
+  const fitInput = useRef({ viewLanes, colW, inner })
+  fitInput.current = { viewLanes, colW, inner }
   /** "+N" badge: widen the GRAPH column (explicit width) so the lanes in view fit. */
   const onFitLanes = useCallback(() => {
-    const { viewLanes, colW, inner, refs } = fitInput.current
-    setWidths((prev) => setWidth(prev, 'graph', fitGraphWidth(viewLanes, colW, inner, refs)))
+    const { viewLanes, colW, inner } = fitInput.current
+    setWidths((prev) => setWidth(prev, 'graph', fitGraphWidth(viewLanes, colW, inner)))
   }, [])
 
   // Restore the scroll position on mount (initialOffset only seeds the first range).
@@ -432,6 +425,17 @@ export function CommitGraph({ tab }: { tab: RepoTab }) {
     }
   }, [tab.selection, scrollToRow, revealer])
 
+  // The changes opened below leave the graph lower: the selected row stays in sight.
+  const below = tab.center.kind === 'changes'
+  useLayoutEffect(() => {
+    const el = scrollRef.current
+    const idx = findSelectionIndex(modelRef.current, tab.selection)
+    if (!below || !el || idx < 0) return
+    const end = (idx + 2) * rowH
+    if (end > el.scrollTop + el.clientHeight) el.scrollTop = end - el.clientHeight
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [below])
+
   // The commit being revealed got loaded: scroll to it.
   useEffect(() => {
     const sha = revealer.sha
@@ -501,6 +505,7 @@ export function CommitGraph({ tab }: { tab: RepoTab }) {
       },
       onRowContextMenu(e, row) {
         const t = latest.current.tab
+        const view: MenuItem[] = [{ type: 'separator' }, { label: 'What the graph shows', icon: <Columns3 size={14} />, submenu: viewMenu(t.path, () => setWidths({ ...DEFAULT_WIDTHS })) }]
         if (row.kind === 'commit') {
           const sha = row.commit.sha
           const inMulti = t.multiSelect.length > 1 && t.multiSelect.includes(sha)
@@ -509,17 +514,17 @@ export function CommitGraph({ tab }: { tab: RepoTab }) {
             return
           }
           if (!(t.selection.kind === 'commit' && t.selection.sha === sha)) st().select(t.path, rowSelection(row))
-          showContextMenu(e, commitMenu(t.path, row.commit, latest.current.pillMap.get(sha)))
+          showContextMenu(e, [...commitMenu(t.path, row.commit, latest.current.pillMap.get(sha)), ...view])
         } else if (row.kind === 'stash') {
           st().select(t.path, rowSelection(row))
-          showContextMenu(e, stashMenu(t.path, row.stash))
+          showContextMenu(e, [...stashMenu(t.path, row.stash), ...view])
         } else {
           st().select(t.path, { kind: 'wip' })
-          showContextMenu(e, wipMenu(t.path))
+          showContextMenu(e, [...wipMenu(t.path), ...view])
         }
       },
       onPullClick(number) {
-        if (st().rightCollapsed) st().toggleRight()
+        st().showRight()
         st().select(repo(), { kind: 'pull', number })
       },
       onPillDoubleClick(pill: Pill) {
@@ -590,7 +595,6 @@ export function CommitGraph({ tab }: { tab: RepoTab }) {
     (lanesHidden > 0 ? ' gr-clipped' : '') +
     (matchSet ? ' gr-searching' : '')
   const rootStyle = {
-    '--gr-w-refs': `${widths.refs}px`,
     '--gr-w-graph': `${graphW}px`,
     '--gr-w-author': `${authorW}px`,
     '--gr-w-date': `${widths.date}px`,
@@ -608,7 +612,7 @@ export function CommitGraph({ tab }: { tab: RepoTab }) {
       {tab.error && (
         <div className="gr-error" role="alert">
           <AlertTriangle size={14} />
-          <span className="gr-error-msg" title={tab.error}>
+          <span className="gr-error-msg" data-tip={tab.error}>
             {tab.error}
           </span>
           <Button size="sm" onClick={() => void useApp.getState().refresh(path)}>
@@ -643,18 +647,8 @@ export function CommitGraph({ tab }: { tab: RepoTab }) {
       )}
       <SinceBar tab={tab} />
       {searchOpen && <GraphSearch tab={tab} onClose={focusGraph} />}
-      <GraphHeader
-        widths={headerWidths}
-        scrollbar={scrollbar}
-        loading={loadingLog && !noCommits}
-        hiddenLanes={lanesHidden}
-        onFitLanes={onFitLanes}
-        graphCellRef={graphHeadRef}
-        onResize={onResize}
-        onContextMenu={onHeaderMenu}
-        onFind={searchOpen ? undefined : onFind}
-      />
-      <div className="gr-body">
+      <div className="gr-body" onContextMenu={onViewMenu}>
+        <GraphColumns widths={headerWidths} scrollbar={scrollbar} hiddenLanes={lanesHidden} onFitLanes={onFitLanes} graphCellRef={graphHeadRef} onResize={onResize} />
         <div
           ref={scrollRef}
           className="gr-scroll"
@@ -676,7 +670,6 @@ export function CommitGraph({ tab }: { tab: RepoTab }) {
                 style={{ '--gr-from': `${m.from * rowH}px`, '--gr-to': `${m.to * rowH}px`, '--gr-lane': colorOf(model.rows[m.to]?.color ?? 0), '--gr-lane-ink': inkOf(model.rows[m.to]?.color ?? 0) } as CSSProperties}
                 onAnimationEnd={() => setMoves(NO_MOVES)}
               >
-                <Cloud size={12} className="gr-pill-icon" />
                 <span className="gr-pill-label">{m.name}</span>
               </span>
             ))}
@@ -710,7 +703,6 @@ export function CommitGraph({ tab }: { tab: RepoTab }) {
                   match={isMatch ? (sha === currentMatch ? 2 : 1) : 0}
                   dim={!!matchSet && !isMatch}
                   hl={isMatch ? hl : ''}
-                  dateMode={settings.dateFormat}
                   now={now}
                   dayStart={days?.get(row.key)}
                   wip={row.kind === 'wip' ? wipInfo : undefined}

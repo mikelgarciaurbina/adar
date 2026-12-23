@@ -5,6 +5,7 @@ import {
   expandHome,
   isAbsolutePath,
   joinPath,
+  splitTarget,
   normalizePathInput,
   repoNameFromUrl,
   urlHost,
@@ -12,7 +13,7 @@ import {
   validateFolderName,
   validateRemoteName
 } from './cloneUrl'
-import { scopeDescription, validateIdentity } from './identity'
+import { identityProblem, validateIdentity } from './identity'
 import { describeUpdateStatus, REPO_URL } from './updates'
 import type { UpdateStatus } from '@shared/update'
 import {
@@ -223,6 +224,11 @@ describe('urlHost', () => {
 
 describe('identity validation', () => {
   it('requires a name and a plausible email', () => {
+    const none = { name: '', email: '' }
+    expect(identityProblem('', '', none)).toBeNull()
+    expect(identityProblem('Jane', '', none)).toBeNull()
+    expect(identityProblem('', 'not-an-email', none)).toMatch(/valid email/)
+    expect(identityProblem('', 'jane@example.com', { name: 'Jane', email: 'jane@example.com' })).toMatch(/Name is required/)
     expect(validateIdentity('Jane Doe', 'jane@example.com')).toBeNull()
     expect(validateIdentity('', 'jane@example.com')).toMatch(/Name/)
     expect(validateIdentity('Jane <x>', 'jane@example.com')).toMatch(/cannot contain/)
@@ -231,10 +237,16 @@ describe('identity validation', () => {
     expect(validateIdentity('Jane', 'jane doe@x.com')).toMatch(/valid email/)
   })
 
-  it('describes config scopes', () => {
-    expect(scopeDescription('global')).toMatch(/gitconfig/)
-    expect(scopeDescription('none')).toMatch(/no identity/)
-  })
+})
+
+it('splits a folder into where it goes and its name', () => {
+  expect(splitTarget('/Users/me/Projects/repo/')).toEqual({ parent: '/Users/me/Projects', name: 'repo' })
+  expect(splitTarget('/repo')).toEqual({ parent: '/', name: 'repo' })
+  expect(splitTarget('C:\\work\\repo')).toEqual({ parent: 'C:\\work', name: 'repo' })
+  expect(splitTarget('C:\\repo')).toEqual({ parent: 'C:\\', name: 'repo' })
+  expect(splitTarget('D:/repo')).toEqual({ parent: 'D:/', name: 'repo' })
+  expect(splitTarget('/a/odd\\name')).toEqual({ parent: '/a', name: 'odd\\name' })
+  expect(splitTarget('repo')).toEqual({ parent: '', name: 'repo' })
 })
 
 describe('normalizePathInput', () => {

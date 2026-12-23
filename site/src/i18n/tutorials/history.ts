@@ -7,7 +7,7 @@ export const history: Tutorial = {
   related: ['since', 'undo', 'recovery'],
   copy: {
     en: {
-      alt: 'The Code search in Adar highlights two commits that changed minNights. The selected one changed src/rules.ts.',
+      alt: 'The Code search in Adar highlights two commits that changed minNights. The selected one changed src/rules.ts, and its patch is open under the graph: from 1 to 2.',
       title: 'Find the Git commit that introduced a change | Adar',
       description: 'Trace a line, a deleted string or a changed rule with git blame, git log -S and -G. Check the patch and confirm the first bad revision with a test.',
       question: 'Which Git commit introduced this change?',
@@ -34,7 +34,7 @@ export const history: Tutorial = {
       cta: 'Search the history in Adar',
     },
     es: {
-      alt: 'La búsqueda Code de Adar destaca dos commits que modificaron minNights. El seleccionado cambió src/rules.ts.',
+      alt: 'La búsqueda Code de Adar destaca dos commits que modificaron minNights. El seleccionado cambió src/rules.ts, y su parche está abierto debajo del grafo: de 1 a 2.',
       title: 'Encontrar el commit que introdujo un cambio en Git | Adar',
       description: 'Localiza una línea, un texto eliminado o una regla modificada con git blame, git log -S y -G. Verifica el parche y reproduce el fallo.',
       question: '¿Cómo encuentro el commit de Git que introdujo un cambio?',
@@ -61,7 +61,7 @@ export const history: Tutorial = {
       cta: 'Busca en el historial con Adar',
     },
     eu: {
-      alt: 'Adarren Code bilaketak minNights aldatu zuten bi commit nabarmentzen ditu. Hautatutakoak src/rules.ts aldatu zuen.',
+      alt: 'Adarren Code bilaketak minNights aldatu zuten bi commit nabarmentzen ditu. Hautatutakoak src/rules.ts aldatu zuen, eta haren adabakia grafoaren azpian dago irekita: 1etik 2ra.',
       title: 'Aurkitu aldaketa egin zuen Git commita | Adar',
       description: 'Bilatu lerro bat, ezabatutako testua edo arau aldatu bat git blame, git log -S eta -G bidez. Egiaztatu adabakia eta errepikatu akatsa.',
       question: 'Nola aurkitu aldaketa egin zuen Git commita?',

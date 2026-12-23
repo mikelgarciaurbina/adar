@@ -101,7 +101,7 @@ export function ReviewDiff({ repo, number, pull, diff, path, threads, drafts, ag
     <div className="rv-diff">
       {diff.hunks.map((hunk, h) => (
         <Fragment key={h}>
-          <div className="rv-hunk">{hunk.header}</div>
+          {h > 0 && <div className="rv-gap" />}
           {hunk.lines.map((line, i) => {
             if (!all && shown >= FIRST_LINES) {
               hidden++
@@ -125,7 +125,7 @@ export function ReviewDiff({ repo, number, pull, diff, path, threads, drafts, ag
                       <button
                         type="button"
                         className="rv-add"
-                        title={`${number === 'work' ? 'Leave a note on this line' : 'Comment on this line'}${features.multiLine ? ' (Shift-click: down to here)' : ''}`}
+                        data-tip={`${number === 'work' ? 'Leave a note on this line' : 'Comment on this line'}${features.multiLine ? ' (Shift-click: down to here)' : ''}`}
                         aria-label={`${number === 'work' ? 'Leave a note on' : 'Comment on'} line ${n}`}
                         onClick={(e) => start(side, n!, e.shiftKey)}
                       >
@@ -133,7 +133,6 @@ export function ReviewDiff({ repo, number, pull, diff, path, threads, drafts, ag
                       </button>
                     )}
                   </span>
-                  <span className="rv-sign">{line.type === 'add' ? '+' : line.type === 'del' ? '−' : ' '}</span>
                   <Code text={line.content} tokens={tokens} ranges={wordsFor(h, i, line)} type={line.type} noNewline={!!line.noNewline} />
                 </div>
                 {here?.map((t) => (

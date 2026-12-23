@@ -15,7 +15,7 @@ test('the homepage, product pages and repository describe the same application',
   for (const lang of LOCALES) {
     const home = read((ROUTES.home[lang] || 'index') + '.html');
     const app = schema(home);
-    assert.equal(app.description, text(home.match(/<p class="hero__lede">(.*?)<\/p>/s)[1]));
+    assert.equal(app.description, text(home.match(/<p\b[^>]*data-summary[^>]*>(.*?)<\/p>/s)[1]));
     if (lang === 'en') assert.ok(read('llms.txt').includes('> ' + app.description));
     if (lang !== 'eu') {
       const readme = new URL(lang === 'en' ? '../../README.md' : '../../README.es.md', import.meta.url);

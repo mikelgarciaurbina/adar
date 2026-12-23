@@ -1,15 +1,15 @@
 // Integration tests for repository lifecycle, settings, watchers and identity.
-import { cleanupTempDirs, commitAll, git, initTestRepo, isolateGitConfig, tempDir, waitFor, write } from './helpers'
+import { cleanupTempDirs, commitAll, fakePlatform, git, initTestRepo, isolateGitConfig, tempDir, waitFor, write } from './helpers'
 import { makeBackend } from './backend'
 
 const globalConfig = isolateGitConfig()
 
-import { mkdirSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { API_METHODS } from '@shared/api'
 import type { AdarEvent } from '@shared/types'
-import type { Backend } from '../../../backend'
+import { createBackend, type Backend } from '../../../backend'
 import { WatcherManager } from '../../../system/watcher'
 import { deriveCloneDirName } from '../repo'
 
@@ -46,6 +46,23 @@ describe('deriveCloneDirName', () => {
     expect(deriveCloneDirName('file:///tmp/x/bare.git')).toBe('bare')
     expect(deriveCloneDirName('C:\\src\\winrepo')).toBe('winrepo')
     expect(() => deriveCloneDirName('https://')).toThrow()
+  })
+})
+
+describe('openFolder', () => {
+  const desktop = createBackend({ platform: { ...fakePlatform(tempDir('adar-userdata-')), isElectron: true }, emit: () => undefined, system: { fixShellPath: false } })
+  afterAll(() => desktop.dispose())
+
+  it('opens a folder with no repository, and never one that git has something to say of', async () => {
+    const dir = realpathSync(tempDir())
+    expect(await desktop.openFolder(dir)).toMatchObject({ path: dir, name: path.basename(dir), plain: true, remotes: [] })
+    expect((await desktop.getRecentRepos()).map((r) => r.path)).toContain(dir)
+    await expect(desktop.openFolder(path.join(dir, 'gone'))).rejects.toMatchObject({ code: 'NOT_FOUND' })
+    await expect(desktop.openFolder(initTestRepo())).rejects.toMatchObject({ code: 'INVALID_ARGUMENT' })
+  })
+
+  it('is the desktop app’s', async () => {
+    await expect(backend.openFolder(tempDir())).rejects.toMatchObject({ code: 'NOT_A_REPO' })
   })
 })
 
@@ -180,6 +197,20 @@ describe('initRepo', () => {
     const def = await backend.initRepo(path.join(tempDir(), 'default'))
     expect(def.head.branch).toBe('main')
     await backend.closeRepo(def.path)
+    const config = process.env.GIT_CONFIG_GLOBAL
+    try {
+      process.env.GIT_CONFIG_GLOBAL = path.join(tempDir(), 'config')
+      writeFileSync(process.env.GIT_CONFIG_GLOBAL, '[init]\n\tdefaultBranch = trunk\n')
+      const own = await backend.initRepo(path.join(tempDir(), 'own'))
+      expect(own.head.branch).toBe('trunk')
+      await backend.closeRepo(own.path)
+      writeFileSync(process.env.GIT_CONFIG_GLOBAL, '[init]\n\tdefaultBranch = my branch\n')
+      const odd = await backend.initRepo(path.join(tempDir(), 'odd'))
+      expect(odd.head.branch).toBe('main')
+      await backend.closeRepo(odd.path)
+    } finally {
+      process.env.GIT_CONFIG_GLOBAL = config
+    }
     await expect(backend.initRepo(path.join(tempDir(), 'bad'), { initialBranch: 'bad..name' })).rejects.toMatchObject({ code: 'INVALID_ARGUMENT' })
   })
 })
@@ -220,15 +251,15 @@ describe('cloneRepo', () => {
 
 describe('settings via the backend', () => {
   it('persists across backend instances', async () => {
-    const merged = await backend.updateSettings({ theme: 'light', graphPageSize: 500 })
+    const merged = await backend.updateSettings({ theme: 'light', autoFetchMinutes: 15 })
     expect(merged.theme).toBe('light')
-    expect(merged.graphPageSize).toBe(500)
+    expect(merged.autoFetchMinutes).toBe(15)
     expect(merged.zoom).toBe(1)
     const second = makeBackend(userDataDir)
     try {
       const s = await second.backend.getSettings()
       expect(s.theme).toBe('light')
-      expect(s.graphPageSize).toBe(500)
+      expect(s.autoFetchMinutes).toBe(15)
     } finally {
       await second.backend.dispose()
     }

@@ -4,10 +4,10 @@ export const parallel: Tutorial = {
   icon: 'terminal',
   commands: ['git status --short --branch', 'git worktree add -b task/login ../app-login main', 'git worktree add -b task/tests ../app-tests main', 'git worktree list'],
   docs: ['worktree', 'claude', 'claudeCli'],
-  related: ['worktrees', 'terminal', 'aiReview'],
+  related: ['worktrees', 'agents', 'aiReview'],
   copy: {
     en: {
-      alt: 'Adar with a demo repository: the commit graph above and, below, two terminals side by side. One runs Claude Code, which is waiting for an answer, beside a shell; a second tab runs Codex, which is working.',
+      alt: 'Adar with a tab group for one project: its main folder and two worktrees, each on its own branch with an agent working. The commit graph is above and Claude Code’s terminal below.',
       title: 'Run multiple Claude Code sessions in parallel | Adar',
       description: 'Give each Claude Code session its own Git worktree. Separate files, dependencies and ports, then review and integrate one branch at a time.',
       question: 'How do I run multiple Claude Code sessions in parallel?',
@@ -34,7 +34,7 @@ export const parallel: Tutorial = {
       cta: 'Give each session its own tab',
     },
     es: {
-      alt: 'Adar con un repositorio de ejemplo: arriba el grafo de commits y, debajo, dos terminales en paralelo. En una está Claude Code, que espera una respuesta, junto a una shell; en otra pestaña trabaja Codex.',
+      alt: 'Adar con un grupo de pestañas para un proyecto: su carpeta principal y dos worktrees, cada uno en su rama y con un agente trabajando. Arriba, el grafo de commits; debajo, la terminal de Claude Code.',
       title: 'Varias sesiones de Claude Code en paralelo con Git | Adar',
       description: 'Separa archivos, puertos y dependencias con un worktree por sesión de Claude Code. Revisa cada rama y comprueba el resultado al integrarlas.',
       question: '¿Cómo ejecuto varias sesiones de Claude Code en paralelo?',
@@ -61,7 +61,7 @@ export const parallel: Tutorial = {
       cta: 'Una pestaña para cada sesión',
     },
     eu: {
-      alt: 'Adar adibide-biltegi batekin: goian commit grafoa eta, behean, bi terminal alboz albo. Batean Claude Code dago, erantzun baten zain, shell baten ondoan; beste fitxa batean Codex lanean ari da.',
+      alt: 'Adar, proiektu baterako fitxa-talde batekin: karpeta nagusia eta bi worktree, bakoitza bere adarrean eta agente bat lanean duela. Goian commit grafoa eta behean Claude Coderen terminala.',
       title: 'Claude Code saioak paraleloan Git bidez | Adar',
       description: 'Eman worktree bat Claude Code saio bakoitzari. Bereizi atakak eta mendekotasunak, berrikusi adarrak eta probatu aldaketak batera.',
       question: 'Nola erabili Claude Code saio bat baino gehiago aldi berean?',

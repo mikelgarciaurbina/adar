@@ -5,6 +5,7 @@
 
 import './sidebar.css'
 import { useCallback, useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { flushSync } from 'react-dom'
 import { defaultRangeExtractor, useVirtualizer, type Range } from '@tanstack/react-virtual'
 import { Search, TriangleAlert, X } from 'lucide-react'
 import * as git from '@renderer/actions/git'
@@ -14,7 +15,6 @@ import { checkoutPull, openConnect, selectPull, startPullRequest } from '@render
 import { hostingKnown, hostingOn, pullIndexOf, repoHosting, usePulls } from '@renderer/components/pulls/pullStore'
 import { PullNoun } from '@renderer/lib/pulls'
 import { PROVIDER_NAMES, type PullRequest } from '@shared/hosting'
-import { isMac } from '@renderer/api/client'
 import { Button } from '@renderer/components/common/Button'
 import { showContextMenu, type MenuItem } from '@renderer/components/common/ContextMenu'
 import { getRefDragData, hasRefDragData, setRefDragData, type DraggedRef } from '@renderer/lib/dnd'
@@ -25,15 +25,13 @@ import type { Ref, RemoteInfo } from '@shared/types'
 import {
   folderMenu,
   headMenu,
-  localBranchMenu,
+  branchOrTagMenu,
   pullMenu,
   worktreeMenu,
-  remoteBranchMenu,
   remoteMenu,
   sectionMenu,
   stashMenu,
   submoduleMenu,
-  tagMenu,
   type ContainerMenuState,
   type SidebarMenuCtx
 } from './menus'
@@ -73,13 +71,12 @@ import {
   type WorktreesInput
 } from './tree'
 
-const ROW_H = 24
-const SECTION_H = 26
+const ROW_H = 28
+const SECTION_H = 32
 /** Worktree rows have two lines: the folder, then its branch. */
-const WORKTREE_H = 38
+const WORKTREE_H = 40
 const heightOf = (r: Row | undefined) => (r?.kind === 'section' ? SECTION_H : r?.kind === 'worktree' ? WORKTREE_H : ROW_H)
 const EMPTY_REMOTES: RemoteInfo[] = []
-const FILTER_PLACEHOLDER = isMac ? 'Filter (⌥⌘F)' : 'Filter (Ctrl+Alt+F)'
 /** Window event that focuses the branch filter (for commands; the panel must be visible). */
 export const FOCUS_FILTER_EVENT = 'adar:focus-branch-filter'
 
@@ -117,7 +114,7 @@ export function LeftPanel({ tab }: { tab: RepoTab }) {
   const q = normalizeFilter(query)
   const filtering = q.length > 0
 
-  const [collapsedSections, setCollapsedSections] = useState(() => loadCollapsedSections())
+  const [collapsedSections, setCollapsedSections] = useState(() => loadCollapsedSections(repo))
   const [folders, setFolders] = useState(() => loadFolders(repo))
   const [filterCollapsed, setFilterCollapsed] = useState<Set<string>>(() => new Set())
   const [cursorKey, setCursorKey] = useState<string | null>(null)
@@ -129,9 +126,11 @@ export function LeftPanel({ tab }: { tab: RepoTab }) {
   const [menuKey, setMenuKey] = useState<string | null>(null)
 
   // Per-repo view state restarts if this instance is ever reused for another repository.
+  const [filterOpen, setFilterOpen] = useState(false)
   const [stateRepo, setStateRepo] = useState(repo)
   if (stateRepo !== repo) {
     setStateRepo(repo)
+    setCollapsedSections(loadCollapsedSections(repo))
     setFolders(loadFolders(repo))
     setFilter('')
     setFilterCollapsed(new Set())
@@ -141,6 +140,20 @@ export function LeftPanel({ tab }: { tab: RepoTab }) {
 
   const inputRef = useRef<HTMLInputElement>(null)
   const scrollRef = useRef<HTMLDivElement>(null)
+  const panelRef = useRef<HTMLDivElement>(null)
+  const [panelH, setPanelH] = useState(Infinity)
+  useLayoutEffect(() => {
+    const el = panelRef.current
+    if (!el || typeof ResizeObserver === 'undefined') return
+    const ro = new ResizeObserver(() => setPanelH(el.clientHeight))
+    ro.observe(el)
+    return () => ro.disconnect()
+  }, [])
+  const focusFilter = useCallback(() => {
+    flushSync(() => setFilterOpen(true))
+    inputRef.current?.focus()
+    inputRef.current?.select()
+  }, [])
   const dragSource = useRef<string | null>(null)
 
   const fetchAllBusy = useApp((s) => !!s.busy[`fetch:${repo}`])
@@ -148,7 +161,9 @@ export function LeftPanel({ tab }: { tab: RepoTab }) {
   const submodulesBusy = useApp((s) => !!s.busy[`submodules:${repo}`])
   const fetchingMap = useSidebarBusy((s) => s.fetching)
 
-  useEffect(() => saveCollapsedSections(collapsedSections), [collapsedSections])
+  useEffect(() => {
+    if (stateRepo === repo) saveCollapsedSections(repo, collapsedSections)
+  }, [repo, stateRepo, collapsedSections])
   useEffect(() => {
     if (stateRepo === repo) saveFolders(repo, folders)
   }, [repo, stateRepo, folders])
@@ -412,6 +427,11 @@ export function LeftPanel({ tab }: { tab: RepoTab }) {
       case 'section': {
         const section = sections?.find((s) => s.id === row.id)
         if (!section) return []
+        if (section.remote)
+          return [
+            ...remoteMenu(ctx, { name: section.remote.name, url: section.remote.url, refs: refsBelow(section) }, { fetching: remoteBusy(section.remote.name) }),
+            { label: 'Add another remote…', onClick: () => useApp.getState().openModal({ kind: 'remotes', repo }) }
+          ]
         return sectionMenu(ctx, row.id, containerState(collectContainers(section.children), refsBelow(section)))
       }
       case 'folder': {
@@ -420,12 +440,8 @@ export function LeftPanel({ tab }: { tab: RepoTab }) {
       }
       case 'remote':
         return remoteMenu(ctx, { name: row.node.name, url: row.node.url, refs: refsBelow(row.node) }, { fetching: remoteBusy(row.node.name) })
-      case 'ref': {
-        const ref = row.node.ref
-        if (ref.type === 'branch') return localBranchMenu(ctx, ref)
-        if (ref.type === 'remote') return remoteBranchMenu(ctx, ref)
-        return tagMenu(ctx, ref)
-      }
+      case 'ref':
+        return branchOrTagMenu(ctx, row.node.ref)
       case 'head':
         return headMenu(ctx, row.node.sha)
       case 'stash':
@@ -520,12 +536,13 @@ export function LeftPanel({ tab }: { tab: RepoTab }) {
   const toggleRowHidden = (row: Row) => {
     if (row.kind === 'ref') {
       useApp.getState().setRefHidden(repo, row.node.ref.fullName, !hidden.has(row.node.ref.fullName))
-    } else if (row.kind === 'folder' || row.kind === 'remote') {
-      const list = refsBelow(row.node)
+    } else if (row.kind === 'folder' || row.kind === 'remote' || (row.kind === 'section' && row.remote)) {
+      const node = row.kind === 'section' ? row.remote! : row.node
+      const list = refsBelow(node)
       setRefsHidden(
         repo,
         list.map((r) => r.fullName),
-        containerHidden(row.node) !== 'all'
+        containerHidden(node) !== 'all'
       )
     }
   }
@@ -685,21 +702,16 @@ export function LeftPanel({ tab }: { tab: RepoTab }) {
       if (document.querySelector('.ui-backdrop')) return
       e.preventDefault()
       e.stopPropagation()
-      inputRef.current?.focus()
-      inputRef.current?.select()
+      focusFilter()
     }
     // Lets a command (palette / menu) focus the filter: window.dispatchEvent(new Event(FOCUS_FILTER_EVENT)).
-    const onFocusRequest = () => {
-      inputRef.current?.focus()
-      inputRef.current?.select()
-    }
     window.addEventListener('keydown', onKey, true)
-    window.addEventListener(FOCUS_FILTER_EVENT, onFocusRequest)
+    window.addEventListener(FOCUS_FILTER_EVENT, focusFilter)
     return () => {
       window.removeEventListener('keydown', onKey, true)
-      window.removeEventListener(FOCUS_FILTER_EVENT, onFocusRequest)
+      window.removeEventListener(FOCUS_FILTER_EVENT, focusFilter)
     }
-  }, [])
+  }, [focusFilter])
 
   // ── Keyboard ─────────────────────────────────────────────────────────────
 
@@ -785,7 +797,7 @@ export function LeftPanel({ tab }: { tab: RepoTab }) {
         // Type-ahead: printable characters start filtering.
         if (e.key.length === 1 && e.key !== '?' && !e.metaKey && !e.ctrlKey && !e.altKey && e.key.trim()) {
           e.preventDefault()
-          setFilter((f) => f + e.key)
+          flushSync(() => setFilter((f) => f + e.key))
           setFilterCollapsed(new Set())
           inputRef.current?.focus()
         }
@@ -827,6 +839,7 @@ export function LeftPanel({ tab }: { tab: RepoTab }) {
 
   // ── Render ───────────────────────────────────────────────────────────────
 
+  const filterShown = filterOpen || !!filter || virtualizer.getTotalSize() > panelH
   const headUnborn = !refs?.head.sha
   const soloMode = !!tab.soloRef
 
@@ -885,6 +898,9 @@ export function LeftPanel({ tab }: { tab: RepoTab }) {
           } else if (row.kind === 'folder' || row.kind === 'remote') {
             hiddenState = containerHidden(row.node)
             if (row.kind === 'remote') busy = remoteBusy(row.node.name)
+          } else if (row.kind === 'section' && row.remote) {
+            hiddenState = containerHidden(row.remote)
+            busy = remoteBusy(row.remote.name)
           } else if (row.kind === 'section' && row.id === 'submodules') busy = submodulesBusy
           return (
             <RowView
@@ -917,29 +933,31 @@ export function LeftPanel({ tab }: { tab: RepoTab }) {
   }
 
   return (
-    <div className="sb-panel">
-      <div className="sb-filter">
+    <div className="sb-panel" ref={panelRef}>
+      {filterShown && <div className="sb-filter">
         <div className="sb-filter-box">
           <Search size={13} className="sb-filter-icon" />
           <input
             ref={inputRef}
             className="sb-filter-input"
             value={filter}
-            placeholder={FILTER_PLACEHOLDER}
+            placeholder="Filter"
             spellCheck={false}
             autoComplete="off"
             aria-label="Filter branches, tags and stashes"
+            onFocus={() => setFilterOpen(true)}
             onChange={(e) => {
               setFilter(e.target.value)
               setFilterCollapsed(new Set())
             }}
             onKeyDown={onFilterKeyDown}
+            onBlur={() => setFilterOpen(false)}
           />
           {filter && (
             <button
               type="button"
               className="sb-filter-clear"
-              title="Clear filter (Esc)"
+              data-tip="Clear filter (Esc)"
               aria-label="Clear filter"
               onMouseDown={(e) => e.preventDefault()}
               onClick={() => {
@@ -952,7 +970,7 @@ export function LeftPanel({ tab }: { tab: RepoTab }) {
             </button>
           )}
         </div>
-      </div>
+      </div>}
       <div
         ref={scrollRef}
         className={`sb-tree${focused ? ' sb-focused' : ''}${soloMode ? ' sb-solo-mode' : ''}`}

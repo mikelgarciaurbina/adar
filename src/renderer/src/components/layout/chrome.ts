@@ -1,4 +1,4 @@
-// Pure helpers for the application chrome (tab bar, toolbar, status bar, welcome).
+// Pure helpers for the application chrome (tab bar, toolbar, welcome).
 // No DOM / store access so they can be unit-tested in node.
 
 import type { ProgressState } from '@renderer/store/appStore'
@@ -33,17 +33,6 @@ export function latestProgressWithPrefix(progress: Record<string, ProgressState>
   let found: ProgressState | null = null
   for (const [opId, state] of Object.entries(progress)) if (opId.startsWith(prefix)) found = state
   return found
-}
-
-/** Busy labels relevant to the active repo ("push:/repo" keys) plus global ones (clone). */
-export function busyLabelsFor(busy: Record<string, string>, activePath: string | null): string[] {
-  const out: string[] = []
-  for (const [key, label] of Object.entries(busy)) {
-    const colon = key.indexOf(':')
-    const target = colon >= 0 ? key.slice(colon + 1) : ''
-    if ((activePath && target === activePath) || key.startsWith('clone:')) out.push(label)
-  }
-  return out
 }
 
 /** True when busy has `<kind>:<repo>`. */
@@ -177,12 +166,12 @@ export function pendingUpdateVersion(status: UpdateStatus | null | undefined): s
 const WIDE = /[\u1100-\u115f\u2e80-\u9fff\uac00-\ud7a3\uf900-\ufaff\uff00-\uff60]|\p{Emoji_Presentation}/u
 const chars = (text: string): string => `${Math.round([...text].reduce((n, c) => n + (WIDE.test(c) ? 2 : /[A-Zmw]/.test(c) ? 1.35 : 1), 0) * 92) / 100}ch`
 
-/** Room for the whole name, in the strip's own letters; state dot and close button have a fixed one. */
+/** Room for the whole name, in the strip's own letters; dot and close button have a fixed one. */
 export function tabWidth(tab: { name: string; mainWorktree?: string | null }, hint = ''): string {
-  return `clamp(92px, ${chars(hint ? `${tab.name} ${hint}` : tab.name)} + ${tab.mainWorktree ? 132 : 56}px, 240px)`
+  return `clamp(92px, ${chars(hint ? `${tab.name} ${hint}` : tab.name)} + ${tab.mainWorktree ? 136 : 60}px, 240px)`
 }
 
 /** 160px: the most `.tb-group-chip` takes. */
 export function groupWidth(label: string, tabs: string[], counted: boolean): string {
-  return tabs.length ? `calc(${[`min(160px, ${chars(label)} + ${counted ? 77 : 52}px) + 32px`, ...tabs.map((w) => `${w} + 2px`)].join(' + ')})` : 'auto'
+  return tabs.length ? `calc(${[`min(160px, ${chars(label)} + ${counted ? 77 : 52}px) + 4px`, ...tabs.map((w) => `${w} + 2px`)].join(' + ')})` : 'auto'
 }

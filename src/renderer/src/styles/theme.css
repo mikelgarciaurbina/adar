@@ -1,5 +1,5 @@
 /* Design tokens: the Basoa palette (see site/src/styles/tokens.css) mapped onto the names the app
-   uses. Gaua (night) is the dark theme, Eguna (day) the light one. Every module stylesheet must use
+   uses. Every module stylesheet must use
    these variables (never hard-coded colours) so both themes work. Class prefixes per module:
    app- (shell), ui- (common), tb- (toolbar/tabs/status), sb- (left panel),
    gr- (graph), det- (right panel), diff- (diff/blame/history), cf- (conflicts),
@@ -28,23 +28,24 @@
   font-weight: 400 600;
   font-display: swap;
 }
+
+/* Geist Mono is a fifth wider than Geist at the same size: this is it, cut to sit beside Geist in the interface. */
 @font-face {
-  font-family: 'Instrument Serif';
-  src: url('../assets/fonts/instrument-serif-italic.woff2') format('woff2');
-  font-style: italic;
-  font-weight: 400;
+  font-family: 'Geist Mono UI';
+  src: url('../assets/fonts/geist-mono.woff2') format('woff2');
+  font-weight: 400 600;
   font-display: swap;
+  size-adjust: 93%;
 }
 
 :root,
 [data-theme='dark'] {
   color-scheme: dark;
-  --chrome: #060606; /* tab bar, status bar */
-  --bg-0: #0c0c0c; /* graph / deepest */
-  --bg-1: #111111; /* panels */
-  --bg-2: #171717; /* toolbar, headers */
+  --bg-0: #0c0c0c; /* content, panels and the tab strip */
+  --bg-2: #171717; /* bars, the active tab, menus, dialogs */
   --bg-3: #202020; /* hover */
   --bg-4: #292929; /* selected */
+  --bg-tip: #292929;
   --bg-input: #0c0c0c;
   --bg-overlay: rgb(6 6 6 / 0.72);
   --border: rgb(245 245 245 / 0.085);
@@ -53,7 +54,6 @@
   --text-0: #f5f5f5;
   --text-1: #d0d0d0;
   --text-2: #9d9d9d;
-  --text-3: #898989; /* 4.5:1 up to --bg-3; a selected row turns it into --text-2 */
 
   --accent: #c5f56a;
   --accent-fill: #c5f56a;
@@ -78,14 +78,12 @@
   --c-deleted: #ff6470;
   --c-modified: #ffd36e;
   --c-renamed: #6cb4ff;
-  --c-conflict: #ff6a3d;
 
   --diff-add-bg: rgb(70 226 180 / 0.09);
   --diff-add-strong: rgb(70 226 180 / 0.26);
   --diff-del-bg: rgb(255 100 112 / 0.09);
   --diff-del-strong: rgb(255 100 112 / 0.28);
-  --diff-hunk-bg: rgb(108 180 255 / 0.07);
-  --diff-gutter: #0f0f0f;
+  --diff-gutter: var(--bg-0);
 
   --code-accent: #c5f56a; /* in coloured code, the same whatever the accent */
   --ref-local: #6cb4ff;
@@ -149,26 +147,16 @@
   --term-bright-cyan: #9be7ec;
   --term-bright-white: #f5f5f5;
 
-  /* What an agent in a terminal is doing: working (heather), needs you (sun), finished (moss). Heather and not sea:
-     on a dot this small, blue and green are the pair the eye tells apart worst. */
-  --state-working: #b595ff;
-  --state-working-ink: #b595ff;
-  --state-working-pulse: rgb(181 149 255 / 0.55);
-  --state-needs-you: #ffd36e;
   --state-needs-you-ink: #ffd36e;
-  --state-needs-you-soft: rgb(255 211 110 / 0.22);
-  --state-finished: #46e2b4;
-  --state-finished-ink: #46e2b4;
 }
 
 [data-theme='light'] {
   color-scheme: light;
-  --chrome: #dbdad8;
   --bg-0: #fbfaf8;
-  --bg-1: #f2f1ef;
   --bg-2: #e9e8e6;
   --bg-3: #dfdedc;
   --bg-4: #d4d3d1;
+  --bg-tip: #ffffff;
   --bg-input: #ffffff;
   --bg-overlay: rgb(16 16 14 / 0.3);
   --border: rgb(16 16 14 / 0.11);
@@ -177,7 +165,6 @@
   --text-0: #10100e;
   --text-1: #343332;
   --text-2: #525250;
-  --text-3: #5e5e5c;
 
   --accent: #3f6a06;
   --accent-fill: #c5f56a;
@@ -202,14 +189,12 @@
   --c-deleted: #b52334;
   --c-modified: #8a6400;
   --c-renamed: #1f6fd1;
-  --c-conflict: #b3300f;
 
   --diff-add-bg: rgb(18 130 95 / 0.09);
   --diff-add-strong: rgb(18 130 95 / 0.22);
   --diff-del-bg: rgb(181 35 52 / 0.09);
   --diff-del-strong: rgb(181 35 52 / 0.22);
-  --diff-hunk-bg: rgb(31 111 209 / 0.06);
-  --diff-gutter: #f2f1ef;
+  --diff-gutter: var(--bg-0);
 
   --code-accent: #3f6a06;
   --ref-local: #1f6fd1;
@@ -265,14 +250,7 @@
   --term-bright-cyan: #0b6470;
   --term-bright-white: #343332;
 
-  --state-working: #7b55e0;
-  --state-working-ink: #5b3cc0;
-  --state-working-pulse: rgb(123 85 224 / 0.45);
-  --state-needs-you: #c79200;
   --state-needs-you-ink: #8a6400;
-  --state-needs-you-soft: rgb(199 146 0 / 0.22);
-  --state-finished: #12a07a;
-  --state-finished-ink: #0c684f;
 }
 
 /* On both themes, so a preview of one inside the other maps its own lanes. */
@@ -308,8 +286,8 @@
 
 :root {
   --font-ui: 'Geist', -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
-  --font-mono: 'Geist Mono', 'SF Mono', ui-monospace, Menlo, Consolas, monospace;
-  --font-serif: 'Instrument Serif', ui-serif, Georgia, serif;
+  --font-mono: 'Geist Mono', 'SF Mono', ui-monospace, Menlo, Consolas, monospace; /* code */
+  --font-name: 'Geist Mono UI', 'SF Mono', ui-monospace, Menlo, Consolas, monospace; /* a commit's SHA, a branch on its mark, the path over the code: never tabs, bars or lists */
   --fs-xs: 11px;
   --fs-sm: 12px;
   --fs-md: 13px;
@@ -324,13 +302,11 @@
   --tab-h: 36px;
   --bar-gutter: 16px; /* where the content of every full-width bar starts */
   --toolbar-h: 52px;
-  --statusbar-h: 26px;
   --panel-header-h: 40px;
   --control-h: 24px; /* small buttons in a bar */
   --control-h-row: 20px; /* tags, and buttons inside a row or a segmented control */
   --count-h: 16px; /* counts */
   --field-h: 28px; /* search and filter fields in a panel */
-  --tracking-caps: 0.08em; /* section titles in capitals */
   /* Shares of a colour in color-mix(): faint on large areas, behind a tag, behind it hovered, its edge, a dot's halo. */
   --tint: 8%;
   --wash: 14%;
@@ -349,15 +325,7 @@
   --fill-bone: #eee6d4;
   --fill-mist: #95a198;
   /* Fixed swatches of both themes, for previews that show a theme whichever one is active (Settings). */
-  --swatch-gaua-0: #0c0c0c;
-  --swatch-gaua-1: #171717;
-  --swatch-gaua-lane-1: #c5f56a;
-  --swatch-gaua-lane-2: #46e2b4;
-  --swatch-eguna-0: #fbfaf8;
-  --swatch-eguna-1: #e9e8e6;
-  --swatch-eguna-lane-1: #5f9a12;
-  --swatch-eguna-lane-2: #12a07a;
   /* App-icon tile of the Adar logo: the same in every theme, like the Dock icon. */
-  --logo-tile: #0a0d0c;
-  --logo-tile-mark: #c5f56a;
+  --logo-tile: #c5f56a;
+  --logo-tile-mark: #0a0d0c;
 }

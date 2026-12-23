@@ -1,25 +1,19 @@
-// The reflog, instead of the graph. Lost commits: what no branch reaches any more, grouped by what left it
-// behind (a reset, a deleted branch, a detached HEAD; rewritten ones folded away), each group with its way
-// back. Every move: HEAD's or a branch's reflog in words. A selected commit shows in the right panel.
-
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent, type MouseEvent } from 'react'
 import { useVirtualizer } from '@tanstack/react-virtual'
-import { ChevronDown, ChevronRight, Copy, GitBranchPlus, GitCommitHorizontal, History, RefreshCw, RotateCcw, Sparkle, Undo2, X } from 'lucide-react'
+import { ChevronDown, ChevronRight, Copy, Ellipsis, GitBranchPlus, GitCommitHorizontal, History, RefreshCw, RotateCcw, Undo2, X } from 'lucide-react'
 import * as git from '@renderer/actions/git'
 import { branchFromLost, moveBranchBack, openReflog, restoreBranch, type ReflogMode } from '@renderer/actions/reflog'
-import { Avatar } from '@renderer/components/common/Avatar'
 import { Button, EmptyState, IconButton, Spinner } from '@renderer/components/common/Button'
-import { showContextMenu, type MenuItem } from '@renderer/components/common/ContextMenu'
+import { showContextMenu, showMenuBelow, type MenuItem } from '@renderer/components/common/ContextMenu'
 import { absoluteTime, relativeTime, shortSha } from '@renderer/lib/format'
 import { isEditableTarget } from '@renderer/lib/keys'
 import { currentBranch } from '@renderer/lib/refs'
 import { useApp, type RepoTab } from '@renderer/store/appStore'
 import type { DanglingCommit, LostCommit, LostGroup, ReflogEntry } from '@shared/types'
-import { KIND_LABEL, MOVE_LABEL, groupDetail, groupTitle, keptText, moveDetail, rewrittenText, splitGroups } from './model'
+import { groupDetail, groupTitle, keptText, moveText, rewrittenText, splitGroups } from './model'
 import { forgetDeeper, loadLostCommits, loadMoves, lookDeeper, movesKey, useReflog } from './reflogStore'
 import './reflog.css'
 
-/** Commits a group shows before "N more commits". */
 const FOLDED = 5
 const ROW = 36
 
@@ -56,7 +50,6 @@ export function ReflogView({ tab, mode }: { tab: RepoTab; mode: ReflogMode }) {
   const moves = useReflog((s) => s.moves[movesKey(repo, ref)])
   const groups = lost?.data?.groups
   const { shown, rewritten } = useMemo(() => splitGroups(groups ?? []), [groups])
-  const lostCount = shown.reduce((n, g) => n + g.commits.length, 0)
   const onto = currentBranch(tab.refs)?.name ?? 'HEAD'
 
   const commitMenu = (e: MouseEvent, c: { sha: string; subject: string }, opts: { lost: boolean; moves?: boolean }) => {
@@ -73,23 +66,18 @@ export function ReflogView({ tab, mode }: { tab: RepoTab; mode: ReflogMode }) {
     showContextMenu(e, items)
   }
 
+  const viewMenu: MenuItem[] = [
+    { label: 'Lost commits', checked: mode === 'lost', onClick: () => openReflog(repo, 'lost') },
+    { label: 'Every move', checked: mode === 'moves', onClick: () => openReflog(repo, 'moves') },
+    { type: 'separator' },
+    ...(mode === 'lost' ? [{ label: 'Look deeper', icon: <History size={14} />, onClick: () => void lookDeeper(repo) }] : []),
+    { label: 'Read again', icon: <RefreshCw size={14} />, onClick: () => void (mode === 'lost' ? loadLostCommits(repo) : loadMoves(repo, ref)) }
+  ]
+
   return (
     <div className="rl-view" ref={rootRef}>
       <div className="rl-titlebar">
-        <History size={15} className="rl-title-icon" />
-        <span className="rl-title">Reflog</span>
-        <div className="ui-seg" role="radiogroup" aria-label="Show">
-          {(
-            [
-              ['lost', 'Lost commits'],
-              ['moves', 'Every move']
-            ] as const
-          ).map(([value, label]) => (
-            <button key={value} type="button" role="radio" aria-checked={mode === value} onClick={() => openReflog(repo, value)}>
-              {label}
-            </button>
-          ))}
-        </div>
+        <span className="rl-title">{mode === 'lost' ? 'Lost commits' : 'Every move'}</span>
         {mode === 'moves' && (
           <select className="ui-input rl-ref" aria-label="Whose moves" value={ref ?? ''} onChange={(e) => setRef(e.target.value || null)}>
             <option value="">HEAD</option>
@@ -100,17 +88,12 @@ export function ReflogView({ tab, mode }: { tab: RepoTab; mode: ReflogMode }) {
             ))}
           </select>
         )}
-        <span className="rl-count">
-          {mode === 'lost'
-            ? groups && `${lostCount} ${lostCount === 1 ? 'commit' : 'commits'} in ${shown.length} ${shown.length === 1 ? 'group' : 'groups'}${rewritten.length ? ` · ${rewritten.reduce((n, g) => n + g.commits.length, 0)} rewritten` : ''}`
-            : null}
-        </span>
         <span className="rl-spacer" />
-        <IconButton size="sm" label="Read the reflog again" onClick={() => void (mode === 'lost' ? loadLostCommits(repo) : loadMoves(repo, ref))}>
-          <RefreshCw size={14} />
+        <IconButton size="sm" label="More" aria-haspopup="menu" onClick={(e) => showMenuBelow(e.currentTarget, viewMenu)}>
+          <Ellipsis size={15} />
         </IconButton>
-        <IconButton label="Close (Esc)" onClick={() => git.showGraph(repo)}>
-          <X size={16} />
+        <IconButton size="sm" label="Close (Esc)" onClick={() => git.showGraph(repo)}>
+          <X size={15} />
         </IconButton>
       </div>
       {mode === 'lost' ? (
@@ -124,8 +107,6 @@ export function ReflogView({ tab, mode }: { tab: RepoTab; mode: ReflogMode }) {
 
 type Menu = (e: MouseEvent, c: { sha: string; subject: string }, opts: { lost: boolean; moves?: boolean }) => void
 
-// ── Lost commits ─────────────────────────────────────────────────────────────
-
 function LostList(props: { tab: RepoTab; groups: LostGroup[]; rewritten: LostGroup[]; selected: string | null; onSelect(sha: string): void; onMenu: Menu }) {
   const { tab, groups, rewritten, selected, onSelect, onMenu } = props
   const repo = tab.path
@@ -134,7 +115,6 @@ function LostList(props: { tab: RepoTab; groups: LostGroup[]; rewritten: LostGro
   const [showRewritten, setShowRewritten] = useState(false)
   const listRef = useRef<HTMLDivElement>(null)
 
-  // Look deeper finds every commit only a reflog remembers too: leave out those shown above.
   const known = useMemo(() => new Set((lost?.data?.groups ?? []).flatMap((g) => g.commits.map((c) => c.sha))), [lost?.data])
   const deeper = useMemo(() => dangling?.data?.filter((c) => !known.has(c.sha)) ?? null, [dangling?.data, known])
 
@@ -157,155 +137,108 @@ function LostList(props: { tab: RepoTab; groups: LostGroup[]; rewritten: LostGro
   if (lost.error && !lost.data) {
     return <EmptyState title="Could not read the reflog">{lost.error}</EmptyState>
   }
-  const nothing = !groups.length && !rewritten.length
+  if (!groups.length && !rewritten.length && !deeper && !dangling?.loading) return <EmptyState title="Nothing lost" />
   return (
-    <>
-      <div className="rl-list" ref={listRef} tabIndex={0} onKeyDown={onKey}>
-        {nothing && (
-          <EmptyState icon={<Sparkle size={26} />} title="Nothing lost">
-            Every commit in the reflog is on a branch or tag.
-          </EmptyState>
-        )}
-        {groups.map((g) => (
-          <GroupCard key={`${g.kind}:${g.commits[0].sha}`} repo={repo} group={g} selected={selected} onSelect={onSelect} onMenu={onMenu} />
-        ))}
-        {rewritten.length > 0 && (
-          <div className="rl-group">
-            <button type="button" className="rl-fold rl-fold-head" aria-expanded={showRewritten} onClick={() => setShowRewritten((v) => !v)}>
-              {showRewritten ? <ChevronDown size={13} /> : <ChevronRight size={13} />}
-              <span className="ui-tag rl-kind-rewritten">{KIND_LABEL.rewritten}</span>
-              <span>
-                {rewrittenText(rewritten.reduce((n, g) => n + g.commits.length, 0))} · their changes live on in the new commits
-              </span>
-            </button>
-          </div>
-        )}
-        {showRewritten &&
-          rewritten.map((g) => <GroupCard key={`${g.kind}:${g.commits[0].sha}`} repo={repo} group={g} selected={selected} onSelect={onSelect} onMenu={onMenu} />)}
-        {deeper && <DeeperCard repo={repo} commits={deeper} selected={selected} onSelect={onSelect} onMenu={onMenu} />}
-      </div>
-      <div className="rl-foot">
-        <span>
-          From the reflogs of HEAD and every branch.
-          {lost.data?.expireDays !== null && lost.data?.expireDays !== undefined && ` Git forgets a lost commit about ${lost.data.expireDays} days after it was left behind.`}
-        </span>
-        <span className="rl-spacer" />
-        {dangling?.loading ? (
-          <span className="rl-working">
-            <Spinner size="sm" /> Looking through every object…
-          </span>
-        ) : (
-          <button
-            type="button"
-            className="ui-link"
-            title="Also find commits no reflog remembers: dropped stashes, branches deleted without being checked out (git fsck)"
-            onClick={() => void lookDeeper(repo)}
-          >
-            {dangling?.data ? 'Look deeper again' : 'Look deeper…'}
-          </button>
-        )}
-      </div>
-    </>
+    <div className="rl-list" ref={listRef} tabIndex={0} onKeyDown={onKey}>
+      {groups.map((g) => (
+        <GroupRows key={`${g.kind}:${g.commits[0].sha}`} repo={repo} group={g} selected={selected} onSelect={onSelect} onMenu={onMenu} />
+      ))}
+      {rewritten.length > 0 && (
+        <button type="button" className="rl-fold" aria-expanded={showRewritten} onClick={() => setShowRewritten((v) => !v)}>
+          {showRewritten ? <ChevronDown size={13} /> : <ChevronRight size={13} />}
+          {rewrittenText(rewritten.reduce((n, g) => n + g.commits.length, 0))}
+        </button>
+      )}
+      {showRewritten &&
+        rewritten.map((g) => <GroupRows key={`${g.kind}:${g.commits[0].sha}`} repo={repo} group={g} selected={selected} onSelect={onSelect} onMenu={onMenu} />)}
+      {deeper && <DeeperRows repo={repo} commits={deeper} selected={selected} onSelect={onSelect} onMenu={onMenu} />}
+      {dangling?.loading && (
+        <div className="rl-gh">
+          <Spinner size="sm" /> Looking through every commit git still has…
+        </div>
+      )}
+    </div>
   )
 }
 
-function GroupCard(props: { repo: string; group: LostGroup; selected: string | null; onSelect(sha: string): void; onMenu: Menu }) {
+export function GroupRows(props: { repo: string; group: LostGroup; selected: string | null; onSelect(sha: string): void; onMenu: Menu }) {
   const { repo, group: g, selected, onSelect, onMenu } = props
   const [open, setOpen] = useState(false)
   const kept = keptText(g.daysLeft)
   const rows = open ? g.commits : g.commits.slice(0, FOLDED)
+  const back =
+    g.kind === 'reset' && g.canMoveBack && g.branch
+      ? { label: `Move ${g.branch} back`, run: () => void moveBranchBack(repo, g) }
+      : g.kind === 'deleted' && g.canRestore && g.branch
+        ? { label: `Restore ${g.branch}`, run: () => void restoreBranch(repo, g) }
+        : null
   return (
     <section className="rl-group" aria-label={groupTitle(g)}>
       <header className="rl-gh">
-        <span className={`ui-tag rl-kind-${g.kind}`}>{KIND_LABEL[g.kind]}</span>
-        <div className="rl-gt">
-          <span className="rl-gtitle">
-            {groupTitle(g)} · <span title={absoluteTime(g.date)}>{relativeTime(g.date)}</span>
-          </span>
-          <span className="rl-gdetail">{groupDetail(g)}</span>
-        </div>
+        <span className="rl-gtitle" data-tip={`${groupDetail(g)}\n${absoluteTime(g.date)}`}>
+          {groupTitle(g)}, {relativeTime(g.date)}
+        </span>
         {kept && <span className="rl-kept">{kept}</span>}
-        {g.kind === 'reset' && g.canMoveBack && g.branch && (
-          <Button size="sm" onClick={() => void moveBranchBack(repo, g)} title={`Put ${g.branch} back where it was before the reset`}>
-            Move {g.branch} back
-          </Button>
-        )}
-        {g.kind === 'deleted' && g.canRestore && g.branch ? (
-          <Button size="sm" variant="primary" onClick={() => void restoreBranch(repo, g)}>
-            Restore {g.branch}
-          </Button>
-        ) : (
-          <Button size="sm" variant={g.kind === 'rewritten' ? 'default' : 'primary'} onClick={() => void branchFromLost(repo, g.commits[0])}>
-            Create branch…
+        <span className="rl-spacer" />
+        {back && (
+          <Button size="sm" onClick={back.run}>
+            {back.label}
           </Button>
         )}
       </header>
       {rows.map((c) => (
-        <CommitRow key={c.sha} kind={g.kind} commit={c} selected={selected === c.sha} onSelect={onSelect} onMenu={onMenu} />
+        <CommitRow key={c.sha} repo={repo} commit={c} selected={selected === c.sha} onSelect={onSelect} onMenu={onMenu} restorable={!back} />
       ))}
       {g.commits.length > FOLDED && (
         <button type="button" className="rl-fold" aria-expanded={open} onClick={() => setOpen((v) => !v)}>
           {open ? <ChevronDown size={13} /> : <ChevronRight size={13} />}
-          {open ? 'Show fewer' : `${g.commits.length - FOLDED} more commits`}
+          {open ? 'Show fewer' : `${g.commits.length - FOLDED} more`}
         </button>
       )}
     </section>
   )
 }
 
-function CommitRow(props: { kind: LostGroup['kind'] | 'deeper'; commit: Pick<LostCommit, 'sha' | 'subject' | 'author' | 'date'> & { email?: string }; selected: boolean; onSelect(sha: string): void; onMenu: Menu; note?: string }) {
-  const { kind, commit: c, selected, onSelect, onMenu, note } = props
+function CommitRow(props: {
+  repo: string
+  commit: Pick<LostCommit, 'sha' | 'subject' | 'author' | 'date'>
+  selected: boolean
+  onSelect(sha: string): void
+  onMenu: Menu
+  restorable: boolean
+  note?: string
+}) {
+  const { repo, commit: c, selected, onSelect, onMenu, restorable, note } = props
   return (
-    <button
-      type="button"
-      className={`rl-row${selected ? ' rl-row-sel' : ''}`}
-      aria-current={selected || undefined}
-      onClick={() => onSelect(c.sha)}
-      onContextMenu={(e) => onMenu(e, c, { lost: true })}
-    >
-      <span className={`rl-dot rl-dot-${kind}`} />
-      <span className="rl-subject">{c.subject || '(no message)'}</span>
-      {note && <span className="rl-note-tag">{note}</span>}
-      <span className="rl-who">
-        <Avatar name={c.author} email={c.email ?? ''} sha={c.sha} size={18} />
-        {c.author}
-      </span>
-      <span className="rl-when" title={absoluteTime(c.date)}>
-        {relativeTime(c.date)}
-      </span>
-      <span className="rl-sha">{shortSha(c.sha)}</span>
-    </button>
+    <div className={`rl-row${selected ? ' rl-row-sel' : ''}`} onContextMenu={(e) => onMenu(e, c, { lost: true })}>
+      <button type="button" className="rl-row-main" aria-current={selected || undefined} data-tip={absoluteTime(c.date)} onClick={() => (onSelect(c.sha), useApp.getState().showRight())}>
+        <span className="rl-subject">{c.subject || '(no message)'}</span>
+        {note && <span className="rl-who">{note}</span>}
+        <span className="rl-who">{c.author}</span>
+        <span className="rl-sha">{shortSha(c.sha)}</span>
+      </button>
+      {restorable && (
+        <Button size="sm" data-tip="Make a branch here" onClick={() => void branchFromLost(repo, c)}>
+          Restore…
+        </Button>
+      )}
+    </div>
   )
 }
 
-function DeeperCard(props: { repo: string; commits: DanglingCommit[]; selected: string | null; onSelect(sha: string): void; onMenu: Menu }) {
+function DeeperRows(props: { repo: string; commits: DanglingCommit[]; selected: string | null; onSelect(sha: string): void; onMenu: Menu }) {
   const { repo, commits, selected, onSelect, onMenu } = props
   return (
     <section className="rl-group" aria-label="Found by looking deeper">
       <header className="rl-gh">
-        <span className="ui-tag rl-kind-other">Deeper</span>
-        <div className="rl-gt">
-          <span className="rl-gtitle">
-            {commits.length ? `${commits.length} more ${commits.length === 1 ? 'commit' : 'commits'} that no reflog remembers` : 'Nothing more found'}
-          </span>
-          <span className="rl-gdetail">
-            {commits.length ? 'Dropped stashes, and branches deleted without ever being checked out' : 'Every other commit is on a branch, a tag or in a reflog'}
-          </span>
-        </div>
+        <span className="rl-gtitle">{commits.length ? 'In no branch and no reflog' : 'Nothing more found'}</span>
       </header>
       {commits.map((c) => (
-        <div key={c.sha} className="rl-deeper">
-          <CommitRow kind="deeper" commit={c} note={c.stash ? 'dropped stash' : undefined} selected={selected === c.sha} onSelect={onSelect} onMenu={onMenu} />
-          <Button size="sm" className="rl-deeper-btn" onClick={() => void branchFromLost(repo, c)}>
-            Create branch…
-          </Button>
-        </div>
+        <CommitRow key={c.sha} repo={repo} commit={c} note={c.stash ? 'dropped stash' : undefined} selected={selected === c.sha} onSelect={onSelect} onMenu={onMenu} restorable />
       ))}
     </section>
   )
 }
-
-// ── Every move ───────────────────────────────────────────────────────────────
 
 function MoveList(props: {
   repo: string
@@ -338,19 +271,13 @@ function MoveList(props: {
     onSelect(list[next].sha)
     virtualizer.scrollToIndex(next)
   }
-  const lostCount = list.filter((m) => m.lost).length
 
   return (
     <div className="rl-moves">
       <div className="rl-th">
         <span>When</span>
-        <span>Action</span>
         <span>What happened</span>
         <span>Commit</span>
-        <span />
-        <span className="rl-th-count">
-          {list.length} moves{lostCount ? ` · ${lostCount} lost` : ''}
-        </span>
       </div>
       <div className="rl-moves-scroll" ref={scrollRef} tabIndex={0} onKeyDown={onKey}>
         <div style={{ height: virtualizer.getTotalSize(), position: 'relative' }}>
@@ -366,18 +293,18 @@ function MoveList(props: {
                 onClick={() => {
                   setCursor(v.index)
                   onSelect(m.sha)
+                  useApp.getState().showRight()
                 }}
                 onContextMenu={(e) => {
                   setCursor(v.index)
                   onMenu(e, m, { lost: m.lost, moves: true })
                 }}
               >
-                <span className="rl-when" title={absoluteTime(m.date)}>
+                <span className="rl-when" data-tip={absoluteTime(m.date)}>
                   {relativeTime(m.date)}
                 </span>
-                <span className={`ui-tag rl-act rl-act-${m.kind}`}>{MOVE_LABEL[m.kind]}</span>
-                <span className="rl-what" title={m.detail}>
-                  {moveDetail(m)}
+                <span className="rl-what" data-tip={m.detail}>
+                  {moveText(m)}
                 </span>
                 <span className="rl-subject">{m.subject}</span>
                 <span className="rl-sha">{shortSha(m.sha)}</span>

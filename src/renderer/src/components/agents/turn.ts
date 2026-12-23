@@ -1,4 +1,5 @@
-import type { Commit, FileChange, FileStatusCode } from '@shared/types'
+import { withRenameSources } from '@renderer/components/details/targets'
+import type { Commit, FileChange, FileStatusCode, RepoOperationState, WorkingStatus } from '@shared/types'
 
 export interface Look {
   branch: string | null
@@ -47,7 +48,6 @@ export interface Turn {
 export type Item =
   | { kind: 'away'; name: string }
   | { kind: 'file'; path: string; status: FileStatusCode; at: number; committed: string | null; away: boolean }
-  | { kind: 'files'; count: number; folder: string; at: number; committed: string | null; away: boolean }
   | { kind: 'branch'; branch: string; created: boolean; at: number }
   | { kind: 'commit'; sha: string; subject: string; at: number }
   | { kind: 'push'; to: string; at: number }
@@ -71,13 +71,13 @@ export function startTurn(repo: string, start: number, look: Look | null): Turn 
   }
 }
 
-/** The files written since `start`. One whose time says nothing (deleted, or new with its old date) counts when it was not changed before. */
+/** The files written since `start`. One whose time says nothing (deleted, or new or renamed with its old date) counts when it was not changed before. */
 export function touchedFiles(files: readonly FileChange[], times: Readonly<Record<string, number>>, start: number, before: ReadonlySet<string> | null, known: readonly Touched[], now: number): Touched[] {
   const was = new Map(known.map((f) => [f.path, f]))
   return files.flatMap((f): Touched[] => {
     const time = times[f.path]
     const written = time !== undefined && time >= start
-    const silent = time === undefined || f.status === 'untracked' || f.status === 'added'
+    const silent = time === undefined || f.status === 'untracked' || f.status === 'added' || f.status === 'renamed'
     if (!written && !was.has(f.path) && (!silent || !before || before.has(f.path))) return []
     return [{ path: f.path, status: f.status, at: written ? Math.min(time, now) : (was.get(f.path)?.at ?? now), committed: null }]
   })
@@ -159,30 +159,21 @@ export function itemsOf(turn: Turn): Item[] {
   return turn.away ? [{ kind: 'away', name: turn.away.name }, ...items] : items
 }
 
-function sharedFolder(paths: readonly string[]): string {
-  const parts = paths.map((p) => p.split('/').slice(0, -1))
-  const first = parts[0] ?? []
-  const n = first.findIndex((name, i) => parts.some((p) => p[i] !== name))
-  return (n < 0 ? first : first.slice(0, n)).join('/')
-}
-
-export function summaryOf(items: readonly Item[]): Item[] {
-  let out = [...items]
-  for (const away of [true, false]) {
-    const files = out.filter((i) => i.kind === 'file' && i.away === away) as Array<Extract<Item, { kind: 'file' }>>
-    if (files.length < 2) continue
-    const committed = files.every((f) => f.committed) ? files[0].committed : null
-    const one: Item = { kind: 'files', count: files.length, folder: sharedFolder(files.map((f) => f.path)), at: files[0].at, committed, away }
-    out = out.flatMap((i) => (i === files[0] ? [one] : files.includes(i as (typeof files)[number]) ? [] : [i]))
-  }
-  return out
-}
-
 /** The folder where the work of a turn is, with its commits there; null when there is nothing to review. */
 export function reviewOf(turn: Turn): { path: string; commits: Turn['commits'] } | null {
   const away = turn.away && (turn.away.files.length || turn.commits.some((c) => c.away)) ? turn.away : null
   const commits = turn.commits.filter((c) => c.away === !!away)
   return commits.length || (away ?? turn).files.length ? { path: away?.path ?? turn.repo, commits } : null
+}
+
+/** What Commit takes: the turn's files not committed yet; 'choose' where only the user can say what goes; null with none. */
+export function toCommit(turn: Turn, status: WorkingStatus | null | undefined, state: RepoOperationState): string[] | 'choose' | null {
+  const left = new Set(turn.files.filter((f) => !f.committed).map((f) => f.path))
+  if (!left.size || !status) return null
+  const unstaged = new Set(status.unstaged.map((f) => f.path))
+  if (state !== 'none' || status.conflicted.length || status.staged.some((f) => left.has(f.path) && unstaged.has(f.path))) return 'choose'
+  const changed = [...status.staged, ...status.unstaged].filter((f) => left.has(f.path))
+  return changed.length ? withRenameSources([...new Set(changed.map((f) => f.path))], changed) : null
 }
 
 export const fileCount = (turn: Turn): number => turn.files.length + (turn.away?.files.length ?? 0)

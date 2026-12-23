@@ -3,7 +3,6 @@
 import { hour12 } from '@renderer/lib/format'
 
 export interface ColumnWidths {
-  refs: number
   /** null = auto (fits the lanes). */
   graph: number | null
   author: number
@@ -13,17 +12,20 @@ export interface ColumnWidths {
 
 export type ColumnId = keyof ColumnWidths
 
-export const DEFAULT_WIDTHS: ColumnWidths = { refs: 170, graph: null, author: 130, date: hour12 ? 132 : 112, sha: 80 }
+/** An avatar alone in the AUTHOR column. */
+export const AVATAR_W = 40
+
+export const DEFAULT_WIDTHS: ColumnWidths = { graph: null, author: AVATAR_W, date: hour12 ? 132 : 112, sha: 80 }
 
 export const COLUMN_LIMITS: Record<ColumnId, { min: number; max: number }> = {
-  refs: { min: 60, max: 520 },
   graph: { min: 40, max: 900 },
-  author: { min: 60, max: 360 },
+  author: { min: AVATAR_W, max: 360 },
   date: { min: 60, max: 260 },
   sha: { min: 52, max: 200 }
 }
 
-const STORAGE_KEY = 'adar.graph.columns.v1'
+const STORAGE_KEY = 'adar.graph.columns.v2'
+const NAMED = { key: 'adar.graph.columns.v1', author: 130 }
 
 function clampWidth(id: ColumnId, v: number): number {
   const { min, max } = COLUMN_LIMITS[id]
@@ -47,7 +49,7 @@ export type OptionalColumn = 'author' | 'date' | 'sha'
 type Shown = Record<OptionalColumn, boolean>
 
 /**
- * Optional columns that fit in `room` px (the width left after the BRANCH/TAG,
+ * Optional columns that fit in `room` px (the width left after the
  * GRAPH and minimum message columns): drops SHA, then date, then author while
  * the enabled ones would not fit, so a narrow panel keeps readable messages.
  */
@@ -61,12 +63,13 @@ export function fitColumns(enabled: Shown, widths: ColumnWidths, room: number): 
   return out
 }
 
-/** An avatar alone in the AUTHOR column. */
-export const AVATAR_W = 40
+/** Narrower, a name says nothing. */
+const NAME_W = 80
 /** With less than this left for the messages, authors are their avatar. */
 const NAMES_MSG_W = 460
 
 export function authorWidth(width: number, room: number): number {
+  if (width < NAME_W) return AVATAR_W
   return room - width >= NAMES_MSG_W ? width : Math.min(width, AVATAR_W)
 }
 
@@ -78,7 +81,9 @@ export function setWidth(widths: ColumnWidths, id: ColumnId, value: number | nul
 export function loadWidths(): ColumnWidths {
   try {
     const raw = localStorage.getItem(STORAGE_KEY)
-    return sanitizeWidths(raw ? JSON.parse(raw) : null)
+    if (raw) return sanitizeWidths(JSON.parse(raw))
+    const old = sanitizeWidths(JSON.parse(localStorage.getItem(NAMED.key) ?? 'null'))
+    return old.author === NAMED.author ? { ...old, author: AVATAR_W } : old
   } catch {
     return { ...DEFAULT_WIDTHS }
   }

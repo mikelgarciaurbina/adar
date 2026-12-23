@@ -15,21 +15,18 @@ import { ComparePanel } from './ComparePanel'
 import { MultiSelectPanel } from './MultiSelectPanel'
 import { ErrorBlock } from './parts'
 import { StashPanel } from './StashPanel'
-import { wantsWipPanel, WipPanel } from './WipPanel'
+import { isAllClear, showsChanges, WipPanel } from './WipPanel'
 import './details.css'
-
-function isAllClear(tab: RepoTab): boolean {
-  return !!tab.status && !!tab.refs && !tab.error && !wantsWipPanel(tab) && (tab.info?.state ?? 'none') === 'none'
-}
 
 function PanelContent({ tab }: { tab: RepoTab }) {
   if (tab.center.kind === 'review') return <ReviewPanel key={tab.center.number} tab={tab} number={tab.center.number} />
   if (tab.center.kind === 'work-review') return <WorkReviewPanel tab={tab} />
-  if (tab.center.kind === 'files') return isAllClear(tab) ? <AllClear tab={tab} /> : <WipPanel tab={tab} />
+  if (showsChanges(tab)) return <WipPanel tab={tab} />
+  if (tab.center.kind === 'files') return <AllClear tab={tab} />
   const sel = tab.selection
   switch (sel.kind) {
     case 'wip':
-      return isAllClear(tab) ? <AllClear tab={tab} /> : <WipPanel tab={tab} />
+      return <AllClear tab={tab} />
     case 'commit': {
       const multi = tab.multiSelect
       if (multi.length === 2) return <ComparePanel key={`${multi[0]}:${multi[1]}`} tab={tab} a={multi[0]} b={multi[1]} />
@@ -41,7 +38,6 @@ function PanelContent({ tab }: { tab: RepoTab }) {
     case 'pull':
       return <PullPanel tab={tab} number={sel.number} />
     default:
-      if (wantsWipPanel(tab)) return <WipPanel tab={tab} />
       if (isAllClear(tab)) return <AllClear tab={tab} />
       return (
         <div className="det-panel">

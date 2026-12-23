@@ -6,3 +6,4 @@ release
 *.log
 .adar-dev-token
 coverage
+.adar-dev/

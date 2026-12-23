@@ -1,11 +1,5 @@
-// Resolution UI for conflicts that cannot be merged line by line: binary
-// files, text that is not UTF-8, symbolic links and delete/add conflicts.
-// Explains what each side did and offers Keep A / Keep B / Delete (plus
-// "Restore base" when both sides deleted it). Whole-side choices are resolved
-// by git itself, so the file's bytes are kept exactly as they are.
-
 import { useMemo, useState, type ReactNode } from 'react'
-import { Binary, FileCheck2, FileMinus, FilePlus, FileSymlink, FileType, FileX, History, Trash2 } from 'lucide-react'
+import { FileCheck2, History, Trash2 } from 'lucide-react'
 import { Spinner } from '@renderer/components/common/Button'
 import type { ConflictResolution, ConflictVersions } from '@shared/types'
 import { describeSide, sideExists, splitLines, stripEol, type Side } from './conflictParser'
@@ -14,18 +8,17 @@ const PREVIEW_LINES = 400
 
 /** Why the line-by-line merge tool is not offered, for the chooser's heading. */
 export function chooserIntro(versions: Pick<ConflictVersions, 'binary' | 'nonUtf8' | 'symlink'>): { title: string; sub: string } {
-  const pick = 'Choose which version to keep. The file is staged as resolved.'
+  const pick = 'Choose the version to keep.'
   if (versions.symlink)
     return {
       title: 'This is a symbolic link, so it cannot be merged line by line.',
-      sub: 'Choose which link to keep: the link itself is staged as resolved, never the file it points to.'
+      sub: 'Choose which link to keep: the link itself, never the file it points to.'
     }
   if (versions.nonUtf8)
     return {
       title: 'This file is not UTF-8 text, so it cannot be merged line by line.',
       sub:
-        'Editing it here would replace every character of its encoding (e.g. Latin-1, Windows-1252, Shift-JIS) with “�”. ' +
-        'Keep one version as-is, or merge it in an editor that knows the encoding and then use “Mark resolved as-is” from the ⋯ menu.'
+        'Keep one version, or merge it in an editor that knows its encoding and then use “Mark resolved as it is” in ⋯.'
     }
   if (versions.binary) return { title: 'This binary file cannot be merged line by line.', sub: pick }
   return { title: 'This conflict cannot be merged line by line.', sub: pick }
@@ -43,9 +36,8 @@ interface Option {
   id: string
   resolution: ConflictResolution
   title: string
-  description: string
+  description?: string
   icon: ReactNode
-  disabled?: string
   danger?: boolean
   recommended?: boolean
 }
@@ -57,40 +49,19 @@ export function ConflictChooser({ versions, oursLabel, theirsLabel, busy, onReso
   const [preview, setPreview] = useState<Side>(oursExists ? 'ours' : 'theirs')
 
   const options = useMemo<Option[]>(() => {
+    const side = (id: Side, label: string): Option => ({ id, resolution: { kind: id }, title: `Keep the one on ${label}`, icon: <FileCheck2 size={16} /> })
     const opts: Option[] = [
-      {
-        id: 'ours',
-        resolution: { kind: 'ours' },
-        title: `Keep A's version`,
-        description: oursExists ? `Use the file as it is on ${oursLabel}.` : `${oursLabel} deleted this file — use "Delete file" to accept that.`,
-        icon: <FileCheck2 size={18} />,
-        disabled: oursExists ? undefined : `${oursLabel} does not have this file`
-      },
-      {
-        id: 'theirs',
-        resolution: { kind: 'theirs' },
-        title: `Keep B's version`,
-        description: theirsExists ? `Use the file as it is on ${theirsLabel}.` : `${theirsLabel} deleted this file — use "Delete file" to accept that.`,
-        icon: <FileCheck2 size={18} />,
-        disabled: theirsExists ? undefined : `${theirsLabel} does not have this file`
-      },
-      {
-        id: 'delete',
-        resolution: { kind: 'delete' },
-        title: 'Delete file',
-        description: 'Remove the file from the result.',
-        icon: <Trash2 size={18} />,
-        danger: oursExists || theirsExists,
-        recommended: kind === 'both-deleted'
-      }
+      ...(oursExists ? [side('ours', oursLabel)] : []),
+      ...(theirsExists ? [side('theirs', theirsLabel)] : []),
+      { id: 'delete', resolution: { kind: 'delete' }, title: 'Delete the file', icon: <Trash2 size={16} />, danger: oursExists || theirsExists, recommended: kind === 'both-deleted' }
     ]
     if (kind === 'both-deleted' && versions.base !== null && !binary) {
       opts.push({
         id: 'base',
         resolution: { kind: 'content', content: versions.base },
-        title: 'Restore common ancestor',
-        description: 'Keep the file with the content it had before both branches deleted it.',
-        icon: <History size={18} />
+        title: 'Restore it',
+        description: 'As it was before both deleted it.',
+        icon: <History size={16} />
       })
     }
     return opts
@@ -104,26 +75,28 @@ export function ConflictChooser({ versions, oursLabel, theirsLabel, busy, onReso
   return (
     <div className="cf-chooser">
       <div className="cf-chooser-intro">
-        {versions.symlink ? <FileSymlink size={18} /> : versions.nonUtf8 ? <FileType size={18} /> : binary ? <Binary size={18} /> : <FileX size={18} />}
-        <div>
-          <div className="cf-chooser-title">{intro.title}</div>
-          <div className="cf-chooser-sub">{intro.sub}</div>
-        </div>
+        <div className="cf-chooser-title">{intro.title}</div>
+        <div className="cf-chooser-sub">{intro.sub}</div>
       </div>
 
-      <div className="cf-chooser-sides">
-        <SideCard letter="A" side="ours" label={oursLabel} text={describeSide(kind, 'ours')} exists={oursExists} />
-        <SideCard letter="B" side="theirs" label={theirsLabel} text={describeSide(kind, 'theirs')} exists={theirsExists} />
-      </div>
+      {!binary && (
+        <div className="cf-chooser-sides">
+          <span>
+            <b>{oursLabel}</b> {describeSide(kind, 'ours')}
+          </span>
+          <span>
+            <b>{theirsLabel}</b> {describeSide(kind, 'theirs')}
+          </span>
+        </div>
+      )}
 
       <div className="cf-chooser-options" role="group" aria-label="Resolution">
         {options.map((o) => (
           <button
             key={o.id}
             type="button"
-            className={`cf-option${o.danger ? ' cf-option-danger' : ''}${o.recommended ? ' cf-option-recommended' : ''}`}
-            disabled={!!o.disabled || busy}
-            title={o.disabled}
+            className={`cf-option${o.danger ? ' cf-option-danger' : ''}`}
+            disabled={busy}
             onClick={() => onResolve(o.resolution, o.title)}
           >
             <span className="cf-option-icon">{o.icon}</span>
@@ -132,7 +105,7 @@ export function ConflictChooser({ versions, oursLabel, theirsLabel, busy, onReso
                 {o.title}
                 {o.recommended && <span className="ui-tag ui-tag-accent">Recommended</span>}
               </span>
-              <span className="cf-option-desc">{o.description}</span>
+              {o.description && <span className="cf-option-desc">{o.description}</span>}
             </span>
           </button>
         ))}
@@ -148,7 +121,7 @@ export function ConflictChooser({ versions, oursLabel, theirsLabel, busy, onReso
           <div className="cf-chooser-preview-tabs" role="tablist">
             {oursExists && versions.ours != null && (
               <button role="tab" aria-selected={preview === 'ours'} className={preview === 'ours' ? 'cf-active' : ''} onClick={() => setPreview('ours')}>
-                A — {oursLabel}
+                {oursLabel}
               </button>
             )}
             {theirsExists && versions.theirs != null && (
@@ -158,7 +131,7 @@ export function ConflictChooser({ versions, oursLabel, theirsLabel, busy, onReso
                 className={preview === 'theirs' ? 'cf-active' : ''}
                 onClick={() => setPreview('theirs')}
               >
-                B — {theirsLabel}
+                {theirsLabel}
               </button>
             )}
           </div>
@@ -176,24 +149,6 @@ export function ConflictChooser({ versions, oursLabel, theirsLabel, busy, onReso
           </pre>
         </div>
       )}
-    </div>
-  )
-}
-
-function SideCard({ letter, side, label, text, exists }: { letter: string; side: Side; label: string; text: string; exists: boolean }) {
-  const icon = exists ? (text.startsWith('added') ? <FilePlus size={15} /> : <FileCheck2 size={15} />) : <FileMinus size={15} />
-  return (
-    <div className={`cf-side-card cf-side-card-${side}${exists ? '' : ' cf-side-card-missing'}`}>
-      <span className="cf-pane-letter">{letter}</span>
-      <div className="cf-side-card-body">
-        <div className="cf-side-card-label" title={label}>
-          {label}
-        </div>
-        <div className="cf-side-card-text">
-          {icon}
-          {text}
-        </div>
-      </div>
     </div>
   )
 }

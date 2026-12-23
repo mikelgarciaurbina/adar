@@ -201,20 +201,23 @@ describe('getRefs', () => {
     const refs = await backend.getRefs(repo)
     expect(refs.head.branch).toBe('main')
     expect(refs.head.detached).toBe(false)
-    expect(refs.branches.map((b) => b.name)).toEqual(['main', 'feature/gone', 'zz-local'])
+    expect(refs.branches[0].name).toBe('main')
+    expect(refs.branches.map((b) => b.name).sort()).toEqual(['feature/gone', 'main', 'zz-local'])
+    expect(refs.branches.every((b) => b.date! > 1_600_000_000)).toBe(true)
     const main = refs.branches[0]
     expect(main).toMatchObject({ isHead: true, upstream: 'origin/main', ahead: 1, behind: 1, type: 'branch', fullName: 'refs/heads/main' })
     expect(main.sha).toBe(refs.head.sha)
-    expect(refs.branches[1]).toMatchObject({ name: 'feature/gone', upstream: 'origin/feature/gone', upstreamGone: true, isHead: false })
-    expect(refs.branches[2].upstream).toBeUndefined()
+    const by = (name: string) => refs.branches.find((b) => b.name === name)
+    expect(by('feature/gone')).toMatchObject({ name: 'feature/gone', upstream: 'origin/feature/gone', upstreamGone: true, isHead: false })
+    expect(by('zz-local')!.upstream).toBeUndefined()
   })
 
   it('lists remote branches including the symbolic origin/HEAD', async () => {
     const refs = await backend.getRefs(repo)
-    expect(refs.remotes.map((r) => r.name)).toEqual(['origin/HEAD', 'origin/main'])
-    expect(refs.remotes[0]).toMatchObject({ remote: 'origin', isSymbolic: true, target: 'origin/main' })
-    expect(refs.remotes[1]).toMatchObject({ remote: 'origin', type: 'remote' })
-    expect(refs.remotes[1].isSymbolic).toBeUndefined()
+    expect(refs.remotes.map((r) => r.name)).toEqual(['origin/main', 'origin/HEAD'])
+    expect(refs.remotes[1]).toMatchObject({ remote: 'origin', isSymbolic: true, target: 'origin/main' })
+    expect(refs.remotes[0]).toMatchObject({ remote: 'origin', type: 'remote' })
+    expect(refs.remotes[0].isSymbolic).toBeUndefined()
   })
 
   it('peels annotated tags', async () => {

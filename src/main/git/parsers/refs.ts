@@ -13,6 +13,7 @@ const REF_FIELDS = [
   '%(upstream:track)',
   '%(HEAD)',
   '%(symref)',
+  '%(committerdate:unix)',
   '%(contents:subject)',
   '%(contents:body)'
 ] as const
@@ -110,13 +111,14 @@ export function parseForEachRef(out: string, remoteNames: readonly string[] = []
     if (!record) continue
     const f = record.split('\0')
     if (f.length < REF_FIELDS.length) continue
-    const [fullName, , objectName, peeled, objectType, upstreamFull, track, head, symref, subject] = f
-    const body = f.slice(10).join('\0')
+    const [fullName, , objectName, peeled, objectType, upstreamFull, track, head, symref, date, subject] = f
+    const body = f.slice(11).join('\0')
     if (!fullName || !objectName) continue
     const name = shortRefName(fullName)
+    const when = date ? { date: toInt(date) } : {}
 
     if (fullName.startsWith('refs/heads/')) {
-      const ref: Ref = { name, fullName, type: 'branch', sha: objectName, isHead: head === '*' }
+      const ref: Ref = { name, fullName, type: 'branch', sha: objectName, ...when, isHead: head === '*' }
       if (upstreamFull) {
         result.upstreamOf.set(fullName, upstreamFull)
         ref.upstream = shortRefName(upstreamFull)
@@ -127,7 +129,7 @@ export function parseForEachRef(out: string, remoteNames: readonly string[] = []
       }
       result.branches.push(ref)
     } else if (fullName.startsWith('refs/remotes/')) {
-      const ref: Ref = { name, fullName, type: 'remote', sha: objectName, remote: remoteOf(name, remoteNames) }
+      const ref: Ref = { name, fullName, type: 'remote', sha: objectName, ...when, remote: remoteOf(name, remoteNames) }
       if (symref) {
         ref.isSymbolic = true
         ref.target = shortRefName(symref)
@@ -148,16 +150,27 @@ export function parseForEachRef(out: string, remoteNames: readonly string[] = []
 
 const collator = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' })
 
-/** Checked-out branch first, then by name (natural order). */
-export function sortBranches(branches: Ref[]): Ref[] {
-  return [...branches].sort((a, b) => {
-    if (a.isHead !== b.isHead) return a.isHead ? -1 : 1
-    return collator.compare(a.name, b.name) || (a.name < b.name ? -1 : a.name > b.name ? 1 : 0)
-  })
+const byName = (a: Ref, b: Ref) => collator.compare(a.name, b.name) || (a.name < b.name ? -1 : a.name > b.name ? 1 : 0)
+
+export function baseBranch(branches: readonly Ref[], remotes: readonly Ref[]): string {
+  const head = remotes.find((r) => r.target && r.remote === 'origin') ?? remotes.find((r) => r.target)
+  if (head?.target && head.target.startsWith(`${head.remote}/`)) return head.target.slice(head.remote!.length + 1)
+  const names = ['main', 'master']
+  return names.find((n) => remotes.some((r) => r.name === `origin/${n}`)) ?? names.find((n) => branches.some((b) => b.name === n)) ?? 'main'
 }
 
-export function sortByName(refs: Ref[]): Ref[] {
-  return [...refs].sort((a, b) => collator.compare(a.name, b.name) || (a.name < b.name ? -1 : a.name > b.name ? 1 : 0))
+export function sortBranches(branches: readonly Ref[], base: string): Ref[] {
+  const rank = (r: Ref) => (r.isHead ? 0 : (r.remote ? r.name.slice(r.remote.length + 1) : r.name) === base ? 1 : 2)
+  return [...branches].sort((a, b) => rank(a) - rank(b) || (b.date ?? 0) - (a.date ?? 0) || byName(a, b))
+}
+
+const PRERELEASE = /^(.*\d)[-.]?((?:alpha|beta|rc|pre|dev|canary|next|nightly|snapshot)\b.*|(?:alpha|beta|rc|pre|dev)\d.*)$/i
+
+/** v1.10 before v1.9, and v2.0 before v2.0-rc.1: the newest version is the one looked for. */
+export function sortTags(tags: readonly Ref[]): Ref[] {
+  const version = new Map(tags.map((t) => [t, PRERELEASE.exec(t.name)?.[1] ?? t.name]))
+  const pre = (t: Ref) => (version.get(t) === t.name ? 0 : 1)
+  return [...tags].sort((a, b) => collator.compare(version.get(b)!, version.get(a)!) || pre(a) - pre(b) || byName(b, a))
 }
 
 /** Format for `git stash list`: sha, selector, parents, committer date, reflog subject. */

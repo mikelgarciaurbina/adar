@@ -76,7 +76,7 @@ function SelectedCommitList({ repo, ordered, bySha }: { repo: string; ordered: s
               tabIndex={0}
               className="det-multi-row"
               style={{ position: 'absolute', top: 0, left: 0, right: 0, transform: `translateY(${vi.start}px)` }}
-              title={c ? `${c.subject}\n${c.authorName} <${c.authorEmail}>` : sha}
+              data-tip={c ? `${c.subject}\n${c.authorName} <${c.authorEmail}>` : sha}
               onClick={() => select(sha)}
               onKeyDown={(e) => {
                 if (e.key === 'Enter') select(sha)

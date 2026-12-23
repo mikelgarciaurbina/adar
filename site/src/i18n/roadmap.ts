@@ -11,13 +11,12 @@ const gfiLink = (label: string, id: string) => `<a class="link" href="#${id}" da
 const en = {
   meta: {
     title: 'Adar roadmap, release notes and ways to contribute',
-    description: 'Explore planned Git features, read Adar’s release notes and find a first issue to contribute to the open-source Git client.',
+    description: 'See what is planned for Adar, the open-source terminal with Git inside. Read the release notes and find a first issue to contribute.',
     ogTitle: 'Adar roadmap',
     ogDescription: 'Where Adar is heading, what shipped, and how to help.',
   },
   hero: {
-    eyebrow: 'Open-source roadmap',
-    title: 'The Adar <span class="serif">roadmap.</span>',
+    title: 'The Adar roadmap.',
     lede: `Priorities change with feedback: open an issue to discuss an item, vote with 👍 on existing issues, or pick something up. Items marked ${gfi} are small and self-contained.`,
     showGfi: 'Show good first issues', suggest: 'Suggest an idea',
     stats: ['Planned', 'Good first issues', 'Areas', 'Releases'],
@@ -37,15 +36,13 @@ const en = {
     empty: `Nothing matches that filter — try another word, or <a class="link" href="${ISSUES}/new/choose">suggest it</a>.`,
   },
   changelog: {
-    eyebrow: 'Changelog',
-    title: 'Every release, <span class="serif">commit by commit.</span>',
+    title: 'What’s new',
     text: 'Straight from GitHub Releases — the same notes the in-app updater shows under “What’s new”.',
-    latest: 'Latest', prerelease: 'Pre-release', link: 'Release page &amp; downloads',
+    latest: 'Latest', earlier: 'Earlier releases', prerelease: 'Pre-release', link: 'Release page &amp; downloads',
     none: `See <a class="link" href="https://github.com/mikelgarciaurbina/adar/releases">all releases on GitHub</a>.`,
   },
   contribute: {
-    eyebrow: 'Contribute',
-    title: 'Pick a branch. <span class="serif">Make it grow.</span>',
+    title: 'Pick a branch. Make it grow.',
     text: 'Adar is small enough that one pull request changes it. Here is the shortest path from idea to merge.',
     steps: [
       ['Choose', `Take a ${gfiLink('good first issue', anchor('next', 'en'))} or <a class="link" href="${ISSUES}">an open issue</a>. Say you’re on it so nobody duplicates work.`],
@@ -64,13 +61,12 @@ export type RoadmapContent = typeof en;
 const es: RoadmapContent = {
   meta: {
     title: 'Hoja de ruta, versiones y contribuciones | Adar',
-    description: 'Consulta las funciones previstas y las notas de cada versión de Adar. Encuentra una tarea para empezar a contribuir al cliente Git de código abierto.',
+    description: 'Consulta lo que viene en Adar, la terminal de código abierto con Git dentro. Lee las notas de cada versión y encuentra una tarea para empezar.',
     ogTitle: 'Hoja de ruta de Adar',
     ogDescription: 'Hacia dónde va Adar, qué ha salido ya y cómo ayudar.',
   },
   hero: {
-    eyebrow: 'Hoja de ruta abierta',
-    title: 'La hoja de ruta <span class="serif">de Adar.</span>',
+    title: 'La hoja de ruta de Adar.',
     lede: `Las prioridades cambian con lo que nos contáis: abre una issue para comentar un punto, vota con 👍 las que ya existen o ponte con algo. Los puntos marcados ${gfi} son pequeños e independientes.`,
     showGfi: 'Ver tareas para empezar', suggest: 'Propón una idea',
     stats: ['Previstas', 'Para empezar', 'Áreas', 'Versiones'],
@@ -95,15 +91,13 @@ const es: RoadmapContent = {
     empty: `Nada coincide con ese filtro: prueba con otra palabra o <a class="link" href="${ISSUES}/new/choose">propón una idea</a>.`,
   },
   changelog: {
-    eyebrow: 'Novedades',
-    title: 'Cada versión, <span class="serif">commit a commit.</span>',
+    title: 'Novedades',
     text: 'Directamente de GitHub Releases: las mismas notas que muestra el actualizador de la app en «What’s new».',
-    latest: 'Última', prerelease: 'Versión previa', link: 'Página de la versión y descargas',
+    latest: 'Última', earlier: 'Versiones anteriores', prerelease: 'Versión previa', link: 'Página de la versión y descargas',
     none: `Mira <a class="link" href="https://github.com/mikelgarciaurbina/adar/releases">todas las versiones en GitHub</a>.`,
   },
   contribute: {
-    eyebrow: 'Contribuye',
-    title: 'Elige una rama. <span class="serif">Hazla crecer.</span>',
+    title: 'Elige una rama. Hazla crecer.',
     text: 'Adar es lo bastante pequeño como para que un solo pull request lo cambie. Este es el camino más corto de la idea al merge.',
     steps: [
       ['Elige', `Elige una ${gfiLink('tarea para empezar', anchor('next', 'es'))} o <a class="link" href="${ISSUES}">una issue abierta</a>. Avisa de que estás con ella para que nadie duplique trabajo.`],
@@ -120,13 +114,12 @@ const es: RoadmapContent = {
 const eu: RoadmapContent = {
   meta: {
     title: 'Adarren bide-orria, bertsio-oharrak eta ekarpenak',
-    description: 'Ikusi Adarren aurreikusitako funtzioak eta irakurri bertsio bakoitzeko oharrak. Aurkitu kode irekiko Git bezeroari lehen ekarpena egiteko zeregin bat.',
+    description: 'Ikusi zer datorren Adarren, Git barruan duen kode irekiko terminalean. Irakurri bertsio bakoitzeko oharrak eta aurkitu hasteko zeregin bat.',
     ogTitle: 'Adarren bide-orria',
     ogDescription: 'Nora doan Adar, zer atera den eta nola lagundu.',
   },
   hero: {
-    eyebrow: 'Bide-orri irekia',
-    title: 'Adarren <span class="serif">bide-orria.</span>',
+    title: 'Adarren bide-orria.',
     lede: `Lehentasunak iritzien arabera aldatzen dira: ireki issue bat puntu bat eztabaidatzeko, bozkatu 👍-rekin dauden issue-ak edo hartu zerbait zeure gain. ${gfi} markatutako puntuak txikiak eta beregainak dira.`,
     showGfi: 'Ikusi hasteko zereginak', suggest: 'Proposatu ideia bat',
     stats: ['Aurreikusiak', 'Hasteko', 'Arloak', 'Bertsioak'],
@@ -151,15 +144,13 @@ const eu: RoadmapContent = {
     empty: `Ezerk ez du bat egiten iragazki horrekin: saiatu beste hitz batekin edo <a class="link" href="${ISSUES}/new/choose">proposatu</a>.`,
   },
   changelog: {
-    eyebrow: 'Berritasunak',
-    title: 'Bertsio bakoitza, <span class="serif">commitez commit.</span>',
+    title: 'Berritasunak',
     text: 'Zuzenean GitHub Releases-etik: aplikazioaren eguneratzaileak «What’s new» atalean erakusten dituen ohar berberak.',
-    latest: 'Azkena', prerelease: 'Aurre-bertsioa', link: 'Bertsioaren orria eta deskargak',
+    latest: 'Azkena', earlier: 'Aurreko bertsioak', prerelease: 'Aurre-bertsioa', link: 'Bertsioaren orria eta deskargak',
     none: `Ikusi <a class="link" href="https://github.com/mikelgarciaurbina/adar/releases">bertsio guztiak GitHub-en</a>.`,
   },
   contribute: {
-    eyebrow: 'Lagundu',
-    title: 'Aukeratu adar bat. <span class="serif">Hazi ezazu.</span>',
+    title: 'Aukeratu adar bat. Hazi ezazu.',
     text: 'Adar nahikoa txikia da pull request bakar batek alda dezan. Hau da ideiatik merge-ra bide laburrena.',
     steps: [
       ['Aukeratu', `Hartu ${gfiLink('hasteko zeregin', anchor('next', 'eu'))} bat edo <a class="link" href="${ISSUES}">irekita dagoen issue bat</a>. Esan horretan ari zarela, inork lana bikoiztu ez dezan.`],

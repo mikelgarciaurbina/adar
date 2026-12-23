@@ -71,7 +71,11 @@ export const Avatar = memo(function Avatar({ name, email = '', sha, size = 24, c
     <span
       className={`ui-avatar${className ? ' ' + className : ''}`}
       style={{ width: size, height: size, fontSize: Math.max(8, Math.round(size * 0.4)), ...colors }}
-      title={email ? `${name} <${email}>` : name}
+      role="img"
+      aria-label={name || email}
+      data-tip={name || email}
+      data-tip-person={name ? email : ''}
+      data-tip-sha={sha}
     >
       {src ? (
         <img

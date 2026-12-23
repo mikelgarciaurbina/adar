@@ -37,6 +37,25 @@ const GROUPS: Array<{ title: string; of: Array<Command['group']>; more?: Shortcu
       { label: 'Mark as viewed, in a review', keys: ['V'] },
       { label: 'Go back', keys: ['Esc'] }
     ]
+  },
+  {
+    title: 'In a conflict',
+    of: [],
+    more: [
+      { label: 'Use the left side, the right one', keys: ['A', 'B'] },
+      { label: 'Next, previous conflict', keys: ['N', 'P'] },
+      { label: 'Mark resolved', keys: ['Mod+S'] }
+    ]
+  },
+  {
+    title: 'In a rebase',
+    of: [],
+    more: [
+      { label: 'Pick, reword, edit', keys: ['P', 'R', 'E'] },
+      { label: 'Squash, fixup, drop', keys: ['S', 'F', 'D'] },
+      { label: 'Move the commit', keys: ['Alt+Up', 'Alt+Down'] },
+      { label: 'Rebase', keys: ['Mod+Enter'] }
+    ]
   }
 ]
 
@@ -47,4 +66,11 @@ export function shortcutGroups(desktop = isElectron): ShortcutGroup[] {
     title,
     rows: [...of.flatMap((g) => COMMANDS.filter((c) => c.group === g && c.shortcut && works(c)).sort((a, b) => place(a) - place(b)).map((c) => ({ label: c.label, keys: [c.shortcut!] }))), ...more]
   })).filter((g) => g.rows.length)
+}
+
+const fold = (s: string): string => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase()
+
+export function findShortcuts(groups: readonly ShortcutGroup[], query: string): ShortcutGroup[] {
+  const words = fold(query).split(/\s+/).filter(Boolean)
+  return groups.map((g) => ({ ...g, rows: g.rows.filter((r) => words.every((x) => fold(`${g.title}\n${r.label}`).includes(x))) })).filter((g) => g.rows.length)
 }

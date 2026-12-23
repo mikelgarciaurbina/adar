@@ -4,10 +4,10 @@
 import { renderToStaticMarkup } from 'react-dom/server'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { CommandPalette } from '@renderer/components/palette/CommandPalette'
+import { useTerminals } from '@renderer/components/terminal/terminalStore'
 import { useUpdates } from '@renderer/components/update/updateStore'
 import { useApp, type RepoTab } from '@renderer/store/appStore'
 import { DEFAULT_SETTINGS, type RefsResult } from '@shared/types'
-import { StatusBar } from './StatusBar'
 import { colourToSave } from './GroupColourPopover'
 import { colourItems, colourTarget, repoLifecycleItems, TabBar } from './TabBar'
 import { Toolbar } from './Toolbar'
@@ -104,7 +104,7 @@ describe('chrome render smoke tests', () => {
     expect(html).toContain('tb-tab-active')
     expect(html).toContain('>adar<')
     expect(html).toContain('>other<')
-    expect(html).toContain('title="/Users/me/Projects/adar"')
+    expect(html).toContain('data-tip="/Users/me/Projects/adar"')
   })
 
   it('shows the update pill only while an update is available or downloaded', () => {
@@ -162,7 +162,6 @@ describe('chrome render smoke tests', () => {
     seed({ tabs: [], activePath: null })
     expect(renderToStaticMarkup(<Welcome />)).toContain('api, app and landing')
 
-    // A custom colour follows the theme: Eguna's version first, Gaua's second.
     seed({ tabs: [api, app], activePath: app.path, settings: { ...DEFAULT_SETTINGS, tabGroups: [{ ...group, color: '#e8559a' }] } })
     html = renderToStaticMarkup(<TabBar />)
     expect(html).toContain('--tb-group:light-dark(#e75499, #ff73b1);--tb-group-ink:light-dark(#a40161, #ff73b1)')
@@ -178,18 +177,40 @@ describe('chrome render smoke tests', () => {
     expect(folded([a.path, b.path])).toContain('ui-badge">2<')
   })
 
-  it("draws a single tab in its own colour, and in its group's inside a group", () => {
+  it("marks a single tab with its own colour, and with its group's inside a group", () => {
     const api = makeTab('/w/api', 'api')
     const other = makeTab('/w/other', 'other')
     const tabColors = { [api.path]: 'ember' as const }
     seed({ tabs: [api, other], activePath: other.path, settings: { ...DEFAULT_SETTINGS, tabColors } })
     let html = renderToStaticMarkup(<TabBar />)
     expect(html.match(/tb-tab-coloured/g)).toHaveLength(1)
-    expect(html).toContain('style="--tb-group:var(--group-ember);--tb-group-ink:var(--group-ember-ink);flex-basis:')
+    expect(html).toContain('--tb-group:var(--group-ember)')
     seed({ settings: { ...DEFAULT_SETTINGS, tabColors, tabGroups: [{ id: 'g', name: 'P', color: 'sea', repos: [api.path], collapsed: false }] } })
     html = renderToStaticMarkup(<TabBar />)
     expect(html).not.toContain('tb-tab-coloured')
     expect(html).not.toContain('group-ember')
+  })
+
+  it('has a dot on a tab only when an agent there needs the user or finished, out of sight', () => {
+    const api = makeTab('/w/api', 'api')
+    const other = makeTab('/w/other', 'other')
+    seed({ tabs: [api, other], activePath: other.path, settings: { ...DEFAULT_SETTINGS, tabColors: { [api.path]: 'ember' } } })
+    const initial = useTerminals.getInitialState()
+    const before = { infos: initial.infos, told: initial.told }
+    const bar = (state: string | null, told: string[] = []) => {
+      Object.assign(initial, { infos: { t1: { id: 't1', owner: api.path, state } }, told })
+      return renderToStaticMarkup(<TabBar />)
+    }
+    try {
+      for (const state of ['needs-you', 'finished']) {
+        expect(bar(state)).toContain(`tm-dot-${state}" style="--dot:var(--group-ember-ink)"`)
+        expect(bar(state).match(/tm-dot /g)).toHaveLength(1)
+        expect(bar(state, ['t1'])).not.toContain('tm-dot')
+      }
+      for (const state of ['working', null]) expect(bar(state)).not.toContain('tm-dot')
+    } finally {
+      Object.assign(initial, before)
+    }
   })
 
   it('forgets what its colour picker was open on once the tab or the group is gone', () => {
@@ -213,8 +234,8 @@ describe('chrome render smoke tests', () => {
     const group = { id: 'g', name: 'Proj', color: '#e8559a' as const, repos: ['/w/a'], collapsed: false }
     const items = colourItems('sea', [group, { ...group, id: 'h', name: 'Web', color: 'moss' }], () => undefined, () => undefined)
     const find = (label: string) => items.find((i) => 'label' in i && i.label === label)
-    expect(find('Sea')).toMatchObject({ checked: true })
-    expect(find('Moss')).toMatchObject({ checked: false, shortcut: 'Web' })
+    expect(find('Blue')).toMatchObject({ checked: true })
+    expect(find('Mint')).toMatchObject({ checked: false, shortcut: 'Web' })
     expect(find('#E8559A')).toMatchObject({ checked: false, shortcut: 'Proj' })
     expect(find('Custom Colour…')).toBeTruthy()
   })
@@ -227,7 +248,6 @@ describe('chrome render smoke tests', () => {
     expect(html).toContain('>main<')
     expect(html).toContain('tb-primary-label">Pull</span><span class="tb-primary-count">3<')
     expect(html).toContain('Undo: Commit')
-    expect(html).toContain('Pop stash@{0}')
     expect(html).not.toContain('Redo')
 
     const ahead = { ...refs, branches: [{ ...refs.branches[0], behind: 0 }, refs.branches[1]], stashes: [] }
@@ -235,40 +255,45 @@ describe('chrome render smoke tests', () => {
     expect(pushing).toContain('tb-primary-label">Push<')
     expect(pushing).toContain('ui-spinner')
     expect(pushing).not.toContain('Undo')
-    expect(pushing).not.toContain('Pop stash')
   })
 
-  it('keeps the status bar to progress, the operation, the last fetch and a zoom that is not 100%', () => {
-    const html = renderToStaticMarkup(<StatusBar />)
-    expect(html).toContain('Writing objects')
-    expect(html).toContain('40%')
-    expect(html).toContain('110%')
-    expect(html).toContain('fetched')
-    expect(html).toContain('MERGING')
-    expect(html).not.toMatch(/git 2\.47|Adar 0|>main</)
+  it('says on the button how far a push is, and the zoom only when it is not 100%', () => {
+    const tab = useApp.getState().tabs[0]
+    const ahead = { ...refs, branches: [{ ...refs.branches[0], behind: 0 }, refs.branches[1]] }
+    const pushing = { ...tab, info: { ...tab.info!, state: 'none' as const }, refs: ahead }
+    const html = renderToStaticMarkup(<Toolbar tab={pushing} />)
+    expect(html).toContain('tb-primary-count">40%<')
+    expect(html).toContain('data-tip="Writing objects: 40% (4/10)"')
+    expect(html).toContain('>110%<')
     seed({ settings: { ...DEFAULT_SETTINGS, zoom: 1 } })
-    expect(renderToStaticMarkup(<StatusBar />)).not.toContain('100%')
+    expect(renderToStaticMarkup(<Toolbar tab={pushing} />)).not.toContain('100%')
   })
 
-  it('shows the git of a repository inside WSL, not Adar’s own', () => {
+  it('leaves the accent to Commit: Push is grey with and without something staged', () => {
+    const tab = useApp.getState().tabs[0]
+    const ahead = { ...refs, branches: [{ ...refs.branches[0], behind: 0 }, refs.branches[1]] }
+    const push = { ...tab, info: { ...tab.info!, state: 'none' as const }, refs: ahead }
+    seed({ busy: {}, progress: {} })
+    for (const staged of [tab.status!.staged, []])
+      expect(renderToStaticMarkup(<Toolbar tab={{ ...push, status: { ...tab.status!, staged } }} />)).toContain('class="tb-primary"')
+  })
+
+  it('shows the git of a repository inside WSL', () => {
     const tab = useApp.getState().tabs[0]
     const wslTab = { ...tab, info: { ...tab.info!, wsl: { distro: 'Ubuntu', gitVersion: 'git version 2.43.0' } } }
-    seed({
-      tabs: [wslTab, ...useApp.getState().tabs.slice(1)],
-      appInfo: { version: '0.1.0', platform: 'win32', gitVersion: 'git version 2.45.2.windows.1', homeDir: 'C:\\Users\\me', isElectron: true, pressAndHold: false }
-    })
-    const html = renderToStaticMarkup(<StatusBar />)
-    expect(html).toContain('WSL Ubuntu · git 2.43.0')
-    expect(html).not.toContain('2.45.2.windows.1')
+    expect(renderToStaticMarkup(<Toolbar tab={wslTab} />).replace(/<!-- -->/g, '')).toContain('WSL Ubuntu · git 2.43.0')
+    expect(renderToStaticMarkup(<Toolbar tab={tab} />)).not.toContain('WSL')
   })
 
   it('renders the welcome screen with recent repositories', () => {
     seed({ tabs: [], activePath: null })
     const html = renderToStaticMarkup(<Welcome />)
-    expect(html).toContain('Adar')
-    expect(html).toContain('public or private')
+    expect(html).toMatch(/<h1 class="wl-title"><svg[^>]* role="img" aria-label="adar"/)
+    expect(html).toContain('Your terminal, with the graph and the files beside it.')
+    expect(html).not.toMatch(/Basque|antler/)
     expect(html).toContain('Clone a repository')
-    expect(html).toContain('~/Projects/old')
+    expect(html).toContain('>old<')
+    expect(html).toContain('~/Projects<')
     expect(html).toContain('Open by path') // browser dev mode
   })
 
@@ -278,7 +303,7 @@ describe('chrome render smoke tests', () => {
     expect(html).toContain('>Now<')
     expect(html).toContain('>Recent<')
     expect(html).toContain('<span>other</span>')
-    expect(html).toMatch(/Type to find any of \d+ commands/)
+    expect(html).not.toContain('Turn Off GitHub')
     expect(html).not.toContain('Fetch All')
   })
 })

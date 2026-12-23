@@ -4,10 +4,10 @@
 // script only adds the 3D graph in the hero and the filters. Roadmap items and release notes stay English.
 import Base from '../layouts/Base.astro';
 import Icon from '../components/Icon.astro';
+import Release from '../components/Release.astro';
 import '../styles/roadmap.css';
-import { render } from '../lib/markdown.js';
 import { principles as englishPrinciples, shipped, milestones, limits, stats } from '../lib/roadmap';
-import { getReleases, getLatest, withoutInstall } from '../lib/releases';
+import { getReleases, getLatest } from '../lib/releases';
 import { anchor, formatDateIn, type Locale } from '../i18n/config';
 import { roadmap } from '../i18n/roadmap';
 import { ui } from '../i18n/ui';
@@ -21,6 +21,7 @@ const shippedVersion = shipped?.title.match(/\d+(\.\d+)*/)?.[0] ?? '';
 
 const releases = await getReleases();
 const latest = await getLatest();
+const [newest, ...earlier] = releases;
 let lane = 1;
 ---
 <Base lang={lang} page="roadmap" title={t.meta.title} description={t.meta.description} ogTitle={t.meta.ogTitle} ogDescription={t.meta.ogDescription}
@@ -29,7 +30,6 @@ let lane = 1;
     <section class="rm-hero" aria-labelledby="rm-title">
       <canvas class="rm-hero__scene" id="scene" aria-hidden="true"></canvas>
       <div class="wrap rm-hero__inner">
-        <p class="eyebrow rise">{t.hero.eyebrow}</p>
         <h1 id="rm-title" class="rise" style="--delay:80ms" set:html={t.hero.title} />
         <p class="rm-hero__lede rise" style="--delay:160ms" set:html={t.hero.lede} />
         <div class="rm-hero__ctas rise" style="--delay:240ms">
@@ -52,7 +52,6 @@ let lane = 1;
         <div class="principles">
           {principles.map((p, i) => (
             <article class="principle card reveal" style={`--delay:${i * 60}ms`}>
-              <span class="principle__n mono">{String(i + 1).padStart(2, '0')}</span>
               <h3 set:html={p.title} /><p set:html={p.text} />
             </article>
           ))}
@@ -75,20 +74,6 @@ let lane = 1;
       <div class="wrap">
         {t.englishNote && <p class="rm-note" lang={lang}>{t.englishNote}</p>}
         <div class="rm-graph" data-graph lang="en">
-          {shipped && (
-            <section class="rm-ms rm-ms--shipped" data-kind="shipped" id={anchor('shipped', lang)}>
-              <header class="rm-ms__head reveal" lang={lang}><span class="rm-ms__node" aria-hidden="true"></span><span class="ref" style="--ref:var(--lane-1)">{t.graph.kinds.shipped}</span><h2>{t.graph.shipped(shippedVersion)}</h2><span class="rm-ms__count mono">{shipped.features.length} {t.graph.features}</span></header>
-              <ul class="rm-shipped reveal">
-                {shipped.features.map((f) => <li class="rm-item rm-item--chip" data-gfi="0" data-text={f.text} set:html={f.html} />)}
-              </ul>
-            </section>
-          )}
-          <div class="rm-head reveal" lang={lang}>
-            <span class="rm-head__node" aria-hidden="true"></span>
-            <span class="ref" style="--ref:var(--lane-1)"><Icon name="laptop" />HEAD → main</span>
-            {latest && <span class="ref" style="--ref:var(--lane-6)"><Icon name="tag" />{latest.tag}</span>}
-            <span class="rm-head__label">{t.graph.here}{latest && ` · ${formatDateIn(latest.date, lang)}`}</span>
-          </div>
           {milestones.map((ms) => (
             <section class={`rm-ms rm-ms--${ms.kind}`} data-kind={ms.kind} id={anchor(ms.kind, lang)}>
               <header class="rm-ms__head reveal" lang={lang}>
@@ -121,6 +106,20 @@ let lane = 1;
               ))}
             </section>
           ))}
+          <div class="rm-head reveal" lang={lang}>
+            <span class="rm-head__node" aria-hidden="true"></span>
+            <span class="ref" style="--ref:var(--lane-1)"><Icon name="laptop" />HEAD → main</span>
+            {latest && <span class="ref" style="--ref:var(--lane-6)"><Icon name="tag" />{latest.tag}</span>}
+            <span class="rm-head__label">{t.graph.here}{latest && ` · ${formatDateIn(latest.date, lang)}`}</span>
+          </div>
+          {shipped && (
+            <section class="rm-ms rm-ms--shipped" data-kind="shipped" id={anchor('shipped', lang)}>
+              <header class="rm-ms__head reveal" lang={lang}><span class="rm-ms__node" aria-hidden="true"></span><span class="ref" style="--ref:var(--lane-1)">{t.graph.kinds.shipped}</span><h2>{t.graph.shipped(shippedVersion)}</h2><span class="rm-ms__count mono">{shipped.features.length} {t.graph.features}</span></header>
+              <ul class="rm-shipped reveal">
+                {shipped.features.map((f) => <li class="rm-item rm-item--chip" data-gfi="0" data-text={f.text} set:html={f.html} />)}
+              </ul>
+            </section>
+          )}
         </div>
         <p class="rm-empty" data-empty hidden set:html={t.graph.empty} />
       </div>
@@ -129,34 +128,28 @@ let lane = 1;
     <section class="section rm-changelog" id={anchor('changelog', lang)} aria-labelledby="changelog-title">
       <div class="wrap">
         <div class="section-head reveal">
-          <p class="eyebrow">{t.changelog.eyebrow}</p>
           <h2 id="changelog-title" set:html={t.changelog.title} />
           <p>{t.changelog.text}</p>
         </div>
-        <ol class="releases">
-          {releases.map((r) => (
-            <li class:list={['release', 'reveal', { 'is-latest': r === latest }]}>
-              <span class="release__node" aria-hidden="true"></span>
-              <div class="release__head">
-                <span class="ref" style="--ref:var(--lane-6)"><Icon name="tag" />{r.tag}</span>
-                {r === latest && <span class="chip chip--accent"><span class="dot"></span>{t.changelog.latest}</span>}
-                {r.prerelease && <span class="chip">{t.changelog.prerelease}</span>}
-                <time class="mono" datetime={r.date}>{formatDateIn(r.date, lang)}</time>
-              </div>
-              <h3 lang="en">{r.name}</h3>
-              <div class="release__body md" lang="en" set:html={render(withoutInstall(r.body))} />
-              <a class="release__link" href={r.url}><Fragment set:html={t.changelog.link} /> <span class="mono">{r.tag}</span><Icon name="arrow-up-right" /></a>
-            </li>
-          ))}
-          {releases.length === 0 && <li class="releases__loading" set:html={t.changelog.none} />}
-        </ol>
+        {newest && <Release release={newest} lang={lang} latest={newest === latest} />}
+        {earlier.length > 0 && (
+          <div class="releases">
+            <h3>{t.changelog.earlier}</h3>
+            {earlier.map((r) => (
+              <details class="release-fold">
+                <summary><span class="mono">{r.tag}</span><strong lang="en">{r.name}</strong><time class="mono" datetime={r.date}>{formatDateIn(r.date, lang)}</time></summary>
+                <Release release={r} lang={lang} latest={r === latest} folded />
+              </details>
+            ))}
+          </div>
+        )}
+        {releases.length === 0 && <p class="releases__loading" set:html={t.changelog.none} />}
       </div>
     </section>
 
     <section class="section rm-contribute" id={anchor('contribute', lang)} aria-labelledby="contribute-title">
       <div class="wrap">
         <div class="section-head section-head--center reveal">
-          <p class="eyebrow">{t.contribute.eyebrow}</p>
           <h2 id="contribute-title" set:html={t.contribute.title} />
           <p>{t.contribute.text}</p>
         </div>

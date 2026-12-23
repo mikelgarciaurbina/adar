@@ -4,7 +4,8 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { afterAll, describe, expect, it } from 'vitest'
-import { MAX_IMAGE_BYTES, openableFile, readTerminalImage } from './files'
+import { MAX_IMAGE_BYTES } from '@shared/files'
+import { openableFile, readTerminalImage } from './files'
 
 // The real path as the system gives it (on Windows the long name of a folder, not its 8.3 short one), as the code reads it.
 const dir = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'adar-links-')))

@@ -1,9 +1,13 @@
 /* In-app update notice (up- prefix). */
 
+body:has(.up-card) .ui-toasts {
+  left: 368px;
+  max-width: calc(100vw - 384px);
+}
 .up-card {
   position: fixed;
   left: 16px;
-  bottom: calc(var(--statusbar-h) + 12px);
+  bottom: 16px;
   z-index: 2500;
   width: 340px;
   display: flex;
@@ -29,7 +33,7 @@
   color: var(--text-0);
 }
 .up-title svg {
-  color: var(--accent);
+  color: var(--text-2);
 }
 .up-sub {
   margin-top: 2px;
@@ -119,6 +123,9 @@
   padding-bottom: 14px;
   margin-bottom: 14px;
   border-bottom: 1px solid var(--border);
+}
+.up-wn-all {
+  margin-left: auto;
 }
 .up-wn-version {
   font-size: var(--fs-lg);

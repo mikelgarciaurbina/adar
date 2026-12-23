@@ -5,19 +5,19 @@ export const PLATFORMS = ['linux', 'mac', 'win'] as const;
 export type Platform = (typeof PLATFORMS)[number];
 export const GUIDE_KEYS = ['freeGit', 'alternatives', 'githubDesktop', 'sourcetree', 'comparison', 'worktrees', 'recovery', ...PLATFORMS] as const;
 export type GuideKey = (typeof GUIDE_KEYS)[number];
-export const TUTORIAL_KEYS = ['parallel', 'aiReview', 'since', 'cleanup', 'inbox', 'partial', 'undo', 'conflicts', 'history'] as const;
+export const TUTORIAL_KEYS = ['terminals', 'notify', 'parallel', 'aiReview', 'since', 'cleanup', 'inbox', 'partial', 'undo', 'conflicts', 'history'] as const;
 export type TutorialKey = (typeof TUTORIAL_KEYS)[number];
 export const PRODUCT_KEYS = ['pricing', 'features', 'security', 'about'] as const;
 export type ProductKey = (typeof PRODUCT_KEYS)[number];
 export function isProduct(key: Edition): key is ProductKey {
   return PRODUCT_KEYS.some(page => page === key);
 }
-export const EDITIONS = [...PRODUCT_KEYS, ...GUIDE_KEYS, ...TUTORIAL_KEYS, 'terminal', 'library'] as const;
+export const EDITIONS = [...PRODUCT_KEYS, ...GUIDE_KEYS, ...TUTORIAL_KEYS, 'agents', 'library'] as const;
 export type Edition = (typeof EDITIONS)[number];
 export function isTutorial(key: Edition): key is TutorialKey {
   return TUTORIAL_KEYS.some(page => page === key);
 }
-export type PageKey = 'home' | 'agents' | 'roadmap' | 'design' | Edition;
+export type PageKey = 'home' | 'roadmap' | 'design' | Edition;
 export const ROUTES: Record<PageKey, Record<Locale, string>> = {
   home: { en: '', es: 'es', eu: 'eu' },
   pricing: { en: 'pricing', es: 'es/precios', eu: 'eu/prezioak' },
@@ -25,6 +25,8 @@ export const ROUTES: Record<PageKey, Record<Locale, string>> = {
   security: { en: 'security', es: 'es/seguridad', eu: 'eu/segurtasuna' },
   about: { en: 'about', es: 'es/sobre-adar', eu: 'eu/adarri-buruz' },
   library: { en: 'guides', es: 'es/guias', eu: 'eu/gidak' },
+  terminals: { en: 'terminal-for-claude-code', es: 'es/terminal-para-claude-code', eu: 'eu/claude-coderako-terminala' },
+  notify: { en: 'claude-code-notifications', es: 'es/avisos-de-claude-code', eu: 'eu/claude-code-jakinarazpenak' },
   parallel: { en: 'run-multiple-claude-code-sessions', es: 'es/varias-sesiones-claude-code', eu: 'eu/claude-code-saioak-paraleloan' },
   aiReview: { en: 'review-ai-generated-code', es: 'es/revisar-codigo-generado-por-ia', eu: 'eu/aak-sortutako-kodea-berrikusi' },
   since: { en: 'review-changes-since-last-review', es: 'es/cambios-desde-ultima-revision', eu: 'eu/azken-berrikuspenetik-aldatutakoak' },
@@ -45,8 +47,10 @@ export const ROUTES: Record<PageKey, Record<Locale, string>> = {
   comparison: { en: 'gitkraken-alternative', es: 'es/alternativa-a-gitkraken', eu: 'eu/gitkrakenen-alternatiba' },
   worktrees: { en: 'git-worktrees', es: 'es/worktrees-de-git', eu: 'eu/git-worktreeak' },
   recovery: { en: 'recover-lost-commits', es: 'es/recuperar-commits-perdidos', eu: 'eu/berreskuratu-galdutako-commitak' },
-  // Running Claude Code and Codex in Adar's terminal: the products' names stay, the word between them is each language's.
-  terminal: { en: 'claude-code-and-codex', es: 'es/claude-code-y-codex', eu: 'eu/claude-code-eta-codex' },
   roadmap: { en: 'roadmap', es: 'es/hoja-de-ruta', eu: 'eu/bide-orria' },
   design: { en: 'design', es: 'es/diseno', eu: 'eu/diseinua' },
+};
+
+export const MOVED: Record<string, string> = {
+  'claude-code-and-codex': ROUTES.agents.en, 'es/claude-code-y-codex': ROUTES.agents.es, 'eu/claude-code-eta-codex': ROUTES.agents.eu,
 };

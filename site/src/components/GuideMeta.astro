@@ -3,10 +3,8 @@ import type { Topic } from '../i18n/tutorials/types';
 import { field, version, gitVersion } from '../i18n/tutorials/field';
 import { words } from '../i18n/tutorials/labels';
 import { library, reviewed } from '../i18n/tutorials';
-import { formatDateIn, downloadUrl, type Locale } from '../i18n/config';
-import { home } from '../i18n/home';
+import { formatDateIn, type Locale } from '../i18n/config';
 import { readingMinutes } from '../lib/tutorial-text';
-import Icon from './Icon.astro';
 
 interface Props { page: Topic; lang: Locale }
 const { page, lang } = Astro.props;
@@ -19,29 +17,3 @@ const t = field(page, lang);
   <span><a href={t.source}>{w('source')} · Adar {version}</a> · Git {gitVersion}</span>
   <a href={t.report}>{w('report')}</a>
 </div>
-<aside class="guide-float" hidden>
-  <a href={downloadUrl(page, lang)}><Icon name="download" size={17}/><span>{t.cta}</span><strong>{home[lang].hero.download}</strong></a>
-  <button type="button" aria-label={w('close')}>×</button>
-</aside>
-<script>
-  const bar = document.querySelector<HTMLElement>('.guide-float');
-  const top = document.querySelector('.learn-top, .ag-hero__lede');
-  const end = document.querySelector('.learn-cta, .ag-cta');
-  if (bar && top && end) {
-    // Reuse the fixed navigation space so the prompt never covers article text or controls.
-    const actions = document.querySelector<HTMLElement>('.nav__cta');
-    actions?.append(bar);
-    const update = () => {
-      bar.hidden = top.getBoundingClientRect().bottom > 0 || end.getBoundingClientRect().top < innerHeight;
-    };
-    bar.querySelector('button')?.addEventListener('click', () => {
-      bar.hidden = true;
-      actions?.querySelector<HTMLElement>('.btn--primary')?.focus({ preventScroll: true });
-      window.removeEventListener('scroll', update);
-      window.removeEventListener('resize', update);
-    });
-    window.addEventListener('scroll', update, { passive: true });
-    window.addEventListener('resize', update);
-    update();
-  }
-</script>

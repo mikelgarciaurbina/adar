@@ -4,6 +4,13 @@
 import { basename } from '@renderer/lib/format'
 import type { AppSettings, Commit, GroupColor, RecentRepo, WorkingStatus } from '@shared/types'
 
+/** What to try, in order: a tab may be a folder with no repository, which this panel has nothing to say of. */
+export function projectCandidates(pinned: string | null, settings: Pick<AppSettings, 'activeTab' | 'openTabs'>, recent: readonly RecentRepo[]): string[] {
+  const first = pickProject(pinned, settings, recent)
+  if (!first || pinned) return first ? [first] : []
+  return [...new Set([first, ...settings.openTabs, ...recent.map((r) => r.path)])]
+}
+
 /** The project the panel shows: the one picked in its switcher, else Adar's active tab, its first tab or the latest recent repository. */
 export function pickProject(pinned: string | null, settings: Pick<AppSettings, 'activeTab' | 'openTabs'>, recent: readonly RecentRepo[]): string | null {
   return pinned || settings.activeTab || settings.openTabs[0] || recent[0]?.path || null

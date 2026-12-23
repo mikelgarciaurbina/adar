@@ -81,9 +81,8 @@ export async function prepareWorkReview(ctx: GitContext, repo: string, rawSince:
   const sym = await run(['symbolic-ref', '--quiet', '--short', 'HEAD'])
   const branch = sym.code === 0 ? sym.stdout.trim() || null : null
 
-  // The base branch's own worktree ("main" with origin/main) shows what the remote lacks; without a base, only what is not committed.
-  let baseRef = await baseBranch(ctx, repo)
-  if (baseRef && branch && baseRef === branch) baseRef = null
+  const found = await baseBranch(ctx, repo)
+  const baseRef = found && branch && found.replace(/^origin\//, '') === branch ? null : found
   const mb = baseRef ? await run(['merge-base', tip, baseRef]) : null
   const base = mb?.code === 0 && OBJECT_ID.test(mb.stdout.trim()) ? mb.stdout.trim() : tip
 

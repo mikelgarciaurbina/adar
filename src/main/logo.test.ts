@@ -2,19 +2,24 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 
-const file = (name: string) => readFileSync(join(__dirname, '../..', name), 'utf8')
-const paths = (text: string) => [...text.matchAll(/ d="(M[^"]+)"/g)].map((m) => m[1]).slice(0, 5)
-const circles = (text: string) => [...text.matchAll(/<circle cx="([\d.]+)" cy="([\d.]+)" r="([\d.]+)"/g)].map((m) => m.slice(1).join(' ')).slice(0, 4).sort()
+const file = (name: string) => readFileSync(join(__dirname, '../..', name), 'utf8').replace(/\r\n/g, '\n')
+const all = (text: string) => [...text.matchAll(/ d="(M[^"]+)"/g)].map((m) => m[1])
+const word = (text: string) => all(text).find((d) => d.length > 400)
+const mark = (text: string) => ({ paths: all(text).filter((d) => d.length <= 400), stroke: /stroke-?width="([\d.]+)"/i.exec(text)?.[1] })
 
 describe('the logo', () => {
   const source = file('src/renderer/src/components/layout/Logo.tsx')
-  const [full, small] = [source, source.slice(source.indexOf('function SmallMark'))]
+  const [full, small] = ['function FullMark', 'function SmallMark'].map((name) => mark(source.slice(source.indexOf(name)).split('\n}\n')[0]))
+
+  it('has a heavier drawing for small sizes', () => {
+    expect(full.paths).toHaveLength(4)
+    expect(small.paths).toHaveLength(4)
+    expect(Number(small.stroke)).toBeGreaterThan(Number(full.stroke))
+  })
 
   it('is the one drawn on the design page', () => {
     const page = file('site/src/views/Design.astro')
-    const drawn = page.slice(page.indexOf('construct__mark'))
-    expect(paths(drawn)).toEqual(paths(source))
-    expect(circles(drawn)).toEqual(circles(source))
+    expect(mark(page.slice(page.indexOf('construct__mark')).split('</g>')[0])).toEqual(full)
   })
 
   it.each([
@@ -26,13 +31,15 @@ describe('the logo', () => {
     'site/public/assets/adar-tile.svg',
     'site/src/scripts/design.js'
   ])('is the one in %s', (name) => {
-    expect(paths(file(name))).toEqual(paths(full))
-    expect(circles(file(name))).toEqual(circles(full))
+    expect(mark(file(name))).toEqual(full)
+  })
+
+  it.each(['adar-lockup.svg', 'adar-lockup-light.svg'])('has the name beside it in %s drawn as in the app', (name) => {
+    expect(word(source)).toBeTruthy()
+    expect(word(file(`site/public/assets/${name}`))).toBe(word(source))
   })
 
   it.each(['build/icon-small.svg', 'site/public/assets/favicon.svg', 'scripts/render-tray-icons.cjs'])('is, small, the one in %s', (name) => {
-    expect(paths(small)).not.toEqual(paths(full))
-    expect(paths(file(name))).toEqual(paths(small))
-    expect(circles(file(name))).toEqual(circles(small))
+    expect(mark(file(name))).toEqual(small)
   })
 })

@@ -7,7 +7,7 @@ export const partial: Tutorial = {
   related: ['undo', 'aiReview', 'history'],
   copy: {
     en: {
-      alt: 'In Adar, the removal and addition on line 8 are selected for Stage Lines. The debug output on line 12 is left out.',
+      alt: 'In Adar, the removal and addition on line 8 are selected, ready to stage. The debug output on line 12 is left out.',
       title: 'Commit only part of a file in Git | Adar',
       description: 'Stage individual lines or split hunks with git add -p. Check the exact staged patch, undo a selection and leave unrelated edits for a second commit.',
       question: 'How do I commit only part of a file in Git?',
@@ -20,7 +20,7 @@ export const partial: Tutorial = {
       ],
       steps: [
         ['Inspect the index', 'Open the changed file and check what is already staged across the whole repository. An ordinary commit also includes earlier staged edits in other files.'],
-        ['Select a coherent change', 'In Adar, click or drag in the diff margin and use Stage Lines for the selected lines. Use Stage Hunk only when the entire block belongs together. For a replacement, select both halves.'],
+        ['Select a coherent change', 'In Adar, click or drag in the diff margin and choose Stage for the selected lines. The + beside a block takes the whole block, for when all of it belongs together. For a replacement, select both halves.'],
         ['Read the staged version', 'Check both the staged and remaining diffs. Look for an import, type or test left behind. Tests normally run against the working files, which may contain more than the proposed commit.'],
         ['Commit and verify', 'Use a plain `git commit` or the commit control with only the fix staged. Inspect the new commit and check the remaining edits. Stage the next change separately.'],
       ],
@@ -34,7 +34,7 @@ export const partial: Tutorial = {
       cta: 'Stage only the lines you need',
     },
     es: {
-      alt: 'En Adar se han seleccionado la eliminación y la adición de la línea 8 para Stage Lines. La traza de la línea 12 queda fuera.',
+      alt: 'En Adar se han seleccionado la eliminación y la adición de la línea 8, listas para preparar. La traza de la línea 12 queda fuera.',
       title: 'Cómo hacer un commit parcial de un archivo en Git | Adar',
       description: 'Selecciona líneas o divide bloques con git add -p. Comprueba el diff preparado, corrige una selección y deja el resto para un segundo commit.',
       question: '¿Cómo incluyo solo una parte de un archivo en un commit de Git?',
@@ -47,7 +47,7 @@ export const partial: Tutorial = {
       ],
       steps: [
         ['Inspecciona el índice', 'Abre el archivo modificado y comprueba qué hay preparado en todo el repositorio. Un commit normal incluye también los cambios que hubieras preparado en otros archivos.'],
-        ['Selecciona un cambio coherente', 'En Adar, pulsa o arrastra por el margen del diff y usa Stage Lines para las líneas seleccionadas. Usa Stage Hunk si quieres el bloque completo. Para una sustitución selecciona ambas partes.'],
+        ['Selecciona un cambio coherente', 'En Adar, pulsa o arrastra por el margen del diff y elige Stage para las líneas seleccionadas. El + junto a un bloque lo prepara entero. Para una sustitución selecciona ambas partes.'],
         ['Lee la versión preparada', 'Revisa el diff preparado y el pendiente. Comprueba si falta alguna importación, tipo o prueba. Las pruebas suelen ejecutarse sobre los archivos de trabajo, que pueden incluir más cambios que el commit.'],
         ['Haz el commit y compruébalo', 'Ejecuta `git commit` sin argumentos o usa el botón de commit con la corrección preparada. Revisa el commit nuevo y las ediciones pendientes. Prepara el siguiente cambio aparte.'],
       ],
@@ -61,7 +61,7 @@ export const partial: Tutorial = {
       cta: 'Prepara solo las líneas que necesitas',
     },
     eu: {
-      alt: 'Adarren 8. lerroko ezabaketa eta gehikuntza hautatuta daude Stage Lines erabiltzeko. 12. lerroko arazketa-mezua kanpoan geratu da.',
+      alt: 'Adarren 8. lerroko ezabaketa eta gehikuntza hautatuta daude, prestatzeko. 12. lerroko arazketa-mezua kanpoan geratu da.',
       title: 'Fitxategi zati baten commita Git bidez | Adar',
       description: 'Hautatu lerroak edo zatitu blokeak git add -p erabiliz. Egiaztatu prestatutako diffa, zuzendu hautaketa eta utzi gainerakoa hurrengo commiterako.',
       question: 'Nola sartu fitxategi baten zati bat bakarrik Git commit batean?',
@@ -74,7 +74,7 @@ export const partial: Tutorial = {
       ],
       steps: [
         ['Aztertu indizea', 'Ireki aldatutako fitxategia eta begiratu zer dagoen prestatuta biltegi osoan. Commit arruntak beste fitxategietan aurrez prestatutako aldaketak ere hartzen ditu.'],
-        ['Hautatu aldaketa koherentea', 'Adarren, egin klik edo arrastatu diffaren ertzean eta erabili Stage Lines hautatutako lerroetarako. Erabili Stage Hunk bloke osoa behar baduzu. Ordezkapen batean hautatu bi aldeak.'],
+        ['Hautatu aldaketa koherentea', 'Adarren, egin klik edo arrastatu diffaren ertzean eta aukeratu Stage hautatutako lerroetarako. Bloke baten ondoko + ikurrak bloke osoa prestatzen du. Ordezkapen batean hautatu bi aldeak.'],
         ['Irakurri prestatutako bertsioa', 'Berrikusi prestatutako eta prestatu gabeko diffak. Begiratu inportazio, mota edo probarik falta den. Probak laneko fitxategiekin egin ohi dira eta horiek commitak baino aldaketa gehiago izan ditzakete.'],
         ['Egin commita eta egiaztatu', 'Exekutatu `git commit` argumenturik gabe edo erabili commit botoia zuzenketa bakarrik prestatuta. Egiaztatu commit berria eta gainerako edizioak. Prestatu hurrengo aldaketa bereiz.'],
       ],

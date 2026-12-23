@@ -3,14 +3,6 @@
 
 import type { LostCommit, LostGroup, ReflogEntry, ReflogKind } from '@shared/types'
 
-export const KIND_LABEL: Record<LostGroup['kind'], string> = {
-  reset: 'Reset',
-  deleted: 'Branch deleted',
-  detached: 'No branch',
-  rewritten: 'Rewritten',
-  other: 'Left behind'
-}
-
 export const MOVE_LABEL: Record<ReflogKind, string> = {
   commit: 'commit',
   amend: 'amend',
@@ -25,31 +17,27 @@ export const MOVE_LABEL: Record<ReflogKind, string> = {
   other: 'other'
 }
 
-/** What a move did when git's words only repeat the commit's subject (a commit, an amend…). */
 const SAME_AS_SUBJECT: Partial<Record<ReflogKind, string>> = { commit: 'new commit', amend: 'amended', 'cherry-pick': 'picked', revert: 'reverted' }
 
-/** The "What happened" of a move. */
-export function moveDetail(m: Pick<ReflogEntry, 'kind' | 'detail' | 'subject'>): string {
-  return (m.detail === m.subject && SAME_AS_SUBJECT[m.kind]) || m.detail
+export function moveText(m: Pick<ReflogEntry, 'kind' | 'detail' | 'subject'>): string {
+  const word = m.detail === m.subject ? SAME_AS_SUBJECT[m.kind] : undefined
+  return word ?? [MOVE_LABEL[m.kind], m.detail].filter(Boolean).join(' · ')
 }
 
 const short = (sha: string | null | undefined) => (sha ?? '').slice(0, 7)
-const commits = (n: number) => `${n} ${n === 1 ? 'commit' : 'commits'}`
 
-/** "main moved back 3 commits", "feat/old-cards was deleted with 4 commits"… */
 export function groupTitle(g: LostGroup): string {
-  const n = g.commits.length
   switch (g.kind) {
     case 'reset':
-      return `${g.branch ?? 'HEAD'} moved back ${commits(n)}`
+      return `Left behind by a reset of ${g.branch ?? 'HEAD'}`
     case 'deleted':
-      return `${g.branch} was deleted with ${commits(n)}`
+      return `From ${g.branch}, deleted`
     case 'detached':
-      return `${commits(n)} made on a detached HEAD`
+      return 'Made on no branch'
     case 'rewritten':
-      return n === 1 ? 'An old version of a commit you rewrote' : `${n} old versions of commits you rewrote`
+      return /amend/.test(g.move) ? 'Before an amend' : 'Before a rebase'
     default:
-      return `${commits(n)} left behind`
+      return 'Left behind'
   }
 }
 
@@ -58,7 +46,6 @@ export function moveTarget(move: string): string | null {
   return /moving (?:from .+ )?to (.+)$/.exec(move)?.[1]?.replace(/^refs\/heads\//, '') ?? null
 }
 
-/** The line under a group's title. */
 export function groupDetail(g: LostGroup): string {
   const to = moveTarget(g.move)
   switch (g.kind) {
@@ -75,11 +62,12 @@ export function groupDetail(g: LostGroup): string {
   }
 }
 
-/** "kept 24 more days", or what to say when git may forget them at its next cleanup. */
+const LAST_DAYS = 7
+
 export function keptText(daysLeft: number | null): string | null {
-  if (daysLeft === null) return null
-  if (daysLeft <= 0) return 'git may forget them at its next cleanup'
-  return `kept ${daysLeft} more ${daysLeft === 1 ? 'day' : 'days'}`
+  if (daysLeft === null || daysLeft > LAST_DAYS) return null
+  if (daysLeft <= 0) return 'Git may forget them any time now'
+  return `Git forgets them in ${daysLeft} ${daysLeft === 1 ? 'day' : 'days'}`
 }
 
 /** "6 old versions of commits you amended or rebased". */

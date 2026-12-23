@@ -19,6 +19,7 @@ import {
 } from 'react'
 import { useVirtualizer } from '@tanstack/react-virtual'
 import { CircleSlash, Minus, Plus, Trash2 } from 'lucide-react'
+import { Button } from '@renderer/components/common/Button'
 import type { HunkSelection, PatchMode } from '@shared/patch'
 import type { DiffLine, DiffViewMode, FileDiff } from '@shared/types'
 import {
@@ -28,7 +29,6 @@ import {
   blockSelection,
   buildDiffModel,
   changeKeysInRange,
-  hunkRangeLabel,
   lineKey,
   rowChangeKey,
   rowLines,
@@ -45,7 +45,9 @@ import { useSyntax } from './useSyntax'
 import { wordDiff, type Range, type WordDiff } from './wordDiff'
 
 const ROW_H = 20
-const HUNK_H = 30
+const TOP_H = 8
+const GAP_H = 22
+const hunkHeight = (row: { hunkIndex: number }) => (row.hunkIndex ? GAP_H : TOP_H)
 /** Width of the gutter lane holding the change block buttons (full-file staging). */
 const LANE_W = 22
 
@@ -91,6 +93,7 @@ export interface DiffRendererProps {
   autoFocus?: boolean
   /** Told which change block the view is at whenever it changes (null when unmounted). */
   onChangeNav?: (nav: ChangeNav | null) => void
+  onLineMenu?: (e: React.MouseEvent, line: DiffLine) => void
 }
 
 type Row = UnifiedRow | SplitRow
@@ -102,7 +105,16 @@ const LEAD_ROWS = 3
 /** How long a change reached with next / previous stays highlighted. */
 const FLASH_MS = 900
 
-export function DiffRenderer({ diff, mode, fullFile = false, path, staging, handle, resetKey, autoFocus, onChangeNav }: DiffRendererProps) {
+export function lineUnder(el: Element, diff: FileDiff, rows: readonly Row[]): DiffLine | null {
+  const cell = el.closest('.diff-line, .diff-s-cell')
+  const row = rows[Number(cell?.querySelector<HTMLElement>('[data-row]')?.dataset.row ?? -1)]
+  if (!cell || !row || row.kind === 'hunk') return null
+  const right = cell.previousElementSibling?.classList.contains('diff-s-cell')
+  const at = row.kind === 'line' ? row.lineIndex : right ? row.right : row.left
+  return at === null ? null : diff.hunks[row.hunkIndex].lines[at]
+}
+
+export function DiffRenderer({ diff, mode, fullFile = false, path, staging, handle, resetKey, autoFocus, onChangeNav, onLineMenu }: DiffRendererProps) {
   const split = mode === 'split'
   // A lone hunk that is the whole file (full-file mode, added / deleted files) needs no header.
   const wholeFile = fullFile || (diff.hunks.length === 1 && WHOLE_FILE_STATUS.has(diff.status))
@@ -117,6 +129,8 @@ export function DiffRenderer({ diff, mode, fullFile = false, path, staging, hand
   /** Change block under the mouse (its action buttons are shown at full strength). */
   const [hoverBlock, setHoverBlock] = useState(-1)
   const hoverRef = useRef(-1)
+  const [hoverHunk, setHoverHunk] = useState(-1)
+  const [flashHunk, setFlashHunk] = useState(-1)
 
   // ── Syntax & word highlighting ────────────────────────────────────────────
   const blocks = useMemo(() => model.hunks.flatMap((h) => [h.oldText, h.newText]), [model])
@@ -171,7 +185,10 @@ export function DiffRenderer({ diff, mode, fullFile = false, path, staging, hand
   const virtualizer = useVirtualizer<HTMLDivElement, HTMLDivElement>({
     count: rows.length,
     getScrollElement: () => scrollRef.current,
-    estimateSize: (i) => (rows[i]?.kind === 'hunk' ? HUNK_H : ROW_H),
+    estimateSize: (i) => {
+      const row = rows[i]
+      return row?.kind === 'hunk' ? hunkHeight(row) : ROW_H
+    },
     getItemKey,
     overscan: 24,
     useFlushSync: false
@@ -225,6 +242,7 @@ export function DiffRenderer({ diff, mode, fullFile = false, path, staging, hand
   useEffect(() => {
     jumpedTo.current = null
     setFlashBlock(-1)
+    setFlashHunk(-1)
     const raf = requestAnimationFrame(() => setCursor(blockAtScroll(), true))
     return () => cancelAnimationFrame(raf)
   }, [changeStarts, blockAtScroll, setCursor])
@@ -273,7 +291,8 @@ export function DiffRenderer({ diff, mode, fullFile = false, path, staging, hand
     } else if (anchor.current) {
       // Same file, other layout / context: stay on the line that was at the top.
       const idx = anchorRow(model, rows, anchor.current)
-      if (idx >= 0) virtualizer.scrollToOffset(Math.max(0, offsetOf(idx) - (rows[idx - 1]?.kind === 'hunk' ? HUNK_H : 0)))
+      const before = rows[idx - 1]
+      if (idx >= 0) virtualizer.scrollToOffset(Math.max(0, offsetOf(idx) - (before?.kind === 'hunk' ? hunkHeight(before) : 0)))
       else virtualizer.scrollToOffset(0)
     } else if (fullFile) {
       // Was at the top: the full file starts at its first change rather than at line 1.
@@ -331,8 +350,9 @@ export function DiffRenderer({ diff, mode, fullFile = false, path, staging, hand
       virtualizer.scrollToOffset(offset)
       setCursor(index)
       setFlashBlock(index)
+      setFlashHunk(rows[changeStarts[index]].hunkIndex)
     },
-    [changeStarts, offsetOfRow, virtualizer, setCursor]
+    [rows, changeStarts, offsetOfRow, virtualizer, setCursor]
   )
 
   useEffect(() => {
@@ -485,10 +505,22 @@ export function DiffRenderer({ diff, mode, fullFile = false, path, staging, hand
     hoverRef.current = b
     setHoverBlock(b)
   }
-  const onMouseMove = blockActions
+  const hunkActions = selectable && !fullFile
+  const shownHunk = hoverHunk >= 0 ? hoverHunk : flashHunk
+  const hunkSpan = useMemo(() => {
+    if (!hunkActions || shownHunk < 0) return null
+    const first = rows.findIndex((r) => r.kind !== 'hunk' && r.hunkIndex === shownHunk)
+    if (first < 0) return null
+    let last = first
+    while (last + 1 < rows.length && rows[last + 1].hunkIndex === shownHunk) last++
+    const top = offsetOfRow(first)
+    return { top, height: offsetOfRow(last) + ROW_H - top }
+  }, [hunkActions, shownHunk, rows, offsetOfRow, totalSize])
+  const onMouseMove = selectable
     ? (e: React.MouseEvent) => {
         const r = rowAtClientY(e.clientY)
-        trackHover(r === null ? -1 : (rowBlock[r] ?? -1))
+        if (blockActions) trackHover(r === null ? -1 : (rowBlock[r] ?? -1))
+        else setHoverHunk(r === null ? -1 : rows[r].hunkIndex)
       }
     : undefined
   const items = virtualizer.getVirtualItems()
@@ -509,10 +541,34 @@ export function DiffRenderer({ diff, mode, fullFile = false, path, staging, hand
         style={rootStyle}
         tabIndex={0}
         onMouseDown={onMouseDown}
+        onContextMenu={onLineMenu && ((e) => {
+          const line = lineUnder(e.target as Element, diff, rows)
+          if (line) onLineMenu(e, line)
+        })}
         onMouseMove={onMouseMove}
-        onMouseLeave={blockActions ? () => trackHover(-1) : undefined}
+        onMouseLeave={selectable ? () => (blockActions ? trackHover(-1) : setHoverHunk(-1)) : undefined}
       >
         <div className="diff-sizer" style={sizerStyle}>
+          {hunkActions && hunkSpan && (
+            <div className="diff-hunk-anchor" style={{ top: hunkSpan.top, height: hunkSpan.height }}>
+              <div className="diff-hunk-actions" onMouseDown={(e) => e.stopPropagation()}>
+                {staging!.kind === 'unstaged' ? (
+                  <>
+                    <Button size="sm" disabled={staging!.busy} onClick={() => staging!.onHunk(shownHunk, 'discard')}>
+                      Discard
+                    </Button>
+                    <Button size="sm" disabled={staging!.busy} onClick={() => staging!.onHunk(shownHunk, 'stage')}>
+                      Stage
+                    </Button>
+                  </>
+                ) : (
+                  <Button size="sm" disabled={staging!.busy} onClick={() => staging!.onHunk(shownHunk, 'unstage')}>
+                    Unstage
+                  </Button>
+                )}
+              </div>
+            </div>
+          )}
           {items.flatMap((v) => {
             const row = rows[v.index]
             const style: CSSProperties = { transform: `translateY(${v.start}px)` }
@@ -522,11 +578,9 @@ export function DiffRenderer({ diff, mode, fullFile = false, path, staging, hand
                   key={v.key}
                   data-index={v.index}
                   ref={split ? virtualizer.measureElement : undefined}
-                  className="diff-row diff-hunk-row"
-                  style={{ ...style, height: split ? undefined : HUNK_H }}
-                >
-                  <HunkHeader diff={diff} hunkIndex={row.hunkIndex} staging={staging ?? null} />
-                </div>
+                  className={`diff-row diff-hunk-row${row.hunkIndex ? ' diff-hunk-gap' : ''}`}
+                  style={{ ...style, height: hunkHeight(row) }}
+                />
               )
             }
             const blockIndex = rowBlock[v.index] ?? -1
@@ -668,7 +722,7 @@ const UnifiedLine = memo(function UnifiedLine({
         className={`diff-gutter${selectable ? ' diff-gutter-sel' : ''}`}
         data-sel={selectable ? 'unified' : undefined}
         data-row={rowIndex}
-        title={
+        data-tip={
           selectable
             ? selected
               ? 'Click to deselect · drag or shift-click for ranges'
@@ -744,12 +798,12 @@ export const Code = memo(function Code({ text, tokens, ranges, type, noNewline, 
     <span className="diff-code">
       {renderSegments(text, tokens, ranges, type === 'add' ? 'diff-w-add' : 'diff-w-del')}
       {eol && (
-        <span className="diff-eol" title={`Only the line ending differs: this side ends with ${eol}`}>
+        <span className="diff-eol" data-tip={`Only the line ending differs: this side ends with ${eol}`}>
           {eol}
         </span>
       )}
       {noNewline && (
-        <span className="diff-nonl" title="No newline at end of file">
+        <span className="diff-nonl" data-tip="No newline at end of file">
           <CircleSlash size={11} />
         </span>
       )}
@@ -806,51 +860,6 @@ function renderSegments(text: string, tokens: Token[] | null, ranges: Range[] | 
   return out
 }
 
-// ── Hunk header ──────────────────────────────────────────────────────────────
-
-function HunkHeader({ diff, hunkIndex, staging }: { diff: FileDiff; hunkIndex: number; staging: DiffStaging | null }) {
-  const hunk = diff.hunks[hunkIndex]
-  const section = /^@@[^@]*@@\s?(.*)$/.exec(hunk.header)?.[1] ?? ''
-  const showActions = !!staging?.enabled
-  return (
-    <div className="diff-hunk-inner" title={hunk.header}>
-      <span className="diff-hunk-title">
-        Hunk {hunkIndex + 1}
-        <span className="diff-hunk-sep">:</span>
-        {hunkRangeLabel(diff, hunkIndex)}
-      </span>
-      {section && <span className="diff-hunk-section">{section}</span>}
-      <span className="diff-hunk-spacer" />
-      {showActions && staging.kind === 'unstaged' && (
-        <>
-          <button
-            className="diff-hunk-btn diff-hunk-btn-danger"
-            disabled={staging.busy}
-            onClick={() => staging.onHunk(hunkIndex, 'discard')}
-          >
-            <Trash2 size={12} />
-            Discard Hunk
-          </button>
-          <button
-            className="diff-hunk-btn diff-hunk-btn-primary"
-            disabled={staging.busy}
-            onClick={() => staging.onHunk(hunkIndex, 'stage')}
-          >
-            <Plus size={12} />
-            Stage Hunk
-          </button>
-        </>
-      )}
-      {showActions && staging.kind === 'staged' && (
-        <button className="diff-hunk-btn" disabled={staging.busy} onClick={() => staging.onHunk(hunkIndex, 'unstage')}>
-          <Minus size={12} />
-          Unstage Hunk
-        </button>
-      )}
-    </div>
-  )
-}
-
 // ── Change block actions (full-file view) ────────────────────────────────────
 
 interface BlockActionsProps {
@@ -895,7 +904,7 @@ function BlockActions({ top, model, block, index, staging, active, onHot }: Bloc
                 type="button"
                 className="diff-block-btn diff-block-btn-primary"
                 disabled={staging.busy}
-                title={`Stage ${what}`}
+                data-tip={`Stage ${what}`}
                 aria-label={`Stage ${what}`}
                 onClick={() => run('stage')}
               >
@@ -905,7 +914,7 @@ function BlockActions({ top, model, block, index, staging, active, onHot }: Bloc
                 type="button"
                 className="diff-block-btn diff-block-btn-danger"
                 disabled={staging.busy}
-                title={`Discard ${what}`}
+                data-tip={`Discard ${what}`}
                 aria-label={`Discard ${what}`}
                 onClick={() => run('discard')}
               >
@@ -917,7 +926,7 @@ function BlockActions({ top, model, block, index, staging, active, onHot }: Bloc
               type="button"
               className="diff-block-btn"
               disabled={staging.busy}
-              title={`Unstage ${what}`}
+              data-tip={`Unstage ${what}`}
               aria-label={`Unstage ${what}`}
               onClick={() => run('unstage')}
             >

@@ -70,3 +70,8 @@ export function targetsOf(sel: PathSelection, path: string, order?: readonly str
 export function selectAll(order: readonly string[]): PathSelection {
   return { paths: [...order], anchor: order[0] ?? null }
 }
+
+/** With a file open, a lone selected one is that file or where the user was before: only the open one is marked. */
+export function markedPaths(sel: PathSelection, open: boolean): string[] {
+  return open && sel.paths.length < 2 ? [] : sel.paths
+}

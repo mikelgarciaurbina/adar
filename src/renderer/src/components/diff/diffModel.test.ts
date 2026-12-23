@@ -8,7 +8,6 @@ import {
   buildDiffModel,
   changeKeysInRange,
   hunkChangeKeys,
-  hunkRangeLabel,
   lineKey,
   parseLineKey,
   remapKeys,
@@ -140,11 +139,6 @@ describe('selection helpers', () => {
     const widened = fd([h('@@ -1,5 +1,6 @@ fn', [' a', '-b', '-c', '+B', '+C', '+D', ' e', ' f'])])
     expect([...remapKeys(diff, new Set(['0:1', '0:5']), widened)]).toEqual(['0:1', '0:5'])
     expect(remapKeys(diff, new Set(), widened).size).toBe(0)
-  })
-
-  it('labels hunk ranges', () => {
-    expect(hunkRangeLabel(diff, 0)).toBe('Lines 1-5')
-    expect(hunkRangeLabel(diff, 1)).toBe('Line 21')
   })
 })
 

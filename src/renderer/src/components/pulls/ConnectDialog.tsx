@@ -7,7 +7,7 @@
 // organization, with the Code (Read & write) scope. Tokens are kept encrypted by the system.
 
 import { useEffect, useId, useRef, useState } from 'react'
-import { Copy, ExternalLink, Globe, GitPullRequest, KeyRound, ShieldCheck, SquareTerminal } from 'lucide-react'
+import { Copy, ExternalLink, Globe, KeyRound, ShieldCheck, SquareTerminal } from 'lucide-react'
 import { api, isMac } from '@renderer/api/client'
 import { copyText } from '@renderer/actions/git'
 import { openWebPage, syncHostingSettings } from '@renderer/actions/pulls'
@@ -176,11 +176,7 @@ function GithubConnect({ server, remoteHost, next }: ConnectProps) {
   if (device) {
     return (
       <Modal
-        title={
-          <span className="md-title">
-            <GitPullRequest size={16} /> Pull requests in Adar
-          </span>
-        }
+        title="Pull requests in Adar"
         className="md-modal pr-connect"
         width={540}
         onClose={close}
@@ -224,11 +220,7 @@ function GithubConnect({ server, remoteHost, next }: ConnectProps) {
 
   return (
     <Modal
-      title={
-        <span className="md-title">
-          <GitPullRequest size={16} /> Pull requests in Adar
-        </span>
-      }
+      title="Pull requests in Adar"
       className="md-modal pr-connect"
       width={540}
       onClose={close}
@@ -365,7 +357,7 @@ function GithubConnect({ server, remoteHost, next }: ConnectProps) {
           <ShieldCheck size={15} />
           <span>
             Adar only talks to {enterprise ? host || 'your server' : 'api.github.com'}, only for {enterprise ? 'its repositories' : 'repositories on GitHub'}, and only while
-            this is on. Turn it off in Settings → Integrations.
+            this is on. Turn it off in Settings → Accounts.
           </span>
         </div>
       </div>
@@ -432,11 +424,7 @@ function BitbucketConnect({ provider, server, remoteHost, next }: ConnectProps) 
 
   return (
     <Modal
-      title={
-        <span className="md-title">
-          <GitPullRequest size={16} /> Pull requests in Adar
-        </span>
-      }
+      title="Pull requests in Adar"
       className="md-modal pr-connect"
       width={540}
       onClose={close}
@@ -606,11 +594,7 @@ function GitlabConnect({ server, remoteHost, next }: ConnectProps) {
 
   return (
     <Modal
-      title={
-        <span className="md-title">
-          <GitPullRequest size={16} /> Merge requests in Adar
-        </span>
-      }
+      title="Merge requests in Adar"
       className="md-modal pr-connect"
       width={540}
       onClose={close}
@@ -771,11 +755,7 @@ function AzureConnect({ server, next }: ConnectProps) {
 
   return (
     <Modal
-      title={
-        <span className="md-title">
-          <GitPullRequest size={16} /> Pull requests in Adar
-        </span>
-      }
+      title="Pull requests in Adar"
       className="md-modal pr-connect"
       width={540}
       onClose={close}

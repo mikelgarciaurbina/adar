@@ -3,10 +3,9 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useVirtualizer } from '@tanstack/react-virtual'
-import { AlertTriangle, Copy, ExternalLink, GitCommitHorizontal, History, ScanText, X } from 'lucide-react'
+import { AlertTriangle, Copy, GitCommitHorizontal, History, ScanText, X } from 'lucide-react'
 import { api } from '@renderer/api/client'
 import * as git from '@renderer/actions/git'
-import { Avatar } from '@renderer/components/common/Avatar'
 import { Button, EmptyState, IconButton, Spinner } from '@renderer/components/common/Button'
 import { showContextMenu } from '@renderer/components/common/ContextMenu'
 import { Resizer } from '@renderer/components/common/Resizer'
@@ -18,32 +17,32 @@ import type { Commit, DiffTarget, FileDiff, FilePaths } from '@shared/types'
 import { DiffBody } from './DiffBody'
 import type { DiffRendererHandle } from './DiffRenderer'
 import { revealCommit } from './nav'
-import { ChangeStats, DiffMoreButton, FullFileToggle, PathLabel, StatusBadge, ViewModeSwitch } from './parts'
+import { DiffMoreButton, FileBar } from './parts'
 import { setFullFile, toggleFullFile, useDiffPrefs } from './prefs'
 import './diff.css'
 
 const MAX_COMMITS = 2000
 const ITEM_H = 48
-const LIST_W_KEY = 'adar.diff.historyListWidth'
+const LIST_W_KEY = 'adar.diff.historyWidth'
 
 function readListWidth(): number {
   try {
     const v = Number(localStorage.getItem(LIST_W_KEY))
-    return v >= 220 && v <= 700 ? v : 340
+    return v >= 180 && v <= 700 ? v : 280
   } catch {
-    return 340
+    return 280
   }
 }
 
 export function FileHistoryView({ tab, path }: { tab: RepoTab; path: string }) {
   const repo = tab.path
-  const { dateFormat } = useDiffPrefs()
   const [commits, setCommits] = useState<Commit[] | null>(null)
   const [paths, setPaths] = useState<FilePaths>({})
   const [error, setError] = useState<string | null>(null)
   const [selectedSha, setSelectedSha] = useState<string | null>(null)
   const [listWidth, setListWidth] = useState(readListWidth)
   const [reloadTick, setReloadTick] = useState(0)
+  const [shown, setShown] = useState<FileDiff | null>(null)
   const listRef = useRef<HTMLDivElement>(null)
   const rootRef = useRef<HTMLDivElement>(null)
   // New commits (commit, pull, checkout...) refresh the history.
@@ -166,32 +165,27 @@ export function FileHistoryView({ tab, path }: { tab: RepoTab; path: string }) {
   return (
     <div className="diff-view diff-history" ref={rootRef}>
       <div className="diff-header">
-        <div className="diff-titlebar">
-          <History size={15} className="diff-title-icon" />
-          <span className="diff-title-label">File History</span>
-          <PathLabel path={path} />
-          {commits && (
-            <span className="diff-target">
-              {commits.length >= MAX_COMMITS ? `${MAX_COMMITS}+ commits` : `${commits.length} commit${commits.length === 1 ? '' : 's'}`}
-            </span>
-          )}
-          <span className="diff-spacer" />
-          <Button
-            size="sm"
-            variant="ghost"
-            icon={<ScanText size={14} />}
-            onClick={() => git.openBlame(repo, path)}
-            title="Blame the working tree version"
-          >
-            Blame
-          </Button>
-          <IconButton size="sm" label="Open in editor" onClick={() => void git.openInEditor(git.absPath(repo, path))}>
-            <ExternalLink size={14} />
+        <FileBar path={path} what="History" stats={shown && !shown.binary ? shown : null}>
+          <DiffMoreButton
+            repo={repo}
+            path={target?.path ?? path}
+            exists={entry?.status !== 'deleted'}
+            textual={!!shown && !shown.isImage && !shown.binary}
+            first={
+              selected
+                ? [
+                    { label: 'Show commit in graph', icon: <GitCommitHorizontal size={14} />, onClick: () => void revealCommit(repo, selected.sha) },
+                    ...(entry?.status === 'deleted'
+                      ? []
+                      : [{ label: 'Blame at this commit', icon: <ScanText size={14} />, onClick: () => git.openBlame(repo, target!.path, selected.sha) }])
+                  ]
+                : undefined
+            }
+          />
+          <IconButton size="sm" label="Close (Esc)" onClick={() => git.showGraph(repo)}>
+            <X size={15} />
           </IconButton>
-          <IconButton label="Close (Esc)" onClick={() => git.showGraph(repo)}>
-            <X size={16} />
-          </IconButton>
-        </div>
+        </FileBar>
       </div>
 
       <div className="diff-history-main">
@@ -234,21 +228,12 @@ export function FileHistoryView({ tab, path }: { tab: RepoTab; path: string }) {
                         setSelectedSha(c.sha)
                         commitMenu(e, c)
                       }}
-                      title={`${c.subject}\n${c.authorName} <${c.authorEmail}>\n${absoluteTime(c.authorDate)}`}
+                      data-tip={[c.subject, `${c.authorName} <${c.authorEmail}>`, `${absoluteTime(c.authorDate)} · ${shortSha(c.sha)}`, p?.oldPath && `Renamed from ${p.oldPath}`].filter(Boolean).join('\n')}
                     >
-                      <Avatar name={c.authorName} email={c.authorEmail} sha={c.sha} size={26} />
-                      <div className="diff-hl-text">
-                        <div className="diff-hl-subject">{c.subject || '(no message)'}</div>
-                        <div className="diff-hl-meta">
-                          <span className="diff-hl-author">{c.authorName}</span>
-                          <span className="diff-hl-dot">·</span>
-                          <span>{formatDate(c.authorDate, dateFormat)}</span>
-                        </div>
-                      </div>
-                      <div className="diff-hl-side">
-                        <span className="diff-hl-sha">{c.shortSha || shortSha(c.sha)}</span>
-                        {p && p.status !== 'modified' && <StatusBadge status={p.status} />}
-                      </div>
+                      <span className="diff-hl-subject">{c.subject || '(no message)'}</span>
+                      <span className="diff-hl-meta">
+                        {c.authorName} · {formatDate(c.authorDate)}
+                      </span>
                     </div>
                   )
                 })}
@@ -259,7 +244,7 @@ export function FileHistoryView({ tab, path }: { tab: RepoTab; path: string }) {
         <Resizer
           side="left"
           width={listWidth}
-          min={220}
+          min={180}
           max={700}
           onResize={(w) => {
             setListWidth(w)
@@ -272,7 +257,7 @@ export function FileHistoryView({ tab, path }: { tab: RepoTab; path: string }) {
         />
         <div className="diff-history-diff">
           {selected && target ? (
-            <CommitFileDiff repo={repo} commit={selected} target={target} entry={entry} />
+            <CommitFileDiff repo={repo} target={target} onDiff={setShown} />
           ) : commits && commits.length ? (
             <EmptyState title="Select a commit" />
           ) : null}
@@ -282,28 +267,15 @@ export function FileHistoryView({ tab, path }: { tab: RepoTab; path: string }) {
   )
 }
 
-/** Diff of the file in one commit, with its own small header and view controls. */
-function CommitFileDiff({
-  repo,
-  commit,
-  target,
-  entry
-}: {
-  repo: string
-  commit: Commit
-  target: DiffTarget & { kind: 'commit' }
-  entry?: FilePaths[string]
-}) {
-  const { mode, fullFile, ignoreWhitespace, context, contextLines, dateFormat } = useDiffPrefs()
+function CommitFileDiff({ repo, target, onDiff }: { repo: string; target: DiffTarget & { kind: 'commit' }; onDiff(diff: FileDiff | null): void }) {
+  const { mode, fullFile, ignoreWhitespace, context } = useDiffPrefs()
   const key = JSON.stringify(target)
   const [diff, setDiff] = useState<{ key: string; diff: FileDiff; full: boolean } | null>(null)
   const [error, setError] = useState<string | null>(null)
-  const [loading, setLoading] = useState(false)
   const handle = useRef<DiffRendererHandle | null>(null)
 
   useEffect(() => {
     let alive = true
-    setLoading(true)
     setError(null)
     // Small delay so holding an arrow key through the list does not fire a diff per commit.
     const timer = setTimeout(() => {
@@ -311,12 +283,12 @@ function CommitFileDiff({
         (d) => {
           if (!alive) return
           setDiff({ key, diff: d, full: fullFile })
-          setLoading(false)
+          onDiff(d)
         },
         (err) => {
           if (!alive) return
           setError(describeError(err))
-          setLoading(false)
+          onDiff(null)
         }
       )
     }, 60)
@@ -324,75 +296,11 @@ function CommitFileDiff({
       alive = false
       clearTimeout(timer)
     }
-  }, [repo, key, context, fullFile, ignoreWhitespace])
+  }, [repo, key, context, fullFile, ignoreWhitespace, onDiff])
 
   const current = diff?.diff
-  const path = target.path
   return (
     <div className="diff-hd">
-      <div className="diff-hd-header">
-        <Avatar name={commit.authorName} email={commit.authorEmail} sha={commit.sha} size={28} />
-        <div className="diff-hd-info">
-          <div className="diff-hd-subject selectable" title={commit.subject}>
-            {commit.subject || '(no message)'}
-          </div>
-          <div className="diff-hd-meta">
-            <span className="diff-hl-author">{commit.authorName}</span>
-            <span className="diff-hl-dot">·</span>
-            <span title={absoluteTime(commit.authorDate)}>{formatDate(commit.authorDate, dateFormat)}</span>
-            <span className="diff-hl-dot">·</span>
-            <button className="diff-sha-link" title="Show commit in graph" onClick={() => void revealCommit(repo, commit.sha)}>
-              {commit.shortSha || shortSha(commit.sha)}
-            </button>
-            {entry?.oldPath && (
-              <>
-                <span className="diff-hl-dot">·</span>
-                <span className="diff-renamed">renamed from {entry.oldPath}</span>
-              </>
-            )}
-          </div>
-        </div>
-        {current && !current.binary && <ChangeStats additions={current.additions} deletions={current.deletions} />}
-      </div>
-      <div className="diff-toolbar">
-        {(!current || (!current.isImage && !current.binary)) && (
-          <>
-            <ViewModeSwitch value={mode} />
-            <FullFileToggle value={fullFile} />
-            <span className="diff-tb-sep" />
-          </>
-        )}
-        <Button
-          size="sm"
-          variant="ghost"
-          className="diff-tb-btn"
-          title="Show this commit in the graph"
-          icon={<GitCommitHorizontal size={14} />}
-          onClick={() => void revealCommit(repo, commit.sha)}
-        >
-          View Commit
-        </Button>
-        <Button
-          size="sm"
-          variant="ghost"
-          className="diff-tb-btn"
-          title="Blame the file at this commit"
-          icon={<ScanText size={14} />}
-          disabled={entry?.status === 'deleted' || current?.status === 'deleted'}
-          onClick={() => git.openBlame(repo, path, commit.sha)}
-        >
-          Blame
-        </Button>
-        <DiffMoreButton
-          repo={repo}
-          path={path}
-          canOpen={current?.status !== 'deleted'}
-          ignoreWhitespace={ignoreWhitespace}
-          contextLines={contextLines}
-          fullFile={fullFile}
-        />
-        {loading && current && <Spinner size="sm" />}
-      </div>
       <div className="diff-body">
         {error ? (
           <EmptyState icon={<AlertTriangle size={30} />} title="Could not load the diff">

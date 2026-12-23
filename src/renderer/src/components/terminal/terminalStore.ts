@@ -15,12 +15,13 @@ import { WebLinksAddon } from '@xterm/addon-web-links'
 import { WebglAddon } from '@xterm/addon-webgl'
 import '@xterm/xterm/css/xterm.css'
 import type { AppSettings } from '@shared/types'
-import { isGroupOwner, SHELL_LAUNCHER, typedPaths, wslDistroOf, type PathStyle, type TerminalInfo } from '@shared/terminal'
+import { isGroupOwner, SHELL_LAUNCHER, typedOf, typedPaths, wslDistroOf, type AgentRunState, type PathStyle, type TerminalInfo, type TerminalPut } from '@shared/terminal'
 import { api, filePath, isElectron, isMac, onAdarEvent, platform, terminalWindow } from '@renderer/api/client'
 import { confirm } from '@renderer/components/common/dialogs'
+import { returnKeyboardTo } from '@renderer/components/common/modalFocus'
 import { toast } from '@renderer/components/common/toast'
 import { describeError } from '@shared/errors'
-import { addCloseGuard, useApp } from '@renderer/store/appStore'
+import { addCloseGuard, AGENTS_VIEW, useApp } from '@renderer/store/appStore'
 import {
   equalize,
   hasPane,
@@ -40,10 +41,11 @@ import {
   type PaneTree,
   type SplitPath
 } from './layout'
+import { CommandMarks, type Command } from './commandMarks'
 import { accentStep, type AccentMenu } from './accents'
 import { findPaths, linkTarget, type LinkTarget } from './links'
 import { openMarkdown } from '@renderer/components/markdown/markdownStore'
-import { closeQuestion, noticeFor, reaches, shouldNotify } from './model'
+import { closeQuestion, noticeFor, ownerNews, shouldNotify, toldAfter } from './model'
 
 export interface TermTab {
   id: string
@@ -65,6 +67,8 @@ export interface Workspace {
 interface TerminalsState {
   /** Every running terminal, by id. */
   infos: Record<string, TerminalInfo>
+  /** Those with nothing to tell on the tab bar (`toldAfter`). */
+  told: readonly string[]
   /** Terminal tabs by owner: a repository's path, or `group:<id>`. */
   workspaces: Record<string, Workspace>
   focus: string | null
@@ -79,9 +83,11 @@ interface TerminalsState {
   link: { id: string; target: LinkTarget; x: number; y: number } | null
   /** A picture a terminal links to, shown large (⌘-click on its link). */
   viewer: { id: string; path: string } | null
+  /** The command of a terminal the user went to with its keys. */
+  command: { id: string; at: Command } | null
 }
 
-export const useTerminals = create<TerminalsState>()(() => ({ infos: {}, workspaces: {}, focus: null, starting: {}, missing: null, ready: false, accents: null, link: null, viewer: null }))
+export const useTerminals = create<TerminalsState>()(() => ({ infos: {}, told: [], workspaces: {}, focus: null, starting: {}, missing: null, ready: false, accents: null, link: null, viewer: null, command: null }))
 
 const EMPTY: Workspace = { tabs: [], active: '' }
 
@@ -185,6 +191,7 @@ interface Entry {
   queue: string[]
   /** Output drawn and not yet reported to the main process. */
   drawn: number
+  marks: CommandMarks
 }
 
 const entries = new Map<string, Entry>()
@@ -227,7 +234,9 @@ export function terminalTheme(): ITheme {
 /** Geist Mono, then fonts with the symbols prompts like to use, when the system has one. */
 const FONT_FALLBACK = "'Geist Mono', 'Symbols Nerd Font Mono', 'SF Mono', ui-monospace, Menlo, Consolas, monospace"
 
-type TermSettings = Pick<AppSettings, 'terminalFontFamily' | 'terminalFontSize' | 'terminalCursor' | 'terminalCursorBlink' | 'terminalScrollback' | 'terminalOptionAsMeta'>
+const SCROLLBACK = 10_000
+
+type TermSettings = Pick<AppSettings, 'terminalFontFamily' | 'terminalFontSize' | 'terminalCursor' | 'terminalOptionAsMeta'>
 
 function fontOf(s: TermSettings): string {
   const own = s.terminalFontFamily.trim().replace(/["\\]/g, '')
@@ -238,8 +247,6 @@ function applySettings(term: Terminal, s: TermSettings): void {
   term.options.fontFamily = fontOf(s)
   term.options.fontSize = s.terminalFontSize
   term.options.cursorStyle = s.terminalCursor
-  term.options.cursorBlink = s.terminalCursorBlink
-  term.options.scrollback = s.terminalScrollback
   term.options.macOptionIsMeta = s.terminalOptionAsMeta
 }
 
@@ -371,9 +378,9 @@ function createEntry(id: string): Entry {
     fontWeightBold: 600,
     lineHeight: 1.2,
     cursorStyle: s.terminalCursor,
-    cursorBlink: s.terminalCursorBlink,
+    cursorBlink: true,
     cursorInactiveStyle: 'outline',
-    scrollback: s.terminalScrollback,
+    scrollback: SCROLLBACK,
     macOptionIsMeta: s.terminalOptionAsMeta,
     macOptionClickForcesSelection: true,
     drawBoldTextInBrightColors: false,
@@ -399,11 +406,15 @@ function createEntry(id: string): Entry {
 
   const host = document.createElement('div')
   host.className = 'tm-host'
-  const entry: Entry = { term, fit, search, webgl: null, host, opened: false, mounted: false, ready: false, queue: [], drawn: 0 }
+  const entry: Entry = { term, fit, search, webgl: null, host, opened: false, mounted: false, ready: false, queue: [], drawn: 0, marks: new CommandMarks(term) }
   claimLinkClicks(id, host)
+  host.addEventListener('mousedown', () => leaveCommand(id), true)
   entries.set(id, entry)
 
-  term.onData((data) => send(id, data))
+  term.onData((data) => {
+    if (typedOf(data)) leaveCommand(id)
+    send(id, data)
+  })
   term.onBinary((data) => send(id, data))
   term.onResize(({ cols, rows }) => void api.terminalResize(id, cols, rows).catch(() => undefined))
   term.onSelectionChange(() => {
@@ -416,7 +427,7 @@ function createEntry(id: string): Entry {
   void api.terminalAttach(id).then(
     ({ info, replay }) => {
       useTerminals.setState((st) => ({ infos: { ...st.infos, [id]: info } }))
-      if (replay) term.write(replay)
+      term.write(replay, () => (entry.marks.live = true))
       entry.ready = true
       for (const data of entry.queue.splice(0)) write(id, entry, data)
     },
@@ -467,12 +478,14 @@ export function mountTerminal(id: string, container: HTMLElement): () => void {
     area?.addEventListener('blur', () => onBlur(id))
   }
   entry.mounted = true
+  noteSight()
   // Only the terminals on screen hold a GPU context (browsers allow few).
   useGpu(entry)
   fitTerminal(id)
   markSeenIfLookedAt(id)
   return () => {
     entry.mounted = false
+    noteSight()
     entry.webgl?.dispose()
     entry.webgl = null
     entry.host.remove()
@@ -493,6 +506,7 @@ export function fitTerminal(id: string): void {
 
 function forget(id: string): void {
   closeAccents(id)
+  leaveCommand(id)
   leaveLink(id)
   const entry = entries.get(id)
   if (entry) {
@@ -538,7 +552,9 @@ function onBlur(id: string): void {
 /** The keyboard to a terminal, once React put it on the page. `then` runs after. */
 function giveKeyboard(id: string, then?: () => void): void {
   requestAnimationFrame(() => {
-    entries.get(id)?.term.focus()
+    const term = entries.get(id)?.term
+    if (document.querySelector('.ui-modal, .doc-sheet')) returnKeyboardTo(term?.textarea)
+    else term?.focus()
     then?.()
   })
 }
@@ -625,17 +641,9 @@ export function cursorCell(id: string, box: Element): { left: number; top: numbe
   return { left: s.left - b.left + col * width, top: s.top - b.top + row * height, width, height }
 }
 
-export function textInCorner(id: string, width: number, height: number): boolean {
-  const entry = entries.get(id)
-  const screen = entry?.host.querySelector('.xterm-screen')
-  if (!entry || !screen || !entry.term.cols || !entry.term.rows) return false
-  const box = screen.getBoundingClientRect()
-  if (!box.width || !box.height) return false
-  const buf = entry.term.buffer.active
-  const from = Math.max(0, entry.term.cols - Math.ceil((width / box.width) * entry.term.cols))
-  const rows = Math.min(entry.term.rows, Math.ceil((height / box.height) * entry.term.rows))
-  for (let y = 0; y < rows; y++) if (reaches(buf.getLine(buf.viewportY + y)?.translateToString(true) ?? '', from)) return true
-  return false
+export function screenTop(id: string, box: Element): number | null {
+  const screen = entries.get(id)?.host.querySelector('.xterm-screen')
+  return screen ? screen.getBoundingClientRect().top - box.getBoundingClientRect().top : null
 }
 
 /** Is this terminal on screen right now, in a window the user is looking at? (Then it needs no notification.) */
@@ -643,12 +651,27 @@ function onScreen(id: string): boolean {
   return !!entries.get(id)?.mounted && document.hasFocus() && document.visibilityState === 'visible'
 }
 
+const agentsInFront = (): boolean => useApp.getState().groupView === AGENTS_VIEW
+
+function noteSight(): void {
+  const before = useTerminals.getState()
+  const told = toldAfter(before.told, before.infos, (id) => onScreen(id) && (!agentsInFront() || before.focus === id))
+  if (told.join() !== before.told.join()) useTerminals.setState({ told })
+}
+
+/** For the marks outside the terminals' own view. */
+export function useNews(owner: string): AgentRunState | null {
+  return useTerminals((s) => ownerNews(s.infos, owner, s.told))
+}
+
 /**
  * Has the user seen what it says: on screen, and the pane of its tab they are in (alone in its tab, it is that one).
- * With panes side by side the others keep their news (finished, a bell) until the user goes to them.
+ * With panes side by side the others keep their news (finished, a bell) until the user goes to them, and so does the
+ * one the agents view shows until it is typed in.
  */
 function lookedAt(id: string): boolean {
-  return onScreen(id) && locate(id)?.tab.focused === id
+  if (!onScreen(id)) return false
+  return agentsInFront() ? useTerminals.getState().focus === id : locate(id)?.tab.focused === id
 }
 
 function markSeenIfLookedAt(id: string): void {
@@ -922,6 +945,51 @@ export function typeInto(id: string, text: string): void {
   entries.get(id)?.term.paste(text)
 }
 
+export const putInto = (id: string, text: string): Promise<TerminalPut> =>
+  api.terminalPut(id, text, !!entries.get(id)?.term.modes.bracketedPasteMode).catch(() => 'gone' as const)
+
+let held = { owner: '', until: 0 }
+/** The first click of the double one that folds a group brings its view too: no shell starts for that. */
+export const holdShell = (owner: string): void => void (held = { owner, until: performance.now() + 500 })
+export const heldFor = (owner: string): number => (held.owner === owner ? Math.max(0, held.until - performance.now()) : 0)
+
+// ── The commands a shell ran ───────────────────────────────────────────────
+
+export function leaveCommand(id: string): void {
+  if (useTerminals.getState().command?.id === id) useTerminals.setState({ command: null })
+}
+
+export function linesInSight(id: string, at: Command): [number, number] | null {
+  const entry = entries.get(id)
+  const buf = entry?.term.buffer.active
+  if (!entry || !buf || buf.type !== 'normal' || at.from.isDisposed) return null
+  const from = Math.max(0, at.from.line - buf.viewportY)
+  const to = Math.min(entry.term.rows, entry.marks.endOf(at) - buf.viewportY)
+  return to > from ? [from, to] : null
+}
+
+function commandInSight(id: string): boolean {
+  const now = useTerminals.getState().command
+  return now?.id === id && !!linesInSight(id, now.at)
+}
+
+export const marksOf = (id: string): CommandMarks | null => entries.get(id)?.marks ?? null
+
+export function stepCommand(id: string, dir: 1 | -1): boolean {
+  const entry = entries.get(id)
+  if (!entry || entry.term.buffer.active.type !== 'normal' || !entry.marks.list().length) return false
+  const { term, marks } = entry
+  const now = useTerminals.getState().command
+  const at = marks.step(now?.id === id ? now.at : null, dir)
+  useTerminals.setState({ command: at && { id, at } })
+  if (!at) term.scrollToBottom()
+  else {
+    const top = term.buffer.active.viewportY
+    if (at.from.line < top || Math.min(marks.endOf(at), at.from.line + term.rows - 1) > top + term.rows) term.scrollToLine(Math.max(0, at.from.line - 1))
+  }
+  return true
+}
+
 /**
  * Files dropped on a terminal: their paths are typed there for the user to go on from, as other terminals do (an
  * agent takes a screenshot that way). `folder` is the one the owner's terminals start in: inside WSL, so is its shell.
@@ -944,11 +1012,13 @@ export const FIND_EVENT = 'adar-terminal-find'
 
 const ARROWS: Record<string, Direction> = { ArrowLeft: 'left', ArrowRight: 'right', ArrowUp: 'up', ArrowDown: 'down' }
 
+const OF_TABS = new Set(['d', 't', 'w', 'f', 'Enter', '[', ']', '{', '}'])
+
 /**
  * Terminal shortcuts, from the keyboard itself (macOS's native menu takes most of them first: see commands.ts).
  * Cmd on macOS; Ctrl+Shift elsewhere, where Ctrl alone belongs to the shell. True when the key was one of ours.
  */
-function handleKey(id: string, ev: KeyboardEvent): boolean {
+export function handleKey(id: string, ev: KeyboardEvent): boolean {
   if (ev.type !== 'keydown') return false
   const at = locate(id)
   if (!at) return false
@@ -966,11 +1036,14 @@ function handleKey(id: string, ev: KeyboardEvent): boolean {
     return done()
   }
   if (isMac && ev.metaKey && ev.ctrlKey) {
+    if (agentsInFront()) return false
     if (ARROWS[ev.key]) return resizeSplit(owner, ARROWS[ev.key]), done()
     if (key === '=') return equalizeSplits(owner), done()
     return false
   }
+  if (key === 'Escape' && !ev.metaKey && !ev.ctrlKey && !ev.altKey && commandInSight(id)) return leaveCommand(id), done()
   if (!mod) return false
+  if ((key === 'ArrowUp' || key === 'ArrowDown') && !ev.altKey && (!isMac || !ev.shiftKey)) return stepCommand(id, key === 'ArrowUp' ? -1 : 1) && done()
   // macOS line editing, as other terminals map it: to the start or end of the line, delete to its start.
   if (isMac && !ev.altKey && !ev.shiftKey) {
     if (ev.key === 'ArrowLeft') return send(id, '\x01'), done()
@@ -978,8 +1051,11 @@ function handleKey(id: string, ev: KeyboardEvent): boolean {
     if (ev.key === 'Backspace') return send(id, '\x15'), done()
   }
   const arrow = ARROWS[ev.key]
+  if (arrow && ev.altKey && agentsInFront()) return done()
   if (arrow && ev.altKey) return moveFocus(owner, arrow), done()
   if (ev.altKey) return false
+  // The rest would act on tabs and panes nobody sees; the shell must not get the key either (Ctrl+D ends it).
+  if (agentsInFront() && OF_TABS.has(key)) return done()
   const shift = isMac ? ev.shiftKey : false
   switch (key) {
     case 'd':
@@ -1060,6 +1136,7 @@ function restore(list: readonly TerminalInfo[]): void {
 function onInfo(info: TerminalInfo): void {
   const before = useTerminals.getState().infos[info.id]
   useTerminals.setState((s) => ({ infos: { ...s.infos, [info.id]: info } }))
+  noteSight()
   if (!info.state || info.state === before?.state) return
   if (onScreen(info.id)) return markSeenIfLookedAt(info.id)
   const app = useApp.getState()
@@ -1119,8 +1196,7 @@ export function useTerminalSync(onOpen: (owner: string, id: string) => void): vo
     return () => clearTimeout(timer)
   }, [ready, launchers])
 
-  // Fonts, cursor and scrollback follow the settings; colours follow the theme.
-  const font = useApp((s) => `${s.settings.terminalFontFamily}|${s.settings.terminalFontSize}|${s.settings.terminalCursor}|${s.settings.terminalCursorBlink}|${s.settings.terminalScrollback}|${s.settings.terminalOptionAsMeta}`)
+  const font = useApp((s) => `${s.settings.terminalFontFamily}|${s.settings.terminalFontSize}|${s.settings.terminalCursor}|${s.settings.terminalOptionAsMeta}`)
   useEffect(() => applyToAll(), [font])
   useEffect(() => {
     const watch = new MutationObserver(() => requestAnimationFrame(applyToAll))
@@ -1141,10 +1217,12 @@ export function useTerminalSync(onOpen: (owner: string, id: string) => void): vo
   // Back in front: what finished meanwhile and is on screen has been seen.
   useEffect(() => {
     const seen = () => {
+      noteSight()
       for (const id of entries.keys()) markSeenIfLookedAt(id)
     }
-    window.addEventListener('focus', seen)
-    return () => window.removeEventListener('focus', seen)
+    const changes = ['focus', 'blur', 'visibilitychange']
+    for (const c of changes) window.addEventListener(c, seen, true)
+    return () => changes.forEach((c) => window.removeEventListener(c, seen, true))
   }, [])
 }
 

@@ -291,9 +291,10 @@ export async function createInRepo(repo: string, rel: string, what: 'file' | 'fo
   return null
 }
 
-/** Files kept open without changes, so going back to one finds it where it was: only the last few. */
+/** Files kept open without changes, so going back to one finds it where it was: only the last few, and no picture. */
 function trim(repo: string, current: string): void {
   const kept = Object.values(useEditor.getState().docs).filter((d) => d.repo === repo && !d.dirty && d.key !== current)
+  for (const doc of kept) if (doc.picture) closeDoc(doc.key)
   for (const doc of kept.slice(0, Math.max(0, kept.length - 8))) closeDoc(doc.key)
 }
 
@@ -311,7 +312,7 @@ export function closeFiles(repo: string): void {
   const tab = s.tabs.find((t) => t.path === repo)
   if (tab?.center.kind !== 'files') return
   const draft = tab.center.draft
-  s.setCenter(repo, tab.center.back ?? { kind: 'graph' })
+  s.setCenter(repo, tab.info?.plain ? { kind: 'files' } : (tab.center.back ?? { kind: 'graph' }))
   if (draft) void tidyDraft(repo, draft)
 }
 

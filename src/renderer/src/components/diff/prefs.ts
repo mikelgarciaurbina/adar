@@ -17,7 +17,6 @@ export interface DiffPrefs {
   contextLines: number
   /** Context lines to request from git for the current options. */
   context: number
-  dateFormat: 'relative' | 'absolute'
 }
 
 /** Context sizes offered in the diff "⋯" menu. */
@@ -32,10 +31,9 @@ export function useDiffPrefs(): DiffPrefs {
   const fullFile = useApp((s) => !!s.settings.diffFullFile)
   const ignoreWhitespace = useApp((s) => s.settings.diffIgnoreWhitespace)
   const contextLines = sanitizeContext(useApp((s) => s.settings.diffContextLines))
-  const dateFormat = useApp((s) => s.settings.dateFormat)
   const mode: DiffViewMode = rawMode === 'split' ? 'split' : 'unified'
   const context = fullFile ? FULL_FILE_CONTEXT : contextLines
-  return { mode, fullFile, ignoreWhitespace, contextLines, context, dateFormat }
+  return { mode, fullFile, ignoreWhitespace, contextLines, context }
 }
 
 export function setDiffMode(mode: DiffViewMode): void {

@@ -5,14 +5,15 @@
 import { useDeferredValue, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import {
   AppWindow,
-  ArrowLeftRight,
   Archive,
   Cloud,
   Eye,
   FileCode2,
   FileDiff,
   FileWarning,
+  Folder,
   FolderClock,
+  FolderGit2,
   GitBranch,
   GitCommitHorizontal,
   Globe,
@@ -22,7 +23,9 @@ import {
   SquareTerminal
 } from 'lucide-react'
 import * as git from '@renderer/actions/git'
+import { wipSiblings, type WipKind } from '@renderer/components/details/wipList'
 import { editFile } from '@renderer/actions/editor'
+import { openedOver, returnKeyboard } from '@renderer/components/common/modalFocus'
 import { loadFiles, useFileLists } from '@renderer/components/editor/fileList'
 import { findFiles } from '@renderer/components/editor/model'
 import { openGroup } from '@renderer/actions/groups'
@@ -34,6 +37,13 @@ import { AGENTS_VIEW, getActiveTab, useApp } from '@renderer/store/appStore'
 import type { StepKind } from '@renderer/lib/nextSteps'
 import type { DiffTarget } from '@shared/types'
 import { fuzzyFilter, highlightSegments, type FuzzyResult } from './fuzzy'
+import { groupInk } from '@renderer/lib/groupColors'
+import { projectColor } from '@renderer/lib/tabGroups'
+import { buildBoard, type AgentRow } from '@renderer/components/agents/board'
+import { StateDot } from '@renderer/components/terminal/parts'
+import { useTerminals } from '@renderer/components/terminal/terminalStore'
+import { showTerminal } from '@renderer/actions/terminal'
+import { AGENT_NAMES } from '@shared/terminal'
 import { recentEntries, remembered } from './idle'
 import { loadStringList, writeJson } from './storage'
 import './palette.css'
@@ -56,13 +66,14 @@ interface Entry {
   run: () => void | Promise<void>
   /** What it is called when nothing is typed: "web" for "Switch to tab web". */
   name?: string
+  /** The detail says nothing more than the name while nothing is typed. */
+  detailTyped?: boolean
 }
 
 interface Snapshot {
   entries: Entry[]
   now: Entry[]
   recent: Entry[]
-  commands: number
 }
 
 const GROUP_ORDER: Command['group'][] = ['Remote', 'Branch', 'Stash', 'Changes', 'Repository', 'Terminal', 'View', 'App']
@@ -83,14 +94,20 @@ function remember(id: string) {
 }
 
 /** Snapshot of everything the palette can run, built once when it opens. */
-export function buildSnapshot(): Snapshot {
+export function waitingAgents(): AgentRow[] {
+  const { infos, told } = useTerminals.getState()
+  const { tabs, settings } = useApp.getState()
+  return (buildBoard(infos, tabs, settings.tabGroups).lanes.find((l) => l.lane === 'needs-you')?.rows ?? []).filter((r) => !told.includes(r.id))
+}
+
+export function buildSnapshot(waiting: readonly AgentRow[] = waitingAgents()): Snapshot {
   const s = useApp.getState()
   // Behind the agents or a group's terminals: nothing here says which repository it would act on.
   const tab = s.groupView ? undefined : getActiveTab()
   const home = s.appInfo?.homeDir
   const out: Entry[] = []
 
-  const commands = COMMANDS.filter((c) => c.id !== 'command-palette' && !(s.groupView === AGENTS_VIEW && actsOnRepo(c)) && (!c.when || c.when()))
+  const commands = COMMANDS.filter((c) => !c.unlisted && c.id !== 'command-palette' && !(s.groupView === AGENTS_VIEW && actsOnRepo(c)) && (!c.when || c.when()))
   const commandEntry = (c: Command): Entry => ({
     id: `cmd:${c.id}`,
     label: c.label,
@@ -101,6 +118,11 @@ export function buildSnapshot(): Snapshot {
     run: () => runCommand(c.id, true)
   })
 
+  const names = s.tabs.map((t) => t.name)
+  const inkOf = (path: string): string | undefined => {
+    const color = projectColor(s.settings, path)
+    return color ? groupInk(color) : undefined
+  }
   for (const t of s.tabs) {
     if (t.path === tab?.path) continue
     out.push({
@@ -110,7 +132,8 @@ export function buildSnapshot(): Snapshot {
       group: 'Tab',
       detail: tildify(t.path, home),
       detailIsPath: true,
-      icon: <ArrowLeftRight size={14} />,
+      detailTyped: names.indexOf(t.name) === names.lastIndexOf(t.name),
+      icon: t.info?.plain ? <Folder size={14} color={inkOf(t.path)} /> : <FolderGit2 size={14} color={inkOf(t.path)} />,
       run: () => s.setActive(t.path)
     })
   }
@@ -188,8 +211,7 @@ export function buildSnapshot(): Snapshot {
       })
     }
     const conflicted = new Set(st.conflicted.map((c) => c.path))
-    const unstagedTargets: DiffTarget[] = st.unstaged.filter((f) => !conflicted.has(f.path)).map((f) => ({ kind: 'unstaged', path: f.path }))
-    const stagedTargets: DiffTarget[] = st.staged.map((f) => ({ kind: 'staged', path: f.path }))
+    const open = (kind: WipKind, path: string) => git.openDiff(repo, { kind, path }, wipSiblings(repo, st, { kind, path }))
     for (const f of st.unstaged) {
       if (conflicted.has(f.path)) continue
       out.push({
@@ -200,7 +222,7 @@ export function buildSnapshot(): Snapshot {
         icon: <FileDiff size={14} />,
         run: () => {
           s.select(repo, { kind: 'wip' })
-          git.openDiff(repo, { kind: 'unstaged', path: f.path }, unstagedTargets)
+          open('unstaged', f.path)
         }
       })
     }
@@ -213,13 +235,13 @@ export function buildSnapshot(): Snapshot {
         icon: <FileDiff size={14} />,
         run: () => {
           s.select(repo, { kind: 'wip' })
-          git.openDiff(repo, { kind: 'staged', path: f.path }, stagedTargets)
+          open('staged', f.path)
         }
       })
     }
   }
 
-  const now = tab
+  const steps = tab
     ? stepsFor(tab).map((step): Entry => {
         const shortcut = STEP_COMMAND[step.kind] && getCommand(STEP_COMMAND[step.kind]!)?.shortcut
         return {
@@ -233,8 +255,21 @@ export function buildSnapshot(): Snapshot {
         }
       })
     : []
+  const now = [
+    ...waiting.map(
+      (r): Entry => ({
+        id: `agent:${r.id}`,
+        label: `Answer ${AGENT_NAMES[r.agent]}`,
+        group: 'Now',
+        detail: [r.place, r.task].filter(Boolean).join(' · '),
+        icon: <StateDot state="needs-you" color={inkOf(r.repo ?? r.owner)} />,
+        run: () => showTerminal(r.owner, r.id)
+      })
+    ),
+    ...steps
+  ]
   const starters = tab ? others : [...others, ...out.filter((e) => e.id.startsWith('recent:')), ...out.filter((e) => e.id === 'cmd:open-repo' || e.id === 'cmd:clone-repo')]
-  return { entries: out, now, recent: recentEntries(out, loadStringList(RECENT_KEY), starters), commands: commands.length }
+  return { entries: [...now.slice(0, waiting.length), ...out], now, recent: recentEntries(out, loadStringList(RECENT_KEY), starters) }
 }
 
 /** The command a step stands for, for its shortcut. */
@@ -257,8 +292,10 @@ function PalettePanel() {
   const statusVersion = useApp((s) => s.tabs.find((t) => t.path === s.activePath)?.status)
   const tabsCount = useApp((s) => s.tabs.length)
   const recent = useApp((s) => s.recent)
+  // Read once: an entry coming or going at the top would put another one under the selection.
+  const [waiting] = useState(waitingAgents)
   // The selected values above are only change signals for rebuilding the snapshot.
-  const snapshot = useMemo(() => buildSnapshot(), [refsVersion, statusVersion, tabsCount, recent])
+  const snapshot = useMemo(() => buildSnapshot(waiting), [refsVersion, statusVersion, tabsCount, recent, waiting])
   const { entries } = snapshot
 
   // The files of the repository in front, by name: listed when the palette opens (and kept for the next time).
@@ -305,8 +342,10 @@ function PalettePanel() {
     setActive(0)
   }, [deferredQuery])
 
+  const [before] = useState(() => openedOver())
   useEffect(() => {
     inputRef.current?.focus()
+    return () => returnKeyboard(before)
   }, [])
 
   useEffect(() => {
@@ -374,7 +413,7 @@ function PalettePanel() {
           <input
             ref={inputRef}
             className="pal-input"
-            placeholder="Type a command, branch, file or repository"
+            placeholder="Commands, branches, files, projects"
             value={query}
             spellCheck={false}
             autoComplete="off"
@@ -392,7 +431,7 @@ function PalettePanel() {
             results.map((r, i) => {
               const e = r.item
               const isActive = i === active
-              const header = typed ? null : i === 0 && snapshot.now.length ? 'Now' : i === snapshot.now.length ? 'Recent' : null
+              const header = typed || !snapshot.now.length || !snapshot.recent.length ? null : i === 0 && snapshot.now.length ? 'Now' : i === snapshot.now.length ? 'Recent' : null
               return (
                 <div key={e.id}>
                   {header && <div className="pal-group-header">{header}</div>}
@@ -420,6 +459,7 @@ function PalettePanel() {
                         )}
                       </span>
                       {e.detail &&
+                        (typed || !e.detailTyped) &&
                         (e.detailIsPath ? (
                           <span className="pal-item-detail pal-item-path">
                             <bdi>{e.detail}</bdi>
@@ -429,28 +469,12 @@ function PalettePanel() {
                         ))}
                     </span>
                     {typed && <span className="ui-tag">{e.group}</span>}
-                    {e.shortcut && <kbd className="ui-kbd pal-item-kbd">{e.shortcut}</kbd>}
+                    {e.shortcut && <kbd className="pal-item-kbd">{e.shortcut}</kbd>}
                   </div>
                 </div>
               )
             })
           )}
-        </div>
-        <div className="pal-footer">
-          <span className="pal-footer-count">
-            {!typed
-              ? `Type to find any of ${snapshot.commands} commands`
-              : results.length >= MAX_RESULTS
-                ? `${MAX_RESULTS}+ results`
-                : `${results.length} result${results.length === 1 ? '' : 's'}`}
-          </span>
-          <span>
-            <kbd className="ui-kbd">↑</kbd>
-            <kbd className="ui-kbd">↓</kbd> move
-          </span>
-          <span>
-            <kbd className="ui-kbd">↵</kbd> run
-          </span>
         </div>
       </div>
     </div>

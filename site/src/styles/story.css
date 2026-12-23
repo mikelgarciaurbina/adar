@@ -1,4 +1,4 @@
-/* The landing page as one night in the forest: chapters, sky, fog, fireflies, rings and antlers. */
+/* The landing page as one night in the forest: chapters, sky, fireflies, rings and antlers. */
 
 /* ── Sky (night → blue hour → dawn) ──────────────────────── */
 .sky { position: fixed; inset: 0; z-index: -1; pointer-events: none; background: var(--gau-900); --stars: 1; --deep: 0; --dawn: 0; --sun: 0; }
@@ -25,29 +25,13 @@
 
 /* The landing's sections let the sky through; the 3D scene fades out as the story moves on. */
 #main.story .section { background: transparent; }
-#main.story .showcase::before { display: none; }
+
 /* The name chapter's reading shade fades out at its lower edge instead of ending in a line over the sky. */
 @media (min-width: 861px) {
   #main.story .name__sticky::before { -webkit-mask: linear-gradient(#000 55%, transparent); mask: linear-gradient(#000 55%, transparent); }
 }
-#main.story .oss::before { top: 8%; background: radial-gradient(closest-side, rgb(197 245 106 / 0.08), transparent); }
 .scene.is-live { transition: none; }
 
-/* ── Fog ─────────────────────────────────────────────────── */
-.fog {
-  position: absolute; left: 0; right: 0; height: 420px; pointer-events: none; overflow: hidden; z-index: 0;
-  -webkit-mask: linear-gradient(transparent, #000 35%, #000 65%, transparent); mask: linear-gradient(transparent, #000 35%, #000 65%, transparent);
-}
-/* Inside its section (sections may clip overflow), fading in from the section's edge. */
-.fog--top { top: 0; }
-.fog--bottom { bottom: 0; }
-.fog::before, .fog::after {
-  content: ""; position: absolute; inset: 25% -30%; border-radius: 50%;
-  background: radial-gradient(closest-side, rgb(205 225 215 / 0.055), transparent);
-  filter: blur(30px); animation: drift 38s ease-in-out infinite alternate;
-}
-.fog::after { inset: 35% -10% 15% 20%; background: radial-gradient(closest-side, rgb(180 210 200 / 0.045), transparent); animation-duration: 52s; animation-direction: alternate-reverse; }
-@keyframes drift { to { transform: translateX(14%); } }
 .section > .wrap { position: relative; z-index: 1; }
 
 /* ── Fireflies ───────────────────────────────────────────── */
@@ -66,16 +50,12 @@
 }
 
 /* ── Chapter headers ─────────────────────────────────────── */
-.chapter { gap: var(--space-3); }
-.chapter p.chapter__mark, p.name__mark { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 14px; margin-bottom: var(--space-2); font-size: inherit; color: inherit; }
-.section-head--center .chapter__mark, .oss__inner .chapter__mark { justify-content: center; }
-.name p.name__mark { margin-bottom: var(--space-5); }
-.oss__inner p.chapter__story { margin: 0 auto; text-align: center; }
-.chapter__n { font: 500 var(--text-xs) / 1 var(--font-mono); letter-spacing: var(--tracking-wide); color: var(--accent-text); padding: 5px 8px; border: 1px solid rgb(197 245 106 / 0.35); border-radius: var(--radius-full); }
-.chapter__eu { font: italic 400 clamp(2rem, 1.4rem + 2vw, 2.75rem) / 1 var(--font-serif); color: var(--text); letter-spacing: -0.01em; }
-.chapter__en { font: 500 var(--text-xs) / 1 var(--font-mono); letter-spacing: var(--tracking-wide); text-transform: uppercase; color: var(--text-4); }
-.chapter p.chapter__story { max-width: 600px; margin-bottom: var(--space-4); font: italic 400 var(--text-xl) / 1.4 var(--font-serif); color: var(--text-2); }
-.section-head--center .chapter__story { margin-left: auto; margin-right: auto; }
+.big { margin: 0; font-size: clamp(2.5rem, 1.4rem + 3.4vw, 4.75rem); line-height: 1.02; letter-spacing: var(--tracking-tight); color: var(--text); text-wrap: balance; }
+.part { max-width: 860px; margin-bottom: 64px; }
+.part p { max-width: 640px; margin-top: 26px; font-size: var(--text-xl); line-height: 1.42; color: var(--text-2); }
+.part--center { margin-inline: auto; text-align: center; }
+.part--center p { margin-inline: auto; }
+@media (max-width: 860px) { .part { margin-bottom: 40px; } }
 
 /* ── Chapter rail ────────────────────────────────────────── */
 .rail { position: fixed; left: 22px; top: 50%; z-index: 40; transform: translateY(-50%); opacity: 0; pointer-events: none; transition: opacity var(--dur-3) var(--ease-grow); }
@@ -92,8 +72,6 @@
   background: rgb(10 13 12 / 0.86); border: 1px solid var(--line); backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
   opacity: 0; transform: translateX(-6px); transition: opacity var(--dur-2), transform var(--dur-2) var(--ease-grow); pointer-events: none;
 }
-.rail__label b { font: italic 400 17px / 1 var(--font-serif); color: var(--text); }
-.rail__label i { font: normal 400 var(--text-2xs) / 1 var(--font-mono); color: var(--text-4); text-transform: uppercase; letter-spacing: 0.08em; }
 .rail a:hover .rail__label, .rail a:focus-visible .rail__label { opacity: 1; transform: none; }
 @media (max-width: 1279px) { .rail { display: none; } }
 
@@ -126,21 +104,21 @@
 .history__item > svg { width: 22px; height: 22px; color: var(--accent-text); margin: 3px auto 0; }
 .history__item h3 { font-size: var(--text-lg); margin-bottom: 4px; }
 .history__item p { font-size: var(--text-sm); color: var(--text-3); }
-.history__keys { display: flex; gap: 6px; margin-top: 10px; }
+
 @media (max-width: 960px) { .history { grid-template-columns: 1fr; } }
 
 /* ── Antlers (chapter VI) ────────────────────────────────── */
 .sheds { list-style: none; padding: 0; margin: 0 0 var(--space-7); display: flex; justify-content: center; align-items: flex-end; gap: clamp(12px, 4vw, 48px); flex-wrap: wrap; }
-.shed { display: grid; justify-items: center; gap: 6px; color: rgb(238 230 212 / 0.4); transition: color var(--dur-3); }
-.shed svg { width: clamp(52px, 7vw, 84px); height: auto; margin-bottom: 6px; }
+.shed { display: grid; justify-items: center; gap: 6px; color: var(--hezur); }
+.shed svg { width: clamp(52px, 7vw, 84px); height: auto; margin-bottom: 6px; opacity: 0.4; }
 .shed b { font-size: var(--text-sm); font-weight: 500; color: var(--text-2); }
 .shed time { font-size: var(--text-2xs); color: var(--text-4); }
 .shed.is-latest { color: var(--iratze); }
-.shed.is-latest svg { width: clamp(68px, 9vw, 110px); filter: drop-shadow(0 0 18px rgb(197 245 106 / 0.45)); }
+.shed.is-latest svg { width: clamp(68px, 9vw, 110px); opacity: 1; filter: drop-shadow(0 0 18px rgb(197 245 106 / 0.45)); }
 .shed.is-latest b { color: var(--accent-text); }
 .shed:not(:last-child)::after { content: none; }
 
 @media (prefers-reduced-motion: reduce) {
   .fireflies i { animation: none; opacity: 0.6; }
-  .fog::before, .fog::after, .sky__stars { animation: none; }
+  .sky__stars { animation: none; }
 }

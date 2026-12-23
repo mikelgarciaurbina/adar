@@ -28,6 +28,7 @@ vi.mock('@xterm/xterm', () => ({
   Terminal: class {
     unicode = { activeVersion: '' }
     loadAddon(): void {}
+    parser = { registerOscHandler() {}, registerCsiHandler() {}, registerEscHandler() {} }
     registerLinkProvider(): void {}
     onData(): void {}
     onBinary(): void {}
@@ -56,8 +57,8 @@ const editorKey = vi.hoisted(() => vi.fn((_what: string, _anywhere?: boolean) =>
 vi.mock('@renderer/components/editor/editorStore', async (original) => ({ ...(await original<typeof import('@renderer/components/editor/editorStore')>()), editorKey }))
 const { useEditor } = await import('@renderer/components/editor/editorStore')
 const { AGENTS_VIEW, useApp } = await import('@renderer/store/appStore')
-const { pane, splitPane } = await import('@renderer/components/terminal/layout')
-const { useTerminals, workspaceOf } = await import('@renderer/components/terminal/terminalStore')
+const { pane, panesOf, splitPane } = await import('@renderer/components/terminal/layout')
+const { handleKey, useTerminals, workspaceOf } = await import('@renderer/components/terminal/terminalStore')
 const { runCommand } = await import('./commands')
 type RepoTab = ReturnType<typeof useApp.getState>['tabs'][number]
 
@@ -68,7 +69,7 @@ const tab = (path: string) => ({ path, name: path.split('/').pop(), undoStack: [
 const info = (id: string, owner: string, busy = false): TerminalInfo => ({ id, owner, cwd: owner, launcher: 'shell', name: '', process: busy ? 'vim' : 'zsh', title: '', command: '', busy, state: null, message: '', reminders: [], startedAt: 0 })
 const one = (id: string) => ({ tabs: [{ id: `tab-${id}`, tree: pane(id), focused: id, zoomed: false, name: '' }], active: `tab-${id}` })
 
-const view = () => useApp.getState().settings.terminalViews[REPO] ?? 'graph'
+const view = () => useApp.getState().settings.terminalViews[REPO]
 const open = () => useApp.getState().tabs.map((t) => t.path)
 const panes = (owner = REPO) => workspaceOf(owner).tabs.map((t) => t.focused)
 /** Everything a command started has settled. */
@@ -78,7 +79,7 @@ const settled = async () => {
 
 /** The project's tab in front, showing `shows`, with these terminals and the keyboard in `focus`. */
 function given(shows: 'graph' | 'both' | 'terminal', workspace: ReturnType<typeof one> | null, focus: string | null = null): void {
-  useApp.setState({ settings: { ...DEFAULT_SETTINGS, terminalViews: shows === 'graph' ? {} : { [REPO]: shows } } })
+  useApp.setState({ settings: { ...DEFAULT_SETTINGS, terminalViews: { [REPO]: shows, [OTHER]: 'graph' } } })
   useTerminals.setState({ infos: {}, workspaces: workspace ? { [REPO]: workspace } : {}, focus })
 }
 
@@ -199,6 +200,42 @@ describe('⌘W among terminals', () => {
     expect(useApp.getState().groupView).toBeNull()
   })
 
+  it('leaves the agent its own control keys in the agents view, and keeps the tabs’ from it', () => {
+    given('terminal', one('t1'))
+    useApp.setState({ groupView: AGENTS_VIEW })
+    const press = (key: string) => handleKey('t1', { type: 'keydown', key, metaKey: true, ctrlKey: false, shiftKey: false, altKey: false, preventDefault() {}, stopPropagation() {} } as never)
+    expect(press('d')).toBe(true)
+    expect(press('_')).toBe(false)
+    expect(useTerminals.getState().workspaces[REPO].tabs).toHaveLength(1)
+  })
+
+  it('never acts on another project’s terminals from the one the agents view shows', async () => {
+    given('terminal', one('t1'))
+    useApp.setState({ groupView: AGENTS_VIEW })
+    useTerminals.setState({ focus: 't1' })
+    runCommand('toggle-right-panel')
+    expect(useApp.getState().groupView).toBe(AGENTS_VIEW)
+    vi.useFakeTimers()
+    runCommand('terminal-split-right')
+    await settled()
+    vi.runAllTimers()
+    vi.useRealTimers()
+    expect(useApp.getState().groupView).toBeNull()
+    expect(useTerminals.getState().workspaces[REPO].tabs).toHaveLength(1)
+    expect(panesOf(useTerminals.getState().workspaces[REPO].tabs[0].tree)).toEqual(['t1'])
+  })
+
+  it('goes from the file to the folder’s files, and closes the tab from there, where there is no graph', async () => {
+    given('graph', null)
+    useApp.setState((s) => ({ tabs: s.tabs.map((t) => (t.path === REPO ? { ...t, info: { plain: true } as never, center: { kind: 'files', path: 'a.md' } } : t)) }))
+    runCommand('close-tab')
+    expect(useApp.getState().tabs[0].center).toEqual({ kind: 'files' })
+    runCommand('push')
+    runCommand('close-tab')
+    await settled()
+    expect(open()).toEqual([OTHER])
+  })
+
   it('is the tab’s when Close Tab is picked by its name', async () => {
     given('terminal', one('t1'))
     runCommand('close-tab', true)
@@ -250,11 +287,27 @@ describe('⌘F', () => {
     expect(editorKey).toHaveBeenLastCalledWith('find', true)
   })
 
+  it('does not leave a picture of the Files view for the graph', () => {
+    given('graph', null)
+    useApp.getState().setCenter(REPO, { kind: 'files', path: 'a.png' })
+    runCommand('search-commits')
+    expect(search()).toBe(false)
+    expect(useApp.getState().tabs[0].center.kind).toBe('files')
+  })
+
   it('finds in the graph beside a terminal that has no keyboard', () => {
     given('both', one('t1'))
     runCommand('search-commits')
     expect(found).not.toHaveBeenCalled()
     expect(search()).toBe(true)
+  })
+
+  it('finds in the graph without closing the changes under it', () => {
+    given('graph', null)
+    useApp.getState().setCenter(REPO, { kind: 'changes', files: [], targets: [], below: true })
+    runCommand('search-commits')
+    expect(search()).toBe(true)
+    expect(useApp.getState().tabs[0].center.kind).toBe('changes')
   })
 
   it('shows the graph when Find Commit is picked by its name', () => {
@@ -263,4 +316,15 @@ describe('⌘F', () => {
     expect(view()).toBe('graph')
     expect(search()).toBe(true)
   })
+})
+
+it('Filter Branches opens the folded left panel of a narrow window and leaves a group’s list alone', () => {
+  vi.stubGlobal('window', { dispatchEvent: () => true })
+  const repo = { ...tab(REPO), info: { state: 'none' } } as RepoTab
+  useApp.setState({ tabs: [repo], activePath: REPO, groupView: GROUP, narrow: true, leftCollapsed: false, leftOverNarrow: false, modal: null })
+  runCommand('focus-branch-filter')
+  expect(useApp.getState()).toMatchObject({ groupView: null, leftCollapsed: false, leftOverNarrow: true })
+  runCommand('focus-branch-filter')
+  expect(useApp.getState()).toMatchObject({ leftCollapsed: false, leftOverNarrow: true })
+  useApp.setState({ narrow: false, leftOverNarrow: false })
 })

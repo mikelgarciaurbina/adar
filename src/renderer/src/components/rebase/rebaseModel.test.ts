@@ -16,7 +16,6 @@ import {
   setAction,
   setGroupMessage,
   setMessage,
-  summarize,
   toDisplayIndex,
   validateRebase,
   type RebaseEntry
@@ -256,12 +255,6 @@ describe('buildTodo', () => {
 })
 
 describe('summary', () => {
-  it('summarises actions in a stable order', () => {
-    expect(summarize(withActions(['pick', 'squash', 'pick', 'drop', 'pick']))).toBe('5 commits: 3 pick, 1 squash, 1 drop')
-    expect(summarize(initialEntries([COMMITS[0]]))).toBe('1 commit: 1 pick')
-    expect(summarize([])).toBe('0 commits')
-  })
-
   it('counts resulting commits', () => {
     expect(resultCount(withActions(['pick', 'squash', 'fixup', 'drop', 'edit']))).toBe(2)
   })

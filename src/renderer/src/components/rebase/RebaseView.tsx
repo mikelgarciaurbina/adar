@@ -1,21 +1,14 @@
-// GitKraken-style interactive rebase editor. Commits of base..HEAD are listed
-// NEWEST AT THE TOP; each row gets an action (pick / reword / edit / squash /
-// fixup / drop), can be reordered by drag & drop or Alt+↑/↓, and reword /
-// squash groups get inline message editors. The model (todo order, oldest
-// first) lives in rebaseModel.ts.
-
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { AlertTriangle, ChevronDown, CornerDownRight, GripVertical, ListOrdered, Play, RefreshCw, RotateCcw, X } from 'lucide-react'
+import { AlertTriangle, ChevronDown, GripVertical, RefreshCw, X } from 'lucide-react'
 import { api, isMac } from '@renderer/api/client'
 import { handleOperationResult, record, showGraph, type Note } from '@renderer/actions/git'
-import { Avatar } from '@renderer/components/common/Avatar'
-import { Button, EmptyState, IconButton, Kbd, Spinner } from '@renderer/components/common/Button'
+import { Button, EmptyState, IconButton, Spinner } from '@renderer/components/common/Button'
 import { showMenuBelow, type MenuItem } from '@renderer/components/common/ContextMenu'
 import { confirm } from '@renderer/components/common/dialogs'
 import { toast } from '@renderer/components/common/toast'
-import { absoluteTime, formatDate, pluralize, shortSha } from '@renderer/lib/format'
+import { absoluteTime, pluralize, shortSha } from '@renderer/lib/format'
 import { isEditableTarget, isMod } from '@renderer/lib/keys'
-import { useApp, useSettings, type RepoTab } from '@renderer/store/appStore'
+import { useApp, type RepoTab } from '@renderer/store/appStore'
 import { describeError } from '@shared/errors'
 import type { Commit, OperationResult, RebaseAction } from '@shared/types'
 import {
@@ -35,7 +28,6 @@ import {
   setAction,
   setGroupMessage,
   setMessage,
-  summarize,
   toDisplayIndex,
   validateRebase,
   type RebaseEntry
@@ -65,11 +57,8 @@ export async function confirmRebaseOptions(mergeCount: number): Promise<{ flatte
 }
 
 function mergeMessage(mergeCount: number): string {
-  const these = mergeCount === 1 ? 'This range contains a merge commit' : `This range contains ${mergeCount} merge commits`
-  return (
-    `${these}. An interactive rebase replays only the regular commits listed here: the history becomes linear and ` +
-    `any change made in the merge itself (conflict resolutions, fixes added while merging) is lost.`
-  )
+  const those = mergeCount === 1 ? 'One merge commit is' : `${mergeCount} merge commits are`
+  return `${those} not listed: the rebase leaves ${mergeCount === 1 ? 'it' : 'them'} out, and what was changed in the merge itself (a conflict resolved, a fix) is lost.`
 }
 
 function isDirty(tab: RepoTab | undefined | null): boolean {
@@ -83,6 +72,7 @@ export function RebaseView({ tab, base }: { tab: RepoTab; base: string }) {
   const repo = tab.path
   const [load, setLoad] = useState<LoadState>({ status: 'loading' })
   const [reloadKey, setReloadKey] = useState(0)
+  const closeRef = useRef(() => showGraph(repo))
 
   useEffect(() => {
     let alive = true
@@ -102,28 +92,11 @@ export function RebaseView({ tab, base }: { tab: RepoTab; base: string }) {
   return (
     <div className="rb-root">
       <header className="rb-header">
-        <ListOrdered size={15} className="rb-header-icon" />
-        <span className="rb-header-title">Interactive Rebase:</span>
-        <span className="rb-ref" title={branch ?? 'Detached HEAD'}>
-          {branch ?? 'detached HEAD'}
+        <span className="rb-title">
+          Rebase <b>{branch ?? 'HEAD'}</b> {baseInfo.root ? 'from the first commit' : 'onto'} {!baseInfo.root && <b data-tip={baseInfo.subject}>{baseInfo.label}</b>}
         </span>
-        {baseInfo.root ? (
-          <span className="rb-header-muted">from root</span>
-        ) : (
-          <>
-            <span className="rb-header-muted">onto</span>
-            <span className="rb-base mono" title={base}>
-              {baseInfo.label}
-            </span>
-            {baseInfo.subject && (
-              <span className="rb-header-subject" title={baseInfo.subject}>
-                {baseInfo.subject}
-              </span>
-            )}
-          </>
-        )}
         <span className="rb-spacer" />
-        <IconButton label="Close" size="sm" onClick={() => showGraph(repo)}>
+        <IconButton label="Close (Esc)" size="sm" onClick={() => closeRef.current()}>
           <X size={15} />
         </IconButton>
       </header>
@@ -148,7 +121,7 @@ export function RebaseView({ tab, base }: { tab: RepoTab; base: string }) {
       )}
       {load.status === 'ready' &&
         (load.commits.length === 0 ? (
-          <EmptyState icon={<ListOrdered size={30} />} title="Nothing to rebase">
+          <EmptyState title="Nothing to rebase">
             <div>There are no commits between {baseInfo.root ? 'the root' : baseInfo.label} and HEAD.</div>
             <div className="rb-error-actions">
               <Button size="sm" variant="ghost" onClick={() => showGraph(repo)}>
@@ -157,7 +130,7 @@ export function RebaseView({ tab, base }: { tab: RepoTab; base: string }) {
             </div>
           </EmptyState>
         ) : (
-          <RebaseEditor key={reloadKey} tab={tab} base={base} commits={load.commits} mergeCount={load.mergeCount} />
+          <RebaseEditor key={reloadKey} tab={tab} base={base} commits={load.commits} mergeCount={load.mergeCount} closeRef={closeRef} />
         ))}
     </div>
   )
@@ -176,6 +149,7 @@ function describeBase(base: string, commits: readonly Commit[]): { root: boolean
 
 export interface RebaseEditorProps {
   tab: RepoTab
+  closeRef?: { current: () => void }
   base: string
   /** OLDEST first. */
   commits: Commit[]
@@ -184,9 +158,8 @@ export interface RebaseEditorProps {
 }
 
 /** The editable todo list (exported for tests; mounted by RebaseView once commits are loaded). */
-export function RebaseEditor({ tab, base, commits, mergeCount = 0 }: RebaseEditorProps) {
+export function RebaseEditor({ tab, base, commits, mergeCount = 0, closeRef }: RebaseEditorProps) {
   const repo = tab.path
-  const settings = useSettings()
   const [entries, setEntries] = useState<RebaseEntry[]>(() => initialEntries(commits))
   const [selectedSha, setSelectedSha] = useState<string>(() => commits[commits.length - 1]?.sha ?? '')
   const [running, setRunning] = useState(false)
@@ -229,15 +202,15 @@ export function RebaseEditor({ tab, base, commits, mergeCount = 0 }: RebaseEdito
     return Math.max(0, entries.length - cur.ahead)
   }, [tab.refs, entries.length])
 
-  const blockedReason =
+  const problem =
     opState !== 'none'
       ? 'Another operation is in progress. Finish or abort it first.'
       : dirty
-        ? 'Commit or stash your changes before starting the rebase.'
-        : issues.length
-          ? 'Fix the problems above first.'
-          : null
+        ? 'Commit or stash your changes first.'
+        : (globalIssues[0]?.message ?? null)
+  const blockedReason = problem ?? (issues.length ? 'Fix the problems above first.' : null)
   const canStart = !blockedReason && !running
+  const kept = resultCount(entries)
 
   // Latest state for stable callbacks.
   const latest = useRef({ entries, groupInfo, selectedSha })
@@ -308,7 +281,6 @@ export function RebaseEditor({ tab, base, commits, mergeCount = 0 }: RebaseEdito
       const hasOlderKept = list.slice(0, index).some((x) => x.action !== 'drop')
       const items: MenuItem[] = REBASE_ACTIONS.map((a) => ({
         label: a.label,
-        icon: <span className={`rb-dot rb-dot-${a.action}`} />,
         shortcut: a.key.toUpperCase(),
         checked: e.action === a.action,
         disabled: isMeld(a.action) && !hasOlderKept,
@@ -444,6 +416,9 @@ export function RebaseEditor({ tab, base, commits, mergeCount = 0 }: RebaseEdito
     }
     showGraph(repo)
   }
+  useEffect(() => {
+    if (closeRef) closeRef.current = () => void cancel()
+  })
 
   const confirming = useRef(false)
   const start = async () => {
@@ -493,45 +468,12 @@ export function RebaseEditor({ tab, base, commits, mergeCount = 0 }: RebaseEdito
 
   return (
     <div className="rb-editor">
-      {(opState !== 'none' || dirty || pushedCount > 0 || mergeCount > 0) && (
-        <div className="rb-notices">
-          {mergeCount > 0 && (
-            <div className="rb-notice rb-notice-error rb-notice-merges" role="alert">
-              <AlertTriangle size={14} />
-              <span>
-                <strong>Merge commits will be flattened.</strong> {mergeMessage(mergeCount)} The merges are not listed below.
-              </span>
-            </div>
-          )}
-          {opState !== 'none' && (
-            <div className="rb-notice rb-notice-error">
-              <AlertTriangle size={14} /> Another operation is in progress. Finish or abort it before starting an interactive rebase.
-            </div>
-          )}
-          {opState === 'none' && dirty && (
-            <div className="rb-notice rb-notice-error">
-              <AlertTriangle size={14} /> You have uncommitted changes. Commit or stash them before starting the rebase.
-            </div>
-          )}
-          {pushedCount > 0 && (
-            <div className="rb-notice rb-notice-warn">
-              <AlertTriangle size={14} />
-              {pluralize(pushedCount, 'commit')} in this range {pushedCount === 1 ? 'was' : 'were'} already pushed. Rewriting them will require a
-              force push.
-            </div>
-          )}
+      {mergeCount > 0 && (
+        <div className="rb-notice" role="alert">
+          <AlertTriangle size={14} />
+          <span>{mergeMessage(mergeCount)}</span>
         </div>
       )}
-
-      <div className="rb-columns" aria-hidden>
-        <span className="rb-col-handle" />
-        <span className="rb-col-action">Action</span>
-        <span className="rb-col-avatar" />
-        <span className="rb-col-sha">Commit</span>
-        <span className="rb-col-subject">Message</span>
-        <span className="rb-col-author">Author</span>
-        <span className="rb-col-date">Date</span>
-      </div>
 
       <div
         ref={listRef}
@@ -569,7 +511,6 @@ export function RebaseEditor({ tab, base, commits, mergeCount = 0 }: RebaseEdito
               groupMessage={isHeadOfSquash ? groupMessage(entries, group!) : null}
               groupCustom={isHeadOfSquash ? customGroupMessage(entries, group!) !== undefined : false}
               groupSize={isHeadOfSquash ? group!.members.length + 1 : 0}
-              dateText={formatDate(entry.commit.authorDate, settings.dateFormat)}
               disabled={running}
               itemRef={itemRefFor(sha)}
               onSelect={select}
@@ -586,42 +527,34 @@ export function RebaseEditor({ tab, base, commits, mergeCount = 0 }: RebaseEdito
       </div>
 
       <footer className="rb-footer">
-        <div className="rb-summary">
-          <span className="rb-summary-main">{summarize(entries)}</span>
-          <span className="rb-summary-result">→ {pluralize(resultCount(entries), 'commit')} after rebase</span>
-          {globalIssues.map((i) => (
-            <span key={i.message} className="rb-summary-error">
-              <AlertTriangle size={12} /> {i.message}
+        {problem ? (
+          <span className="rb-note rb-note-error" role="alert">
+            <AlertTriangle size={14} /> {problem}
+          </span>
+        ) : (
+          pushedCount > 0 && (
+            <span className="rb-note" data-tip="Pushing them again needs a force push">
+              <AlertTriangle size={14} /> Rewrites {pluralize(pushedCount, 'pushed commit')}
             </span>
-          ))}
-        </div>
-        <span className="rb-footer-hint">
-          <Kbd>↑</Kbd>
-          <Kbd>↓</Kbd> select · <Kbd>P</Kbd>
-          <Kbd>R</Kbd>
-          <Kbd>E</Kbd>
-          <Kbd>S</Kbd>
-          <Kbd>F</Kbd>
-          <Kbd>D</Kbd> action · <Kbd>{isMac ? '⌥' : 'Alt'}</Kbd>
-          <Kbd>↑</Kbd>/<Kbd>↓</Kbd> move
-        </span>
+          )
+        )}
         <span className="rb-spacer" />
-        <Button size="sm" variant="ghost" icon={<RotateCcw size={13} />} disabled={!modified || running} onClick={reset}>
-          Reset
-        </Button>
-        <Button size="sm" disabled={running} onClick={() => void cancel()}>
+        {modified && (
+          <Button variant="ghost" disabled={running} onClick={reset}>
+            Reset
+          </Button>
+        )}
+        <Button variant="ghost" disabled={running} onClick={() => void cancel()}>
           Cancel
         </Button>
         <Button
-          size="sm"
           variant="primary"
-          icon={<Play size={12} />}
           loading={running}
           disabled={!canStart}
-          title={blockedReason ?? `Start the rebase (${isMac ? '⌘' : 'Ctrl+'}Enter)`}
+          data-tip={blockedReason ?? `Rewrite the branch (${isMac ? '⌘' : 'Ctrl+'}Enter)`}
           onClick={() => void start()}
         >
-          Start Rebase
+          {kept === n ? 'Rebase' : `Rebase to ${pluralize(kept, 'commit')}`}
         </Button>
       </footer>
     </div>
@@ -668,7 +601,6 @@ interface RowProps {
   groupMessage: string | null
   groupCustom: boolean
   groupSize: number
-  dateText: string
   disabled: boolean
   itemRef(el: HTMLDivElement | null): void
   onSelect(sha: string): void
@@ -685,7 +617,6 @@ const RebaseRow = memo(function RebaseRow(p: RowProps) {
   const { entry, todoIndex, displayIndex } = p
   const { commit, action } = entry
   const info = ACTION_INFO[action]
-  const meld = isMeld(action)
 
   const cls = [
     'rb-item',
@@ -715,7 +646,9 @@ const RebaseRow = memo(function RebaseRow(p: RowProps) {
       <div className="rb-row">
         <span
           className="rb-handle"
-          title="Drag to reorder"
+          role="img"
+          aria-label="Drag to reorder"
+          data-tip="Drag to reorder"
           onPointerDown={(e) => {
             if (e.button === 0 && !p.disabled) p.onArm(todoIndex)
           }}
@@ -726,36 +659,22 @@ const RebaseRow = memo(function RebaseRow(p: RowProps) {
           type="button"
           className={`rb-action rb-action-${action}`}
           disabled={p.disabled}
-          title={`${info.label} — ${info.description} (${info.key.toUpperCase()})`}
+          data-tip={`${info.label}\n${info.description} (${info.key.toUpperCase()})`}
           onClick={(e) => p.onOpenMenu(e.currentTarget, todoIndex)}
         >
           <span className="rb-action-label">{info.label}</span>
           <ChevronDown size={11} />
         </button>
-        <Avatar name={commit.authorName} email={commit.authorEmail} sha={commit.sha} size={20} className="rb-avatar" />
-        <span className="rb-sha mono" title={commit.sha}>
-          {shortSha(commit.sha)}
+        <span className="rb-subject" data-tip={`${commit.subject}${commit.body ? `\n\n${commit.body}` : ''}\n\n${commit.authorName}, ${absoluteTime(commit.authorDate)}`}>
+          {action === 'reword' && entry.message ? firstLineOf(entry.message) : commit.subject}
         </span>
-        <span className={`rb-subject${meld ? ' rb-subject-meld' : ''}`} title={commit.body ? `${commit.subject}\n\n${commit.body}` : commit.subject}>
-          {meld && (
-            <span className="rb-meld-hint">
-              <CornerDownRight size={12} />
-              {action} into {p.meldTarget ? shortSha(p.meldTarget.sha) : '—'}
-            </span>
-          )}
-          <span className="rb-subject-text">{action === 'reword' && entry.message ? firstLineOf(entry.message) : commit.subject}</span>
-        </span>
-        <span className="rb-author" title={`${commit.authorName} <${commit.authorEmail}>`}>
-          {commit.authorName}
-        </span>
-        <span className="rb-date" title={absoluteTime(commit.authorDate)}>
-          {p.dateText}
-        </span>
+        {isMeld(action) && p.meldTarget && <span className="rb-meld-hint">into {shortSha(p.meldTarget.sha)}</span>}
+        <span className="rb-sha">{shortSha(commit.sha)}</span>
       </div>
 
       {action === 'reword' && (
         <MessageEditor
-          label="New commit message"
+          label="New message"
           value={entry.message ?? ''}
           disabled={p.disabled}
           onChange={(v) => p.onMessage(todoIndex, v)}
@@ -764,12 +683,11 @@ const RebaseRow = memo(function RebaseRow(p: RowProps) {
 
       {p.groupMessage !== null && (
         <MessageEditor
-          label={`Combined message for ${p.groupSize} commits`}
+          label={`Message for the ${p.groupSize} commits together`}
           value={p.groupMessage}
           disabled={p.disabled}
           onChange={(v) => p.onGroupMessage(todoIndex, v)}
           onReset={p.groupCustom ? () => p.onGroupMessage(todoIndex, null) : undefined}
-          variant="squash"
         />
       )}
 
@@ -793,29 +711,29 @@ function MessageEditor({
   value,
   disabled,
   onChange,
-  onReset,
-  variant
+  onReset
 }: {
   label: string
   value: string
   disabled: boolean
   onChange(v: string): void
   onReset?: () => void
-  variant?: 'squash'
 }) {
   const lines = value.split('\n').length
   const rows = Math.max(2, Math.min(12, lines + 1))
   const summary = value.split('\n')[0] ?? ''
   return (
-    <div className={`rb-msg${variant ? ` rb-msg-${variant}` : ''}`}>
+    <div className="rb-msg">
       <div className="rb-msg-head">
         <span className="rb-msg-label">{label}</span>
-        <span className={`rb-msg-count${summary.length > 72 ? ' rb-msg-count-warn' : ''}`} title="Summary length">
-          {summary.length}
-        </span>
+        {summary.length > 72 && (
+          <span className="rb-msg-count" data-tip="Keep the first line within 72 characters">
+            {summary.length}
+          </span>
+        )}
         {onReset && (
           <button type="button" className="ui-link rb-msg-reset" onClick={onReset}>
-            Reset to default
+            Start over
           </button>
         )}
       </div>

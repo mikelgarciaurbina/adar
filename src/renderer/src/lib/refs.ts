@@ -1,32 +1,4 @@
-import type { Ref, RefsResult, Stash } from '@shared/types'
-
-export interface RefsAtCommit {
-  branches: Ref[]
-  remotes: Ref[]
-  tags: Ref[]
-  stashes: Stash[]
-  isHead: boolean
-}
-
-/** Index refs by the commit sha they point to. */
-export function refsBySha(refs: RefsResult | null): Map<string, RefsAtCommit> {
-  const map = new Map<string, RefsAtCommit>()
-  if (!refs) return map
-  const get = (sha: string) => {
-    let e = map.get(sha)
-    if (!e) {
-      e = { branches: [], remotes: [], tags: [], stashes: [], isHead: false }
-      map.set(sha, e)
-    }
-    return e
-  }
-  for (const b of refs.branches) get(b.sha).branches.push(b)
-  for (const r of refs.remotes) if (!r.isSymbolic) get(r.sha).remotes.push(r)
-  for (const t of refs.tags) get(t.sha).tags.push(t)
-  for (const s of refs.stashes) get(s.sha).stashes.push(s)
-  if (refs.head.sha) get(refs.head.sha).isHead = true
-  return map
-}
+import type { Ref, RefsResult } from '@shared/types'
 
 /** Remote branch name without the remote prefix: "origin/feature/x" → "feature/x". */
 export function remoteBranchName(ref: Ref): string {

@@ -1,7 +1,6 @@
 // Author identity for one repository (local config) or globally (repo = null).
 
 import { useEffect, useState } from 'react'
-import { UserRound } from 'lucide-react'
 import { api } from '@renderer/api/client'
 import { Button, Spinner } from '@renderer/components/common/Button'
 import { Modal } from '@renderer/components/common/Modal'
@@ -10,7 +9,7 @@ import { useApp } from '@renderer/store/appStore'
 import { describeError } from '@shared/errors'
 import type { Identity } from '@shared/types'
 import { closeIfTopmost, Segmented, TextField } from './controls'
-import { scopeDescription, validateIdentity } from './identity'
+import { validateIdentity } from './identity'
 
 export function IdentityModal({ repo }: { repo: string | null }) {
   const repoName = useApp((s) => (repo ? (s.tabs.find((t) => t.path === repo)?.name ?? repo) : null))
@@ -58,17 +57,13 @@ export function IdentityModal({ repo }: { repo: string | null }) {
 
   return (
     <Modal
-      title={
-        <span className="md-title">
-          <UserRound size={16} /> {repo ? 'Author identity' : 'Global Git identity'}
-        </span>
-      }
+      title={repo ? 'Author identity' : 'Global Git identity'}
       className="md-modal md-identity"
       width={480}
       onClose={() => closeIfTopmost('md-identity')}
       footer={
         <>
-          <Button onClick={() => closeIfTopmost('md-identity')}>Cancel</Button>
+          <Button variant="ghost" onClick={() => closeIfTopmost('md-identity')}>Cancel</Button>
           <Button variant="primary" onClick={() => void save()} loading={saving} disabled={!identity || (touched && !!error)}>
             Save
           </Button>
@@ -89,15 +84,7 @@ export function IdentityModal({ repo }: { repo: string | null }) {
             void save()
           }}
         >
-          <div className={`md-scope md-scope-${identity.scope}`}>
-            {identity.scope === 'none' ? (
-              <>No identity is configured. Git needs a name and email to create commits.</>
-            ) : (
-              <>
-                Currently using <strong>{identity.name || '(no name)'}</strong> &lt;{identity.email || 'no email'}&gt; from {scopeDescription(identity.scope)}.
-              </>
-            )}
-          </div>
+          {identity.scope === 'none' && <p className="md-scope">Git needs a name and email to commit.</p>}
           <TextField label="Name" value={name} onChange={setName} placeholder="Jane Doe" autoFocus error={touched && !name.trim() ? 'Name is required' : null} />
           <TextField
             label="Email"
@@ -106,7 +93,6 @@ export function IdentityModal({ repo }: { repo: string | null }) {
             onChange={setEmail}
             placeholder="jane@example.com"
             error={touched && error && name.trim() ? error : null}
-            hint="Use the email registered with your Git host so commits are linked to your account."
           />
           {repo && (
             <div className="ui-field">
@@ -116,8 +102,8 @@ export function IdentityModal({ repo }: { repo: string | null }) {
                 value={target}
                 onChange={setTarget}
                 options={[
-                  { value: 'local', label: `This repository (${repoName})`, title: 'git config user.name / user.email in .git/config' },
-                  { value: 'global', label: 'All repositories (global)', title: 'git config --global' }
+                  { value: 'local', label: 'This repository', title: 'git config user.name / user.email in .git/config' },
+                  { value: 'global', label: 'Every repository', title: 'git config --global' }
                 ]}
               />
             </div>

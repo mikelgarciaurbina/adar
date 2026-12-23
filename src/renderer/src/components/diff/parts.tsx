@@ -1,13 +1,14 @@
 // Small presentational pieces shared by the diff, history and blame views.
 
-import { useRef } from 'react'
-import { Columns2, Copy, Ellipsis, ExternalLink, FoldVertical, ListOrdered, Rows2, Space, UnfoldVertical } from 'lucide-react'
+import type { ReactNode } from 'react'
+import { Copy, Ellipsis, ExternalLink } from 'lucide-react'
 import * as git from '@renderer/actions/git'
-import { IconButton } from '@renderer/components/common/Button'
+import { IconButton, Spinner } from '@renderer/components/common/Button'
 import { showMenuBelow, type MenuItem } from '@renderer/components/common/ContextMenu'
+import { LineCounts } from '@renderer/components/common/LineCounts'
 import { basename, dirname, STATUS_LETTER, statusColor } from '@renderer/lib/format'
-import type { DiffViewMode, FileStatusCode } from '@shared/types'
-import { CONTEXT_CHOICES, setContextLines, setDiffMode, setFullFile, setIgnoreWhitespace } from './prefs'
+import type { FileStatusCode } from '@shared/types'
+import { CONTEXT_CHOICES, setContextLines, setDiffMode, setFullFile, setIgnoreWhitespace, useDiffPrefs, type DiffPrefs } from './prefs'
 
 const STATUS_WORD: Record<FileStatusCode, string> = {
   added: 'Added',
@@ -22,7 +23,7 @@ const STATUS_WORD: Record<FileStatusCode, string> = {
 
 export function StatusBadge({ status }: { status: FileStatusCode }) {
   return (
-    <span className="diff-status" style={{ color: statusColor(status) }} title={STATUS_WORD[status]}>
+    <span className="diff-status" style={{ color: statusColor(status) }} data-tip={STATUS_WORD[status]}>
       {STATUS_LETTER[status]}
     </span>
   )
@@ -32,7 +33,7 @@ export function StatusBadge({ status }: { status: FileStatusCode }) {
 export function PathLabel({ path }: { path: string }) {
   const dir = dirname(path)
   return (
-    <span className="diff-path selectable" title={path}>
+    <span className="diff-path selectable" data-tip={path}>
       {dir && (
         <>
           <span className="diff-path-dir">{dir}</span>
@@ -44,125 +45,81 @@ export function PathLabel({ path }: { path: string }) {
   )
 }
 
-const LAYOUTS: Array<{ value: DiffViewMode; label: string; icon: React.ReactNode; title: string }> = [
-  { value: 'unified', label: 'Unified', icon: <Rows2 size={13} />, title: 'Unified: removed and added lines in one column' },
-  { value: 'split', label: 'Split', icon: <Columns2 size={13} />, title: 'Split: old and new versions side by side' }
-]
-
-/** Unified / Split segmented control bound to settings.diffViewMode. */
-export function ViewModeSwitch({ value }: { value: DiffViewMode }) {
+export function FileBar({ status, path, oldPath, what, stats, loading, children }: {
+  status?: FileStatusCode
+  path: string
+  oldPath?: string
+  what?: string
+  stats?: { additions?: number; deletions?: number } | null
+  loading?: boolean
+  children?: ReactNode
+}) {
   return (
-    <div className="ui-seg" role="radiogroup" aria-label="Diff layout">
-      {LAYOUTS.map((m) => (
-        <button
-          key={m.value}
-          type="button"
-          role="radio"
-          aria-checked={value === m.value}
-          title={m.title}
-          onClick={() => setDiffMode(m.value)}
-        >
-          {m.icon}
-          <span>{m.label}</span>
-        </button>
-      ))}
+    <div className="diff-bar">
+      {status && <StatusBadge status={status} />}
+      <PathLabel path={path} />
+      {oldPath && oldPath !== path && (
+        <span className="diff-renamed" data-tip={`Renamed from ${oldPath}`}>
+          ← {oldPath}
+        </span>
+      )}
+      {what && <span className="diff-what">{what}</span>}
+      {stats && <LineCounts additions={stats.additions} deletions={stats.deletions} />}
+      {loading && <Spinner size="sm" />}
+      <span className="diff-spacer" />
+      {children}
     </div>
   )
 }
 
-/** "Full file" toggle bound to settings.diffFullFile (works in both layouts). */
-export function FullFileToggle({ value }: { value: boolean }) {
-  return (
-    <button
-      type="button"
-      className={`diff-toggle${value ? ' diff-toggle-on' : ''}`}
-      aria-pressed={value}
-      title={value ? 'Showing the whole file — click to show only the changes (F)' : 'Show the whole file (F)'}
-      onClick={() => setFullFile(!value)}
-    >
-      {value ? <FoldVertical size={13} /> : <UnfoldVertical size={13} />}
-      <span>Full file</span>
-    </button>
-  )
-}
-
-export interface DiffMoreMenuProps {
-  ignoreWhitespace: boolean
-  contextLines: number
-  fullFile: boolean
-  /** Repo-relative path of the file. */
-  path: string
+export interface DiffMenu {
   repo: string
-  /** False when the file does not exist in the working tree (deleted): no "Open in editor". */
-  canOpen: boolean
-  /** Options the bar has no room for (a very narrow panel): they lead the menu. */
-  folded?: MenuItem[]
+  path: string
+  exists: boolean
+  first?: MenuItem[]
+  last?: MenuItem[]
+  textual?: boolean
 }
 
-/** The layout and the whole-file toggle as menu items, for a bar too narrow to show their buttons. */
-export function viewMenuItems(mode: DiffViewMode, fullFile: boolean): MenuItem[] {
+export type DiffMenuPrefs = Pick<DiffPrefs, 'mode' | 'fullFile' | 'ignoreWhitespace' | 'contextLines'>
+
+const SEPARATOR: MenuItem = { type: 'separator' }
+
+export function diffViewItems({ mode, fullFile, ignoreWhitespace, contextLines }: DiffMenuPrefs, whole = false): MenuItem[] {
   return [
-    ...LAYOUTS.map((m): MenuItem => ({ label: m.label, icon: m.icon, checked: mode === m.value, onClick: () => setDiffMode(m.value) })),
-    { label: 'Full file', icon: <UnfoldVertical size={14} />, checked: fullFile, shortcut: 'F', onClick: () => setFullFile(!fullFile) }
+    { label: 'Side by side', checked: mode === 'split', onClick: () => setDiffMode(mode === 'split' ? 'unified' : 'split') },
+    ...(whole ? [{ label: 'Whole file', shortcut: 'F', checked: fullFile, onClick: () => setFullFile(!fullFile) }] : []),
+    { label: 'Ignore whitespace', checked: ignoreWhitespace, onClick: () => setIgnoreWhitespace(!ignoreWhitespace) },
+    ...(whole && fullFile
+      ? []
+      : [{ label: 'Context lines', submenu: CONTEXT_CHOICES.map((n) => ({ label: `${n} lines`, checked: contextLines === n, onClick: () => setContextLines(n) })) }])
   ]
 }
 
-/** The diff options that matter less often (whitespace, context, editor, copy path) behind a "⋯" button. */
-export function diffMoreItems({ ignoreWhitespace, contextLines, fullFile, path, repo, canOpen, folded }: DiffMoreMenuProps): MenuItem[] {
+export function diffMenuItems({ repo, path, exists, first, last, textual }: DiffMenu, prefs: DiffMenuPrefs): MenuItem[] {
   return [
-    ...(folded?.length ? [...folded, { type: 'separator' } as MenuItem] : []),
-    {
-      label: 'Ignore whitespace',
-      icon: <Space size={14} />,
-      checked: ignoreWhitespace,
-      onClick: () => setIgnoreWhitespace(!ignoreWhitespace)
-    },
-    {
-      label: fullFile ? 'Context lines (not used in full file)' : 'Context lines',
-      icon: <ListOrdered size={14} />,
-      disabled: fullFile,
-      submenu: CONTEXT_CHOICES.map((n) => ({
-        label: `${n} lines`,
-        checked: contextLines === n,
-        onClick: () => setContextLines(n)
-      }))
-    },
-    { type: 'separator' },
-    {
-      label: 'Open in editor',
-      icon: <ExternalLink size={14} />,
-      disabled: !canOpen,
-      onClick: () => git.openInEditor(git.absPath(repo, path))
-    },
-    { label: 'Copy file path', icon: <Copy size={14} />, onClick: () => git.copyText(path, 'Path copied') }
+    ...(first?.length ? [...first, SEPARATOR] : []),
+    ...(textual ? [...diffViewItems(prefs, true), SEPARATOR] : []),
+    { label: 'Open in your editor', icon: <ExternalLink size={14} />, disabled: !exists, onClick: () => git.openInEditor(git.absPath(repo, path)) },
+    { label: 'Copy path', icon: <Copy size={14} />, onClick: () => git.copyText(path, 'Path copied') },
+    ...(last?.length ? [SEPARATOR, ...last] : [])
   ]
 }
 
 /** "⋯" button with a subtle dot while whitespace changes are hidden. */
-export function DiffMoreButton(props: DiffMoreMenuProps) {
-  const ref = useRef<HTMLButtonElement>(null)
-  const label = props.ignoreWhitespace ? 'More options · Whitespace changes hidden' : 'More options'
+export function DiffMoreButton(props: DiffMenu) {
+  const prefs = useDiffPrefs()
+  const hidden = !!props.textual && prefs.ignoreWhitespace
   return (
     <IconButton
-      ref={ref}
       size="sm"
-      label={label}
-      className={`diff-more-btn${props.ignoreWhitespace ? ' diff-more-flag' : ''}`}
+      label={hidden ? 'More · Whitespace changes hidden' : 'More'}
+      className="diff-more-btn"
       aria-haspopup="menu"
-      onClick={() => ref.current && showMenuBelow(ref.current, diffMoreItems(props))}
+      onClick={(e) => showMenuBelow(e.currentTarget, diffMenuItems(props, prefs))}
     >
-      <Ellipsis size={17} strokeWidth={2.4} />
-      {props.ignoreWhitespace && <span className="diff-more-dot" aria-hidden />}
+      <Ellipsis size={15} />
+      {hidden && <span className="diff-more-dot" aria-hidden />}
     </IconButton>
-  )
-}
-
-/** "+12 −3" change counter. */
-export function ChangeStats({ additions, deletions }: { additions: number; deletions: number }) {
-  return (
-    <span className="diff-stats">
-      <span className="diff-stats-add">+{additions}</span>
-      <span className="diff-stats-del">−{deletions}</span>
-    </span>
   )
 }

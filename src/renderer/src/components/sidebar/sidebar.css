@@ -7,7 +7,7 @@
   height: 100%;
   min-height: 0;
   min-width: 0;
-  background: var(--bg-1);
+  background: var(--bg-0);
   font-size: var(--fs-md);
   color: var(--text-1);
 }
@@ -20,8 +20,8 @@
   align-items: center;
   height: var(--panel-header-h);
   padding: 0 8px;
-  border-bottom: 1px solid var(--border);
-  background: var(--bg-1);
+  border-bottom: none;
+  background: var(--bg-0);
 }
 
 .sb-filter-box {
@@ -47,7 +47,7 @@
 
 .sb-filter-icon {
   flex: none;
-  color: var(--text-3);
+  color: var(--text-2);
 }
 .sb-filter-box:focus-within .sb-filter-icon {
   color: var(--text-2);
@@ -69,7 +69,7 @@
   outline: none; /* the box shows the focus ring */
 }
 .sb-filter-input::placeholder {
-  color: var(--text-3);
+  color: var(--text-2);
 }
 
 .sb-filter-clear {
@@ -117,8 +117,8 @@
   width: 100%;
   display: flex;
   align-items: center;
-  gap: 5px;
-  padding-right: 6px;
+  gap: 7px;
+  padding-right: 8px;
   white-space: nowrap;
   color: var(--text-1);
   font-size: var(--fs-md);
@@ -129,7 +129,6 @@
   background: var(--bg-3);
 }
 .sb-row.sb-selected {
-  --text-3: var(--text-2);
   background: var(--bg-4);
   color: var(--text-0);
 }
@@ -151,7 +150,7 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  color: var(--text-3);
+  color: var(--text-2);
 }
 .sb-chevron svg {
   transition: transform 0.12s var(--ease);
@@ -178,10 +177,10 @@
   color: var(--text-2);
 }
 .sb-icon-tag {
-  color: var(--ref-tag);
+  color: var(--text-2);
 }
 .sb-icon-stash {
-  color: var(--ref-stash);
+  color: var(--text-2);
 }
 .sb-icon-head {
   color: var(--ref-head);
@@ -208,7 +207,7 @@
 /* Current branch: filled dot with a halo, bold name. A fill would read as selected. */
 .sb-row.sb-head .sb-name {
   color: var(--text-0);
-  font-weight: 600;
+  font-weight: 500;
 }
 
 /* Branch dots in the colour of their graph lane (rings; the checked-out branch filled). */
@@ -219,7 +218,7 @@
   border-radius: 50%;
 }
 .sb-lane-none {
-  --sb-lane: var(--text-3);
+  --sb-lane: var(--text-2);
 }
 .sb-lane-head {
   border-color: transparent;
@@ -234,9 +233,8 @@
   max-width: 45%;
   overflow: hidden;
   text-overflow: ellipsis;
-  font-family: var(--font-mono);
-  font-size: var(--fs-xs);
-  color: var(--text-3);
+  font-size: var(--fs-sm);
+  color: var(--text-2);
 }
 .sb-row:hover .sb-host {
   display: none;
@@ -258,20 +256,14 @@ mark.sb-match {
 .sb-row.sb-section {
   z-index: 1;
   gap: 4px;
-  background: var(--bg-1);
+  background: var(--bg-0);
   color: var(--text-2);
-  font-size: var(--fs-xs);
-  font-weight: 600;
-  letter-spacing: var(--tracking-caps);
-  text-transform: uppercase;
-  border-top: 1px solid var(--border);
+  font-size: var(--fs-sm);
+  font-weight: 500;
 }
 .sb-row.sb-section:hover {
   background: var(--bg-2);
   color: var(--text-1);
-}
-.sb-row.sb-section[data-index='0'] {
-  border-top-color: transparent;
 }
 .sb-row.sb-sticky {
   position: sticky;
@@ -297,8 +289,7 @@ mark.sb-match {
   justify-content: center;
   border-radius: var(--radius-full);
   background: transparent;
-  color: var(--text-3);
-  font-family: var(--font-mono);
+  color: var(--text-2);
   font-size: var(--fs-xs);
   font-weight: 500;
   letter-spacing: 0;
@@ -308,7 +299,7 @@ mark.sb-match {
 }
 .sb-count-dim {
   background: transparent;
-  color: var(--text-3);
+  color: var(--text-2);
   font-weight: 600;
 }
 
@@ -330,7 +321,6 @@ mark.sb-match {
   align-items: center;
   gap: 5px;
   color: var(--text-2);
-  font-family: var(--font-mono);
   font-size: var(--fs-xs);
   font-weight: 600;
   font-variant-numeric: tabular-nums;
@@ -355,17 +345,17 @@ mark.sb-match {
   height: 7px;
   margin-right: 4px;
   border-radius: 50%;
-  background: var(--text-3);
+  background: var(--text-2);
 }
 .sb-dot-modified {
   background: var(--c-modified);
 }
 .sb-dot-conflict {
-  background: var(--c-conflict);
+  background: var(--danger);
 }
 .sb-dot-uninitialized {
   background: transparent;
-  border: 1px solid var(--text-3);
+  border: 1px solid var(--text-2);
 }
 .sb-row.sb-uninit .sb-name,
 .sb-row.sb-uninit .sb-icon {
@@ -453,7 +443,7 @@ mark.sb-match {
   background: transparent;
 }
 .sb-hint-text {
-  color: var(--text-3);
+  color: var(--text-2);
   font-size: var(--fs-sm);
   font-style: italic;
 }
@@ -469,7 +459,7 @@ mark.sb-match {
   font-size: var(--fs-sm);
 }
 .sb-state-icon {
-  color: var(--text-3);
+  color: var(--text-2);
 }
 .sb-state-error {
   color: var(--danger);
@@ -566,13 +556,13 @@ mark.sb-match {
   line-height: 16px;
 }
 .sb-pull-prompt-text {
-  color: var(--accent);
+  color: var(--text-1);
 }
 .sb-row.sb-pull-prompt:hover .sb-pull-prompt-text {
   text-decoration: underline;
 }
 .sb-row.sb-pull-prompt .sb-icon-pull {
-  color: var(--accent);
+  color: var(--text-2);
 }
 
 /* Local section: branches that can be cleaned up (opens "Clean up branches"). */
@@ -585,31 +575,32 @@ mark.sb-match {
   margin-right: 4px;
   padding: 0 5px;
   border-radius: var(--radius-sm);
-  background: var(--accent-soft);
-  border: 1px solid var(--accent-line);
-  color: var(--accent);
+  background: transparent;
+  border: none;
+  color: var(--text-2);
   font: 600 var(--fs-xs) / 1 var(--font-ui);
   letter-spacing: 0;
   cursor: pointer;
 }
 .sb-cleanup:hover {
-  background: color-mix(in srgb, var(--accent) var(--wash-strong), transparent);
+  background: var(--bg-3);
+  color: var(--text-0);
 }
 
 /* Worktrees section, and branches checked out in another worktree. */
 .sb-worktree-mark {
   display: inline-flex;
   flex: none;
-  color: var(--text-3);
+  color: var(--text-2);
 }
 .sb-icon-worktree {
   color: var(--text-2);
 }
 .sb-worktree-current .sb-worktree-name {
-  color: var(--accent);
+  color: var(--text-0);
 }
 .sb-worktree-missing .sb-worktree-name {
-  color: var(--text-3);
+  color: var(--text-2);
   text-decoration: line-through;
 }
 /* Two lines: the folder and what it is doing (Agents at work), then its branch, agent and new commits. */
@@ -646,8 +637,8 @@ mark.sb-match {
   min-width: 0;
   margin-left: 6px;
   overflow: hidden;
-  font: 500 var(--fs-xs) / 1 var(--font-mono);
-  color: var(--text-3);
+  font: 500 var(--fs-sm) / 1 var(--font-ui);
+  color: var(--text-2);
   white-space: nowrap;
   text-overflow: ellipsis;
 }
@@ -668,7 +659,7 @@ mark.sb-match {
   flex: none;
   margin-right: 4px;
   font-size: var(--fs-xs);
-  color: var(--text-3);
+  color: var(--text-2);
 }
 .sb-worktree-gone {
   flex: none;

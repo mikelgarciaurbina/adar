@@ -1,4 +1,4 @@
-// The antlers in the macOS menu bar (Settings → "Menu bar icon"): a template image that lights up from the root to
+// The antlers in the macOS menu bar (Settings → "Menu bar icon"): a template image that lights up from the head to
 // the tips while Adar fetches, pulls or pushes and shows a dot when a fetch brings new commits, and a small panel
 // under it with one project, its branch and its latest commits on their lanes (src/renderer/menubar.html).
 // Notifications about new commits work on every platform; the icon and the panel only on macOS.
@@ -59,7 +59,6 @@ export function newCommitsText(moved: readonly NewCommits[]): string {
   return `New commits on ${names}${more}.`
 }
 
-/** Fetch animation: the commits light up from the trunk to the tips, hold, and start again. */
 const FETCH_FRAMES = [1, 2, 3, 4, 4, 4] as const
 const FRAME_MS = 170
 /** A click on the icon right after the panel hid on blur (that same click) must not reopen it. */

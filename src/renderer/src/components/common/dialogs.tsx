@@ -58,6 +58,7 @@ export interface FormOptions {
   confirmLabel?: string
   cancelLabel?: string
   danger?: boolean
+  startOnCancel?: boolean
   width?: number
 }
 
@@ -67,6 +68,8 @@ export interface ConfirmOptions {
   confirmLabel?: string
   cancelLabel?: string
   danger?: boolean
+  /** For a question that can appear while the user types elsewhere: Enter must not say yes. */
+  startOnCancel?: boolean
   /** Optional checkbox, returned via confirmWithCheckbox(). */
   checkbox?: { label: string; defaultValue?: boolean }
 }
@@ -135,7 +138,8 @@ export async function confirmWithCheckbox(opts: ConfirmOptions): Promise<{ confi
     fields,
     confirmLabel: opts.confirmLabel ?? 'OK',
     cancelLabel: opts.cancelLabel,
-    danger: opts.danger
+    danger: opts.danger,
+    startOnCancel: opts.startOnCancel
   })
   return { confirmed: !!res, checked: !!res?.checked }
 }
@@ -198,7 +202,7 @@ export function DialogHost() {
   return <ChooseDialog key={current.id} req={current} />
 }
 
-function FormDialog({ req }: { req: Extract<DialogRequest, { kind: 'form' }> }) {
+export function FormDialog({ req }: { req: Extract<DialogRequest, { kind: 'form' }> }) {
   const { opts } = req
   const [values, setValues] = useState<Record<string, string | boolean>>(() => {
     const v: Record<string, string | boolean> = {}
@@ -241,6 +245,7 @@ function FormDialog({ req }: { req: Extract<DialogRequest, { kind: 'form' }> }) 
     close(values)
   }
 
+  const cautious = opts.danger || opts.startOnCancel
   let focusAssigned = false
   const refFor = (autoFocus?: boolean) => {
     if (focusAssigned && !autoFocus) return undefined
@@ -257,8 +262,10 @@ function FormDialog({ req }: { req: Extract<DialogRequest, { kind: 'form' }> }) 
       width={opts.width ?? 460}
       footer={
         <>
-          <Button onClick={() => close(null)}>{opts.cancelLabel ?? 'Cancel'}</Button>
-          <Button variant={opts.danger ? 'danger' : 'primary'} onClick={submit} disabled={touched && hasErrors}>
+          <Button variant="ghost" data-autofocus={cautious || undefined} onClick={() => close(null)}>
+            {opts.cancelLabel ?? 'Cancel'}
+          </Button>
+          <Button data-autofocus={!cautious || undefined} variant={opts.danger ? 'danger' : 'primary'} onClick={submit} disabled={touched && hasErrors}>
             {opts.confirmLabel ?? 'OK'}
           </Button>
         </>
@@ -328,7 +335,7 @@ function FormDialog({ req }: { req: Extract<DialogRequest, { kind: 'form' }> }) 
                         name={`dialog-${req.id}-${f.name}`}
                         value={o.value}
                         aria-label={o.note ? `${o.label}, ${o.note}` : o.label}
-                        title={o.note ? `${o.label} (${o.note})` : o.label}
+                        data-tip={o.note ? `${o.label} (${o.note})` : o.label}
                         checked={values[f.name] === o.value}
                         style={{ '--swatch': o.color } as React.CSSProperties}
                         onChange={() => setValues((v) => ({ ...v, [f.name]: o.value }))}
@@ -341,7 +348,7 @@ function FormDialog({ req }: { req: Extract<DialogRequest, { kind: 'form' }> }) 
                         name={`dialog-${req.id}-${f.name}`}
                         value="custom"
                         aria-label={isCustom ? `${custom.label}, ${customColor.toUpperCase()}` : custom.label}
-                        title={custom.label}
+                        data-tip={custom.label}
                         checked={isCustom}
                         style={{ '--swatch': customColor } as React.CSSProperties}
                         onChange={() => setCustom(customColor)}
@@ -427,7 +434,7 @@ function ChooseDialog({ req }: { req: Extract<DialogRequest, { kind: 'choose' }>
       title={opts.title}
       onClose={() => close(null)}
       width={480}
-      footer={<Button onClick={() => close(null)}>{opts.cancelLabel ?? 'Cancel'}</Button>}
+      footer={<Button variant="ghost" onClick={() => close(null)}>{opts.cancelLabel ?? 'Cancel'}</Button>}
     >
       {opts.message && <div className="ui-dialog-message">{opts.message}</div>}
       <div className="ui-choices">

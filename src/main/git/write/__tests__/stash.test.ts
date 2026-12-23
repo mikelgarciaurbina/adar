@@ -58,6 +58,86 @@ describe('stash', () => {
     expect(status(dir)).toBe('M  a.txt')
   })
 
+  it('stashes only what is staged, and brings it back staged', async () => {
+    const ops = createStashOps(testContext())
+    const dir = initRepo()
+    const lines = Array.from({ length: 30 }, (_, i) => `line ${i}\n`)
+    const text = (first: string, last: string) => [first, ...lines.slice(1, -1), last].join('')
+    commitFile(dir, 'a.txt', text('one\n', 'end\n'), 'a')
+    commitFile(dir, 'b.txt', 'b\n', 'b')
+    write(dir, 'a.txt', text('STAGED\n', 'end\n'))
+    write(dir, 'new.txt', 'new\n')
+    git(dir, ['add', '.'])
+    write(dir, 'a.txt', text('STAGED\n', 'LATER\n'))
+    write(dir, 'b.txt', 'b2\n')
+    write(dir, 'untracked.txt', 'u\n')
+
+    await ops.stashSave(dir, { staged: true, message: 'half' })
+    expect(status(dir)).toBe(' M a.txt\n M b.txt\n?? untracked.txt')
+    expect(read(dir, 'a.txt')).toBe(text('one\n', 'LATER\n'))
+    expect(exists(dir, 'new.txt')).toBe(false)
+    expect(stashList(dir)).toEqual(['On main: half'])
+
+    expect(await ops.stashApply(dir, 0, { pop: true, restoreIndex: true })).toMatchObject({ ok: true, state: 'none' })
+    expect(status(dir)).toBe('MM a.txt\n M b.txt\nA  new.txt\n?? untracked.txt')
+    expect(read(dir, 'a.txt')).toBe(text('STAGED\n', 'LATER\n'))
+    expect(git(dir, ['show', ':a.txt'])).toBe(text('STAGED\n', 'end\n'))
+    expect(stashList(dir)).toEqual([])
+  })
+
+  it('changes nothing, and keeps no stash, when git cannot take apart what is staged', async () => {
+    const ops = createStashOps(testContext())
+    const dir = initRepo()
+    commitFile(dir, 'a.txt', 'a\n', 'a')
+    await expectCode(ops.stashSave(dir, { staged: true }), 'INVALID_ARGUMENT')
+    write(dir, 'a.txt', 'staged\n')
+    git(dir, ['add', 'a.txt'])
+    write(dir, 'a.txt', 'later\n')
+    const err = await expectCode(ops.stashSave(dir, { staged: true }), 'INVALID_ARGUMENT')
+    expect(err.message).toMatch(/changed again after they were staged/)
+    expect(status(dir)).toBe('MM a.txt')
+    expect(read(dir, 'a.txt')).toBe('later\n')
+    expect(stashList(dir)).toEqual([])
+  })
+
+  it('keeps the stash when git stops after taking the changes out of the files', async () => {
+    const real = testContext()
+    const dir = initRepo()
+    commitFile(dir, 'a.txt', 'a\n', 'a')
+    write(dir, 'a.txt', 'staged\n')
+    git(dir, ['add', 'a.txt'])
+    const ctx: GitContext = {
+      ...real,
+      git: async (repo, args, opts) => {
+        const res = await real.git(repo, args, opts)
+        if (args[1] !== 'push') return res
+        git(dir, ['read-tree', 'stash@{0}^2'])
+        return { ...res, code: 1, stderr: "fatal: Unable to create '.git/index.lock': File exists." }
+      }
+    }
+    await expect(createStashOps(ctx).stashSave(dir, { staged: true })).rejects.toThrow(/safe in the newest stash/)
+    expect(stashList(dir)).toHaveLength(1)
+  })
+
+  it('says so when git makes no stash, so nothing undoes an older one, and never ends a merge', async () => {
+    const ops = createStashOps(testContext())
+    const dir = initRepo()
+    commitFile(dir, 'a.txt', 'a\n', 'a')
+    write(dir, 'a.txt', 'mine\n')
+    await ops.stashSave(dir, { message: 'older' })
+    git(dir, ['update-index', '--add', '--cacheinfo', `160000,${git(dir, ['rev-parse', 'HEAD']).trim()},sub`])
+    await expectCode(ops.stashSave(dir, { staged: true }), 'INVALID_ARGUMENT')
+    expect(stashList(dir)).toEqual(['On main: older'])
+    git(dir, ['rm', '-q', '--cached', 'sub'])
+
+    git(dir, ['checkout', '-q', '-b', 'other'])
+    commitFile(dir, 'b.txt', 'b\n', 'b')
+    git(dir, ['checkout', '-q', 'main'])
+    git(dir, ['merge', '-q', '--no-ff', '--no-commit', 'other'])
+    await expectCode(ops.stashSave(dir, { staged: true }), 'INVALID_ARGUMENT')
+    expect(exists(dir, '.git/MERGE_HEAD')).toBe(true)
+  })
+
   it('applies keeping the stash, drops, and validates indexes', async () => {
     const ops = createStashOps(testContext())
     const dir = initRepo()

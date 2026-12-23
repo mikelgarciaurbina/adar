@@ -1,11 +1,7 @@
-// The pull requests of every open repository (or the active tab group), instead of the graph: what waits for the
-// user's review, what they follow and theirs, each with the one thing to know and the next step. The blue dot marks
-// what changed since they looked (lib/following.ts).
-
 import { useEffect, useMemo, useState, type MouseEvent } from 'react'
-import { ArrowLeft, CircleCheck, CircleX, Clock, Copy, ExternalLink, Eye, GitMerge, Inbox as InboxIcon, Bell, BellOff, RefreshCw, Search, ChevronRight, ChevronDown } from 'lucide-react'
+import { ArrowLeft, CircleCheck, CircleX, Clock, Copy, ExternalLink, Eye, GitMerge, Bell, BellOff, RefreshCw, Search, ChevronRight, ChevronDown } from 'lucide-react'
 import * as git from '@renderer/actions/git'
-import { openWebPage, selectPull } from '@renderer/actions/pulls'
+import { openConnect, openWebPage, selectPull } from '@renderer/actions/pulls'
 import { markSeen, openReview, reviewsInAdar, setFollowing } from '@renderer/actions/review'
 import { Avatar } from '@renderer/components/common/Avatar'
 import { Button, EmptyState, IconButton } from '@renderer/components/common/Button'
@@ -77,6 +73,8 @@ export function repoColour(repo: string, name: string): string {
   return `var(--lane-${(h % 6) + 1})`
 }
 
+const FILTER_FROM = 10
+
 export function InboxView({ tab }: { tab: RepoTab }) {
   const inbox = useInbox()
   const groups = useApp((s) => s.settings.tabGroups)
@@ -117,7 +115,21 @@ export function InboxView({ tab }: { tab: RepoTab }) {
     { title: 'Following', hint: 'you reviewed or commented on them, or follow them with the bell', rows: inbox.following.filter(matches) },
     { title: 'Yours', rows: inbox.yours.filter(matches) }
   ]
+  const merged = inbox.merged.filter(inScope)
   const anyOn = usePulls((s) => anyPullsOn(s))
+
+  if (!anyOn) {
+    const hosting = repoHosting(tab)
+    return (
+      <div className="ib-view">
+        <EmptyState title="Pull requests are off">
+          <Button variant="primary" onClick={() => openConnect(hosting)}>
+            Turn on {providerName({ provider: hosting?.provider ?? 'github' })}
+          </Button>
+        </EmptyState>
+      </div>
+    )
+  }
 
   return (
     <div className="ib-view">
@@ -125,70 +137,58 @@ export function InboxView({ tab }: { tab: RepoTab }) {
         <IconButton label="Back to the graph (Esc)" onClick={() => git.showGraph(tab.path)}>
           <ArrowLeft size={16} />
         </IconButton>
-        <span className="ib-title">
-          <InboxIcon size={15} /> Pull requests
-        </span>
-        <div className="ui-seg ui-seg-lg" role="group" aria-label="Repositories">
-          <button type="button" aria-pressed={scope === 'all'} onClick={() => setScope('all')}>
-            Every open repository <span className="ui-seg-count">{count(all)}</span>
-          </button>
-          {group && (
-            <button type="button" aria-pressed={scope === 'group'} onClick={() => setScope('group')}>
-              {group.name || 'This group'} <span className="ui-seg-count">{all.filter((r) => group.repos.includes(r.repo)).length}</span>
+        <span className="ib-title">Pull requests</span>
+        {group && (
+          <div className="ui-seg ui-seg-lg" role="group" aria-label="Repositories">
+            <button type="button" aria-pressed={scope === 'all'} onClick={() => setScope('all')}>
+              Every repository
             </button>
-          )}
-        </div>
-        <button type="button" className={`ib-toggle${onlyUpdated ? ' ib-toggle-on' : ''}`} aria-pressed={onlyUpdated} title="Only what waits for you or changed since you looked" onClick={() => setOnlyUpdated((v) => !v)}>
-          <i className="ib-dot" /> Updated <span>{updatedCount}</span>
-        </button>
+            <button type="button" aria-pressed={scope === 'group'} onClick={() => setScope('group')}>
+              {group.name || 'This group'}
+            </button>
+          </div>
+        )}
+        {(updatedCount > 0 || onlyUpdated) && (
+          <button type="button" className={`ib-toggle${onlyUpdated ? ' ib-toggle-on' : ''}`} aria-pressed={onlyUpdated} data-tip="Only what waits for you or changed since you looked" onClick={() => setOnlyUpdated((v) => !v)}>
+            <i className="ib-dot" /> Updated
+          </button>
+        )}
         <span className="rv-spacer" />
-        <label className="rv-filter ib-filter">
-          <Search size={13} />
-          <input value={filter} placeholder="Filter by title, author or branch" onChange={(e) => setFilter(e.target.value)} aria-label="Filter pull requests" />
-        </label>
-        <span className="rv-muted ib-when-all">{last ? `Updated ${relativeTime(Math.floor(last / 1000))}` : ''}</span>
-        <IconButton label="Refresh" disabled={loading} onClick={() => loadAllPulls(true)}>
+        {(count(all) > FILTER_FROM || q) && (
+          <label className="rv-filter ib-filter">
+            <Search size={13} />
+            <input value={filter} placeholder="Filter by title, author or branch" onChange={(e) => setFilter(e.target.value)} aria-label="Filter pull requests" />
+          </label>
+        )}
+        <IconButton label={last ? `Refresh · read ${relativeTime(Math.floor(last / 1000))}` : 'Refresh'} disabled={loading} onClick={() => loadAllPulls(true)}>
           <RefreshCw size={15} className={loading ? 'rv-spin' : undefined} />
         </IconButton>
       </div>
       <div className="ib-list">
-        {!anyOn ? (
-          <EmptyState icon={<InboxIcon size={28} />} title="Pull requests are off">
-            Turn them on for GitHub, GitLab, Bitbucket or Azure DevOps in Settings → Integrations.
-          </EmptyState>
-        ) : (
-          <>
-            {sections.map(
-              (s) =>
-                s.rows.length > 0 && (
-                  <div key={s.title} className="ib-group">
-                    <div className="ib-gh">
-                      {s.title} · <b>{s.rows.length}</b>
-                      {s.hint && <span className="ib-gh-hint">{s.hint}</span>}
-                    </div>
-                    {s.rows.map((r) => (
-                      <Row key={r.key} row={r} />
-                    ))}
-                  </div>
-                )
-            )}
-            {sections.every((s) => !s.rows.length) && (
-              <EmptyState icon={<CircleCheck size={28} />} title={q || onlyUpdated ? 'Nothing matches' : 'Nothing waits for you'}>
-                {q || onlyUpdated ? 'Clear the filter to see every pull request.' : 'No reviews asked of you, and nothing you follow changed.'}
-              </EmptyState>
-            )}
-            {(inbox.merged.filter(inScope).length > 0 || inbox.others > 0) && (
-              <div className="ib-group">
-                <button type="button" className="ib-fold" aria-expanded={showMerged} onClick={() => setShowMerged((v) => !v)} disabled={!inbox.merged.filter(inScope).length}>
-                  {showMerged ? <ChevronDown size={13} /> : <ChevronRight size={13} />}
-                  <b>Merged this week · {inbox.merged.filter(inScope).length}</b>
-                  {inbox.others > 0 && <span className="rv-muted">and {pluralize(inbox.others, 'more open pull request')} in these repositories, by others, not waiting for you</span>}
-                </button>
-                {showMerged && inbox.merged.filter(inScope).map((r) => <Row key={r.key} row={r} />)}
+        {sections.map(
+          (s) =>
+            s.rows.length > 0 && (
+              <div key={s.title} className="ib-group">
+                <div className="ib-gh">
+                  <span data-tip={s.hint}>{s.title}</span>
+                </div>
+                {s.rows.map((r) => (
+                  <Row key={r.key} row={r} />
+                ))}
               </div>
-            )}
-          </>
+            )
         )}
+        {sections.every((s) => !s.rows.length) && <EmptyState title={q || onlyUpdated ? 'Nothing matches' : 'Nothing waits for you'} />}
+        {merged.length > 0 && (
+          <div className="ib-group">
+            <button type="button" className="ib-fold" aria-expanded={showMerged} onClick={() => setShowMerged((v) => !v)}>
+              {showMerged ? <ChevronDown size={13} /> : <ChevronRight size={13} />}
+              <b>Merged this week</b>
+            </button>
+            {showMerged && merged.map((r) => <Row key={r.key} row={r} />)}
+          </div>
+        )}
+        {inbox.others > 0 && <p className="ib-others">{pluralize(inbox.others, 'more open pull request')} by others</p>}
       </div>
     </div>
   )
@@ -233,7 +233,7 @@ function Row({ row }: { row: InboxRow }) {
     showContextMenu(e, items)
   }
   return (
-    <div className={`ib-r${news.updated ? ' ib-r-upd' : ''}`} role="button" tabIndex={0} onClick={run} onKeyDown={(e) => e.key === 'Enter' && run()} onContextMenu={menu} title={`${pr.title}\n${pr.headRef} → ${pr.baseRef}`}>
+    <div className={`ib-r${news.updated ? ' ib-r-upd' : ''}`} role="button" tabIndex={0} onClick={run} onKeyDown={(e) => e.key === 'Enter' && run()} onContextMenu={menu} data-tip={`${pr.title}\n${pr.headRef} → ${pr.baseRef}`}>
       <span className="ib-repo">
         <i style={{ background: repoColour(repo, row.name) }} />
         <span>{row.name}</span>

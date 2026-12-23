@@ -16,7 +16,7 @@ body {
   font-family: var(--font-ui);
   font-size: var(--fs-md);
   color: var(--text-0);
-  background: var(--bg-1);
+  background: var(--bg-0);
   -webkit-font-smoothing: antialiased;
   user-select: none;
   cursor: default;
@@ -61,7 +61,7 @@ pre,
   background-clip: padding-box;
 }
 ::-webkit-scrollbar-thumb:hover {
-  background-color: var(--text-3);
+  background-color: var(--text-2);
 }
 ::-webkit-scrollbar-track,
 ::-webkit-scrollbar-corner {
@@ -109,7 +109,7 @@ body.ui-resizing * {
   display: flex;
   flex-direction: column;
   height: 100%;
-  background: var(--bg-1);
+  background: var(--bg-0);
 }
 
 .app-main {
@@ -133,7 +133,7 @@ body.ui-resizing * {
   display: flex;
   flex-direction: column;
   min-width: 0;
-  background: var(--bg-1);
+  background: var(--bg-0);
   overflow: hidden;
 }
 
@@ -167,7 +167,7 @@ body.ui-resizing * {
   display: flex;
   align-items: center;
   justify-content: center;
-  color: var(--text-3);
+  color: var(--text-2);
   font-size: var(--fs-sm);
   border: 1px dashed var(--border);
   margin: 8px;

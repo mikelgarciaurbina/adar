@@ -1,4 +1,6 @@
-# Adar — visual Git client (GitKraken-style) for any repository
+# Adar — your terminal, with the graph and the files beside it
+
+A desktop Git client for any repository, around the terminal where the user and their agents work.
 
 Guide for contributors and coding agents. "Adar" means "branch" in Basque (the app was briefly called "Rama";
 settings migrate from `~/Library/Application Support/Rama`).
@@ -81,8 +83,9 @@ private hosts). Clean-room implementation: never copy GitKraken code, assets or 
     started there: `titleState`; Codex also tells its state with OSC 7501, which is what the dot follows; its bell then counts
     for nothing; a launcher's tab keeps the program's name while the login shell starts it); a terminal's environment never carries an agent session Adar itself was started from), `shell.ts` (what Adar adds to zsh: `$ZDOTDIR` points at start-up files of
     Adar's own that run the user's first and give `$ZDOTDIR` back, then report the folder with OSC 7 and the command
-    the shell runs (`OSC 7717;adar;command;…`: shown without the variables set in front of it, and never a line that
-    starts with a space), complete file and folder names in any case and start `claude` and `codex` typed by hand the way a launcher does; history, key
+    the shell runs (`OSC 7717;adar;command;…`, and `prompt;<status>` when it ended: shown without the variables set in front of it, and never a line that
+    starts with a space), complete file and folder names in any case and start `claude` and `codex` typed by hand the way a launcher does (functions of the user's
+    own win, and the `command claude` in them finds Adar's first on the PATH, `agentShims`: without its hooks an agent never says anything); history, key
     bindings and prompt stay the user's), `files.ts` (the files a terminal links to: a picture read to show it,
     `terminalImage`, and `terminalOpenFile` — pictures, web pages and PDFs only, by the type of the real file behind
     any link, never a program or a script), `programs.ts` (`missingLaunchers`: which agents are on this computer, asked
@@ -115,7 +118,7 @@ private hosts). Clean-room implementation: never copy GitKraken code, assets or 
     `scripts/render-tray-icons.cjs`, with the logo's small drawing: at rest, a dot for new commits, four fetch-animation frames), the panel window
     (`src/renderer/menubar.html`) and new-commit notifications after a fetch (every platform). The panel's window may
     only call `MENUBAR_METHODS` and `PANEL_API_METHODS` (`src/shared/menubar.ts`), and only on repositories Adar opened
-    (`openRepo` and its trust check, or the panel's `menuBarUseRepo`).
+    (`openRepo` and its trust check, or the panel's `menuBarUseRepo`). A tab with no repository is passed over (`projectCandidates`).
   - `notices.ts` — every notification Adar shows (new commits, pull requests, an agent's commits, terminals) goes
     through `Notices` (`showNotice` in `index.ts`; the menu bar asks for its own through `MenuBarDeps.notify`): never a
     bare `new Notification`, which is collected and then answers no click. They are kept while Adar runs, what a click
@@ -172,9 +175,12 @@ private hosts). Clean-room implementation: never copy GitKraken code, assets or 
     knows it: tracked files that are there, untracked ones, ignored files — a .env — and, by name only, ignored
     folders and repositories inside; and the folders with nothing in them, `empty`, which git lists none of: it
     names the folders it does not track, and which of those hold nothing is looked up, without following a link or
-    going into another repository), `listFolder` (one of those folders, read when the tree opens it),
+    going into another repository; a folder with no repository is walked up to a limit — `listPlain`, the rest in
+    `unread`; git never runs there, whatever `.git` appears, until `openRepo` has checked its trust:
+    `ctx.plainFolders` —, and the home folder or one above it never past its first level, since macOS asks the user
+    about Documents and the like), `listFolder` (one of those folders, read when the tree opens it),
     `readTextFile` / `saveTextFile` (a file by its full path, anywhere, or inside the repository given as `root`;
-    the desktop app only), `pathKind` (what a path handed to Adar is: a folder, a Markdown document, another file)
+    the desktop app only), `readImageFile` (a picture to show, `isPicturePath`, under the same rules and never a link), `pathKind` (what a path handed to Adar is: a folder, a Markdown document, another file)
     and `pickFile`. A version is `<hash>.<size>.<time>`: asked again with it, a file with the same size and time is
     not read; a save names the version it started from and is refused (CONFLICT) when the content is another one.
     Text is written in place (permissions stay) and only as UTF-8; a file that is not UTF-8 text is not opened. Adar
@@ -201,6 +207,9 @@ private hosts). Clean-room implementation: never copy GitKraken code, assets or 
 - `src/renderer/src/` — UI.
   - `api/client.ts` — `api` (typed AdarApi proxy), `updates`, `onAdarEvent`, `newOpId`, `isMac`.
   - `store/appStore.ts` — zustand `useApp`: tabs (`RepoTab`), selection, centre view, settings, undo/redo stacks.
+    `store/panels.ts` (pure): whether the right panel shows. It is one switch for the graph and what opens over it, folded
+    of its own in a file's history, a blame and the reflog (`asidePanel`), and another one in the Files view (`settings.filesPanel`).
+    The left panel folds of its own in a window narrower than `NARROW_PX` until the user opens it (`leftHidden`); the tree of Files stays.
   - `actions/git.tsx` — user-level git actions (confirmations, toasts, busy state, refresh, undo entries). UI code calls
     these instead of `api` for anything that mutates a repository. Deleting one branch (`deleteBranch`) lets git say
     first; "not fully merged" from git only means the branch is not in its upstream or, with none left, in HEAD, so
@@ -220,12 +229,13 @@ private hosts). Clean-room implementation: never copy GitKraken code, assets or 
     *Lost commits* grouped by what left them behind — reset, deleted branch, detached HEAD, rewritten — and *Every move*
     of HEAD or a branch), moving a reset branch back (`fastForwardBranch`; Undo with `reset --keep` or `moveBranch`),
     restoring a deleted branch, a `recovered/…` branch for any lost commit. Backend: `git/read/reflog.ts` (`getReflog`,
-    `getLostCommits`, `findDanglingCommits` with git fsck), the grouping is pure in `git/parsers/reflog.ts`. Opened from
+    `getLostCommits`, `findDanglingCommits` with git fsck), the grouping is pure in `git/parsers/reflog.ts`. The other view, Look deeper and Read again are in its ⋯. Opened from
     Undo's menu, the Local section's menu, the palette and the Repository menu.
   - `actions/nextSteps.tsx` — what a repository could do next (push, make a pull request, bring the base in…): `stepsFor`,
-    shown when everything is committed (`components/details/AllClear.tsx`) and first in the empty palette, above what was
+    shown when everything is committed (`components/details/AllClear.tsx`) and first in the empty palette, after the agents
+    that need an answer (their terminal, in its project's colour) and above what was
     used last (`components/palette/idle.ts`). The toolbar's one main button is pure in `components/layout/primaryAction.ts`
-    (never a push of a branch whose upstream is gone, and nothing that moves HEAD during a merge or a rebase). A branch
+    (always grey: the accent is Commit's; never a push of a branch whose upstream is gone, and nothing that moves HEAD during a merge or a rebase). A branch
     behind its upstream is one of two things, told apart by `Ref.rewritten` (`getRefs`, for the branch checked out: what
     it lacks was in its own reflog, `branchHasContained`, the check a force push with lease makes): rewritten here by an
     amend, a rebase or a reset, and then the button is Force push, which asks first; or with commits of someone else's,
@@ -244,12 +254,13 @@ private hosts). Clean-room implementation: never copy GitKraken code, assets or 
     `git/write/worktrees.ts`.
   - `actions/groups.tsx` — tab groups (open/close a group, group a folder's repositories, the grouping suggestion,
     forgetting one — `forgetGroup`: its own terminals end with it, so it asks first as closing a tab does);
-    groups are saved in `settings.tabGroups`, pure helpers in `lib/tabGroups.ts`
+    groups are saved in `settings.tabGroups`, pure helpers in `lib/tabGroups.ts`. A group's label opens its own view
+    (terminals and repositories); its folder, or a double click, folds its tabs (`GroupChip`)
     (dragging a group's label, or Move Group Left/Right on its menu, moves the whole group: `moveGroupTabs`).
     A tab is as wide as its name (`tabWidth` in `components/layout/chrome.ts`) and shrinks only when they do not
     all fit; `.tb-tabbar-grip` always leaves room to take the window by. A tab in no group can have a colour of its own (`setTabColor`, `settings.tabColors` by path, kept while it is closed
-    or in a group, whose colour is the one drawn). On the bar, colour only marks: a group's label and the line under its tabs, a
-    single tab's line while it is not in front (a tab has no icon, since every one is a repository: the folder is a group's), the name of the tab in front; and it is the whole window's accent while that tab or group is in front (`accentTokens`
+    or in a group, whose colour is the one drawn). On the bar, colour only marks: a group's label and the line under its tabs, the
+    line under a tab with a colour of its own, the dot of its agents' news, the name of the tab in front; and it is the whole window's accent while that tab or group is in front (`accentTokens`
     in `lib/colors.ts`, else `settings.accentColor`), which the current branch takes everywhere (the lane that had that colour takes the current branch's; draw a branch with `branchColor`, never
     `laneColor`). New groups take theirs from `NEW_GROUP_COLORS`.
   - `actions/pulls.tsx` — pull request actions (turn on, create after pushing, check out, merge, clean up, bring the base
@@ -267,7 +278,8 @@ private hosts). Clean-room implementation: never copy GitKraken code, assets or 
     before them when they are in the base branch already —): `prepareWorkReview` (`git/read/workReview.ts`) compares the base
     branch's merge base with HEAD or, when there are changes not committed, a snapshot tree of the working tree made
     through a throwaway copy of the index (`git add --all` with `GIT_INDEX_FILE`: the worktree's index, HEAD and refs are
-    never touched; the same files give the same tree). The review view's `work-review` mode (`ReviewId` 'work'), Adar's
+    never touched; the same files give the same tree). On the base branch itself there is no base to compare with: only what is
+    not committed is reviewed (`baseRef` null). The review view's `work-review` mode (`ReviewId` 'work'), Adar's
     Viewed marks and notes on lines kept by `workKey` (worktree + branch), and `finishWorkReview`: the notes copied as one
     message for the agent's chat (`agentPrompt` in `components/review/model.ts`) and the version reviewed kept
     (`reviewed` in the review store), so the next round shows only what changed since. Right panel:
@@ -280,21 +292,35 @@ private hosts). Clean-room implementation: never copy GitKraken code, assets or 
     `AgentsButton.tsx`, whose number is how many need the user): `board.ts` (pure) sorts them by what they need, each
     with its repository's branch and changes and since when (`TerminalInfo.since`). It is in front instead of a tab
     as a group's view is (`groupView` is `AGENTS_VIEW`); a command that would act on the repository behind it only leaves
-    the view (`runCommand`), as ⌘W and Esc do, and the palette does not offer it. It only shows a terminal: what an agent asks is answered there.
+    the view (`runCommand`), as ⌘W and Esc do, and the palette does not offer it. Beside the list is the chosen agent's
+    own terminal (`LoneTerminal`), where what it asks is answered; the choice stays as the list moves, so the terminal
+    never changes under who types. That terminal is one pane of a layout that is not on screen: ⌘K clears it, any other
+    terminal command shows it in its project first, and it counts as looked at only with the keyboard (`terminalStore.ts`).
     What changed since an agent was last asked something is a *turn*: `turn.ts` (pure: the files written since then —
     by their time on disk, `getFileTimes`, so what was changed before is told apart —, the branch, commits and push of
     its repository, and a worktree made meanwhile), kept by `activityStore.ts` from the terminals' states and the tabs'
     refreshes. Adar sees what changes, not who changes it, so its words are "Since you asked", never "by Claude". It
-    shows in the agents view and in the terminal (`Activity.tsx`, `settings.terminalActivity`): a card over the corner
-    while no text is there (`textInCorner`), else a line on the strip, never over text; a finished one goes when the
-    user types. It is no notification.
+    shows in the terminal (`Activity.tsx`, `settings.terminalActivity`): "2 files" in the pane's header, or beside the
+    tabs when it is alone, which opens a card over the pane's corner: each file with its diff under it, Review, and
+    Commit, whose message is written there. It commits the turn's own files and nothing else that is staged
+    (`toCommit`, `paths` of `api.commit` → `git commit --only`); where a file is partly staged or a merge is under way the
+    user chooses in the graph's changes instead. A finished turn goes when the user types. It is no notification.
+    A line of that diff can be asked about (`ask.ts`; also a line of any diff, from its context menu, and the cursor's in Files, from the ⋯: `actions/askAgent.ts`): `path:line`
+    and the question go into the agent's prompt, never sent, once it is neither at work nor showing a choice (until then they wait in the card).
+    The main process looks again at what runs there before typing it (`terminalPut`); not on Windows, which does not say.
   - `components/since/` — the line above the graph after some hours away (`AWAY_MS`): the commits no branch had at the
     last visit (git says which: `getCommitsSince`; `newCommits` leaves the user's own out, except an agent's) and the pull requests that wait. A visit is
     what the user does in front of the repository, never a fetch (`useVisits`), and counts for its worktrees too; where its branches were is kept in
     localStorage, and Show them dims the rest of the graph (`marked`).
   - `actions/view.ts` — what a project's tab shows, on the toolbar's switch: Terminal, Graph or Files (`sectionOf`,
     `showSection`), and the button beside it that keeps the terminal below (`toggleBelow`, the 'both' of
-    `settings.terminalViews`).
+    `settings.terminalViews`, read with `terminalViewOf`: a project opens on its terminal until another view is chosen;
+    those an Adar before 0.39 knew keep the graph — `keepGraphs` in `src/main/system/settings.ts`).
+    A folder with no repository opens as a tab too (`RepoInfo.plain`, `openRepo(path, { folder: true })` in the store,
+    `openFolder` in the main process, the desktop app's): Terminal and Files, its path where the branch goes, never the
+    graph (its centre view is always 'files') nor any git command (`hasRepo` in `commands.ts`; `hasTab` is any tab).
+    Nothing watches it: `useFolderWatch` looks every few seconds, and once it has a `.git` the tab becomes a
+    repository's, past the same trust check. Opening a folder that holds repositories still offers them as a group.
   - `actions/terminal.tsx` — terminals: what a project's tab shows (`settings.terminalViews`: graph, both, terminal),
     the terminal commands of the menu and the palette, and showing the terminal a notification was about.
     `components/terminal/` — `terminalStore.ts` (one xterm.js instance per terminal, kept while it lives and moved in
@@ -304,13 +330,13 @@ private hosts). Clean-room implementation: never copy GitKraken code, assets or 
     localStorage), `layout.ts` (pure: the split
     tree, a pane moved to a side of another one — `movePane` — and a tab moved along the strip), `model.ts` (pure: what a terminal's tab says — `tabLabels`: an agent with the task its terminal title names,
     the command a shell runs, an idle shell's folder or name, numbered when two would read the same, and every pane of a split —, an owner's
-    state, `noticeFor`), `TerminalView.tsx` (the strip with terminal tabs
-    and split controls, the panes, find; a tab is dragged to another place on the strip and a pane by its header
+    state, `noticeFor`), `TerminalView.tsx` (the panes, find, and the terminal tabs with their + and the menu beside it: in the
+    toolbar, `TerminalBar`, in the Terminal view and a group's, and on a strip of their own, `TerminalStrip`, when docked below; a tab is dragged to another place on the strip and a pane by its header
     onto a side of another pane of its tab, both also on their menus; files dropped on a pane from outside type
     their paths there — `dropFiles` —, which is how an agent is handed a screenshot; a view of
     terminals opened with none starts the login shell — `ensureTerminal`, only then: when its last terminal closes or
     its shell ends, the view goes, `leaveTerminals` —, and so do ⌘T and a split (`splitFocused`: a split in the folder
-    of the pane beside it). The launchers are buttons on the strip: `runLauncher` turns the focused terminal into the
+    of the pane beside it). The launchers are buttons beside the tabs, in the toolbar only their marks where that says which it is (`markSays`): `runLauncher` turns the focused terminal into the
     launcher's (or puts one in its place, `into`, when its shell does not say it is at its prompt and nobody used it),
     or opens a tab when something runs or is half typed there; `offeredLaunchers` in `model.ts` says which
     are shown, by what `lookUpLaunchers` found on this computer; their marks are in `LauncherIcon.tsx`. A pane has a
@@ -320,11 +346,15 @@ private hosts). Clean-room implementation: never copy GitKraken code, assets or 
     web in the browser; Adar takes that ⌘-click from the program, which keeps plain clicks; a letter held offers its accents as
     the Mac does in its text fields — `accents.ts`, pure: the Mac's lists and what each key does meanwhile; the letter
     typed first gives way to the one chosen — while the Mac's own press and hold is on, `AppInfo.pressAndHold`, and
-    `settings.terminalPressAndHold` too), `GroupView.tsx` (a tab group's own view: its terminals in the folder its
+    `settings.terminalPressAndHold` too), `commandMarks.ts` (the commands zsh ran, by the `OSC 7717` its start-up files print around each one, with how it
+    ended: ⌘↑ and ⌘↓ go from one to another — `stepCommand` —, marked over the terminal with its time and Copy output),
+    `GroupView.tsx` (a tab group's own view: its terminals in the folder its
     repositories share — `groupFolder`, or `TabGroup.folder` — with the group's repositories on the left) and
-    `parts.tsx` (`StateDot`, the status bar's word, and `ReminderMark`: the clock on a terminal's tab and in its pane's
+    `parts.tsx` (`StateDot`, in the accent or, on the tab bar, in each project's colour, whose shape says the state — a ring that turns at work, a dot
+    when it has finished, one with a halo when it needs the user — and `ReminderMark`: the clock on a terminal's tab and in its pane's
     header while its agent has something set for later, with when). The tab bar, the toolbar's Terminal
-    segment and the worktrees section show the state too. Closing a pane, a terminal tab, a project's tab or a group
+    segment, a group's repositories and the worktrees section show only news (`useNews`: an agent that needs the user or finished in a terminal
+    that is not in sight, and was not when it finished: `toldAfter`; never one at work). Closing a pane, a terminal tab, a project's tab or a group
     (`forgetGroup`) and quitting ask first about a program that runs there (`settings.terminalConfirmClose`) and,
     whatever that setting says, about what an agent set for later (`closeQuestion` in `model.ts`): nothing on screen
     shows a reminder going. The question says how it is had back (`claude --resume` restores a session's reminders,
@@ -343,7 +373,7 @@ private hosts). Clean-room implementation: never copy GitKraken code, assets or 
     threads a service kept on an earlier version's lines are now outdated), `submitReview`; `markSeen` and `setFollowing`
     (`settings.pullsSeen`, `pullsFollowed`, `pullsUnfollowed`). `components/review/` — the review view (a centre view:
     files with Viewed marks, all changes or since the last review, one file's diff with its threads in `ReviewDiff.tsx`,
-    the conversation and the commits; Esc goes back) and `ReviewPanel.tsx` (the right panel while reviewing: the kept
+    the conversation and the commits; the progress and the file filter only show with more than ten files, `MANY_FILES`; Esc goes back) and `ReviewPanel.tsx` (the right panel while reviewing: the kept
     comments, verdict, summary, Submit, reviewers, checks); pure helpers in `model.ts`. What changed since the user
     looked is pure in `lib/following.ts` (`pullNews`: the blue dot and its words); `components/pulls/InboxView.tsx` is
     the inbox of every open repository (a centre view; `inbox.ts` sorts it, `needsYou` is the toolbar's Reviews badge),
@@ -397,8 +427,12 @@ private hosts). Clean-room implementation: never copy GitKraken code, assets or 
     where a new name is typed; `folderFor`: where something new goes —, `findFiles`, `detectIndent`,
     `lineOfChange`, and what changed in the file for the marks in the gutter — `changedLines`), `FileTree.tsx` (the tree: it finds and opens, shows the drafts above the files, and makes a
     file or a folder whose name is typed where it goes — New File… / New Folder… on a row's menu, on the empty
-    part of the tree and on the +; it does not rename, move or delete), `FilesView.tsx`, `EditorPane.tsx` (one
-    file, or one draft: its bar, what there is to say about it, the editor) and `CodeEditor.tsx`. While an editor has the keyboard, ⌘F, ⌘D, ⌘] and ⌘[ are its own (CodeMirror takes
+    part of the tree and on the +; it does not rename, move or delete), `FilesView.tsx`, `FilesStart.tsx` (what it
+    shows with no file open: the changed files, last written first, and the ones opened before — `startLists`, pure;
+    `recent.ts` keeps their paths, never their text, in localStorage), `EditorPane.tsx` (one
+    file, or one draft: its bar, what there is to say about it, the editor; a picture is shown instead, `Picture.tsx`
+    and the phase 'picture' of its `EditorDoc`, looked at on disk as text is, and still looked for once it is gone; an
+    .svg is text, with Preview on its bar) and `CodeEditor.tsx`. While an editor has the keyboard, ⌘F, ⌘D, ⌘] and ⌘[ are its own (CodeMirror takes
     them before the menu; `IN_EDITOR` in `commands.ts` is for when the menu does), and ⌘W closes the sheet or the
     Files view before the tab.
   - `commands.ts` — command registry shared by the native menu, shortcuts and the command palette. Focus Mode (⌘.,
@@ -407,42 +441,67 @@ private hosts). Clean-room implementation: never copy GitKraken code, assets or 
     tooltip says, never drawn on the button itself; the native menu repeats it in `index.ts`.
   - `menubar/` — the menu bar panel (its own entry, `menubar.html`): `MenuBarPanel.tsx` (project switcher, branch with
     Pull/Push, mini graph reusing `components/graph`), pure helpers in `model.ts`.
-  - `components/` — `common` (Modal, Button, dialogs, ContextMenu, toast, Avatar, Resizer, ErrorBoundary), `layout`
-    (tabs, toolbar, status bar, welcome, logo), `graph`, `sidebar`, `details` (commit details, staging, composer),
+  - `components/` — `common` (Modal, which has the keyboard while it is open and gives it back — `modalFocus.ts`; a question
+    starts on its main button, or on Cancel when it is `danger` or `startOnCancel` —, Button, dialogs, ContextMenu, toast, Avatar, Resizer, ErrorBoundary), `layout`
+    (tabs, toolbar, the branch picker, welcome, logo; there is no status bar), `graph` (a commit's
+    branches and tags go before its message, in no column of their own; its author is their picture, named once that
+    column is widened), `sidebar`, `details` (commit details, staging, composer; changed
+    files are listed by folder from eleven on and until five are left, unless Paths or Folders was chosen: `viewMode.ts`;
+    what is not committed is one list with a box per file — ticked is staged, whoever staged it, and half ticked is staged in
+    part — or two, Changes and Staged, as whoever used Adar before 0.39 keeps them: `settings.changesLists`, `wipList.ts`, pure),
     `diff` (diff, blame, history; changed images in `ImageDiff.tsx`: side by side, swipe, onion skin and difference, with
     the changed pixels and areas found in `imageCompare.ts`;
     a file of a commit, a stash or a comparison opens in `ChangesView.tsx`, all of them one after another, generated and
-    long ones folded: `changesModel.ts`), `conflicts`, `rebase`, `modals` (the settings are found by
-    their words: `settingsSearch.ts`, which `SettingRow` and `SettingGroup` follow), `palette`, `update`.
+    long ones folded: `changesModel.ts`; it shows under the graph, `GraphAndChanges.tsx` — `below` on its centre view —, and follows
+    what is selected there, `selectedScope` in `details/selectedChanges.ts`, or takes the graph's place where both do not fit,
+    `fitsBelow`, or when asked to; a commit of one file has that file on the bar), `conflicts`, `rebase`, `modals` (the settings are four
+    sections — General, Terminal, Git, Accounts —, and a `SwitchRow` may stand for several settings), `palette`, `update`.
+    A diff, a history, a blame, a reviewed file and the conflict tool share one bar (`FileBar` in `diff/parts.tsx`: the file,
+    one or two buttons and a ⋯ with the rest) and `common/LineCounts.tsx` (+12 −3, a side with nothing says nothing).
+    What a view can do beyond its main action is in its ⋯ and its context menu, not on the bar.
+  - `components/sidebar/` — the left panel: `tree.ts` (pure: the sections and the order of their rows;
+    a folder of one branch is that branch with its whole name), `storage.ts` (which sections
+    are open, per repository: only Local until another one is opened).
+  - `components/conflicts/` — `OperationBanner.tsx` ("Merging feature into main", with Skip, Abort and the one button that
+    finishes, Continue; a merge's, Commit merge, is under its message in the changes panel, and here only while that is not in sight: `showsChanges`; the names come from the main process, `git/operationNames.ts` → `RepoInfo.operation`)
+    and the conflict tool (`ConflictView.tsx`): the file itself in an editor, each conflict with both sides
+    by the name of their branch, never ours and theirs, and Use main / Use feature / Use both over it. `merge.ts` is that
+    editor (CodeMirror, lazy): git's markers stay in its text, hidden and protected (a conflict
+    with a second `=======` shows them and is edited by hand), so undo brings a conflict back and
+    what is saved is the text. The whole files side by side are in its ⋯. Mark resolved saves. Resolving the last one goes back to the graph, where the banner, or a merge's message, finishes.
   - The logo is `components/layout/Logo.tsx`, repeated as files: `build/icon.svg` (the macOS icon, 824 px in 1024;
     `scripts/render-icon.cjs` makes every PNG and the .icns), the tray icons and `site/public/assets`. At 32 px and below
-    it is a heavier drawing (`build/icon-small.svg`, the favicon, the tray). `src/main/logo.test.ts` checks that the SVGs and the drawings in the code agree; run the scripts after changing them.
+    it is a heavier drawing (`build/icon-small.svg`, the favicon, the tray). `src/main/logo.test.ts` checks that the SVGs and the drawings in the code agree; run the scripts after changing them
+    (`apple-touch-icon.png` and `og.jpg` in `site/public/assets` have none: make them again by hand).
   - `lib/` — lane colours, formatting, ref helpers, drag & drop, keyboard helpers; `providerAvatars.ts` batches the
     provider pictures `Avatar` asks for when Gravatar has none (`settings.providerAvatars`, only while pull requests are
     on for the active repository).
   - `styles/theme.css` — design tokens: the Basoa palette of the website mapped onto the app's names (dark = Gaua,
     light = Eguna), its greys without a tint so any accent sits on them. `--accent` is for lines, icons and text (deeper
-    on light surfaces), fern until a colour is chosen; what must not follow it (danger, `--c-…`, `--state-…`,
+    on light surfaces), fern until a colour is chosen; what must not follow it (danger, `--c-…`, `--state-needs-you-ink`,
     `--code-accent`, an open pull request) has a token of its own. Fills such as primary buttons use `--accent-fill` with `--accent-text` on top. Graph lanes are `--lane-1…6` (fern, moss, sea, heather,
     ember, sun) with `-ink` variants for text on their wash; tab groups use the same palette plus bone and mist, or a
     custom #rrggbb drawn through `lib/groupColors.ts` (`groupLine`/`groupInk`: `light-dark()` of the two theme versions;
     the picker is `components/common/ColourPicker.tsx`, the group's popover `components/layout/GroupColourPopover.tsx`).
     ALWAYS use CSS variables; dark and light themes must both work.
-  - `assets/fonts/` — Geist, Geist Mono and Instrument Serif italic (OFL, same files as `site/src/fonts`), bundled so
-    the app makes no font requests. Instrument Serif is only for the word "adar" on the welcome screen.
+  - `assets/fonts/` — Geist, Geist Mono (OFL, same files as `site/src/fonts`), bundled so the app makes no font
+    requests. Geist frames: tabs, bars, lists, menus, dialogs. Geist Mono (`--font-mono`, or `--font-name`, cut to sit
+    beside Geist at the same size) is for what is in the middle: code, terminals, SHAs, the branches on the graph, the path
+    over a file's text. The word "adar" of the brand is neither: it is Outfit, drawn (`AdarWord` in `Logo.tsx`, the site's lockups).
 - `site/` — the project website (https://adargit.com): a separate npm project (Astro, static output) deployed by
   Cloudflare Pages from this repository (root directory `site`, `npm run build`, output `dist`), and rebuilt after each
   release through the deploy hook in `release.yml` (secret `CLOUDFLARE_DEPLOY_HOOK`). `src/views/` has the landing
-  (`Home.astro`; the 3D scene is hand-written WebGL2 in `src/scripts/branches.js`), `Agents.astro` (working with AI
-  coding agents and Adar, step by step, with screenshots of the review view and the inbox from `src/assets`; only
-  what Adar already does), `Terminal.astro` (running Claude Code and Codex in Adar's terminal, the reminders Claude
-  Code sets there and the editor for the small fix: `/claude-code-and-codex`, `/es/claude-code-y-codex`,
-  `/eu/claude-code-eta-codex`; made of the agents page's parts, with two screenshots of the app and, for the
-  reminders, a terminal drawn as the landing's cards are — `.tmx` — with the app's own words), `Roadmap.astro` (renders the
-  repository's `ROADMAP.md` and the GitHub Releases at build time — `src/lib/roadmap.ts`, `src/lib/releases.ts`) and
+  (`Home.astro`, in this order: the hero, the app's window — terminal, graph, files —, the agents and why not another
+  terminal, what the name means, the rest of Git; the 3D scene, for the hero and the name, is hand-written WebGL2 in
+  `src/scripts/branches.js`), `Agents.astro` (running AI
+  coding agents in Adar's terminal, the reminders Claude Code sets there, reading their work, the editor for the small
+  fix and the pull request, in that order; only what Adar already does. For the reminders, a terminal drawn as the
+  landing's cards are — `.tmx` — with the app's own words), `Roadmap.astro` (renders the repository's `ROADMAP.md`, what
+  comes next first, and the GitHub Releases at build time, folded but the last — `src/lib/roadmap.ts`,
+  `src/lib/releases.ts`) and
   `Design.astro` (the Basoa design system; `src/lib/appTokens.ts` reads the app's own tokens from its `theme.css`); `src/pages/404.astro` is the trilingual not-found page. Shared layout/nav/footer/icon in `src/layouts` and
   `src/components`; tokens in `src/styles/tokens.css` (also published as `/tokens.css`); fonts self-hosted; build
-  telemetry off; the browser calls the GitHub API for the star count. The website counts views and download clicks
+  telemetry off; a page makes no request to anyone else. The website counts views and download clicks
   without cookies (`site/src/scripts/metrics.js`, `site/functions/metrics.js`, production-only Analytics Engine binding,
   `site/README.md`). Keep all other routes static. In `site/` run `npm run build` then `npm test`. On Cloudflare Pages (`CF_PAGES=1`) a build that
   cannot read the releases fails, so the live site keeps its downloads (`src/lib/releases.ts`; a `GITHUB_TOKEN` variable in
@@ -450,14 +509,22 @@ private hosts). Clean-room implementation: never copy GitKraken code, assets or 
   Always link with `url()` from `src/lib/url.ts` (respects the base).
   The site is in English (root), Spanish (`/es`) and Basque (`/eu`) with localized slugs and anchors (`src/i18n/config.ts`:
   routes from `routes.ts`, anchors, `pageUrl()`). Pages in `src/pages/` are thin wrappers around the templates in `src/views/`; all copy lives
-  in `src/i18n/` (`ui.ts` shared, `home.ts`, `agents.ts`, `terminal.ts`, `guides.ts`, `clients.ts`, `platforms.ts`, `roadmap.ts`, `design.ts`).
+  in `src/i18n/` (`ui.ts` shared, `home.ts`, `agents.ts`, `guides.ts`, `alternatives.ts`, `comparisons.ts`, `clients.ts`, `platforms.ts`, `roadmap.ts`, `design.ts`).
+  An address that goes away is redirected: `MOVED` in `routes.ts` and `public/_redirects` say the same.
+  Adar is presented as a terminal for working with AI agents with a Git client and a file editor inside, in that order;
+  only the pages people reach looking for a Git client keep that name for it. Do not say that other terminals lack what
+  they have (iTerm2 and Warp also show an agent's state): check their documentation, as `tutorials/terminals.ts` cites it.
+  What the site keeps to, checked by `tests/structure.test.mjs`: one language per page (in English and Spanish, Basque
+  is only where the home page explains the name, translated, and in the design system's own names), the serif only for Basque words (`lang="eu"`) and the end of the home page's title, no small
+  headings in capitals over a title, one button to download in a page besides the bar's, a screenshot of its own for each
+  guide, twelve links in the footer, and GitKraken named only where products are compared, with the notice about trademarks.
   Guide copy also feeds the static Markdown editions under `/markdown/` and the experimental `/llms.txt` index.
   Strings for scripts reach the views through the
   layout's `#i18n` JSON (`t()` in `site.js`). Add every new string in all three languages. Illustrations of the app stay in
   English (its interface is English); ROADMAP.md items and release notes are shown as written.
 
 ## Conventions
-- CSS class prefixes per module: `app-` shell, `ui-` common, `tb-`/`wl-` toolbar, tabs, status bar, welcome, `sb-` left
+- CSS class prefixes per module: `app-` shell, `ui-` common, `tb-`/`wl-` toolbar, tabs, welcome, `sb-` left
   panel, `gr-` graph, `det-` right panel, `diff-` diff/blame/history, `cf-` conflicts, `rb-` rebase, `md-` modals,
   `pal-` palette, `up-` updates, `mb-` menu bar panel, `pr-` pull requests, `rl-` reflog, `rv-` review, `ib-` pull
   request inbox, `tm-` terminals, `doc-` Markdown documents, `ed-` the file editor and its tree,
@@ -467,16 +534,23 @@ private hosts). Clean-room implementation: never copy GitKraken code, assets or 
   `theme.css`; `src/main/styles.test.ts` enforces what it can): radii come from the `--radius…` tokens, and a box
   inside a rounded one takes the outer radius minus the gap; interface text is `--fs-xs/-sm/-md/-lg` and never under
   11px (an avatar's initials scale with it); anything rounded has a real `border`, inset shadows are for straight marks; focus is a 2px `--focus` ring,
-  inside in bars and lists, outside for a button on its own (`.ui-btn`); `--text-3` keeps 4.5:1 up to `--bg-3`, so a
-  selected row sets `--text-3: var(--text-2)`; what is selected gets one grey fill (`--bg-4`) everywhere, the accent being for the
-  current branch, the main action and a toggle that is on, and in a terminal the accent line only means the pane has the
-  keyboard; a choice out of a few is `.ui-seg` (`.ui-seg-lg` in a main bar; the chosen one by its ARIA state), a name or a
+  inside in bars and lists, outside for a button on its own (`.ui-btn`); three levels of text (`--text-0…2`, the last one 4.5:1
+  on every background) and four backgrounds (`--bg-0` content and tab strip, `--bg-2` bars and dialogs, `--bg-3` hover,
+  `--bg-4` selected); what is selected gets that one grey fill everywhere, the accent being for the project in front, the
+  current branch, the main action, links and a toggle that is on, never for decoration nor for the terminal that has the
+  keyboard; a number is not shown when it is one and says nothing; a shortcut is said in a button's tooltip, the menus,
+  the palette and the `?` sheet, never drawn on the page; a choice out of a few is `.ui-seg` (`.ui-seg-lg` in a main bar; the chosen one by its ARIA state), a name or a
   state is `.ui-tag`, grey unless it tells of an exception (`--tag`, `--tag-ink`), and pills are only for counts; heights
   are `--control-h`, `--control-h-row`, `--count-h` and `--field-h`; a colour behind or around something is a named share
-  of it (`--tint`, `--wash`, `--wash-strong`, `--edge`, `--halo`); section titles in capitals share one style
-  (`--tracking-caps`); the toolbar, the
-  terminal's bars and the status bar start their content at `--bar-gutter`. `--chrome` is repeated in
+  of it (`--tint`, `--wash`, `--wash-strong`, `--edge`, `--halo`); nothing is written in capitals
+  nor heavier than 600; the toolbar and the
+  terminal's bars start their content at `--bar-gutter`. `--bg-0` is repeated in
   `src/main/windowTheme.ts` for the native window's background (`nativeTheme` follows the theme setting).
+- Tooltips are Adar's own (`components/common/Tooltip.tsx`, one `TooltipHost` per window; `tip.ts` is its pure part): an
+  element says its own with `data-tip`, never with `title` (`styles.test.ts` checks it). The first line is the name, a
+  shortcut in brackets at its end is drawn apart (`Settings (⌘,)`) and the lines after it are the detail. One that only
+  repeats what its element reads shows when that text is cut. A person's is their `Avatar`'s (`data-tip-person`). An
+  icon alone still needs its `aria-label`.
 - Icons: `lucide-react`. Virtualised lists: `@tanstack/react-virtual`. Syntax highlighting: `highlight.js`.
 - Do not add npm dependencies without discussing it first. `dependencies` holds only what the main process loads from
   `node_modules` when the app runs (node-pty): electron-builder copies every entry there into the app as it is.
@@ -503,7 +577,9 @@ private hosts). Clean-room implementation: never copy GitKraken code, assets or 
   Adar opens again, and only as a strict UUID (`isConversationId`, checked when it is heard and when it is read back);
   what was asked in it never leaves the hook. Of what an agent set for later Adar keeps when and
   whether it repeats: what the reminder will ask, and the agent's last message beside it in the hook's input, never
-  leave the hook. Files the user drops on a terminal type their
+  leave the hook. A question about a line types that file's path in an agent's prompt (`askText`): only while an agent
+  runs there, never in a shell, on one line with no control characters, never starting with what an agent reads as a
+  command, and never with a line end: the user sends it. Files the user drops on a terminal type their
   paths and nothing else: quoted for its shell, never a line end, and not at all when a path has control characters.
   A link in a terminal only ever shows a picture, opens a web page, a PDF or a picture with its app, shows a Markdown
   document's preview, opens a file of text in Adar's editor, or shows a file in its folder (`terminal/files.ts`):
@@ -536,7 +612,7 @@ private hosts). Clean-room implementation: never copy GitKraken code, assets or 
   `npm test` and typecheck with `npm run typecheck`. Backend tests create temporary repositories. UI logic has unit
   and server-side render tests.
 - Real app, scripted: `scripts/e2e.sh <workdir> <steps.json> [--no-build]` builds into `<workdir>/out` (parallel-safe),
-  launches Electron with `<workdir>/ud` as user data and saves screenshots to `<workdir>/shots`. Steps: `{"size":[w,h]}`,
+  launches Electron with `<workdir>/ud` as user data, never the system's keychain (`--use-mock-keychain`: with another `HOME` macOS asks about a missing one), and saves screenshots to `<workdir>/shots`. Steps: `{"size":[w,h]}`,
   `{"wait":ms}`, `{"js":"expr"}`, `{"jsFile":"/abs/file.js"}`, `{"shot":"name"}`, `{"drop":{"files":["/abs/file"],"on":"selector"}}`
   (files dragged in from outside and dropped on the middle of an element, with their real paths; `"hold":true` leaves
   them over it), `{"cdp":[{"method":"Input.dispatchKeyEvent","params":{…},"wait":ms}]}` (DevTools protocol commands in
@@ -563,8 +639,8 @@ private hosts). Clean-room implementation: never copy GitKraken code, assets or 
   environment instead. A build made outside the project finds node-pty in the working
   directory. `npm install` runs `scripts/fix-node-pty.cjs`, which restores the execute bit node-pty's macOS prebuilds lack.
 - The Markdown preview in a scripted run: `E2E_OPEN=/abs/file.md scripts/e2e.sh …` starts the app with that file, as
-  when it is opened with Adar (`.doc-sheet` is the reader, `.doc-body` the document); the diff's toggle is
-  `.diff-toggle[title^=Preview]`. The Finder's Open With and the default-app command need an installed build.
+  when it is opened with Adar (`.doc-sheet` is the reader, `.doc-body` the document); the diff's Preview is
+  in its ⋯ (`.diff-more-btn`, then `e2e.menuItem('Preview')`). The Finder's Open With and the default-app command need an installed build.
 - The file editor in a scripted run: `setCenter(repo, { kind: 'files', path: 'src/a.ts' })` on the store (or the
   toolbar's Files and a click on an `.ed-row`) shows a file; `E2E_OPEN=/abs/file.json` starts the app with a
   file that is in no open repository, which opens in the sheet (`.ed-sheet`). Give the editor the keyboard with
@@ -581,15 +657,16 @@ private hosts). Clean-room implementation: never copy GitKraken code, assets or 
   `node scripts/make-big-repo.mjs <dir> [commits] [branches]` (performance).
 - Website: `cd site && npm install && npm run dev` (http://localhost:4321/), or `npm run build && npm run preview`
   to check the static output. Add `?capture` to a URL to keep WebGL frames readable by screenshot tools.
-- The website's screenshots of the app (`site/src/assets`, 1440 x 880 at double resolution; `docs/screenshot.png` is
-  the same file as `screenshot.png`) are the real app in a scripted run on a demo repository: run `scripts/e2e.sh`
-  with `HOME=<workdir>/home` and the repository at `<workdir>/home/Projects/<name>`, so the status bar says
-  `~/Projects/<name>` (a terminal's header shortens only `/Users/…` and `/home/…`: tidy its text in a step), a
-  `.zshrc` there for a short prompt and `E2E_OPEN=--force-device-scale-factor=2`, so they are 2880 x 1760 on any
-  screen. Agents in them are stand-ins: `terminalLaunchers` in the seeded settings pointing at scripts named
-  `claude` and `codex` that print a session, set the terminal's title and append `"$ADAR_TERMINAL" working` or
-  `asks <text>` to `"$ADAR_SIGNALS"`, then wait (`exec cat`). Never the real programs. The notes over them (`NOTES`
-  in `Terminal.astro` and `Agents.astro`, `--x`/`--y` in `Home.astro`) are placed by hand: look at them after.
+- The website's screenshots of the app (`site/src/assets`, at double resolution; `docs/screenshot.png` is the same file
+  as `terminal.png`) are the real app in a scripted run on a demo repository: run `scripts/e2e.sh` with
+  `HOME=<workdir>/home`, the repository at `<workdir>/home/Projects/<name>`, a `.zshrc` there for a short prompt and
+  `E2E_OPEN=--force-device-scale-factor=2`. `screenshot.png`, `terminal.png` and `files.png` are the three views of the
+  home page's window and share one size, 1440 x 880 and several projects open, in groups,
+  each view from a project of another colour; the notes over them are placed by `NOTES` in `Home.astro`, so look at
+  them after taking one again. `public/assets/og.jpg` (1200 x 630) shows `board.png`, the agents view. Any other is taken in a window of the size its subject needs
+  (`{"size":[1200,700]}`), or cut to the dialog it shows. Agents in them are stand-ins: `terminalLaunchers` in the seeded
+  settings pointing at scripts named `claude` and `codex` that print a session, set the terminal's title and append
+  `"$ADAR_TERMINAL" working` or `asks <text>` to `"$ADAR_SIGNALS"`, then wait (`exec cat`). Never the real programs.
 - Pull requests without touching GitHub, GitLab, Bitbucket or Azure DevOps: unpackaged builds send API calls to
   `ADAR_GITHUB_API=http://127.0.0.1:<port>` / `ADAR_BITBUCKET_API=http://127.0.0.1:<port>` / `ADAR_GITLAB_URL=http://127.0.0.1:<port>`
   (gitlab.com's stand-in; its API under `/api/v4`) / `ADAR_AZURE_URL=http://127.0.0.1:<port>` (dev.azure.com's stand-in;
@@ -609,7 +686,8 @@ private hosts). Clean-room implementation: never copy GitKraken code, assets or 
   to type an administrator's password.
 
 ## Commands
-- `npm run dev` (desktop app), `npm run web` (browser), `npm run build`, `npm run dist` (local .dmg/.zip),
+- `npm run dev` (desktop app with hot reload, beside the installed one: its data is in `.adar-dev`, or `ADAR_USER_DATA`; a change
+  in the main process needs it started again, or `-- --watch`, which ends its terminals each time), `npm run web` (browser), `npm run build`, `npm run dist` (local .dmg/.zip),
   `npm run dist:win` / `npm run dist:linux` (x64 NSIS installer / AppImage + .deb; best built on their own system).
 - Release: bump the version (`npm version x.y.z`), push the tag; `.github/workflows/release.yml` builds macOS, Windows
   and Linux on their own runners, uploads everything to a draft release, verifies the assets and publishes it. Installed

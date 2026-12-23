@@ -28,6 +28,8 @@ import {
 } from '@shared/types'
 import { arrangeTabs, moveGroupTabs, newGroupId, nextGroupColor, syncGroupOrder, withMembership } from '@renderer/lib/tabGroups'
 import type { HostingProvider } from '@shared/hosting'
+import { hasLeft, leftHidden, panelPlace, rightShown } from './panels'
+import { terminalViewOf } from '@shared/terminal'
 
 // ── Types ──────────────────────────────────────────────────────────────────
 
@@ -44,8 +46,8 @@ export type CenterView =
   | { kind: 'graph' }
   /** File diff replaces the graph (like GitKraken). `siblings` enables prev/next file navigation, `back` is the view closing it returns to. */
   | { kind: 'diff'; target: DiffTarget; siblings?: DiffTarget[]; back?: CenterView }
-  /** Every file of a commit, a stash or a comparison, one after another; `n` changes to go to `path` again. */
-  | { kind: 'changes'; files: FileChange[]; targets: DiffTarget[]; path?: string; n?: number }
+  /** Every file of a commit, a stash or a comparison, one after another; `n` changes to go to `path` again. `below`: under the graph, following its selection (false: in its place, and may go back under it). */
+  | { kind: 'changes'; files: FileChange[]; targets: DiffTarget[]; path?: string; n?: number; below?: boolean }
   | { kind: 'conflict'; path: string }
   | { kind: 'rebase'; base: string }
   | { kind: 'history'; path: string }
@@ -185,7 +187,11 @@ export interface AppState {
   /** What is in front instead of a repository's tab: a tab group's own view (`group:<id>`) or every agent (AGENTS_VIEW). */
   groupView: string | null
   leftCollapsed: boolean
+  narrow: boolean
+  /** The user opened the left panel in a narrow window. */
+  leftOverNarrow: boolean
   rightCollapsed: boolean
+  asidePanel: boolean
   /** Focus mode: which panels were hidden before it, to put them back as they were. */
   focus: { left: boolean; right: boolean } | null
   modal: ModalState | null
@@ -199,7 +205,8 @@ export interface AppState {
   // lifecycle
   init(): Promise<void>
   /** Open (or switch to) a repository; resolves to its tab's path (git's real path of the worktree root). */
-  openRepo(path: string): Promise<string>
+  /** `folder`: one with no repository opens as well. */
+  openRepo(path: string, opts?: { folder?: boolean }): Promise<string>
   closeTab(path: string): Promise<void>
   setActive(path: string | null): void
   /** Show a tab group's view (`group:<id>`), or go back to the active tab (null). */
@@ -234,7 +241,6 @@ export interface AppState {
   setRefHidden(path: string, fullName: string, hidden: boolean): void
   /** Hide/show several refs with a single log refresh. */
   setRefsHidden(path: string, fullNames: string[], hidden: boolean): void
-  /** Record that a fetch completed now (status bar "fetched … ago"). */
   markFetched(path: string): void
   setSoloRef(path: string, fullName: string | null): void
   updateDraft(path: string, patch: Partial<CommitDraft>): void
@@ -253,7 +259,9 @@ export interface AppState {
   setPaletteOpen(open: boolean): void
   toggleLeft(): void
   toggleRight(): void
+  showRight(): void
   toggleFocus(): void
+  setNarrow(narrow: boolean): void
   setBusy(key: string, label: string | null): void
   setProgress(opId: string, progress: ProgressState | null): void
   pushCredentialRequest(req: CredentialRequest): void
@@ -264,13 +272,26 @@ export type RefreshScope = 'info' | 'refs' | 'log' | 'status'
 
 // ── Helpers ────────────────────────────────────────────────────────────────
 
+const PAGE_SIZE = 2000
+
 const EMPTY_SEARCH: SearchState = { open: false, query: '', mode: 'all', results: [], index: 0, loading: false }
 
-function newTab(path: string, name: string): RepoTab {
+async function openAny(path: string): Promise<RepoInfo> {
+  try {
+    return await api.openRepo(path)
+  } catch (err) {
+    if (err instanceof AdarError && err.code === 'NOT_A_REPO') return api.openFolder(path)
+    throw err
+  }
+}
+
+const untrusted = new Set<string>()
+
+function newTab(path: string, name: string, info: RepoInfo | null = null): RepoTab {
   return {
     path,
     name,
-    info: null,
+    info,
     refs: null,
     commits: [],
     hasMore: false,
@@ -280,7 +301,7 @@ function newTab(path: string, name: string): RepoTab {
     selection: { kind: 'none' },
     multiSelect: [],
     selectionAnchor: null,
-    center: { kind: 'graph' },
+    center: { kind: info?.plain ? 'files' : 'graph' },
     search: { ...EMPTY_SEARCH },
     hiddenRefs: [],
     soloRef: null,
@@ -360,11 +381,36 @@ const loadMoreInFlight = new Map<string, Promise<void>>()
 
 // ── Store ──────────────────────────────────────────────────────────────────
 
+function frontKind(s: AppState): CenterView['kind'] | undefined {
+  return s.groupView ? undefined : s.tabs.find((t) => t.path === s.activePath)?.center.kind
+}
+
 export const useApp = create<AppState>()((set, get) => {
   const updateTab = (path: string, fn: (tab: RepoTab) => Partial<RepoTab>) => {
     set((s) => ({ tabs: s.tabs.map((t) => (t.path === path ? { ...t, ...fn(t) } : t)) }))
   }
   const getTab = (path: string) => get().tabs.find((t) => t.path === path)
+
+  const becomeRepo = (info: RepoInfo): Promise<void> => {
+    updateTab(info.path, (t) => ({ ...newTab(info.path, info.name, info), center: t.center }))
+    return get().refresh(info.path)
+  }
+  const lookForRepo = async (path: string): Promise<void> => {
+    try {
+      const kind = await api.pathKind(`${path.replace(/[\\/]+$/, '')}/.git`)
+      if (kind === 'missing' || untrusted.has(path)) return
+      const info = await api.openRepo(path)
+      if (info.path !== path || !getTab(path)?.info?.plain) return
+      await becomeRepo(info)
+    } catch (err) {
+      if (!(err instanceof AdarError) || err.code !== 'UNTRUSTED_REPO') return
+      untrusted.add(path)
+      toast.warning(`${basename(path)} is a repository now, with configuration that runs commands.`, {
+        duration: 0,
+        actions: [{ label: 'Review…', onClick: () => void import('@renderer/actions/git').then((m) => m.openRepoAt(path)) }]
+      })
+    }
+  }
 
   const persistTabs = () => {
     const { tabs, activePath } = get()
@@ -389,7 +435,7 @@ export const useApp = create<AppState>()((set, get) => {
     try {
       const settings = get().settings
       const page = await api.getLog(path, {
-        maxCount: settings.graphPageSize || 2000,
+        maxCount: PAGE_SIZE,
         skip: tab.commits.length,
         revisions: graphRevisions(tab, settings)
       })
@@ -415,7 +461,10 @@ export const useApp = create<AppState>()((set, get) => {
     activePath: null,
     groupView: null,
     leftCollapsed: false,
+    narrow: false,
+    leftOverNarrow: false,
     rightCollapsed: false,
+    asidePanel: false,
     focus: null,
     modal: null,
     paletteOpen: false,
@@ -431,9 +480,9 @@ export const useApp = create<AppState>()((set, get) => {
         const toRestore = settings.openTabs ?? []
         for (const p of toRestore) {
           try {
-            const info = await api.openRepo(p)
+            const info = await openAny(p)
             // Two saved paths can be one repository, and StrictMode runs init twice in development.
-            set((s) => (s.tabs.some((t) => t.path === info.path) ? s : { tabs: [...s.tabs, { ...newTab(info.path, info.name), info }] }))
+            set((s) => (s.tabs.some((t) => t.path === info.path) ? s : { tabs: [...s.tabs, newTab(info.path, info.name, info)] }))
           } catch (err) {
             // A repo that gained command-running config since it was last opened needs a fresh decision.
             if (err instanceof AdarError && err.code === 'UNTRUSTED_REPO') {
@@ -457,21 +506,22 @@ export const useApp = create<AppState>()((set, get) => {
       }
     },
 
-    async openRepo(path) {
+    async openRepo(path, opts) {
       const existing = get().tabs.find((t) => t.path === path)
-      if (existing) {
+      if (existing && (opts?.folder || !existing.info?.plain)) {
         get().setActive(existing.path)
         return existing.path
       }
-      const info = await api.openRepo(path)
+      const info = await (opts?.folder ? openAny : api.openRepo)(path)
       const already = get().tabs.find((t) => t.path === info.path)
       if (already) {
+        if (already.info?.plain && !info.plain) void becomeRepo(info)
         get().setActive(already.path)
         return already.path
       }
       // A repository of a group joins its group's tabs.
       // In front, also when a tab group's own view was.
-      set((s) => ({ tabs: arrangeTabs([...s.tabs, { ...newTab(info.path, info.name), info }], s.settings.tabGroups), activePath: info.path, groupView: null }))
+      set((s) => ({ tabs: arrangeTabs([...s.tabs, newTab(info.path, info.name, info)], s.settings.tabGroups), activePath: info.path, groupView: null }))
       persistTabs()
       void get().refreshRecent()
       await get().refresh(info.path)
@@ -490,6 +540,7 @@ export const useApp = create<AppState>()((set, get) => {
       if (activePath === path) nextActive = remaining[Math.min(idx, remaining.length - 1)]?.path ?? null
       set({ tabs: remaining, activePath: nextActive })
       generations.delete(path)
+      untrusted.delete(path)
       persistTabs()
       try {
         await api.closeRepo(path)
@@ -556,6 +607,7 @@ export const useApp = create<AppState>()((set, get) => {
     async refresh(path, what = ['info', 'refs', 'log', 'status']) {
       const tab = getTab(path)
       if (!tab) return
+      if (tab.info?.plain) return lookForRepo(path)
       const tasks: Promise<void>[] = []
 
       if (what.includes('info')) {
@@ -613,8 +665,7 @@ export const useApp = create<AppState>()((set, get) => {
               const t0 = getTab(path)
               if (!t0) return
               const settings = get().settings
-              const pageSize = settings.graphPageSize || 2000
-              const maxCount = Math.max(pageSize, t0.commits.length)
+              const maxCount = Math.max(PAGE_SIZE, t0.commits.length)
               try {
                 const page = await api.getLog(path, { maxCount, revisions: graphRevisions(t0, settings) })
                 if (!isCurrentGen(path, 'log', logGen)) return
@@ -712,13 +763,11 @@ export const useApp = create<AppState>()((set, get) => {
     },
 
     setCenter(path, view) {
+      if (getTab(path)?.info?.plain && view.kind !== 'files') return
       updateTab(path, () => ({ center: view }))
       // A view of the git side was asked for while only the terminal shows: it needs the room.
       const views = get().settings.terminalViews
-      if (view.kind !== 'graph' && views[path] === 'terminal') {
-        const { [path]: _terminal, ...rest } = views
-        void get().updateSettings({ terminalViews: rest })
-      }
+      if (view.kind !== 'graph' && terminalViewOf(views, path) === 'terminal') void get().updateSettings({ terminalViews: { ...views, [path]: 'graph' } })
     },
 
     setSearch(path, patch) {
@@ -852,14 +901,34 @@ export const useApp = create<AppState>()((set, get) => {
       set({ paletteOpen: open })
     },
     toggleLeft() {
-      set((s) => ({ leftCollapsed: !s.leftCollapsed, focus: null }))
+      set((s) => {
+        const open = leftHidden(s, frontKind(s))
+        if (s.narrow && hasLeft(frontKind(s))) return { leftCollapsed: false, leftOverNarrow: open, focus: null }
+        return { leftCollapsed: !open, focus: null }
+      })
     },
     toggleRight() {
-      set((s) => ({ rightCollapsed: !s.rightCollapsed, focus: null }))
+      const s = get()
+      const kind = s.tabs.find((t) => t.path === s.activePath)?.center.kind
+      const place = panelPlace(kind)
+      if (place === 'main') return set({ rightCollapsed: !s.rightCollapsed, focus: null })
+      const shown = rightShown(s, kind)
+      if (s.focus) set({ leftCollapsed: s.focus.left, rightCollapsed: s.focus.right, focus: null })
+      if (place === 'aside') set({ asidePanel: !shown })
+      else void s.updateSettings({ filesPanel: !shown })
+    },
+    showRight() {
+      const s = get()
+      const kind = s.tabs.find((t) => t.path === s.activePath)?.center.kind
+      if (panelPlace(kind) === 'main') set({ rightCollapsed: false, focus: null })
+      else if (!rightShown(s, kind)) s.toggleRight()
+    },
+    setNarrow(narrow) {
+      if (get().narrow !== narrow) set({ narrow, leftOverNarrow: false })
     },
     toggleFocus() {
       set((s) =>
-        s.focus || (s.leftCollapsed && s.rightCollapsed)
+        s.focus || (leftHidden(s, frontKind(s)) && s.rightCollapsed)
           ? { leftCollapsed: s.focus?.left ?? false, rightCollapsed: s.focus?.right ?? false, focus: null }
           : { leftCollapsed: true, rightCollapsed: true, focus: { left: s.leftCollapsed, right: s.rightCollapsed } }
       )

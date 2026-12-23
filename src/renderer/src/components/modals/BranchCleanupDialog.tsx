@@ -4,17 +4,17 @@
 // clean up, protected by the service) leave the list; Edit… opens their list on top. Deleting is
 // cleanUpBranches.
 
-import { useEffect, useMemo, useState, type ReactNode } from 'react'
-import { BrushCleaning, Check, ChevronDown, ChevronRight, GitPullRequest, Pin, Sparkle, TriangleAlert } from 'lucide-react'
-import { cleanUpBranches, loadCleanupPlan, setKept, useKeepRules, useProtectedBranches, useSafeToDelete, type CleanupData } from '@renderer/actions/cleanup'
+import { useEffect, useMemo, useState } from 'react'
+import { ChevronDown, ChevronRight, Pin, Sparkle, TriangleAlert } from 'lucide-react'
+import { cleanUpBranches, loadCleanupPlan, setKept, useKeepRules, useSafeToDelete, type CleanupData } from '@renderer/actions/cleanup'
 import { Button } from '@renderer/components/common/Button'
 import { Modal } from '@renderer/components/common/Modal'
-import { cleanupPlan, defaultSelection, type CleanupItem, type CleanupPlan } from '@renderer/lib/cleanup'
+import { cleanupPlan, defaultSelection, type CleanupItem } from '@renderer/lib/cleanup'
 import { pluralize, relativeTime } from '@renderer/lib/format'
 import { useApp } from '@renderer/store/appStore'
 import { describeError } from '@shared/errors'
 import { closeIfTopmost } from './controls'
-import { KeptBranchesDialog, Names } from './KeptBranchesDialog'
+import { KeptBranchesDialog } from './KeptBranchesDialog'
 
 export function BranchCleanupDialog({ repo }: { repo: string }) {
   const [loaded, setLoaded] = useState<CleanupData | null>(null)
@@ -24,7 +24,6 @@ export function BranchCleanupDialog({ repo }: { repo: string }) {
   const [busy, setBusy] = useState(false)
   const [editing, setEditing] = useState(false)
   const rules = useKeepRules(repo)
-  const service = useProtectedBranches((s) => s.repos[repo]?.service ?? 'the service')
   const close = () => closeIfTopmost('md-cleanup')
 
   const load = (fetch: boolean) => {
@@ -78,41 +77,29 @@ export function BranchCleanupDialog({ repo }: { repo: string }) {
     }
   }
 
-  const footer = nothing ? (
-    <Button onClick={close}>Close</Button>
-  ) : (
+  const footer = nothing ? undefined : (
     <>
       <span className="md-footer-start md-cleanup-undo">
-        {remoteCount ? `${localCount} here · ${remoteCount} on ${plan?.remoteName}` : 'Undo brings the local branches back.'}
+        {remoteCount ? `${localCount} here · ${remoteCount} on ${plan?.remoteName}` : localCount ? 'You can undo this.' : ''}
       </span>
       <Button variant="ghost" onClick={close}>
         Cancel
       </Button>
       <Button variant="danger" loading={busy} disabled={!picked.length} onClick={() => void submit()}>
-        {picked.length ? `Delete ${pluralize(picked.length, 'branch', 'branches')}` : 'Delete branches'}
+        {picked.length > 1 ? `Delete ${picked.length}` : 'Delete'}
       </Button>
     </>
   )
 
   return (
     <Modal
-      title={
-        <span className="md-title">
-          <BrushCleaning size={16} /> Clean up branches
-        </span>
-      }
+      title="Clean up branches"
       className="md-modal md-cleanup"
-      width={nothing ? 460 : 640}
+      width={nothing ? 460 : 560}
       onClose={close}
       footer={footer}
     >
       <div className="md-cleanup-body">
-        {!nothing && (
-          <p className="md-cleanup-lead">
-            Local branches whose work is already in <strong>{plan?.base ?? 'the main branch'}</strong>, and branches whose copy on {plan?.remoteName ?? 'the remote'} was
-            deleted.
-          </p>
-        )}
         {error ? (
           <div className="md-cleanup-warn" role="alert">
             <TriangleAlert size={15} />
@@ -131,25 +118,17 @@ export function BranchCleanupDialog({ repo }: { repo: string }) {
           </>
         ) : (
           <>
-            <span className="md-cleanup-checked">
-              {loaded.fetchError ? (
-                <>
-                  <TriangleAlert size={13} className="md-cleanup-bad" /> Could not fetch: {loaded.fetchError}. This is what Adar knew.
-                </>
-              ) : (
-                <>
-                  <Check size={13} className="md-cleanup-ok" /> {plan?.remoteName ? `Checked against ${plan.remoteName} just now` : 'This repository has no remote'}
-                </>
-              )}
-              {plan?.remoteName && (
-                <>
-                  {' · '}
+            {loaded.fetchError && (
+              <div className="md-cleanup-warn" role="alert">
+                <TriangleAlert size={15} />
+                <span>
+                  Could not fetch: {loaded.fetchError}{' '}
                   <button type="button" className="ui-link" onClick={() => load(true)}>
-                    Fetch again
+                    Try again
                   </button>
-                </>
-              )}
-            </span>
+                </span>
+              </div>
+            )}
             {nothing ? (
               <div className="md-cleanup-empty">
                 <Sparkle size={26} />
@@ -159,8 +138,8 @@ export function BranchCleanupDialog({ repo }: { repo: string }) {
             ) : (
               <>
                 <Group
-                  title={`Already in ${plan!.base}`}
-                  why="Nothing is lost"
+                  title="Already in"
+                  name={plan!.base}
                   items={plan!.inBase}
                   chosen={chosen}
                   onToggle={toggle}
@@ -168,8 +147,8 @@ export function BranchCleanupDialog({ repo }: { repo: string }) {
                   base={plan!.base}
                 />
                 <Group
-                  title={`Gone from ${plan!.remoteName ?? 'the remote'}`}
-                  why="Their commits are in no other branch"
+                  title="Gone from"
+                  name={plan!.remoteName ?? 'the remote'}
                   items={plan!.gone}
                   chosen={chosen}
                   onToggle={toggle}
@@ -178,8 +157,8 @@ export function BranchCleanupDialog({ repo }: { repo: string }) {
                 />
                 {plan!.remote.length > 0 && (
                   <Group
-                    title={`On ${plan!.remoteName}`}
-                    why={`${pluralize(plan!.remote.length, 'branch', 'branches')} already in ${plan!.base}`}
+                    title="On"
+                    name={plan!.remoteName ?? ''}
                     items={plan!.remote}
                     chosen={chosen}
                     onToggle={toggle}
@@ -214,9 +193,11 @@ export function BranchCleanupDialog({ repo }: { repo: string }) {
                     </span>
                   </div>
                 )}
-                <KeptLine plan={plan!} service={service} onEdit={() => setEditing(true)} />
               </>
             )}
+            <button type="button" className="ui-link md-cleanup-kept" onClick={() => setEditing(true)}>
+              Branches never cleaned up…
+            </button>
           </>
         )}
       </div>
@@ -225,59 +206,9 @@ export function BranchCleanupDialog({ repo }: { repo: string }) {
   )
 }
 
-/** "Always kept: main (default branch), pre and int (kept in this repository) and branches with work of their own… Edit…" */
-function KeptLine({ plan, service, onEdit }: { plan: CleanupPlan; service: string; onEdit(): void }) {
-  const { kept } = plan
-  const parts: ReactNode[] = [
-    <>
-      <code>{kept.base}</code> (default branch)
-    </>
-  ]
-  if (kept.everywhere.length)
-    parts.push(
-      <>
-        <Names names={kept.everywhere} /> (kept in every repository)
-      </>
-    )
-  if (kept.protected.length)
-    parts.push(
-      <>
-        <Names names={kept.protected} /> (protected on {service})
-      </>
-    )
-  if (kept.mine.length)
-    parts.push(
-      <>
-        <Names names={kept.mine} /> (kept in this repository)
-      </>
-    )
-  parts.push(`branches with work of their own that are still on ${plan.remoteName ?? 'a remote'}`)
-  if (plan.inWorktrees.length)
-    parts.push(
-      <>
-        branches checked out in a worktree (<Names names={plan.inWorktrees} />)
-      </>
-    )
-  return (
-    <span className="md-cleanup-kept">
-      Always kept:{' '}
-      {parts.map((p, i) => (
-        <span key={i}>
-          {i > 0 && (i === parts.length - 1 ? ' and ' : ', ')}
-          {p}
-        </span>
-      ))}
-      .{' '}
-      <button type="button" className="ui-link" onClick={onEdit}>
-        Edit…
-      </button>
-    </span>
-  )
-}
-
 function Group(props: {
   title: string
-  why: string
+  name: string
   items: CleanupItem[]
   chosen: Set<string>
   base: string
@@ -295,42 +226,34 @@ function Group(props: {
   return (
     <div className="md-cleanup-group">
       <div className="md-cleanup-gh">
-        {props.onFold && (
-          <button type="button" className="md-cleanup-fold" aria-expanded={!props.folded} aria-label={props.folded ? 'Show' : 'Hide'} onClick={props.onFold}>
+        {props.onFold ? (
+          <button type="button" className="md-cleanup-fold" aria-expanded={!props.folded} onClick={props.onFold}>
             {props.folded ? <ChevronRight size={13} /> : <ChevronDown size={13} />}
+            {props.title} <b>{props.name}</b>
+          </button>
+        ) : (
+          <span>
+            {props.title} <b>{props.name}</b>
+          </span>
+        )}
+        {items.length > 1 && !props.folded && (
+          <button type="button" className="ui-link" onClick={() => onToggle(all || !groupKeys.length ? items.map((i) => i.key) : groupKeys, !on)}>
+            {on ? 'None' : 'All'}
           </button>
         )}
-        <input
-          type="checkbox"
-          aria-label={props.title}
-          checked={all}
-          ref={(el) => {
-            if (el) el.indeterminate = on > 0 && !all
-          }}
-          onChange={(e) => onToggle(e.target.checked ? (groupKeys.length ? groupKeys : items.map((i) => i.key)) : items.map((i) => i.key), e.target.checked)}
-        />
-        <span className="md-cleanup-gt">{props.title}</span>
-        {!props.onFold && <span className="md-cleanup-n">{items.length}</span>}
-        <span className="md-cleanup-why">
-          {props.onFold ? (
-            <button type="button" className="ui-link" onClick={props.onFold}>
-              {props.folded ? `${props.why} · Show` : 'Hide'}
-            </button>
-          ) : (
-            props.why
-          )}
-        </span>
       </div>
       {!props.folded &&
         items.map((i) => (
           <label key={i.key} className="md-cleanup-row">
             <input type="checkbox" checked={chosen.has(i.key)} onChange={(e) => onToggle([i.key], e.target.checked)} />
-            <span className="md-cleanup-name">{i.label}</span>
-            <Reason item={i} base={props.base} />
+            <span className="md-cleanup-name" data-tip={i.subject}>
+              {i.label}
+            </span>
+            <Reason item={i} />
             <button
               type="button"
               className="md-cleanup-keep"
-              title={`Clean up branches never offers ${i.name} again, here or on the remote`}
+              data-tip={`Clean up branches never offers ${i.name} again, here or on the remote`}
               onClick={(e) => {
                 e.preventDefault()
                 props.onKeep(i)
@@ -338,32 +261,32 @@ function Group(props: {
             >
               <Pin size={12} /> Never clean up
             </button>
-            <span className="md-cleanup-sub">
-              {i.subject}
-              {i.date ? ` · ${relativeTime(i.date)}` : ''}
-              {i.environment && <span className="md-cleanup-env"> · looks like an environment branch, not ticked</span>}
-              {i.reason.kind === 'pull' && ' · squash or rebase merged, so git alone would call it unmerged'}
-              {i.isHead && <span className="md-cleanup-ok"> · Adar switches to {props.base} first</span>}
-              {i.loses > 0 && <span className="md-cleanup-bad"> · {pluralize(i.loses, 'commit')} not in {props.base}</span>}
-            </span>
+            <span className="md-cleanup-when">{i.date ? relativeTime(i.date) : ''}</span>
+            {(i.environment || i.isHead || i.loses > 0) && (
+              <span className="md-cleanup-sub">
+                {i.environment && <span className="md-cleanup-env">Looks like an environment</span>}
+                {i.isHead && <span>Adar switches to {props.base} first</span>}
+                {i.loses > 0 && <span className="md-cleanup-bad">{pluralize(i.loses, 'commit')} in no other branch</span>}
+              </span>
+            )}
           </label>
         ))}
     </div>
   )
 }
 
-function Reason({ item, base }: { item: CleanupItem; base: string }) {
-  if (item.isHead) return <span className="md-cleanup-tag ui-tag md-cleanup-tag-head">checked out</span>
+function Reason({ item }: { item: CleanupItem }) {
+  if (item.isHead) return <span className="md-cleanup-tag ui-tag">checked out</span>
   switch (item.reason.kind) {
     case 'pull':
       return (
-        <span className="md-cleanup-tag ui-tag md-cleanup-tag-pull">
-          <GitPullRequest size={11} /> {item.reason.ref} merged
+        <span className="md-cleanup-tag ui-tag">
+          {item.reason.ref} merged
         </span>
       )
     case 'gone':
-      return <span className="md-cleanup-tag ui-tag md-cleanup-tag-gone">{item.reason.upstream} deleted</span>
+      return null
     default:
-      return <span className="md-cleanup-tag ui-tag md-cleanup-tag-merged">{item.scope === 'remote' ? `in ${base}` : `merged into ${base}`}</span>
+      return null
   }
 }

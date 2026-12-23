@@ -319,17 +319,6 @@ export function hunkChangeKeys(diff: FileDiff, hunkIndex: number): string[] {
   return out
 }
 
-/** "Lines 10-18" style range of a hunk on the new side (old side when the new side is empty). */
-export function hunkRangeLabel(diff: FileDiff, hunkIndex: number): string {
-  const h = diff.hunks[hunkIndex]
-  if (!h) return ''
-  const useNew = h.newLines > 0
-  const start = useNew ? h.newStart : h.oldStart
-  const count = useNew ? h.newLines : h.oldLines
-  if (count <= 1) return `Line ${start}`
-  return `Lines ${start}-${start + count - 1}`
-}
-
 /**
  * Rows to lift a change block's button stack (`buttons` tall, one row each) in the
  * full-file gutter lane. A stack taller than its block spills into the lane of the

@@ -3,13 +3,14 @@
 // the shared geometry changes.
 
 import { memo, type CSSProperties, type ReactNode } from 'react'
-import { Eye, Sparkle } from 'lucide-react'
+import { Eye } from 'lucide-react'
 import { Avatar } from '@renderer/components/common/Avatar'
 import type { ReviewMark } from '@renderer/components/pulls/PullNews'
-import { absoluteTime, commitDay, pluralize, relativeTime } from '@renderer/lib/format'
+import { absoluteTime, commitDay, relativeTime } from '@renderer/lib/format'
 import { colorOf, inkOf } from './geometry'
 import { GraphCell } from './GraphCell'
-import { highlightRanges, wipDetail, wipTitle, type DisplayRow, type Pill } from './model'
+import { stashTitle } from '@renderer/components/details/message'
+import { highlightRanges, wipTitle, type DisplayRow, type Pill } from './model'
 import { RefPills } from './RefPills'
 import type { GraphCtx, WipInfo } from './types'
 
@@ -31,10 +32,9 @@ export interface GraphRowProps {
   match: 0 | 1 | 2
   dim: boolean
   hl: string
-  dateMode: 'relative' | 'absolute'
   /** Minute tick so relative dates refresh. */
   now: number
-  /** The first commit of its period: its day is named and, but for the graph's first, a hairline goes above it (not for 'again'). */
+  /** The first commit of its period: its day is written and, but for the graph's first, a hairline goes above it (not for 'again'). */
   dayStart?: 'first' | 'next' | 'again'
   wip?: WipInfo
   /** Just arrived on top of the graph: its node grows into the lane. */
@@ -66,19 +66,18 @@ function Highlighted({ text, query }: { text: string; query: string }): ReactNod
   return out
 }
 
-function DateCell({ ts, mode, now, named }: { ts: number; mode: 'relative' | 'absolute'; now: number; named: boolean }) {
-  if (mode === 'absolute') return <span title={relativeTime(ts, now)}>{absoluteTime(ts)}</span>
+function DateCell({ ts, now, named }: { ts: number; now: number; named: boolean }) {
   const { word, text } = commitDay(ts, now)
   return (
-    <span title={`${absoluteTime(ts)} (${relativeTime(ts, now)})`}>
-      {word && named && <b className="gr-day">{word} </b>}
+    <span className={named ? undefined : 'gr-date-quiet'} data-tip={`${absoluteTime(ts)} (${relativeTime(ts, now)})`}>
+      {word && <b className="gr-day">{word} </b>}
       {text}
     </span>
   )
 }
 
 export const GraphRow = memo(function GraphRow(props: GraphRowProps) {
-  const { row, index, start, h, graphWidth, pinWidth, pills, selected, multi, match, dim, hl, dateMode, now, dayStart, wip, fresh, mark, loose, ctx } = props
+  const { row, index, start, h, graphWidth, pinWidth, pills, selected, multi, match, dim, hl, now, dayStart, wip, fresh, mark, loose, ctx } = props
   const color = colorOf(row.color)
   const head = row.kind === 'commit' && !!pills?.some((p) => p.isHead || p.kind === 'detached')
   const cls =
@@ -110,34 +109,30 @@ export const GraphRow = memo(function GraphRow(props: GraphRowProps) {
     )
     author = (
       <>
-        <Avatar name={c.authorName} email={c.authorEmail} sha={c.sha} size={18} />
+        <Avatar name={c.authorName} email={c.authorEmail} sha={c.sha} size={18} className={hl && highlightRanges(c.authorName, hl).length ? 'gr-avatar-hl' : undefined} />
         <span className="gr-author-name">
           <Highlighted text={c.authorName} query={hl} />
         </span>
       </>
     )
-    date = <DateCell ts={c.authorDate} mode={dateMode} now={now} named={!!dayStart} />
+    date = <DateCell ts={c.authorDate} now={now} named={!!dayStart} />
     sha = c.shortSha || c.sha.slice(0, 7)
     title = c.body.trim() ? `${c.subject}\n\n${c.body.trim()}` : undefined
   } else if (row.kind === 'stash') {
     const s = row.stash
     message = (
-      <>
-        <span className="gr-stash-ref">{s.ref}</span>
-        <span className="gr-stash-msg">{s.message}</span>
-      </>
+      <span className="gr-stash-msg" data-tip={`${s.ref}\n${s.message}`}>
+        {stashTitle(s.message)}
+      </span>
     )
-    date = <DateCell ts={s.date} mode={dateMode} now={now} named />
+    date = <DateCell ts={s.date} now={now} named={false} />
     sha = s.sha.slice(0, 7)
   } else {
     const counts = wip?.counts ?? NO_COUNTS
-    const detail = wipDetail(counts)
     message = (
-      <>
-        <span className={`gr-wip-label${wip?.summary ? ' gr-wip-draft' : ''}`}>{wip?.summary || wipTitle(counts)}</span>
-        {counts.conflicts > 0 && <span className="gr-wip-conflict">{pluralize(counts.conflicts, 'conflict')}</span>}
-        {detail && <span className="gr-wip-detail">{detail}</span>}
-      </>
+      <span className="gr-wip-label" data-tip={wipTitle(counts)}>
+        {wip?.summary || wipTitle(counts)}
+      </span>
     )
   }
 
@@ -152,19 +147,17 @@ export const GraphRow = memo(function GraphRow(props: GraphRowProps) {
       onDoubleClick={(e) => ctx.onRowDoubleClick(e, row)}
       onContextMenu={(e) => ctx.onRowContextMenu(e, row)}
     >
-      <div className="gr-cell gr-c-refs">
+      <div className="gr-cell gr-c-graph">
+        <GraphCell row={row} h={h} width={graphWidth} head={head} pinWidth={pinWidth} />
+      </div>
+      <div className="gr-cell gr-c-msg" data-tip={title}>
         {row.kind === 'commit' && <RefPills pills={pills} ctx={ctx} color={color} />}
+        {message}
         {mark?.kind === 'seen' && !pills?.length && (
-          <span className="gr-seen" title={mark.title}>
+          <span className="gr-seen" data-tip={mark.title}>
             <Eye size={11} /> {mark.label}
           </span>
         )}
-      </div>
-      <div className="gr-cell gr-c-graph">
-        <GraphCell row={row} h={h} width={graphWidth} connector={row.kind === 'commit' && !!pills?.length} head={head} pinWidth={pinWidth} />
-      </div>
-      <div className="gr-cell gr-c-msg" title={title}>
-        {message}
       </div>
       <div className="gr-cell gr-c-author">{author}</div>
       <div className="gr-cell gr-c-date">{date}</div>

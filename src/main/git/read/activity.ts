@@ -63,10 +63,11 @@ export async function commitsBetween(ctx: GitContext, dir: string, from: string,
   return res.code === 0 ? parseAgentLog(res.stdout) : { commits: [], coAuthors: [] }
 }
 
-/** The branch work goes to: the remote's default branch (origin/HEAD), else main or master, local or remote. */
+/** The branch work goes to: the default branch of origin, or of another remote, else main or master, local or remote. */
 export async function baseBranch(ctx: GitContext, repo: string): Promise<string | null> {
-  const sym = await ctx.git(repo, ['symbolic-ref', '--quiet', '--short', 'refs/remotes/origin/HEAD'], READ)
-  const fromRemote = sym.code === 0 ? sym.stdout.trim() : ''
+  const heads = await ctx.git(repo, ['for-each-ref', '--format=%(symref:short)', 'refs/remotes/**/HEAD'], READ)
+  const targets = heads.code === 0 ? heads.stdout.split('\n').filter(Boolean) : []
+  const fromRemote = targets.find((t) => t.startsWith('origin/')) ?? targets[0]
   if (fromRemote && !fromRemote.startsWith('-')) return fromRemote
   for (const candidate of ['origin/main', 'origin/master', 'main', 'master']) {
     const res = await ctx.git(repo, ['rev-parse', '--verify', '--quiet', `${candidate}^{commit}`], READ)

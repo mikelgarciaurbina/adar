@@ -3,7 +3,7 @@
 // proposed next to the main one, named after the branch; opening it joins the current tab's group.
 
 import { useId, useMemo, useState } from 'react'
-import { FolderGit2, FolderOpen } from 'lucide-react'
+import { FolderOpen } from 'lucide-react'
 import { api } from '@renderer/api/client'
 import { createWorktree, mainWorktreeOf, worktreeFolder } from '@renderer/actions/worktrees'
 import { Button } from '@renderer/components/common/Button'
@@ -87,11 +87,7 @@ export function NewWorktreeDialog({ repo, branch: initial }: { repo: string; bra
 
   return (
     <Modal
-      title={
-        <span className="md-title">
-          <FolderGit2 size={16} /> New worktree
-        </span>
-      }
+      title="New worktree"
       className="md-modal md-worktree"
       width={560}
       onClose={close}

@@ -14,7 +14,9 @@ import {
   parseSubmoduleStatus,
   parseTrack,
   remoteOf,
-  sortBranches
+  baseBranch,
+  sortBranches,
+  sortTags
 } from './refs'
 import { parseStatusV2 } from './status'
 import { isImagePath, looksBinary, readPathToken, unquoteGitPath } from './util'
@@ -202,13 +204,13 @@ describe('parseStatusV2', () => {
 
 // ── refs ───────────────────────────────────────────────────────────────────
 
-function refRecord(f: string[]): string {
-  return f.join('\0') + '\x1e\n'
+function refRecord(f: string[], date = ''): string {
+  return [...f.slice(0, 9), date, ...f.slice(9)].join('\0') + '\x1e\n'
 }
 
 describe('refs parsers', () => {
   it('builds the for-each-ref format with NUL fields and RS terminator', () => {
-    expect(FOR_EACH_REF_FORMAT.split('%00')).toHaveLength(11)
+    expect(FOR_EACH_REF_FORMAT.split('%00')).toHaveLength(12)
     expect(FOR_EACH_REF_FORMAT.endsWith('%1e')).toBe(true)
   })
 
@@ -265,15 +267,33 @@ describe('refs parsers', () => {
     ])
   })
 
-  it('sorts branches HEAD first then naturally by name', () => {
-    const mk = (name: string, isHead = false) => ({ name, fullName: `refs/heads/${name}`, type: 'branch' as const, sha: SHA_A, isHead })
-    expect(sortBranches([mk('b'), mk('feature-10'), mk('zeta', true), mk('feature-9'), mk('A')]).map((b) => b.name)).toEqual([
-      'zeta',
-      'A',
-      'b',
-      'feature-9',
-      'feature-10'
-    ])
+  it('reads when a branch was last worked on', () => {
+    const [b] = parseForEachRef(refRecord(['refs/heads/x', 'x', SHA_A, '', 'commit', '', '', ' ', '', 's', ''], '1700000000')).branches
+    expect(b.date).toBe(1_700_000_000)
+  })
+
+  it('sorts the branch checked out, the base, then the ones worked on last', () => {
+    const mk = (name: string, date: number, isHead = false) => ({ name, fullName: `refs/heads/${name}`, type: 'branch' as const, sha: SHA_A, date, isHead })
+    const names = (base: string) => sortBranches([mk('b', 5), mk('feature-10', 9), mk('zeta', 1, true), mk('feature-9', 9), mk('A', 7), mk('main', 2)], base).map((b) => b.name)
+    expect(names('main')).toEqual(['zeta', 'main', 'feature-9', 'feature-10', 'A', 'b'])
+    expect(names('zeta')).toEqual(['zeta', 'feature-9', 'feature-10', 'A', 'b', 'main'])
+    const far = (name: string, date: number) => ({ name, fullName: `refs/remotes/${name}`, type: 'remote' as const, sha: SHA_A, remote: 'origin', date })
+    expect(sortBranches([far('origin/x', 9), far('origin/main', 2)], 'main').map((r) => r.name)).toEqual(['origin/main', 'origin/x'])
+  })
+
+  it('finds the base branch: where the remote points, else main or master', () => {
+    const ref = (name: string) => ({ name, fullName: `refs/heads/${name}`, type: 'branch' as const, sha: SHA_A })
+    const head = { name: 'origin/HEAD', fullName: 'refs/remotes/origin/HEAD', type: 'remote' as const, sha: SHA_A, remote: 'origin', isSymbolic: true, target: 'origin/release/next' }
+    expect(baseBranch([ref('main')], [head])).toBe('release/next')
+    expect(baseBranch([ref('master')], [])).toBe('master')
+    expect(baseBranch([ref('x')], [])).toBe('main')
+    expect(baseBranch([ref('main')], [{ ...head, name: 'origin/master', fullName: 'refs/remotes/origin/master', isSymbolic: undefined, target: undefined }])).toBe('master')
+  })
+
+  it('sorts tags with the newest version first', () => {
+    const tag = (name: string) => ({ name, fullName: `refs/tags/${name}`, type: 'tag' as const, sha: SHA_A })
+    expect(sortTags([tag('v1.9'), tag('v1.10'), tag('v1.2')]).map((t) => t.name)).toEqual(['v1.10', 'v1.9', 'v1.2'])
+    expect(sortTags(['v1.0.0', 'v2.0.0-rc.1', 'v2.0.0', 'v2.0.0-beta', '3.0rc2'].map(tag)).map((t) => t.name)).toEqual(['v2.0.0', 'v2.0.0-rc.1', 'v2.0.0-beta', 'v1.0.0', '3.0rc2'])
   })
 
   it('parses stash list', () => {

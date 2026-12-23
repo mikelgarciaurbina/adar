@@ -1,8 +1,8 @@
 {
   "name": "adar",
   "productName": "Adar",
-  "version": "0.38.0",
-  "description": "Adar — a fast, visual Git client for any repository (public or private)",
+  "version": "0.39.0",
+  "description": "Your terminal, with the graph and the files beside it",
   "author": "Mikel García",
   "license": "MIT",
   "homepage": "https://github.com/mikelgarciaurbina/adar",
@@ -15,7 +15,7 @@
   "type": "commonjs",
   "scripts": {
     "postinstall": "node scripts/fix-node-pty.cjs",
-    "dev": "electron-vite dev",
+    "dev": "node scripts/dev.mjs",
     "build": "electron-vite build",
     "start": "electron-vite preview",
     "typecheck": "tsc --noEmit -p tsconfig.node.json && tsc --noEmit -p tsconfig.web.json",
