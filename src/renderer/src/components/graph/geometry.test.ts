@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import { autoGraphCap, autoGraphWidth, colorOf, edgePath, fitGraphWidth, graphContentWidth, hiddenLanes, LANE_W, lanesFitting, laneX, NODE_R, pinnedNodeX, rowPaths } from './geometry'
-import { AVATAR_W, authorWidth, fitColumns, loadWidths, saveWidths, sanitizeWidths, setWidth, DEFAULT_WIDTHS } from './columns'
+import { AVATAR_W, authorWidth, DATE_W, fitColumns, loadWidths, saveWidths, sanitizeWidths, setWidth, DEFAULT_WIDTHS } from './columns'
 
 describe('geometry', () => {
   it('places lanes on integer x coordinates', () => {
@@ -143,6 +143,16 @@ describe('column widths', () => {
     expect(loadWidths().author).toBe(170)
     saveWidths({ ...DEFAULT_WIDTHS, author: 130 })
     expect(loadWidths().author).toBe(130)
+    vi.unstubAllGlobals()
+  })
+
+  it('gives the date the room it needs, unless its width was chosen', () => {
+    const kept: Record<string, string> = {}
+    vi.stubGlobal('localStorage', { getItem: (k: string) => kept[k] ?? null, setItem: (k: string, v: string) => void (kept[k] = v) })
+    saveWidths({ ...DEFAULT_WIDTHS, date: 112 })
+    expect(loadWidths().date).toBe(DATE_W)
+    saveWidths({ ...DEFAULT_WIDTHS, date: 90 })
+    expect(loadWidths().date).toBe(90)
     vi.unstubAllGlobals()
   })
 

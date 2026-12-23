@@ -15,7 +15,12 @@ export type ColumnId = keyof ColumnWidths
 /** An avatar alone in the AUTHOR column. */
 export const AVATAR_W = 40
 
-export const DEFAULT_WIDTHS: ColumnWidths = { graph: null, author: AVATAR_W, date: hour12 ? 132 : 112, sha: 80 }
+/** The longest date in one line: "Yesterday 10:58 AM", or "Yesterday 20:58". */
+export const DATE_W = hour12 ? 140 : 116
+/** The widths it had before, which cut that date: kept by who never chose one. */
+const OLD_DATE_W = hour12 ? [112, 132] : [112]
+
+export const DEFAULT_WIDTHS: ColumnWidths = { graph: null, author: AVATAR_W, date: DATE_W, sha: 80 }
 
 export const COLUMN_LIMITS: Record<ColumnId, { min: number; max: number }> = {
   graph: { min: 40, max: 900 },
@@ -79,10 +84,14 @@ export function setWidth(widths: ColumnWidths, id: ColumnId, value: number | nul
 }
 
 export function loadWidths(): ColumnWidths {
+  const read = (json: string | null): ColumnWidths => {
+    const widths = sanitizeWidths(JSON.parse(json ?? 'null'))
+    return OLD_DATE_W.includes(widths.date) ? { ...widths, date: DATE_W } : widths
+  }
   try {
     const raw = localStorage.getItem(STORAGE_KEY)
-    if (raw) return sanitizeWidths(JSON.parse(raw))
-    const old = sanitizeWidths(JSON.parse(localStorage.getItem(NAMED.key) ?? 'null'))
+    if (raw) return read(raw)
+    const old = read(localStorage.getItem(NAMED.key))
     return old.author === NAMED.author ? { ...old, author: AVATAR_W } : old
   } catch {
     return { ...DEFAULT_WIDTHS }
