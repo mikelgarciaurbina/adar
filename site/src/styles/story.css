@@ -109,12 +109,12 @@
 
 /* ── Antlers (chapter VI) ────────────────────────────────── */
 .sheds { list-style: none; padding: 0; margin: 0 0 var(--space-7); display: flex; justify-content: center; align-items: flex-end; gap: clamp(12px, 4vw, 48px); flex-wrap: wrap; }
-.shed { display: grid; justify-items: center; gap: 6px; color: rgb(238 230 212 / 0.4); transition: color var(--dur-3); }
-.shed svg { width: clamp(52px, 7vw, 84px); height: auto; margin-bottom: 6px; }
+.shed { display: grid; justify-items: center; gap: 6px; color: var(--hezur); }
+.shed svg { width: clamp(52px, 7vw, 84px); height: auto; margin-bottom: 6px; opacity: 0.4; }
 .shed b { font-size: var(--text-sm); font-weight: 500; color: var(--text-2); }
 .shed time { font-size: var(--text-2xs); color: var(--text-4); }
 .shed.is-latest { color: var(--iratze); }
-.shed.is-latest svg { width: clamp(68px, 9vw, 110px); filter: drop-shadow(0 0 18px rgb(197 245 106 / 0.45)); }
+.shed.is-latest svg { width: clamp(68px, 9vw, 110px); opacity: 1; filter: drop-shadow(0 0 18px rgb(197 245 106 / 0.45)); }
 .shed.is-latest b { color: var(--accent-text); }
 .shed:not(:last-child)::after { content: none; }
 
