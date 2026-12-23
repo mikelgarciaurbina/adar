@@ -274,7 +274,8 @@ function sanitizeRecents(raw: unknown): RecentRepo[] {
     out.push({
       path: r.path,
       name: typeof r.name === 'string' && r.name ? r.name : path.basename(r.path),
-      lastOpened: typeof r.lastOpened === 'number' && Number.isFinite(r.lastOpened) ? r.lastOpened : 0
+      lastOpened: typeof r.lastOpened === 'number' && Number.isFinite(r.lastOpened) ? r.lastOpened : 0,
+      ...(r.plain === true ? { plain: true } : {})
     })
   }
   out.sort((a, b) => b.lastOpened - a.lastOpened)
@@ -409,11 +410,11 @@ export class SettingsStore {
     return this.recents!.map((r) => ({ ...r }))
   }
 
-  async addRecentRepo(repoPath: string, name = path.basename(repoPath)): Promise<void> {
+  async addRecentRepo(repoPath: string, name = path.basename(repoPath), plain = false): Promise<void> {
     await this.load()
     const now = Math.max(Date.now(), (this.recents![0]?.lastOpened ?? 0) + 1)
     const list = this.recents!.filter((r) => r.path !== repoPath)
-    list.unshift({ path: repoPath, name, lastOpened: now })
+    list.unshift({ path: repoPath, name, lastOpened: now, ...(plain ? { plain } : {}) })
     this.recents = list.slice(0, MAX_RECENTS)
     await this.persist(this.recentsFile, this.recents)
   }

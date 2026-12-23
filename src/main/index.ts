@@ -552,7 +552,7 @@ function buildMenu(): void {
     {
       label: 'File',
       submenu: [
-        item('Open Folder…', 'open-repo'),
+        item('Open Project…', 'open-repo'),
         ...(process.platform === 'win32' ? [item('Open Repository in WSL…', 'open-repo-wsl')] : []),
         item('Clone Repository…', 'clone-repo'),
         item('Init Repository…', 'init-repo'),

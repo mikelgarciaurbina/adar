@@ -45,6 +45,7 @@ import { useTerminals } from '@renderer/components/terminal/terminalStore'
 import { showTerminal } from '@renderer/actions/terminal'
 import { AGENT_NAMES } from '@shared/terminal'
 import { recentEntries, remembered } from './idle'
+import { findProjects, projectEntries } from './projects'
 import { loadStringList, writeJson } from './storage'
 import './palette.css'
 
@@ -54,7 +55,7 @@ const MAX_FILES = 20
 const FILES_FIRST = 5
 const RECENT_KEY = 'adar.palette.recent'
 
-interface Entry {
+export interface Entry {
   id: string
   label: string
   group: string
@@ -68,6 +69,8 @@ interface Entry {
   name?: string
   /** The detail says nothing more than the name while nothing is typed. */
   detailTyped?: boolean
+  /** At the right, in grey: the group a project is in. */
+  aside?: string
 }
 
 interface Snapshot {
@@ -275,13 +278,15 @@ export function buildSnapshot(waiting: readonly AgentRow[] = waitingAgents()): S
 /** The command a step stands for, for its shortcut. */
 const STEP_COMMAND: Partial<Record<StepKind, string>> = { pull: 'pull', push: 'push', review: 'pull-requests' }
 
+const NOTHING: Snapshot = { entries: [], now: [], recent: [] }
+
 export function CommandPalette() {
   const open = useApp((s) => s.paletteOpen)
   if (!open) return null
-  return <PalettePanel />
+  return open === 'projects' ? <PalettePanel key="projects" projects /> : <PalettePanel key="all" />
 }
 
-function PalettePanel() {
+function PalettePanel({ projects = false }: { projects?: boolean }) {
   const [query, setQuery] = useState('')
   const deferredQuery = useDeferredValue(query)
   const [active, setActive] = useState(0)
@@ -295,11 +300,11 @@ function PalettePanel() {
   // Read once: an entry coming or going at the top would put another one under the selection.
   const [waiting] = useState(waitingAgents)
   // The selected values above are only change signals for rebuilding the snapshot.
-  const snapshot = useMemo(() => buildSnapshot(waiting), [refsVersion, statusVersion, tabsCount, recent, waiting])
+  const snapshot = useMemo(() => (projects ? null : buildSnapshot(waiting)) ?? NOTHING, [projects, refsVersion, statusVersion, tabsCount, recent, waiting])
   const { entries } = snapshot
 
   // The files of the repository in front, by name: listed when the palette opens (and kept for the next time).
-  const repo = useApp((s) => (s.groupView ? null : s.activePath))
+  const repo = useApp((s) => (s.groupView || projects ? null : s.activePath))
   const listing = useFileLists((s) => (repo ? s.repos[repo]?.listing : null) ?? null)
   useEffect(() => {
     if (repo) void loadFiles(repo)
@@ -307,6 +312,7 @@ function PalettePanel() {
 
   const results = useMemo(() => {
     const q = deferredQuery.trim()
+    if (projects) return findProjects(projectEntries(), q)
     if (!q) return [...snapshot.now, ...snapshot.recent].map((item): FuzzyResult<Entry> => ({ item, score: 0, indexes: [] }))
     const commands = fuzzyFilter(entries, q, (e) => e.label, MAX_RESULTS)
     if (!repo || !listing) return commands
@@ -336,7 +342,7 @@ function PalettePanel() {
     // Typed like a file ("user.ts", "src/us"): the files come first. Otherwise only the ones whose name starts so.
     if (/[./]/.test(q)) return [...strong, ...others, ...commands]
     return [...strong.slice(0, FILES_FIRST), ...commands, ...strong.slice(FILES_FIRST), ...others]
-  }, [snapshot, entries, deferredQuery, repo, listing])
+  }, [projects, snapshot, entries, deferredQuery, repo, listing, tabsCount, recent])
 
   useEffect(() => {
     setActive(0)
@@ -398,7 +404,7 @@ function PalettePanel() {
   }
 
   const stale = query !== deferredQuery
-  const typed = !!deferredQuery.trim()
+  const typed = projects || !!deferredQuery.trim()
 
   return (
     <div
@@ -407,13 +413,13 @@ function PalettePanel() {
         if (e.target === e.currentTarget) close()
       }}
     >
-      <div className="pal-panel" role="dialog" aria-modal="true" aria-label="Command palette" onKeyDown={onKeyDown}>
+      <div className="pal-panel" role="dialog" aria-modal="true" aria-label={projects ? 'Open a project' : 'Command palette'} onKeyDown={onKeyDown}>
         <div className="pal-input-row">
           <Search size={15} className="pal-input-icon" />
           <input
             ref={inputRef}
             className="pal-input"
-            placeholder="Commands, branches, files, projects"
+            placeholder={projects ? 'Open a project' : 'Commands, branches, files, projects'}
             value={query}
             spellCheck={false}
             autoComplete="off"
@@ -431,7 +437,7 @@ function PalettePanel() {
             results.map((r, i) => {
               const e = r.item
               const isActive = i === active
-              const header = typed || !snapshot.now.length || !snapshot.recent.length ? null : i === 0 && snapshot.now.length ? 'Now' : i === snapshot.now.length ? 'Recent' : null
+              const header = projects ? (e.group !== results[i - 1]?.item.group ? e.group : null) : typed || !snapshot.now.length || !snapshot.recent.length ? null : i === 0 && snapshot.now.length ? 'Now' : i === snapshot.now.length ? 'Recent' : null
               return (
                 <div key={e.id}>
                   {header && <div className="pal-group-header">{header}</div>}
@@ -468,7 +474,8 @@ function PalettePanel() {
                           <span className="pal-item-detail">{e.detail}</span>
                         ))}
                     </span>
-                    {typed && <span className="ui-tag">{e.group}</span>}
+                    {typed && !projects && <span className="ui-tag">{e.group}</span>}
+                    {e.aside && <span className="pal-item-aside">{e.aside}</span>}
                     {e.shortcut && <kbd className="pal-item-kbd">{e.shortcut}</kbd>}
                   </div>
                 </div>

@@ -21,6 +21,8 @@ import { isMod, shortcutLabel } from '@renderer/lib/keys'
 import { arrangeTabs, groupOf, tabSegments } from '@renderer/lib/tabGroups'
 import { placed } from '@renderer/lib/stripPlace'
 import { useStripDrag } from '@renderer/components/common/useStripDrag'
+import { openProjects } from '@renderer/actions/projects'
+import { ProjectIcon } from '@renderer/components/palette/projects'
 import { useApp } from '@renderer/store/appStore'
 import { TAB_GROUP_COLORS, type GroupColor, type TabGroup } from '@shared/types'
 import { distinctParents, groupWidth, pendingUpdateVersion, tabHints, tabWidth } from './chrome'
@@ -109,13 +111,22 @@ function recentItems(): MenuItem[] {
   const recent = [...s.recent].sort((a, b) => b.lastOpened - a.lastOpened).filter((r) => !open.has(r.path)).slice(0, 8)
   if (!recent.length) return []
   const hints = distinctParents(recent)
-  return [{ type: 'separator' }, { type: 'header', label: 'Recent' }, ...recent.map((r): MenuItem => ({ label: hints.has(r.path) ? `${r.name} — ${hints.get(r.path)}` : r.name, onClick: () => git.openRepoAt(r.path) }))]
+  return [
+    { type: 'separator' },
+    { type: 'header', label: 'Recent' },
+    ...recent.map((r): MenuItem => ({
+      label: hints.has(r.path) ? `${r.name} — ${hints.get(r.path)}` : r.name,
+      icon: <ProjectIcon path={r.path} plain={r.plain} />,
+      shortcut: groupOf(s.settings.tabGroups, r.path)?.name || undefined,
+      onClick: () => git.openRepoAt(r.path)
+    }))
+  ]
 }
 
 export function repoLifecycleItems(): MenuItem[] {
   const s = useApp.getState()
   return [
-    { label: 'Open Folder…', icon: <FolderOpen size={14} />, shortcut: shortcutOf('open-repo'), onClick: () => git.openRepoDialog() },
+    { label: 'Open Project…', icon: <FolderOpen size={14} />, shortcut: shortcutOf('open-repo'), onClick: openProjects },
     ...(isElectron ? [] : [{ label: 'Open by Path…', icon: <FolderInput size={14} />, onClick: () => s.openModal({ kind: 'open' }) }]),
     ...(isElectron && platform === 'win32' ? [{ label: 'Open in WSL…', icon: <Terminal size={14} />, onClick: () => git.openWslRepoDialog() }] : []),
     { label: 'Clone Repository…', icon: <Download size={14} />, onClick: () => s.openModal({ kind: 'clone' }) },

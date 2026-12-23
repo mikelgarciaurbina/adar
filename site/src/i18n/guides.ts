@@ -66,7 +66,7 @@ const comparison: Record<Locale, Comparison> = {
     },
     stepsTitle: 'Try Adar with your existing clone.',
     steps: [
-      ['Open the folder', 'Choose <i>File → Open Folder…</i> and select the folder you use with GitKraken. Your branches, stashes and remotes belong to the repository.', 'Open Folder…'],
+      ['Open the folder', 'Choose <i>File → Open Project…</i> and select the folder you use with GitKraken. Your branches, stashes and remotes belong to the repository.', 'Open Project…'],
       ['Check your connection', 'Fetch to check access to the remote. Adar uses your system Git, SSH keys and credential helper. A sign-in saved only in GitKraken may need setting up in Git.', 'Fetch All'],
       ['Review a change', 'Select a commit and open a changed file. For a live pull request, enable the integration for GitHub, GitLab, Bitbucket or Azure DevOps.', 'Pull Requests'],
     ],
@@ -109,7 +109,7 @@ const comparison: Record<Locale, Comparison> = {
     },
     stepsTitle: 'Prueba Adar con tu clon actual.',
     steps: [
-      ['Abre la carpeta', 'En <i>File → Open Folder…</i>, elige la carpeta que usas con GitKraken. Las ramas, los stashes y los remotos ya están en el repositorio.', 'Open Folder…'],
+      ['Abre la carpeta', 'En <i>File → Open Project…</i>, elige la carpeta que usas con GitKraken. Las ramas, los stashes y los remotos ya están en el repositorio.', 'Open Project…'],
       ['Comprueba el acceso', 'Haz un fetch. Adar usa el Git de tu equipo, tus claves SSH y tu gestor de credenciales. Si solo iniciaste sesión en GitKraken, quizá tengas que configurar el acceso en Git.', 'Fetch All'],
       ['Revisa un cambio', 'Selecciona un commit y abre un archivo modificado. Para revisar un pull request, activa la integración con GitHub, GitLab, Bitbucket o Azure DevOps.', 'Pull Requests'],
     ],
@@ -152,7 +152,7 @@ const comparison: Record<Locale, Comparison> = {
     },
     stepsTitle: 'Probatu Adar zure klonarekin.',
     steps: [
-      ['Ireki karpeta', 'Aukeratu <i>File → Open Folder…</i> eta hautatu GitKrakenekin erabiltzen duzun karpeta. Adarrak, stashak eta urruneko biltegien helbideak bertan dituzu.', 'Open Folder…'],
+      ['Ireki karpeta', 'Aukeratu <i>File → Open Project…</i> eta hautatu GitKrakenekin erabiltzen duzun karpeta. Adarrak, stashak eta urruneko biltegien helbideak bertan dituzu.', 'Open Project…'],
       ['Egiaztatu sarbidea', 'Egin fetch bat. Adarrek zure ordenagailuko Git, SSH gakoak eta kredentzialen kudeatzailea erabiltzen ditu. GitKrakenen soilik hasi baduzu saioa, baliteke sarbidea Giten konfiguratu behar izatea.', 'Fetch All'],
       ['Berrikusi aldaketa bat', 'Hautatu commit bat eta ireki aldatutako fitxategi bat. Pull request bat berrikusteko, gaitu GitHub, GitLab, Bitbucket edo Azure DevOps zerbitzuarekiko integrazioa.', 'Pull Requests'],
     ],

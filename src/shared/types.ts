@@ -560,6 +560,8 @@ export interface RecentRepo {
   name: string
   /** Milliseconds since epoch. */
   lastOpened: number
+  /** A folder with no repository. */
+  plain?: boolean
 }
 
 export type ChangesLists = 'one' | 'two'

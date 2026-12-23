@@ -1,0 +1,55 @@
+import { beforeEach, expect, it, vi } from 'vitest'
+import { DEFAULT_SETTINGS, type RecentRepo, type TabGroup } from '@shared/types'
+
+const calls = vi.hoisted(() => ({
+  openRepo: vi.fn(async (path: string) => ({ path, name: path.slice(1), head: {}, remotes: [] })),
+  pickDirectory: vi.fn(async () => null),
+  findRepositories: vi.fn(async () => []),
+  getRecentRepos: vi.fn(async () => [])
+}))
+vi.mock('@renderer/api/client', async (original) => ({
+  ...(await original<typeof import('@renderer/api/client')>()),
+  isElectron: true,
+  onAdarEvent: () => () => undefined,
+  api: new Proxy(calls, { get: (known, prop: string) => (known as Record<string, unknown>)[prop] ?? (async () => undefined) })
+}))
+vi.stubGlobal('window', { location: { hash: '' }, addEventListener: () => undefined })
+vi.stubGlobal('document', { querySelector: () => null })
+
+const { useApp } = await import('@renderer/store/appStore')
+const { openProjects } = await import('./projects')
+const { findProjects, projectEntries } = await import('@renderer/components/palette/projects')
+type RepoTab = ReturnType<typeof useApp.getState>['tabs'][number]
+
+const group: TabGroup = { id: 'g', name: 'shop', color: 'ember', repos: ['/web', '/pay', '/old'], collapsed: false }
+const recent = (name: string, lastOpened: number): RecentRepo => ({ path: `/${name}`, name, lastOpened })
+
+beforeEach(() => {
+  calls.pickDirectory.mockClear()
+  useApp.setState({
+    settings: { ...DEFAULT_SETTINGS, tabGroups: [group], terminalViews: { '/pay': 'graph' } },
+    recent: [recent('site', 1), recent('old', 2), recent('web', 3)],
+    tabs: ['/web', '/pay', '/x'].map((path) => ({ path, name: path.slice(1), center: { kind: 'graph' }, commits: [], loading: {} }) as unknown as RepoTab),
+    activePath: '/web',
+    groupView: null,
+    paletteOpen: false
+  })
+})
+
+it('opens Adar’s projects first and the system’s dialog when asked again', () => {
+  openProjects()
+  expect(useApp.getState().paletteOpen).toBe('projects')
+  expect(calls.pickDirectory).not.toHaveBeenCalled()
+  openProjects()
+  expect(useApp.getState().paletteOpen).toBe(false)
+  expect(calls.pickDirectory).toHaveBeenCalledOnce()
+})
+
+it('finds projects by their name or their group, with other folders always last', () => {
+  const rows = (q: string) => findProjects(projectEntries(), q).map((r) => [r.item.group, r.item.label])
+  const others = ['Open by path…', 'Choose in Finder…', 'Choose a folder…', 'Clone a repository…', 'Create a repository…']
+  expect(rows('').filter(([, l]) => !others.includes(l))).toEqual([['Open', 'pay'], ['Open', 'x'], ['Recent', 'old'], ['Recent', 'site'], ['Groups', 'shop']])
+  expect(rows('site')[0]).toEqual(['Recent', 'site'])
+  expect(rows('shop').filter(([, l]) => !others.includes(l))).toEqual([['Groups', 'shop'], ['Open', 'pay'], ['Recent', 'old']])
+  expect(rows('zzz')).toHaveLength(3)
+})

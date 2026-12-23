@@ -440,6 +440,8 @@ private hosts). Clean-room implementation: never copy GitKraken code, assets or 
     .svg is text, with Preview on its bar) and `CodeEditor.tsx`. While an editor has the keyboard, ⌘F, ⌘D, ⌘] and ⌘[ are its own (CodeMirror takes
     them before the menu; `IN_EDITOR` in `commands.ts` is for when the menu does), and ⌘W closes the sheet or the
     Files view before the tab.
+  - `actions/projects.tsx` — opening projects: ⌘O is the palette with projects only (`paletteOpen: 'projects'`,
+    `components/palette/projects.tsx`: open ones, recent ones, groups and the ways to open another folder), and ⌘O again the system's dialog.
   - `commands.ts` — command registry shared by the native menu, shortcuts and the command palette. Focus Mode (⌘.,
     `toggleFocus` in the store) hides both side panels, and the Files view's tree, and puts back the ones that were there.
     A command's `shortcut` is what the shortcuts sheet lists (`?`, `modals/shortcuts.ts`) and what its button's

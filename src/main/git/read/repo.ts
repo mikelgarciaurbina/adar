@@ -299,7 +299,7 @@ export function createRepoOps(ctx: GitContext, services: SystemServices): RepoOp
       if (!(await fs.stat(dir)).isDirectory()) throw invalidArgument(`${dir} is not a folder`)
       const name = path.basename(dir) || dir
       ctx.plainFolders.add(dir)
-      await services.settings.addRecentRepo(dir, name).catch(() => undefined)
+      await services.settings.addRecentRepo(dir, name, true).catch(() => undefined)
       return { path: dir, name, gitDir: '', isBare: false, head: { sha: null, branch: null, detached: false, unborn: false }, state: 'none', remotes: [], plain: true }
     },
 

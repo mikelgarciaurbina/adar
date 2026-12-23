@@ -15,6 +15,7 @@ import { editorKey, useEditor } from '@renderer/components/editor/editorStore'
 import { closeMarkdown, useMarkdown } from '@renderer/components/markdown/markdownStore'
 import { openBranchCleanup, openKeptBranches } from '@renderer/actions/cleanup'
 import { toggleAgents } from '@renderer/actions/agents'
+import { openProjects } from '@renderer/actions/projects'
 import { openReflog } from '@renderer/actions/reflog'
 import { openWorkReview } from '@renderer/actions/workReview'
 import { newWorktree } from '@renderer/actions/worktrees'
@@ -115,7 +116,7 @@ function cycleTab(dir: 1 | -1) {
 }
 
 export const COMMANDS: Command[] = [
-  { id: 'open-repo', label: 'Open Folder…', group: 'App', run: () => git.openRepoDialog() },
+  { id: 'open-repo', label: 'Open Project…', group: 'App', run: () => openProjects() },
   { id: 'open-repo-wsl', label: 'Open Repository in WSL…', group: 'App', when: () => isElectron && platform === 'win32', run: () => git.openWslRepoDialog() },
   { id: 'clone-repo', label: 'Clone Repository…', group: 'App', run: () => useApp.getState().openModal({ kind: 'clone' }) },
   { id: 'init-repo', label: 'Init Repository…', group: 'App', run: () => useApp.getState().openModal({ kind: 'init' }) },

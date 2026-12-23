@@ -195,7 +195,8 @@ export interface AppState {
   /** Focus mode: which panels were hidden before it, to put them back as they were. */
   focus: { left: boolean; right: boolean } | null
   modal: ModalState | null
-  paletteOpen: boolean
+  /** The palette, or the projects to open. */
+  paletteOpen: boolean | 'projects'
   /** Long-running operations in flight: key → label (e.g. "push:/repo" → "Pushing…"). */
   busy: Record<string, string>
   /** Latest progress line per opId. */
@@ -256,7 +257,7 @@ export interface AppState {
   updateSettings(patch: Partial<AppSettings>): Promise<void>
   openModal(modal: ModalState): void
   closeModal(): void
-  setPaletteOpen(open: boolean): void
+  setPaletteOpen(open: boolean | 'projects'): void
   toggleLeft(): void
   toggleRight(): void
   showRight(): void
