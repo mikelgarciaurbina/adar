@@ -6,7 +6,7 @@ import { flushSync } from 'react-dom'
 import { ArrowLeft, ArrowRight, ChevronDown, ChevronRight, CircleArrowUp, Code, Copy, Download, Folder, FolderInput, FolderOpen, FolderPlus, GitBranch, Layers, Network, Palette, Plus, RefreshCw, SquareTerminal, Terminal, UserRound, X } from 'lucide-react'
 import { filePath, isElectron, isMac, platform } from '@renderer/api/client'
 import * as git from '@renderer/actions/git'
-import { clickGroup, closeGroup, fetchGroup, forgetGroup, newGroup, openGroup, placeTab, renameGroup, setGroupColor, setTabColor } from '@renderer/actions/groups'
+import { clickGroup, closeGroup, fetchGroup, forgetGroup, moveToGroup, newGroup, openGroup, placeTab, renameGroup, setGroupColor, setTabColor } from '@renderer/actions/groups'
 import { showContextMenu, showMenuBelow, type MenuItem } from '@renderer/components/common/ContextMenu'
 import { getCommand } from '@renderer/commands'
 import { useUpdates } from '@renderer/components/update/updateStore'
@@ -262,11 +262,11 @@ export function TabBar() {
         submenu: others.map((g) => ({
           label: g.name || 'Unnamed group',
           icon: <GroupDot group={g} />,
-          onClick: () => useApp.getState().setTabGroup(tab.path, g.id)
+          onClick: () => void moveToGroup(tab.path, g.id)
         }))
       })
     }
-    if (own) items.push({ label: `Remove from “${own.name || 'group'}”`, onClick: () => useApp.getState().setTabGroup(tab.path, null) })
+    if (own) items.push({ label: `Remove from “${own.name || 'group'}”`, onClick: () => void moveToGroup(tab.path, null) })
     return items
   }
 

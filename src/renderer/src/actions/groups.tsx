@@ -96,11 +96,20 @@ export async function forgetGroup(id: string): Promise<void> {
   store().deleteGroup(id)
 }
 
-export async function placeTab(order: readonly string[], path: string, groupId: string | null): Promise<void> {
+/** A group ends when its last tab leaves it, and its terminals with it: asked first, as when it is forgotten. */
+async function mayLeave(path: string, groupId: string | null): Promise<boolean> {
   const from = groupOf(store().settings.tabGroups, path)
-  const ends = from && from.id !== groupId && from.repos.length === 1
-  if (ends && !(await closeOwner(groupOwner(from.id), 'Take the last tab out and close the group’s terminals?'))) return
-  store().placeTabs(order, { path, groupId })
+  if (!from || from.id === groupId || from.repos.length > 1) return true
+  return closeOwner(groupOwner(from.id), 'Take the last tab out and close the group’s terminals?')
+}
+
+export async function placeTab(order: readonly string[], path: string, groupId: string | null): Promise<void> {
+  if (await mayLeave(path, groupId)) store().placeTabs(order, { path, groupId })
+}
+
+/** Put a tab in a group, or in none, from its menu. */
+export async function moveToGroup(path: string, groupId: string | null): Promise<void> {
+  if (await mayLeave(path, groupId)) store().setTabGroup(path, groupId)
 }
 
 /** Default name for a group started from a repository: its parent folder (the project). */
@@ -141,6 +150,7 @@ export async function newGroup(paths: string[]): Promise<string | null> {
     confirmLabel: 'Create group'
   })
   if (!res) return null
+  for (const p of paths) if (!(await mayLeave(p, null))) return null
   const color: GroupColor = normalizeHexColor(res.color) ?? (TAB_GROUP_COLORS.find((c) => c === res.color) || nextGroupColor(groups))
   const id = store().createGroup(paths, { name: String(res.name), color })
   rememberColor(color)

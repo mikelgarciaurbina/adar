@@ -39,7 +39,7 @@ const allowed = vi.hoisted(() => vi.fn(async (_owner: string) => true))
 vi.mock('@renderer/components/terminal/terminalStore', async (original) => ({ ...(await original<object>()), closeOwner: allowed }))
 
 const { useApp } = await import('@renderer/store/appStore')
-const { clickGroup, openGroup, placeTab, setTabColor } = await import('./groups')
+const { clickGroup, moveToGroup, openGroup, placeTab, setTabColor } = await import('./groups')
 const { openRepoAt } = await import('./git')
 type RepoTab = ReturnType<typeof useApp.getState>['tabs'][number]
 
@@ -138,5 +138,22 @@ describe('placeTab', () => {
     expect([groups().length, paths()]).toEqual([0, ['/b', '/a']])
     await placeTab(['/a', '/b'], '/a', null)
     expect(allowed).toHaveBeenCalledTimes(2)
+  })
+})
+
+describe('moveToGroup', () => {
+  it('asks the same from a tab’s menu, and only when the group ends with it', async () => {
+    const g = { id: 'g', name: 'Solo', color: 'sea' as const, repos: ['/a', '/b'], collapsed: false }
+    const other = { ...g, id: 'o', name: 'Other', repos: ['/c'] }
+    useApp.setState({ tabs: ['/a', '/b', '/c'].map(tab), activePath: '/a', settings: { ...useApp.getState().settings, tabGroups: [g, other] } })
+    allowed.mockClear()
+    await moveToGroup('/a', null)
+    expect(allowed).not.toHaveBeenCalled()
+    allowed.mockResolvedValueOnce(false)
+    await moveToGroup('/b', 'o')
+    expect(allowed.mock.calls.map((c) => c[0])).toEqual(['group:g'])
+    expect(groups().map((x) => x.repos)).toEqual([['/b'], ['/c']])
+    await moveToGroup('/b', 'o')
+    expect(groups().map((x) => x.repos)).toEqual([['/b', '/c']])
   })
 })
