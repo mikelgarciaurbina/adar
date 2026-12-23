@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest'
 import type { TabGroup } from '@shared/types'
 import {
   arrangeTabs,
-  dropPlacement,
   folderName,
   groupForFolder,
   groupSuggestion,
@@ -45,35 +44,6 @@ describe('tabSegments', () => {
     const groups = [group('p', ['/p/api', '/p/app'])]
     const segs = tabSegments(t('/x', '/p/api', '/p/app', '/y'), groups)
     expect(segs.map((s) => (s.kind === 'tab' ? s.tab.path : `${s.group.id}:${s.tabs.map((x) => x.index).join(',')}`))).toEqual(['/x', 'p:1,2', '/y'])
-  })
-})
-
-describe('dropPlacement', () => {
-  // x | [api app landing] | y
-  const tabs = t('/x', '/p/api', '/p/app', '/p/landing', '/y')
-  const groups = [group('p', ['/p/api', '/p/app', '/p/landing'])]
-  it('joins a group when dropped inside it', () => {
-    expect(dropPlacement(tabs, groups, 0, 2, false)).toEqual({ to: 1, groupId: 'p' })
-    expect(dropPlacement(tabs, groups, 4, 2, true)).toEqual({ to: 3, groupId: 'p' })
-  })
-  it('lands outside when dropped on a group edge', () => {
-    expect(dropPlacement(tabs, groups, 0, 1, false)).toEqual({ to: 0, groupId: null })
-    expect(dropPlacement(tabs, groups, 0, 3, true)).toEqual({ to: 3, groupId: null })
-    expect(dropPlacement(tabs, groups, 4, 1, false)).toEqual({ to: 1, groupId: null })
-  })
-  it('only reorders a member dropped on its own group edge', () => {
-    expect(dropPlacement(tabs, groups, 3, 1, false)).toEqual({ to: 1, groupId: 'p' })
-  })
-  it('treats the shown tab of a collapsed group as its edges, landing outside the whole group', () => {
-    const collapsed = [group('p', ['/p/api', '/p/app', '/p/landing'], { collapsed: true })]
-    // x | [p ▸ app] | y  (api and landing hidden)
-    expect(dropPlacement(tabs, collapsed, 4, 2, true, '/p/app')).toEqual({ to: 4, groupId: null })
-    expect(dropPlacement(tabs, collapsed, 0, 2, false, '/p/app')).toEqual({ to: 0, groupId: null })
-    expect(dropPlacement(tabs, collapsed, 0, 3, false, '/p/landing')).toEqual({ to: 0, groupId: null })
-  })
-  it('leaves the group when dropped next to an ungrouped tab', () => {
-    expect(dropPlacement(tabs, groups, 2, 4, true)).toEqual({ to: 4, groupId: null })
-    expect(dropPlacement(tabs, groups, 2, 0, false)).toEqual({ to: 0, groupId: null })
   })
 })
 

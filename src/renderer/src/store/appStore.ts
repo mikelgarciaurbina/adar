@@ -221,9 +221,9 @@ export interface AppState {
   updateGroup(id: string, patch: Partial<Pick<TabGroup, 'name' | 'color' | 'collapsed' | 'folder'>>): void
   /** Forget a group; its open tabs stay, ungrouped. */
   deleteGroup(id: string): void
-  /** Tab bar drag & drop: move tab `from` to index `to` (splice semantics) and into group `groupId`. */
-  moveTabTo(from: number, to: number, groupId: string | null): void
-  /** Tab bar drag & drop: move a whole group before or after tab `over` (or before or after that tab's group). */
+  /** The tabs in this order (paths), with `member` moved into a group, or out of any. */
+  placeTabs(order: readonly string[], member?: { path: string; groupId: string | null }): void
+  /** Move a whole group before or after tab `over` (or before or after that tab's group). */
   moveGroup(groupId: string, over: number, after: boolean): void
 
   // data loading
@@ -591,12 +591,11 @@ export const useApp = create<AppState>()((set, get) => {
       applyGroups(get().settings.tabGroups.filter((g) => g.id !== id))
     },
 
-    moveTabTo(from, to, groupId) {
-      const tabs = [...get().tabs]
-      const [moved] = tabs.splice(from, 1)
-      if (!moved) return
-      tabs.splice(Math.max(0, Math.min(to, tabs.length)), 0, moved)
-      applyGroups(withMembership(get().settings.tabGroups, moved.path, groupId), tabs)
+    placeTabs(order, member) {
+      const at = new Map(order.map((p, i) => [p, i]))
+      const tabs = [...get().tabs].sort((a, b) => (at.get(a.path) ?? order.length) - (at.get(b.path) ?? order.length))
+      const { tabGroups } = get().settings
+      applyGroups(member ? withMembership(tabGroups, member.path, member.groupId) : tabGroups, tabs)
     },
 
     moveGroup(groupId, over, after) {
