@@ -54,6 +54,7 @@ passphrase, Adar asks for it in a dialog and git stores it with your usual crede
   Code and Codex back in its own conversation (macOS and Linux).
 - **Tab groups**: keep a project's repositories (say api, app and landing) together under a named, coloured chip;
   collapse them, and reopen the whole group in one click from the welcome screen, the **+** menu or the palette.
+- **A colour and an icon for each project**: its own logo, one from a short list or your SVG or PNG, from the tab's menu.
 
 ### Git
 

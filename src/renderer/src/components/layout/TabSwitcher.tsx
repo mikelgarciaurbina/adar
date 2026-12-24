@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react'
-import { Folder, FolderGit2 } from 'lucide-react'
-import { groupInk } from '@renderer/lib/groupColors'
-import { groupOf, projectColor } from '@renderer/lib/tabGroups'
+import { ProjectIcon } from '@renderer/components/common/ProjectIcon'
+import { groupOf } from '@renderer/lib/tabGroups'
 import { useApp } from '@renderer/store/appStore'
 import { endSwitch, switcherKeys, useSwitcher } from '@renderer/store/recentTabs'
 
@@ -29,8 +28,6 @@ function SwitcherList({ paths }: { paths: readonly string[] }) {
       {paths.map((path, i) => {
         const tab = tabs.find((t) => t.path === path)
         if (!tab) return null
-        const color = projectColor(settings, path)
-        const Icon = tab.info?.plain ? Folder : FolderGit2
         return (
           <div
             key={path}
@@ -43,7 +40,7 @@ function SwitcherList({ paths }: { paths: readonly string[] }) {
             onMouseMove={() => i !== index && useSwitcher.setState({ index: i })}
             onClick={() => endSwitch(true)}
           >
-            <Icon size={14} color={color ? groupInk(color) : undefined} />
+            <ProjectIcon path={path} plain={tab.info?.plain} />
             <span className="tb-switcher-name">{tab.name}</span>
             <span className="tb-switcher-group">{groupOf(settings.tabGroups, path)?.name}</span>
           </div>

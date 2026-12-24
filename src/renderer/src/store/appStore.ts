@@ -222,7 +222,7 @@ export interface AppState {
   createGroup(paths: string[], opts?: { name?: string; color?: GroupColor }): string
   /** Move a repository into a group, or out of its group (null). */
   setTabGroup(path: string, groupId: string | null): void
-  updateGroup(id: string, patch: Partial<Pick<TabGroup, 'name' | 'color' | 'collapsed' | 'folder'>>): void
+  updateGroup(id: string, patch: Partial<Pick<TabGroup, 'name' | 'color' | 'collapsed' | 'folder' | 'icon'>>): void
   /** Forget a group; its open tabs stay, ungrouped. */
   deleteGroup(id: string): void
   /** The tabs in this order (paths), with `member` moved into a group, or out of any. */

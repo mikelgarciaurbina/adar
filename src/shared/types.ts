@@ -2,6 +2,7 @@
 // and the renderer. Everything here must be JSON-serialisable.
 
 import type { WebRefusal } from './web'
+import type { ProjectIcon } from './projectIcon'
 import type { AgentEvent, AgentOpen } from './agents'
 import type { TerminalCursor, TerminalInfo, TerminalLauncher, TerminalViewMode } from './terminal'
 import { DEFAULT_TERMINAL_LAUNCHERS } from './terminal'
@@ -600,6 +601,7 @@ export interface TabGroup {
   collapsed: boolean
   /** Where the group's own terminals start; the folder its repositories share when absent. */
   folder?: string
+  icon?: ProjectIcon
 }
 
 /** A Git repository found directly inside a folder (see AdarApi.findRepositories). */
@@ -673,6 +675,8 @@ export interface AppSettings {
   tabGroups: TabGroup[]
   /** Colours of single tabs (repository path → colour); inside a group the group's colour is drawn instead. */
   tabColors: Record<string, GroupColor>
+  /** Icons of single projects (repository path → icon), in a group or not. */
+  tabIcons: Record<string, ProjectIcon>
   /** The accent where no project's or group's own colour is in front. */
   accentColor: GroupColor
   /** Custom group colours picked lately, newest first (the colour picker's Recent row). */
@@ -781,6 +785,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   activeTab: null,
   tabGroups: [],
   tabColors: {},
+  tabIcons: {},
   accentColor: 'fern',
   recentGroupColors: [],
   groupSuggestionsDismissed: [],

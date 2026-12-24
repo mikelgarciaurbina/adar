@@ -14,6 +14,7 @@ import { createAgentOps } from '../../system/activity'
 import { createTerminalOps } from '../../terminal/ops'
 import { createMarkdownOps } from '../../markdown'
 import { createFileOps } from '../../files'
+import { createProjectIconOps } from '../../projectIcons'
 import { createRepoOps } from './repo'
 import { createStatusOps } from './status'
 import { createWorkReviewOps } from './workReview'
@@ -43,6 +44,7 @@ export function createReadOps(ctx: GitContext, services: SystemServices): ReadOp
     ...createTerminalOps(services),
     ...createMarkdownOps(ctx.platform),
     ...createFileOps(ctx),
+    ...createProjectIconOps(ctx),
     ...createWorkReviewOps(rctx),
     ...createStatusOps(rctx),
     ...createDiffOps(rctx),

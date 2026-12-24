@@ -199,6 +199,10 @@ describe('tab widths', () => {
     expect(tabWidth({ name: 'landing', mainWorktree: '/p/basoa' }, 'work')).toBe('clamp(92px, 11.36ch + 136px, 240px)')
   })
 
+  it('make room for an icon', () => {
+    expect(tabWidth({ name: 'alf' }, '', true)).toBe('clamp(92px, 2.76ch + 68px, 240px)')
+  })
+
   it('give wide letters the room of two', () => {
     expect(tabWidth({ name: '日本語' })).toBe('clamp(92px, 5.52ch + 60px, 240px)')
     expect(tabWidth({ name: 'WWW' })).toBe('clamp(92px, 3.73ch + 60px, 240px)')

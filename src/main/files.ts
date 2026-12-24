@@ -83,7 +83,7 @@ const seenAt = (stat: Stats): string => `.${stat.size}.${Math.round(stat.mtimeMs
  * that is not a full one, one outside `root` (as written, or behind a link), Git's own files, a folder that is not
  * there.
  */
-async function locate(p: unknown, root: unknown): Promise<string> {
+export async function locate(p: unknown, root: unknown): Promise<string> {
   if (!absolute(p)) throw invalid('A file to edit needs its full path')
   if (root !== undefined && !absolute(root)) throw invalid('The repository of a file to edit needs its full path')
   const lexical = path.resolve(p)
@@ -108,7 +108,7 @@ async function locate(p: unknown, root: unknown): Promise<string> {
 }
 
 /** What is at `real`: null when nothing is. Refused: a link (it names where it leads), a folder, anything else that is no file. */
-async function fileAt(real: string): Promise<Stats | null> {
+export async function fileAt(real: string): Promise<Stats | null> {
   let stat: Stats
   try {
     stat = await fs.lstat(real)
@@ -127,7 +127,7 @@ async function fileAt(real: string): Promise<Stats | null> {
 }
 
 /** The bytes of the file at `real`, never through a link put there meanwhile. */
-async function readBytes(real: string): Promise<{ data: Buffer; stat: Stats }> {
+export async function readBytes(real: string): Promise<{ data: Buffer; stat: Stats }> {
   const handle = await fs.open(real, fsConstants.O_RDONLY | O_NOFOLLOW | O_NONBLOCK)
   try {
     const stat = await handle.stat()

@@ -3,10 +3,10 @@
 
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { flushSync } from 'react-dom'
-import { ArrowLeft, ArrowRight, ChevronDown, ChevronRight, CircleArrowUp, Code, Copy, Download, Folder, FolderInput, FolderOpen, FolderPlus, GitBranch, Layers, Network, Palette, Plus, RefreshCw, SquareTerminal, Terminal, UserRound, X } from 'lucide-react'
+import { ArrowLeft, ArrowRight, ChevronDown, ChevronRight, CircleArrowUp, Code, Copy, Download, Folder, FolderGit2, FolderInput, FolderOpen, FolderPlus, GitBranch, Layers, Network, Palette, Plus, RefreshCw, SquareTerminal, Terminal, UserRound, X } from 'lucide-react'
 import { filePath, isElectron, isMac, platform } from '@renderer/api/client'
 import * as git from '@renderer/actions/git'
-import { clickGroup, closeGroup, fetchGroup, forgetGroup, moveToGroup, newGroup, openGroup, placeTab, renameGroup, setGroupColor, setTabColor } from '@renderer/actions/groups'
+import { clickGroup, closeGroup, fetchGroup, forgetGroup, moveToGroup, newGroup, openGroup, placeTab, renameGroup, setGroupColor, setTabColor, setTabIcon } from '@renderer/actions/groups'
 import { showContextMenu, showMenuBelow, type MenuItem } from '@renderer/components/common/ContextMenu'
 import { getCommand } from '@renderer/commands'
 import { useUpdates } from '@renderer/components/update/updateStore'
@@ -16,18 +16,19 @@ import { AgentsButton } from '@renderer/components/agents/AgentsButton'
 import { StateDot } from '@renderer/components/terminal/parts'
 import { useNews, useTerminals } from '@renderer/components/terminal/terminalStore'
 import { groupOwner, topState } from '@shared/terminal'
-import { customColorsInUse, GROUP_COLOR_LABELS, groupInk, groupLine } from '@renderer/lib/groupColors'
+import { groupInk, groupLine } from '@renderer/lib/groupColors'
 import { isMod, shortcutLabel } from '@renderer/lib/keys'
-import { arrangeTabs, groupOf, tabSegments } from '@renderer/lib/tabGroups'
+import { arrangeTabs, groupOf, projectColor, tabSegments } from '@renderer/lib/tabGroups'
 import { placed } from '@renderer/lib/stripPlace'
 import { useStripDrag } from '@renderer/components/common/useStripDrag'
 import { closeProject, openDropped, openProjects } from '@renderer/actions/projects'
-import { ProjectIcon } from '@renderer/components/palette/projects'
+import { IconMark, ProjectIcon } from '@renderer/components/common/ProjectIcon'
 import { useApp } from '@renderer/store/appStore'
-import { TAB_GROUP_COLORS, type GroupColor, type TabGroup } from '@shared/types'
+import type { AppSettings, GroupColor, TabGroup } from '@shared/types'
 import { distinctParents, groupWidth, pendingUpdateVersion, tabHints, tabWidth } from './chrome'
 import { GroupColourPopover } from './GroupColourPopover'
 import { groupStyle } from './GroupTray'
+import { LookPopover, type LookProps } from './LookPopover'
 import './layout.css'
 
 const carriesFiles = (e: React.DragEvent): boolean => Array.from(e.dataTransfer.types).includes('Files')
@@ -48,6 +49,16 @@ interface ColourEdit {
   anchor: DOMRect
 }
 
+export function lookTarget(edit: Pick<ColourEdit, 'kind' | 'id'>, tabs: readonly { path: string; name: string }[], settings: Pick<AppSettings, 'tabGroups' | 'tabColors' | 'tabIcons'>): Pick<LookProps, 'name' | 'repo' | 'color' | 'icon' | 'colours'> | null {
+  if (edit.kind === 'group') {
+    const group = settings.tabGroups.find((g) => g.id === edit.id)
+    return group ? { name: group.name || 'Unnamed group', color: group.color, icon: group.icon ?? null, colours: 'required' } : null
+  }
+  const tab = tabs.find((t) => t.path === edit.id)
+  if (!tab) return null
+  return { name: tab.name, repo: tab.path, color: projectColor(settings, tab.path), icon: settings.tabIcons[tab.path] ?? null, colours: groupOf(settings.tabGroups, tab.path) ? 'none' : 'any' }
+}
+
 /** What the colour picker is open on, or null once it is gone (a tab in a group shows the group's colour). */
 export function colourTarget(
   edit: Pick<ColourEdit, 'kind' | 'id'>,
@@ -61,28 +72,6 @@ export function colourTarget(
   }
   const tab = groupOf(groups, edit.id) ? undefined : tabs.find((t) => t.path === edit.id)
   return tab ? { name: tab.name, color: tabColors[tab.path] ?? null } : null
-}
-
-/** The colours a group or a tab can take; one that another group uses says which. */
-export function colourItems(current: GroupColor | null, others: readonly TabGroup[], pick: (color: GroupColor) => void, custom: () => void): MenuItem[] {
-  const item = (color: GroupColor, label: string): MenuItem => {
-    const other = others.find((g) => g.color === color)
-    return {
-      label,
-      icon: <GroupDot group={{ color }} />,
-      checked: color === current,
-      shortcut: other ? other.name || 'Unnamed group' : undefined,
-      onClick: () => pick(color)
-    }
-  }
-  const inUse = customColorsInUse(current ? [...others, { name: '', color: current }] : others)
-  return [
-    ...TAB_GROUP_COLORS.map((c) => item(c, GROUP_COLOR_LABELS[c])),
-    { type: 'separator' },
-    ...inUse.map(({ color }) => item(color, color.toUpperCase())),
-    ...(inUse.length ? [{ type: 'separator' } as const] : []),
-    { label: 'Custom Colour…', icon: <span className="tb-group-dot tb-group-dot-custom" />, onClick: custom }
-  ]
 }
 
 /** "Open Group" entries (one per saved group), or nothing when there are no groups. */
@@ -165,6 +154,7 @@ export function TabBar() {
   )
   const savedGroups = useApp((s) => s.settings.tabGroups)
   const tabColors = useApp((s) => s.settings.tabColors)
+  const tabIcons = useApp((s) => s.settings.tabIcons)
   const stripRef = useRef<HTMLDivElement>(null)
   const { over: dragged, onPointerDown } = useStripDrag(stripRef, (id, place) => {
     const next = placed(openTabs.map((t) => t.path), savedGroups, id, place)
@@ -194,6 +184,12 @@ export function TabBar() {
   const [colourEdit, setColourEdit] = useState<ColourEdit | null>(null)
   const [colourPreview, setColourPreview] = useState<{ id: string; color: GroupColor } | null>(null)
   const colourOf = colourEdit && colourTarget(colourEdit, tabs, groups, tabColors)
+  const [lookEdit, setLookEdit] = useState<ColourEdit | null>(null)
+  const look = lookEdit && lookTarget(lookEdit, openTabs, { tabGroups: savedGroups, tabColors, tabIcons })
+  const lookLost = !!lookEdit && !look
+  useEffect(() => {
+    if (lookLost) setLookEdit(null)
+  }, [lookLost])
   // A tab's id is its path: left set, the picker would open again with the repository.
   const colourLost = !!colourEdit && !colourOf
   useEffect(() => {
@@ -269,24 +265,6 @@ export function TabBar() {
     return items
   }
 
-  const tabColourItem = (tab: TabLite, anchor: DOMRect): MenuItem => {
-    const current = tabColors[tab.path] ?? null
-    return {
-      label: 'Colour',
-      icon: current ? <GroupDot group={{ color: current }} /> : <Palette size={14} />,
-      submenu: [
-        { label: 'No Colour', checked: !current, onClick: () => setTabColor(tab.path, null) },
-        { type: 'separator' },
-        ...colourItems(
-          current,
-          groups,
-          (color) => setTabColor(tab.path, color),
-          () => setColourEdit({ kind: 'tab', id: tab.path, anchor })
-        )
-      ]
-    }
-  }
-
   const onContextMenu = (e: React.MouseEvent, tab: TabLite, index: number) => {
     const anchor = e.currentTarget.getBoundingClientRect()
     showContextMenu(e, [
@@ -295,7 +273,7 @@ export function TabBar() {
       { label: 'Close Others', disabled: tabs.length < 2, onClick: () => closeOthers(tab.path) },
       { label: 'Close Tabs to the Right', disabled: index >= tabs.length - 1, onClick: () => closeToRight(tab.path) },
       { type: 'separator' },
-      ...(groupOf(groups, tab.path) ? [] : [tabColourItem(tab, anchor)]),
+      { label: groupOf(groups, tab.path) ? 'Icon…' : 'Colour and Icon…', icon: <Palette size={14} />, onClick: () => setLookEdit({ kind: 'tab', id: tab.path, anchor }) },
       ...groupItems(tab),
       ...((tab.plain
         ? []
@@ -359,15 +337,7 @@ export function TabBar() {
     showContextMenu(e, [
       { type: 'header', label: group.name || 'Unnamed group' },
       { label: 'Rename Group…', onClick: () => void renameGroup(group.id) },
-      {
-        label: 'Colour',
-        submenu: colourItems(
-          group.color,
-          groups.filter((g) => g.id !== group.id),
-          (color) => setGroupColor(group.id, color),
-          () => setColourEdit({ kind: 'group', id: group.id, anchor })
-        )
-      },
+      { label: 'Colour and Icon…', icon: <Palette size={14} />, onClick: () => setLookEdit({ kind: 'group', id: group.id, anchor }) },
       { label: group.collapsed ? 'Expand' : 'Collapse', onClick: () => st.updateGroup(group.id, { collapsed: !group.collapsed }) },
       ...(terminalsAvailable ? [{ label: 'Open the Group', icon: <SquareTerminal size={14} />, onClick: () => (st.setGroupView(groupOwner(group.id)), focusTerminalSoon(groupOwner(group.id))) }] : []),
       ...moveItems(group),
@@ -397,6 +367,7 @@ export function TabBar() {
     const active = tab.path === activePath && !groupView
     const isBusy = busyRepos.has(tab.path)
     const color = colourPreview?.id === (group?.id ?? tab.path) ? colourPreview?.color : (group?.color ?? tabColors[tab.path])
+    const icon = tabIcons[tab.path]
     return (
       <div
         key={tab.path}
@@ -404,9 +375,9 @@ export function TabBar() {
           if (el) tabEls.current.set(tab.path, el)
           else tabEls.current.delete(tab.path)
         }}
-        className={`tb-tab${active ? ' tb-tab-active' : ''}${isBusy ? ' tb-tab-busy' : ''}${group ? ' tb-tab-grouped' : ''}${color && !group ? ' tb-tab-coloured' : ''}${dragged?.id === tab.path ? ' tb-dragged' : ''}`}
+        className={`tb-tab${active ? ' tb-tab-active' : ''}${isBusy ? ' tb-tab-busy' : ''}${group ? ' tb-tab-grouped' : ''}${color && !group && !icon ? ' tb-tab-coloured' : ''}${dragged?.id === tab.path ? ' tb-dragged' : ''}`}
         data-strip={tab.path}
-        style={{ ...(color && !group ? groupStyle(color) : {}), flexBasis: tabWidth(tab, hints.get(tab.path)) }}
+        style={{ ...(color && !group ? groupStyle(color) : {}), flexBasis: tabWidth(tab, hints.get(tab.path), !!icon) }}
         role="tab"
         aria-selected={active}
         tabIndex={active ? 0 : -1}
@@ -438,7 +409,14 @@ export function TabBar() {
           }
         }}
       >
-        <TabDot path={tab.path} color={color} />
+        {icon ? (
+          <span className="tb-tab-icon">
+            <IconMark icon={icon} color={color ?? null} size={16} Fallback={tab.plain ? Folder : FolderGit2} />
+            <TabDot path={tab.path} color={color} />
+          </span>
+        ) : (
+          <TabDot path={tab.path} color={color} />
+        )}
         <span className="tb-tab-name">
           {tab.name}
           {hints.has(tab.path) && <span className="tb-tab-hint">{hints.get(tab.path)}</span>}
@@ -507,13 +485,14 @@ export function TabBar() {
               className={`tb-group${group.collapsed ? ' tb-group-collapsed' : ''}${groupView === groupOwner(group.id) ? ' tb-group-front' : ''}${joining === group.id ? ' tb-group-drop' : ''}${dragged?.id === group.id ? ' tb-dragged' : ''}`}
               style={{
                 ...groupStyle(colourPreview?.id === group.id ? colourPreview.color : group.color),
-                flexBasis: groupWidth(label, shown.map((x) => tabWidth(x.tab, hints.get(x.tab.path))), group.collapsed && seg.tabs.length > 1)
+                flexBasis: groupWidth(label, shown.map((x) => tabWidth(x.tab, hints.get(x.tab.path), !!tabIcons[x.tab.path])), group.collapsed && seg.tabs.length > 1)
               }}
               data-strip={group.id}
               data-strip-group=""
             >
               <GroupChip
                 group={group}
+                color={colourPreview?.id === group.id ? colourPreview.color : group.color}
                 label={label}
                 tabs={seg.tabs.map((x) => x.tab)}
                 front={groupView === groupOwner(group.id)}
@@ -549,6 +528,21 @@ export function TabBar() {
           <span>Update</span>
         </button>
       )}
+      {lookEdit && look && (
+        <LookPopover
+          key={lookEdit.id}
+          {...look}
+          anchor={lookEdit.anchor}
+          others={savedGroups.filter((g) => g.id !== lookEdit.id)}
+          onColor={(color) => (lookEdit.kind === 'tab' ? setTabColor(lookEdit.id, color) : color && setGroupColor(lookEdit.id, color))}
+          onCustom={() => {
+            setLookEdit(null)
+            setColourEdit(lookEdit)
+          }}
+          onIcon={(icon) => (lookEdit.kind === 'tab' ? setTabIcon(lookEdit.id, icon) : useApp.getState().updateGroup(lookEdit.id, { icon: icon ?? undefined }))}
+          onClose={() => setLookEdit(null)}
+        />
+      )}
       {colourEdit && colourOf && (
         <GroupColourPopover
           key={colourEdit.id}
@@ -572,14 +566,15 @@ function TabDot({ path, color }: { path: string; color?: GroupColor }) {
   return news && <StateDot state={news} color={groupInk(color ?? accent)} />
 }
 
-interface GroupChipProps extends React.HTMLAttributes<HTMLDivElement> {
+interface GroupChipProps extends Omit<React.HTMLAttributes<HTMLDivElement>, 'color'> {
   group: TabGroup
+  color: GroupColor
   label: string
   tabs: TabLite[]
   front: boolean
 }
 
-function GroupChip({ group, label, tabs, front, ...drag }: GroupChipProps) {
+function GroupChip({ group, color, label, tabs, front, ...drag }: GroupChipProps) {
   const owner = groupOwner(group.id)
   const folded = group.collapsed
   const state = useTerminals((s) => topState([owner, ...(folded ? tabs.map((t) => t.path) : [])].map((o) => ownerNews(s.infos, o, s.told))))
@@ -589,7 +584,7 @@ function GroupChip({ group, label, tabs, front, ...drag }: GroupChipProps) {
   return (
     <div className="tb-group-chip" {...drag}>
       <button className="tb-group-fold" data-tip={folded ? 'Show its tabs' : 'Hide its tabs'} aria-label={`${folded ? 'Show' : 'Hide'} the tabs of ${label}`} aria-expanded={!folded} onClick={fold}>
-        <Folded className="tb-group-mark" size={13} />
+        <span className="tb-group-mark">{group.icon ? <IconMark icon={group.icon} color={color} size={14} Fallback={Folded} /> : <Folded size={13} />}</span>
         <Arrow className="tb-group-arrow" size={13} />
       </button>
       <button

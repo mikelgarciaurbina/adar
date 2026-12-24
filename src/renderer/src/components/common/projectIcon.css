@@ -1,0 +1,16 @@
+.ui-mark {
+  flex: none;
+  display: inline-flex;
+}
+.ui-mark-img {
+  display: block;
+  object-fit: contain;
+  border-radius: 2px;
+}
+.ui-mark-ink {
+  display: block;
+  background: currentColor;
+  mask-position: center;
+  mask-repeat: no-repeat;
+  mask-size: contain;
+}

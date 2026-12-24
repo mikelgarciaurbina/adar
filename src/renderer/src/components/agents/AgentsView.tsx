@@ -5,6 +5,7 @@ import { showTerminal } from '@renderer/actions/terminal'
 import { reviewTurn } from '@renderer/actions/workReview'
 import { Button, EmptyState, IconButton } from '@renderer/components/common/Button'
 import { showMenuBelow, type MenuItem } from '@renderer/components/common/ContextMenu'
+import { IconMark } from '@renderer/components/common/ProjectIcon'
 import { useNow } from '@renderer/components/layout/hooks'
 import { AgentIcon, LauncherIcon } from '@renderer/components/terminal/LauncherIcon'
 import { offeredLaunchers } from '@renderer/components/terminal/model'
@@ -12,10 +13,11 @@ import { ReminderMark, StateDot } from '@renderer/components/terminal/parts'
 import { LoneTerminal } from '@renderer/components/terminal/TerminalView'
 import { focusTerminal, lookUpLaunchers, useTerminals } from '@renderer/components/terminal/terminalStore'
 import { isEditableTarget } from '@renderer/lib/keys'
+import { projectColor } from '@renderer/lib/tabGroups'
 import { useApp } from '@renderer/store/appStore'
 import { WebPane } from '@renderer/components/web/WebPane'
 import { useWeb } from '@renderer/components/web/webStore'
-import { AGENT_NAMES, agentOfCommand } from '@shared/terminal'
+import { AGENT_NAMES, agentOfCommand, groupOwner } from '@shared/terminal'
 import { useUncommitted } from './Activity'
 import { useActivity } from './activityStore'
 import { reviewOf, turnWords } from './turn'
@@ -114,7 +116,10 @@ export function AgentsView() {
                 <AgentIcon agent={r.agent} size={15} />
                 <span className="ag-what">
                   <span className="ag-task">{r.task || AGENT_NAMES[r.agent]}</span>
-                  <span className="ag-place">{[r.place, r.branch].filter(Boolean).join(' / ')}</span>
+                  <span className="ag-place">
+                    <PlaceIcon row={r} />
+                    {[r.place, r.branch].filter(Boolean).join(' / ')}
+                  </span>
                 </span>
                 <Changes row={r} />
                 <span className="ag-since">{howLong(r.since, now)}</span>
@@ -127,6 +132,15 @@ export function AgentsView() {
       {web && <WebPane owner={row.owner} />}
     </div>
   )
+}
+
+function PlaceIcon({ row }: { row: AgentRow }) {
+  const project = row.repo ?? row.owner
+  const own = useApp((s) => s.settings.tabIcons[project])
+  const color = useApp((s) => projectColor(s.settings, project))
+  const group = useApp((s) => (row.repo ? undefined : s.settings.tabGroups.find((g) => groupOwner(g.id) === row.owner)))
+  const icon = own ?? group?.icon
+  return icon ? <IconMark icon={icon} color={color ?? group?.color ?? null} size={12} /> : null
 }
 
 function AgentPane({ row }: { row: AgentRow }) {

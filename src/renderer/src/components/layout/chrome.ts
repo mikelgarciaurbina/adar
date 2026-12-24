@@ -137,8 +137,8 @@ const WIDE = /[\u1100-\u115f\u2e80-\u9fff\uac00-\ud7a3\uf900-\ufaff\uff00-\uff60
 const chars = (text: string): string => `${Math.round([...text].reduce((n, c) => n + (WIDE.test(c) ? 2 : /[A-Zmw]/.test(c) ? 1.35 : 1), 0) * 92) / 100}ch`
 
 /** Room for the whole name, in the strip's own letters; dot and close button have a fixed one. */
-export function tabWidth(tab: { name: string; mainWorktree?: string | null }, hint = ''): string {
-  return `clamp(92px, ${chars(hint ? `${tab.name} ${hint}` : tab.name)} + ${tab.mainWorktree ? 136 : 60}px, 240px)`
+export function tabWidth(tab: { name: string; mainWorktree?: string | null }, hint = '', icon = false): string {
+  return `clamp(92px, ${chars(hint ? `${tab.name} ${hint}` : tab.name)} + ${(tab.mainWorktree ? 136 : 60) + (icon ? 8 : 0)}px, 240px)`
 }
 
 /** 160px: the most `.tb-group-chip` takes. */

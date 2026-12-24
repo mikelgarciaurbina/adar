@@ -13,6 +13,7 @@ import { folderName, groupForFolder, groupOf, groupSuggestion, nextGroupColor, p
 import { useApp } from '@renderer/store/appStore'
 import { AdarError } from '@shared/errors'
 import { isCustomGroupColor, normalizeHexColor } from '@shared/groupColor'
+import type { ProjectIcon } from '@shared/projectIcon'
 import { groupOwner } from '@shared/terminal'
 import { TAB_GROUP_COLORS, type FoundRepo, type GroupColor } from '@shared/types'
 import { fetchAll, openPlainFolder, trustAndOpen } from './git'
@@ -167,6 +168,11 @@ export function setTabColor(path: string, color: GroupColor | null): void {
   const { [path]: _old, ...rest } = store().settings.tabColors
   void store().updateSettings({ tabColors: color ? { ...rest, [path]: color } : rest })
   if (color) rememberColor(color)
+}
+
+export function setTabIcon(path: string, icon: ProjectIcon | null): void {
+  const { [path]: _old, ...rest } = store().settings.tabIcons
+  void store().updateSettings({ tabIcons: icon ? { ...rest, [path]: icon } : rest })
 }
 
 function rememberColor(color: GroupColor): void {

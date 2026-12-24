@@ -176,6 +176,10 @@ private hosts). Clean-room implementation: never copy GitKraken code, assets or 
     (macOS: `CFBundleDocumentTypes`, rank Alternate, so the Finder lists it under Open With; Linux: `mimeTypes`); a file
     opened with it arrives as an 'open-file' event (macOS) or a bare argument, goes through `openRequests.ts` like a
     folder, and the renderer shows its preview instead of opening a tab. Windows' installer registers nothing yet.
+  - `projectIcons.ts` — a project's icon that is a picture (the desktop app only): the logo a repository carries
+    (`findProjectLogo`, a fixed list of places, never through a link; only offered, never set by itself) or a file the user
+    picks, SVG or PNG by what it holds and 1 MB at most, copied to `<userData>/icons/<hash>.<svg|png>`. The settings
+    keep that name (`isIconFile`) or one of `PROJECT_ICONS` (`src/shared/projectIcon.ts`), never a path. A copy stays there when its project takes another icon.
   - `files.ts` — the files Adar edits itself (`createFileOps`): `listFiles` (a repository's working tree as git
     knows it: tracked files that are there, untracked ones, ignored files — a .env — and, by name only, ignored
     folders and repositories inside; and the folders with nothing in them, `empty`, which git lists none of: it
@@ -268,7 +272,10 @@ private hosts). Clean-room implementation: never copy GitKraken code, assets or 
     says, in the group they were dropped on.
     A tab is as wide as its name (`tabWidth` in `components/layout/chrome.ts`) and shrinks only when they do not
     all fit; `.tb-tabbar-grip` always leaves room to take the window by. A tab in no group can have a colour of its own (`setTabColor`, `settings.tabColors` by path, kept while it is closed
-    or in a group, whose colour is the one drawn). On the bar, colour only marks: a group's label and the line under its tabs, the
+    or in a group, whose colour is the one drawn). A project, in a group or not, and a group can have an icon (`settings.tabIcons` by path, `TabGroup.icon`;
+    chosen with the colour in `LookPopover.tsx`, drawn everywhere by `common/ProjectIcon.tsx`): on a tab it carries the colour, so there is no
+    line under it, and the agents' dot is on its corner. A picture is only ever an `<img>` or a mask; one of a single colour takes the
+    project's (`inkOf` in `lib/iconFiles.ts`). On the bar, colour only marks: a group's label and the line under its tabs, the
     line under a tab with a colour of its own, the dot of its agents' news, the name of the tab in front; and it is the whole window's accent while that tab or group is in front (`accentTokens`
     in `lib/colors.ts`, else `settings.accentColor`), which the current branch takes everywhere (the lane that had that colour takes the current branch's; draw a branch with `branchColor`, never
     `laneColor`). New groups take theirs from `NEW_GROUP_COLORS`.

@@ -337,6 +337,10 @@ describe('settings', () => {
     expect(kept.recentGroupColors).toEqual(['#00b8c4', '#112233'])
     expect(sanitizeSettings(DEFAULT_SETTINGS, { tabColors: { '/w/a': 'sea', '/w/b': '#E8559A', 'relative': 'sea', '/w/c': 'plum', '/w/d': 7 } }).tabColors).toEqual({ '/w/a': 'sea', '/w/b': '#e8559a' })
     expect(sanitizeSettings(DEFAULT_SETTINGS, { tabColors: ['sea'] }).tabColors).toEqual({})
+    const kept32 = `${'a'.repeat(32)}.svg`
+    expect(sanitizeSettings(DEFAULT_SETTINGS, { tabIcons: { '/w/a': 'rocket', '/w/b': kept32, relative: 'flag', '/w/c': '../x.svg', '/w/d': 7 } }).tabIcons).toEqual({ '/w/a': 'rocket', '/w/b': kept32 })
+    const iconOf = (icon: unknown) => sanitizeSettings(DEFAULT_SETTINGS, { tabGroups: [{ id: 'a', name: 'A', color: 'sea', repos: ['/w/a'], icon }] }).tabGroups[0].icon
+    expect([iconOf('flag'), iconOf('/etc/passwd')]).toEqual(['flag', undefined])
     expect(sanitizeSettings(DEFAULT_SETTINGS, { accentColor: '#E8559A' }).accentColor).toBe('#e8559a')
     expect(sanitizeSettings(DEFAULT_SETTINGS, { accentColor: 'plum' }).accentColor).toBe('fern')
     expect(sanitizeSettings(DEFAULT_SETTINGS, { recentGroupColors: 'x' }).recentGroupColors).toEqual([])

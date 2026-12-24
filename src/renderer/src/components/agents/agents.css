@@ -107,6 +107,10 @@
   white-space: nowrap;
   color: var(--text-2);
 }
+.ag-place .ui-mark {
+  margin-right: 6px;
+  vertical-align: -2px;
+}
 .ag-row > svg {
   flex: none;
 }
