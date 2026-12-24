@@ -83,8 +83,8 @@ terminal or quitting loses it · drafts: a note or a file with no place yet, sta
 repository (never among the changes, still there when Adar is opened again) until it is saved into the project or
 discarded · new files and folders made from the file tree, their name typed where they go · terminals that come back
 when Adar opens again, as after an update: the same tabs and splits in their folders, with each Claude Code and Codex
-in the conversation it was in · every agent running in Adar's terminals in one view, by what it needs from you, with what
-each has changed since you asked · what an agent changed and is not committed yet, on a card over its terminal · a web page beside the
+in the conversation it was in · every agent running in Adar's terminals in one view, by what it needs from you, with the
+files each has left to commit · what an agent changed and is not committed yet, on a card over its terminal · a web page beside the
 terminal it was printed in, with ⌘-click · an icon for each project and group · settings by view, with a font for the file editor · what is new since
 your last visit, above the graph · one main button that changes with the repository, and the next steps once everything
 is committed · commit and push in one click · undo for merges, rebases, pulls, cherry-picks and reverts · all the files
