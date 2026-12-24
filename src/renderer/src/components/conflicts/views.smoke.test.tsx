@@ -144,6 +144,7 @@ describe('MergeEditor', () => {
         )}
       />
     )
+    expect(html).toContain('--ed-font:var(--font-mono);--ed-font-size:13px')
     expect(html).toContain('2 conflicts left')
     expect(html).toContain('aria-label="Next conflict (N)"')
     expect(html).toContain('Mark resolved')

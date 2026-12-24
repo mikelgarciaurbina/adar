@@ -39,7 +39,7 @@ const allowed = vi.hoisted(() => vi.fn(async (_owner: string) => true))
 vi.mock('@renderer/components/terminal/terminalStore', async (original) => ({ ...(await original<object>()), closeOwner: allowed }))
 
 const { useApp } = await import('@renderer/store/appStore')
-const { clickGroup, moveToGroup, openGroup, placeTab, setTabColor } = await import('./groups')
+const { clickGroup, moveToGroup, openGroup, placeTab, setTabColor, setTabIcon } = await import('./groups')
 const { openRepoAt } = await import('./git')
 type RepoTab = ReturnType<typeof useApp.getState>['tabs'][number]
 
@@ -108,6 +108,18 @@ describe('setTabColor', () => {
     expect(useApp.getState().settings.recentGroupColors).toEqual(['#e8559a'])
     setTabColor('/p', null)
     expect(colors()).toEqual({ '/other': 'moss' })
+  })
+})
+
+describe('setTabIcon', () => {
+  it('gives, replaces and takes away the icon of one project only', () => {
+    const icons = () => useApp.getState().settings.tabIcons
+    useApp.setState({ settings: { ...useApp.getState().settings, tabIcons: { '/other': 'leaf' } } })
+    setTabIcon('/p', 'flag')
+    setTabIcon('/p', 'rocket')
+    expect(icons()).toEqual({ '/other': 'leaf', '/p': 'rocket' })
+    setTabIcon('/p', null)
+    expect(icons()).toEqual({ '/other': 'leaf' })
   })
 })
 

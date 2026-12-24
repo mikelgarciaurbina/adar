@@ -45,8 +45,8 @@ const en = {
     title: 'Check their work',
     text: 'What an agent writes is still a branch. Look at it before anyone else does.',
     items: [
-      ['Read what it wrote', '⌘-click a path the agent printed. A plan in Markdown opens as it will look and follows the file while it is being written, a picture shows over its link, and a file of code opens at the line it names.', '⌘-click'],
-      ['Ask about a line', 'The files changed since you asked wait beside the terminal, on macOS and Linux. Open them to read the diff, click a line and write your question: it goes to the agent’s prompt with the file and the line, and you send it. If all is well, commit from the same card.', '2 files'],
+      ['Read what it wrote', '⌘-click a path the agent printed. A plan in Markdown opens as it will look and follows the file while it is being written, a picture shows over its link, a file of code opens at the line it names, and a web address opens beside the terminal.', '⌘-click'],
+      ['Ask about a line', 'The files your agent changed wait in a card over its terminal until you commit them, on macOS and Linux. Open one to read the diff, click a line and write your question: it goes to the agent’s prompt with the file and the line, and you send it. If all is well, commit from the same card.', '2 files'],
       ['Review before the pull request', 'Choose <i>Review its work</i> on the worktree to compare it with the base branch, including uncommitted changes. Leave notes on individual lines and copy them into the agent’s chat. Next time you can review just the changes made since.', 'Review'],
       ['Fix the small thing yourself', 'A wrong word, a <code>.env</code> the agent will not touch, one line not worth another prompt: <i>Edit</i> on a change, or ⌘-click on a path, opens the file in Adar’s own editor. Save, and it is among your changes, ready to commit.', 'Files ⇧⌘E'],
     ],
@@ -147,8 +147,8 @@ const es: AgentsCopy = {
     title: 'Revisa su trabajo',
     text: 'Lo que escribe un agente sigue siendo una rama. Míralo antes que nadie.',
     items: [
-      ['Lee lo que ha escrito', 'Haz ⌘-clic sobre una ruta que haya impreso el agente. Un plan en Markdown se abre con formato y sigue al archivo mientras se escribe, una imagen se muestra sobre su enlace y un archivo de código se abre en la línea que indica.', '⌘-click'],
-      ['Pregunta por una línea', 'Los archivos cambiados desde que preguntaste esperan junto a la terminal, en macOS y Linux. Ábrelos para leer el diff, haz clic en una línea y escribe tu pregunta: llega al prompt del agente con el archivo y la línea, y la envías tú. Si todo está bien, haz el commit desde la misma tarjeta.', '2 files'],
+      ['Lee lo que ha escrito', 'Haz ⌘-clic sobre una ruta que haya impreso el agente. Un plan en Markdown se abre con formato y sigue al archivo mientras se escribe, una imagen se muestra sobre su enlace, un archivo de código se abre en la línea que indica y una dirección web se abre junto a la terminal.', '⌘-click'],
+      ['Pregunta por una línea', 'Los archivos que ha cambiado tu agente esperan en una tarjeta sobre su terminal hasta que haces el commit, en macOS y Linux. Abre uno para leer el diff, haz clic en una línea y escribe tu pregunta: llega al prompt del agente con el archivo y la línea, y la envías tú. Si todo está bien, haz el commit desde la misma tarjeta.', '2 files'],
       ['Revisa antes de abrir un pull request', 'Selecciona <i lang="en">Review its work</i> en el worktree para comparar su trabajo con la rama base, incluidos los cambios pendientes de commit. Deja notas por línea y cópialas juntas en su chat. En la siguiente revisión puedes centrarte en lo que ha cambiado desde entonces.', 'Review'],
       ['Arregla tú lo pequeño', 'Una palabra mal puesta, un <code>.env</code> que el agente no quiere tocar, una línea que no merece otro prompt: <i lang="en">Edit</i> sobre un cambio, o ⌘-clic sobre una ruta, abre el archivo en el editor de Adar. Guarda y ya está entre tus cambios, listo para el commit.', 'Files ⇧⌘E'],
     ],
@@ -247,8 +247,8 @@ const eu: AgentsCopy = {
     title: 'Berrikusi haien lana',
     text: 'Agente batek idazten duena adar bat da oraindik. Begiratu beste inork baino lehen.',
     items: [
-      ['Irakurri idatzi duena', 'Egin ⌘-klik agenteak idatzitako bide batean. Markdown plan bat formatuarekin irekiko da eta fitxategiari jarraituko dio idazten den bitartean, irudi bat bere estekaren gainean erakutsiko da, eta kode-fitxategi bat adierazitako lerroan irekiko da.', '⌘-click'],
-      ['Galdetu lerro bati buruz', 'Galdetu zenuenetik aldatutako fitxategiak terminalaren ondoan dituzu zain, macOS eta Linuxen. Ireki diffa irakurtzeko, egin klik lerro batean eta idatzi galdera: agentearen promptera iristen da, fitxategiarekin eta lerroarekin, eta zuk bidaltzen duzu. Dena ondo badago, egin commita txartel beretik.', '2 files'],
+      ['Irakurri idatzi duena', 'Egin ⌘-klik agenteak idatzitako bide batean. Markdown plan bat formatuarekin irekiko da eta fitxategiari jarraituko dio idazten den bitartean, irudi bat bere estekaren gainean erakutsiko da, kode-fitxategi bat adierazitako lerroan irekiko da, eta web-helbide bat terminalaren ondoan.', '⌘-click'],
+      ['Galdetu lerro bati buruz', 'Agenteak aldatutako fitxategiak bere terminalaren gaineko txartel batean dituzu zain, commita egin arte, macOS eta Linuxen. Ireki bat diffa irakurtzeko, egin klik lerro batean eta idatzi galdera: agentearen promptera iristen da, fitxategiarekin eta lerroarekin, eta zuk bidaltzen duzu. Dena ondo badago, egin commita txartel beretik.', '2 files'],
       ['Berrikusi pull requesta ireki aurretik', 'Aukeratu <i lang="en">Review its work</i> worktreean haren lana oinarri-adarrarekin alderatzeko. Oraindik commitean sartu gabeko aldaketak ere ikusiko dituzu. Idatzi oharrak lerroetan eta kopiatu denak agentearen txatera. Hurrengoan, ordutik egindako aldaketak soilik berrikus ditzakezu.', 'Review'],
       ['Konpondu zuk zeuk txikikeriak', 'Gaizki idatzitako hitz bat, agenteak ukitu nahi ez duen <code>.env</code> bat, beste prompt bat merezi ez duen lerro bat: aldaketa batean <i lang="en">Edit</i> sakatuta, edo bide batean ⌘-klik eginda, fitxategia Adarren editorean irekiko da. Gorde, eta zure aldaketen artean izango da, commiterako prest.', 'Files ⇧⌘E'],
     ],

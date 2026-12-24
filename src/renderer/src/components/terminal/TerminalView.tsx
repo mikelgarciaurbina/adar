@@ -15,7 +15,9 @@ import { type AgentRunState, type TerminalInfo, type TerminalLauncher } from '@s
 import { hasPane, moveBefore, neighbour, panesOf, sideAt, type Direction, type PaneTree, type SplitPath } from './layout'
 import { AgentIcon, LauncherIcon } from './LauncherIcon'
 import { agentIn, labelText, markSays, offeredLaunchers, shortFolder, tabLabel, tabLabels, terminalLabel, type TabLabel } from './model'
-import { ActivityCard, ActivityPill, useLeaving } from '@renderer/components/agents/Activity'
+import { WebPane } from '@renderer/components/web/WebPane'
+import { useWeb } from '@renderer/components/web/webStore'
+import { Activity } from '@renderer/components/agents/Activity'
 import type { AccentMenu } from './accents'
 import { failed, tookText } from './commandMarks'
 import { ReminderMark, StateDot } from './parts'
@@ -96,7 +98,7 @@ function newTerminalItems(owner: string, cwd: string, launchers: readonly Termin
     { label: 'Shell', icon: <LauncherIcon launcher={null} />, shortcut: termShortcut('T'), onClick: () => void openTerminal(owner, cwd) },
     ...launchers.map((l): MenuItem => ({ label: l.name, icon: <LauncherIcon launcher={l} />, onClick: () => void openTerminal(owner, cwd, { launcher: l.id }) })),
     { type: 'separator' },
-    { label: 'Edit Launchers…', onClick: () => useApp.getState().openModal({ kind: 'settings', section: 'terminal' }) }
+    { label: 'Edit Agents…', onClick: () => useApp.getState().openModal({ kind: 'settings', section: 'terminal' }) }
   ]
 }
 
@@ -230,7 +232,6 @@ function TerminalStrip({ owner, cwd }: { owner: string; cwd: string }) {
       <StripTabs owner={owner} cwd={cwd}>
         <NewButton owner={owner} cwd={cwd} launchers={launchers} />
       </StripTabs>
-      {tab && (tab.zoomed || tab.tree.kind === 'pane') && <ActivityPill id={tab.focused} />}
       <LauncherButtons owner={owner} cwd={cwd} front={tab && infos[tab.focused]} />
       <div className="tm-tools">
         <button className="tm-tool" data-tip="More" aria-label="More terminal actions" disabled={!tab} onClick={(e) => more(e.currentTarget)}>
@@ -262,7 +263,6 @@ export function TerminalBar({ owner, cwd }: { owner: string; cwd: string }) {
         </button>
       </div>
       <LauncherButtons owner={owner} cwd={cwd} front={tab && infos[tab.focused]} />
-      {tab && (tab.zoomed || tab.tree.kind === 'pane') && <ActivityPill id={tab.focused} />}
     </div>
   )
 }
@@ -271,6 +271,7 @@ export function TerminalWorkspace({ owner, cwd, bare }: { owner: string; cwd: st
   const ws = useTerminals((s) => s.workspaces[owner]) ?? EMPTY
   const starting = useTerminals((s) => !!s.starting[owner])
   const ready = useTerminals((s) => s.ready)
+  const web = useWeb((s) => !!s.pages[owner])
   const [finding, setFinding] = useState(false)
   const tab = frontTab(ws)
   const [begun, setBegun] = useState(() => !heldFor(owner))
@@ -324,20 +325,23 @@ export function TerminalWorkspace({ owner, cwd, bare }: { owner: string; cwd: st
     <div className="tm-root">
       {!bare && <TerminalStrip owner={owner} cwd={cwd} />}
       <div className="tm-body">
-        {tab ? (
-          tab.zoomed ? (
-            <Pane key={tab.focused} owner={owner} cwd={cwd} tab={tab} id={tab.focused} only />
-          ) : (
-            <Tree owner={owner} cwd={cwd} tab={tab} node={tab.tree} at={[]} only={panes.length === 1} />
-          )
-        ) : ready && begun && !starting ? (
-          <div className="tm-empty">
-            <button className="ui-btn" onClick={() => void openTerminal(owner, cwd)}>
-              Start a shell
-            </button>
-          </div>
-        ) : null}
-        {finding && tab && <FindBar id={tab.focused} onClose={closeFind} />}
+        <div className="tm-area">
+          {tab ? (
+            tab.zoomed || web ? (
+              <Pane key={tab.focused} owner={owner} cwd={cwd} tab={tab} id={tab.focused} only={tab.zoomed || panes.length === 1} />
+            ) : (
+              <Tree owner={owner} cwd={cwd} tab={tab} node={tab.tree} at={[]} only={panes.length === 1} />
+            )
+          ) : ready && begun && !starting ? (
+            <div className="tm-empty">
+              <button className="ui-btn" onClick={() => void openTerminal(owner, cwd)}>
+                Start a shell
+              </button>
+            </div>
+          ) : null}
+          {finding && tab && <FindBar id={tab.focused} onClose={closeFind} />}
+        </div>
+        {web && tab && <WebPane owner={owner} />}
       </div>
     </div>
   )
@@ -516,6 +520,7 @@ export function LoneTerminal({ id }: { id: string }) {
       }}
     >
       <div className="tm-pane-body" ref={body} />
+      <Activity id={id} />
       {accents && <Accents id={id} menu={accents} />}
     </section>
   )
@@ -550,7 +555,6 @@ function Pane({ owner, cwd, tab, id, only }: { owner: string; cwd: string; tab: 
   }, [side, files])
 
   useMounted(id, body)
-  useLeaving(id)
 
   const menu = (e: React.MouseEvent) => {
     focusTerminal(id)
@@ -578,7 +582,7 @@ function Pane({ owner, cwd, tab, id, only }: { owner: string; cwd: string; tab: 
     <section
       className={`tm-pane${focused ? ' tm-pane-focused' : ''}${!focused && !only ? ' tm-pane-dim' : ''}${moving ? ' tm-pane-moving' : ''}`}
       aria-label={`Terminal: ${terminalLabel(info)}`}
-      onMouseDownCapture={(e) => !hasKeyboard && !(e.target as Element).closest('.ag-card') && focusTerminal(id)}
+      onMouseDownCapture={(e) => !hasKeyboard && !(e.target as Element).closest('.ag-card, .ag-pill') && focusTerminal(id)}
       onContextMenu={menu}
       onDragOver={(e) => {
         if (carriesFiles(e)) {
@@ -632,14 +636,13 @@ function Pane({ owner, cwd, tab, id, only }: { owner: string; cwd: string; tab: 
           </span>
           {info && <ReminderMark reminders={info.reminders} who={info.name} words />}
           {state && state !== 'working' && <StateDot state={state} title={info?.message || undefined} />}
-          <ActivityPill id={id} />
           <button className="tm-pane-close" data-tip={`Close pane (${termShortcut('W')})`} aria-label="Close pane" onMouseDown={(e) => e.stopPropagation()} onClick={() => void closeTerminal(id)}>
             <X size={12} />
           </button>
         </header>
       )}
       <div className="tm-pane-body" ref={body} />
-      <ActivityCard id={id} />
+      <Activity id={id} />
       {accents && <Accents id={id} menu={accents} />}
       <CommandMark id={id} />
       {side && <div className={`tm-pane-drop tm-pane-drop-${side}`} aria-hidden="true" />}

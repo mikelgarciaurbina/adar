@@ -13,7 +13,7 @@ self-contained.
 
 ---
 
-## Shipped in 0.1
+## Shipped
 
 Commit graph with lanes, avatars, ref labels, WIP and stash nodes · drag & drop merge/rebase/fast-forward/push ·
 branches, remotes, tags, stashes and submodules panel · staging by file, hunk and line · commit/amend · unified and
@@ -84,10 +84,11 @@ repository (never among the changes, still there when Adar is opened again) unti
 discarded · new files and folders made from the file tree, their name typed where they go · terminals that come back
 when Adar opens again, as after an update: the same tabs and splits in their folders, with each Claude Code and Codex
 in the conversation it was in · every agent running in Adar's terminals in one view, by what it needs from you, with what
-each has changed since you asked · what changed while an agent works, on a card over its terminal · what is new since
+each has changed since you asked · what an agent changed and is not committed yet, on a card over its terminal · a web page beside the
+terminal it was printed in, with ⌘-click · an icon for each project and group · settings by view, with a font for the file editor · what is new since
 your last visit, above the graph · one main button that changes with the repository, and the next steps once everything
 is committed · commit and push in one click · undo for merges, rebases, pulls, cherry-picks and reverts · all the files
-of a commit read one after another, generated and long ones folded · a search in the settings · Focus Mode · a terminal
+of a commit read one after another, generated and long ones folded · Focus Mode · a terminal
 first: Terminal, Graph and Files are the views of a project's tab, and any folder opens as one, with or without a
 repository · an agent answered, and its changes read and committed, from its terminal, and asked about a line of them ·
 from one command to another in the terminal · conflicts resolved in the text itself · a commit's changes under the
@@ -98,40 +99,26 @@ dragged, and folders dropped on the tab bar · Adar shown or hidden from any app
 
 ---
 
-## Next (0.21 – 0.24)
+## Next
 
-### Supervise AI agents and the team
-Code and commits are more and more written by AI agents. Adar is where people see what the agents did, review it,
-and keep up with their colleagues' branches and pull requests.
+### Working with agents
+Code is more and more written by AI agents. Adar is where people run them, see what they did and review it.
+- [ ] **The page beside the terminal keeps up**: it reloads when the agent there finishes, and each project opens the last
+      page it had.
 - [ ] **AI-authored commits**: recognise `Co-Authored-By` trailers (Claude, Copilot, Codex, Cursor…) and show a badge in
       the graph and the commit details, with a human / AI filter.
 - [ ] **Review a conflict resolution**: for a merge commit, show only what the resolution changed compared with git's
       own automatic merge (`git show --remerge-diff`).
 - [ ] **After a force push**: compare the old and the new version of a branch an agent or a colleague rewrote
       (`git range-diff`, from the remote-tracking branch's reflog).
-- [ ] **Team view** for a tab group: each repository's branch, changes and ahead/behind, colleagues' remote branches by
-      author with their last activity, open pull requests, and what reached main since yesterday; batch pull.
-- [ ] Notifications for every branch with an upstream (not only the checked-out one), and when a pull request is merged.
+
+### Every day
+- [ ] **Customizable keyboard shortcuts.**
 - [ ] **Blame → pull request**: from a line to the pull request that brought it in, with its conversation.
 
-### Diffs and history
-- [ ] Compare any two refs or files ("Compare with…"), and browse the repository tree at any commit.
-- [ ] **Commit signing** (GPG / SSH) and "verified" badges in the graph and commit details: who, or what, made each
-      commit.
-- [ ] Word-wrap toggle and keyboard line cursor for line staging. *(good first issue)*
-- [ ] Blame: honour `.git-blame-ignore-revs`, "blame previous revision", paging for very long file histories.
-
-### Localization (i18n)
-- [ ] Lightweight translation layer (`t()` + JSON catalogs, `Intl` for plurals, dates and numbers); a test that flags
-      missing keys.
-- [ ] **English, Spanish (castellano) and Basque (euskara)** as the first languages.
-- [ ] Follow the macOS language by default, with a language selector in Settings.
-- [ ] Per-language glossary for git terms (commit, branch, merge, rebase, stash…), which most localized tools keep
-      in English or translate consistently.
-- [ ] Contributor guide for adding a language through a pull request.
-
-### Hosting integrations (opt-in)
-- [ ] GitHub: sign in from the browser (device flow; built, waiting for Adar's OAuth app).
+### Safer updates
+- [ ] **The updater checks who signed an update**: a downloaded macOS update must be signed with Adar's Developer ID (the
+      same team as the running app) before it replaces the app.
 
 ---
 
@@ -139,31 +126,38 @@ and keep up with their colleagues' branches and pull requests.
 
 ### Platforms
 Windows and Linux builds shipped in 0.6.0 as a beta. Still to do:
+- [ ] **Windows**: terminals that come back when Adar opens again, as on macOS and Linux.
 - [ ] **Windows**: sign the installer (for example through SignPath's free signing for open source) so SmartScreen
-  stops warning; check `.cmd` editors and the Git for Windows askpass on real machines; an arm64 build.
+      stops warning; check `.cmd` editors and the Git for Windows askpass on real machines; an arm64 build.
 - [ ] **Windows**: check repositories inside WSL on real machines (opened from `\\wsl.localhost\…` or **Open Repository
-  in WSL…**, git runs inside the distribution with its keys, credential helpers and hooks): speed with one `wsl.exe` per
-  git command, credential prompts through interop, changes found by polling, and an `adar` command inside WSL.
+      in WSL…**, git runs inside the distribution with its keys, credential helpers and hooks): speed with one `wsl.exe` per
+      git command, credential prompts through interop, changes found by polling, and an `adar` command inside WSL.
 - [ ] **Linux**: an `.rpm` package and arm64 builds; check file watching, askpass and terminal integration on real
-  desktops (GNOME, KDE).
+      desktops (GNOME, KDE).
 - [ ] **Windows and Linux**: install updates from inside the app (today **Download** opens the release page), and the
-  `adar` command-line tool (macOS only for now).
+      `adar` command-line tool (macOS only for now).
 
-### Git workflow
+### Localization (i18n)
+- [ ] The interface in **English, Spanish (castellano) and Basque (euskara)**, following the system's language, with a
+      selector in Settings.
+- [ ] Lightweight translation layer (`t()` + JSON catalogs, `Intl` for plurals, dates and numbers); a test that flags
+      missing keys; a glossary for git terms (commit, branch, merge, rebase, stash…) and a guide for adding a language.
+
+### Git
 Less pressing now that agents make most commits, merges and stashes themselves.
-- [ ] Partial stash (selected files or hunks), rename stash, compare a stash with the working tree.
-- [ ] Readable output for failing hooks (pre-commit, commit-msg) instead of a raw error.
-- [ ] Tags: sort by date, folder grouping, release-style annotated tag editor. *(good first issue)*
-- [ ] Clone dialog options: shallow, single branch, partial clone, sparse checkout; cancel a running clone.
-- [ ] Merge tool: line-level selection, optional base (ancestor) pane, syntax highlighting in the output editor.
-- [ ] External diff / merge tools (VS Code, Kaleidoscope, FileMerge, Beyond Compare).
-
-### Power features
+- [ ] **Commit signing** (GPG / SSH) and "verified" badges in the graph and commit details: who, or what, made each
+      commit.
+- [ ] Compare any two refs or files ("Compare with…"), and browse the repository tree at any commit.
 - [ ] **Bisect UI**: mark good / bad / skip from the graph, show the remaining range.
-- [ ] **Git LFS**: file status, lock/unlock, pointer-file awareness in diffs.
-- [ ] Submodules: init/update per submodule, open a submodule in its own tab, show its diff as a commit range.
-- [ ] Patch workflow: export (`format-patch`), apply (`am`), copy a diff as a patch.
-- [ ] Multiple identities: per-folder profiles (`includeIf`), SSH key helper.
+- [ ] Readable output for failing hooks (pre-commit, commit-msg) instead of a raw error.
+- [ ] Blame: honour `.git-blame-ignore-revs`; paging for very long file histories.
+- [ ] Word-wrap toggle for diffs and keyboard line cursor for line staging. *(good first issue)*
+- [ ] Rename a stash, and compare one with the working tree.
+- [ ] Cancel a running clone.
+
+### Pull requests
+- [ ] GitHub: sign in from the browser (device flow; built, waiting for Adar's OAuth app).
+- [ ] A notification when a pull request is merged.
 
 ### Scale and performance
 - [ ] Graph layout and log parsing in a worker, incremental layout when paging; use git's commit-graph file for 500k+ commit
@@ -172,35 +166,25 @@ Less pressing now that agents make most commits, merges and stashes themselves.
 - [ ] Faster status for huge monorepos (untracked cache, partial status).
 
 ### Experience
-- [ ] Customizable keyboard shortcuts.
-- [ ] Custom themes (theme files), font and density options, high-contrast theme.
+- [ ] Accessibility pass: screen-reader labels, full keyboard navigation, reduced motion, a high-contrast theme.
+- [ ] A compact density.
 - [ ] App menu: once the `adar` command is installed, show **Uninstall Command Line Tool…** instead of *Install…*
-  (rebuild the menu after installing or uninstalling, and check at startup). Today uninstalling is only in
-  Settings → Integrations and the command palette. *(good first issue)*
-- [ ] Accessibility pass: screen-reader labels, full keyboard navigation, reduced motion.
-- [ ] First-run tour.
+      (rebuild the menu after installing or uninstalling, and check at startup). Today uninstalling is only in
+      Settings → General and the command palette. *(good first issue)*
 
-### Project and quality
+### Quality and distribution
 - [ ] DOM interaction tests (Testing Library) and end-to-end tests of the packaged app in CI, with screenshot diffs.
-- [ ] Project website with screenshots, docs and a changelog.
-- [ ] Extension API (custom commands, panels, hosting providers).
-- [ ] Opt-in crash reports (no telemetry).
-
-### Distribution
 - [ ] Delta updates (smaller downloads).
-- [ ] The updater checks that a downloaded macOS update is signed with Adar's Developer ID (the same team as the
-      running app) before replacing it.
 - [ ] Sign update archives with an offline maintainer key (ed25519) and verify them in the updater, on top of today's
       GitHub digest, host, bundle-identity and version checks.
 
 ---
 
-## Known limitations in 0.1
+## Known limitations
 
 - macOS on Apple Silicon only (no Intel builds); Windows and Linux on x64 only, in beta. The Windows installer is not
   signed yet (see *Platforms*).
 - The interface is English-only (see *Localization*).
-- Conflict resolution works per conflict chunk, not per line; there is no base pane.
 - Line staging is mouse-only; untracked, added, deleted and binary files can only be staged whole.
 - File history shows up to 2000 commits and older paths across renames are resolved best-effort.
 - Clones cannot be cancelled once started.

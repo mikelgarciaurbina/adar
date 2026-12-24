@@ -5,6 +5,8 @@
 // terminal says it is doing. The layout survives a reload of the window (localStorage); the terminals themselves
 // live in the main process.
 
+import { fontStack } from '@renderer/lib/editorFont'
+import { userIsHere } from '@renderer/lib/windowFocus'
 import { useEffect } from 'react'
 import { create } from 'zustand'
 import { Terminal, type IBufferLine, type ILink, type ILinkProvider, type ITheme } from '@xterm/xterm'
@@ -44,6 +46,7 @@ import {
 import { CommandMarks, type Command } from './commandMarks'
 import { accentStep, type AccentMenu } from './accents'
 import { findPaths, linkTarget, type LinkTarget } from './links'
+import { openPage } from '@renderer/components/web/webStore'
 import { openMarkdown } from '@renderer/components/markdown/markdownStore'
 import { closeQuestion, noticeFor, ownerNews, shouldNotify, toldAfter } from './model'
 
@@ -238,10 +241,7 @@ const SCROLLBACK = 10_000
 
 type TermSettings = Pick<AppSettings, 'terminalFontFamily' | 'terminalFontSize' | 'terminalCursor' | 'terminalOptionAsMeta'>
 
-function fontOf(s: TermSettings): string {
-  const own = s.terminalFontFamily.trim().replace(/["\\]/g, '')
-  return own ? `"${own}", ${FONT_FALLBACK}` : FONT_FALLBACK
-}
+const fontOf = (s: TermSettings): string => fontStack(s.terminalFontFamily, FONT_FALLBACK)
 
 function applySettings(term: Terminal, s: TermSettings): void {
   term.options.fontFamily = fontOf(s)
@@ -276,13 +276,17 @@ export function onTerminalFile(open: typeof editFile): void {
 }
 
 /**
- * Open what a link of a terminal leads to: a page of the web in the browser, a picture large in Adar, a Markdown
+ * Open what a link of a terminal leads to: a page of the web beside it (`outside`: in the browser), a picture large in Adar, a Markdown
  * document's preview, a file of text or code to edit, a web page or a PDF with its app, any other file in its folder.
  */
-export function openTerminalLink(id: string, target: LinkTarget): void {
+export function openTerminalLink(id: string, target: LinkTarget, outside = false): void {
   useTerminals.setState({ link: null })
   const failed = (err: unknown) => toast.error(describeError(err))
-  if (target.kind === 'web') void api.openExternal(target.url).catch(failed)
+  const owner = useTerminals.getState().infos[id]?.owner
+  if (target.kind === 'web' && isElectron && owner && !outside) {
+    focusTerminal(id)
+    openPage(owner, target.url, useApp.getState().groupView === AGENTS_VIEW ? id : null)
+  } else if (target.kind === 'web') void api.openExternal(target.url).catch(failed)
   else if (target.kind === 'image') useTerminals.setState({ viewer: { id, path: target.path } })
   else if (target.kind === 'markdown') openMarkdown(target.path, { terminal: id })
   else if (target.kind === 'code' && editFile) editFile(target.path, { line: target.line, column: target.column }, id)
@@ -293,7 +297,7 @@ export function openTerminalLink(id: string, target: LinkTarget): void {
 function activateLink(id: string, uri: string, e: MouseEvent): void {
   if (!opens(e)) return
   const target = targetOf(id, uri)
-  if (target) openTerminalLink(id, target)
+  if (target) openTerminalLink(id, target, e.shiftKey)
 }
 
 /** A line of a terminal as text, and the cell where each of its characters is (wide ones take two). */
@@ -344,7 +348,7 @@ function claimLinkClicks(id: string, host: HTMLElement): void {
       e.preventDefault()
       e.stopImmediatePropagation()
       claimedAt = Date.now()
-      openTerminalLink(id, link.target)
+      openTerminalLink(id, link.target, e.shiftKey)
     },
     true
   )
@@ -648,7 +652,7 @@ export function screenTop(id: string, box: Element): number | null {
 
 /** Is this terminal on screen right now, in a window the user is looking at? (Then it needs no notification.) */
 function onScreen(id: string): boolean {
-  return !!entries.get(id)?.mounted && document.hasFocus() && document.visibilityState === 'visible'
+  return !!entries.get(id)?.mounted && userIsHere() && document.visibilityState === 'visible'
 }
 
 const agentsInFront = (): boolean => useApp.getState().groupView === AGENTS_VIEW

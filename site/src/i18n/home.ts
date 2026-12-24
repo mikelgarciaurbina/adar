@@ -49,7 +49,7 @@ const en = {
     whyLead: 'It runs your agent just as well. This is what Adar puts around it:',
     reasons: [
       ['It says which one needs you', 'All your agents in one list, whatever the project: who waits for an answer, who is working and who is done. A dot on the tab also marks who needs you and who is done, and a notification finds you elsewhere.'],
-      ['It shows what changed since you asked', 'The files, commits, branches and pushes since your last prompt, in a card over the terminal. Read the diff there, ask the agent about a line and commit.'],
+      ['It shows what is still to commit', 'The files that changed while each agent worked, in a card over its terminal until you commit them. Read the diff there, ask the agent about a line and commit.'],
       ['It picks up where you left off', 'Quit Adar or update it, and your terminals open again. Claude Code and Codex go back to their conversations.'],
     ],
     note: 'Agent states, their notifications, what changed since you asked and terminals that open again work on macOS and Linux. On Windows, terminals run your agents without them.',
@@ -205,7 +205,7 @@ const es: HomeContent = {
     whyLead: 'Ejecuta tu agente igual de bien. Esto es lo que Adar le pone alrededor:',
     reasons: [
       ['Te dice cuál te necesita', 'Todos tus agentes en una lista, sea cual sea el proyecto: quién espera una respuesta, quién trabaja y quién ha terminado. Un punto en la pestaña marca también quién te necesita y quién ha terminado, y una notificación te avisa si estás en otra cosa.'],
-      ['Te enseña qué ha cambiado desde que preguntaste', 'Los archivos, commits, ramas y pushes desde tu último prompt, en una tarjeta sobre la terminal. Lee ahí el diff, pregúntale al agente por una línea y haz el commit.'],
+      ['Te enseña lo que falta por commitear', 'Los archivos que han cambiado mientras trabajaba cada agente, en una tarjeta sobre su terminal hasta que haces el commit. Lee ahí el diff, pregúntale al agente por una línea y haz el commit.'],
       ['Sigue donde lo dejaste', 'Cierra Adar o actualízalo y tus terminales se abren de nuevo. Claude Code y Codex vuelven a su conversación.'],
     ],
     note: 'Los estados de los agentes, sus avisos, lo que ha cambiado desde que preguntaste y las terminales que se abren de nuevo funcionan en macOS y Linux. En Windows, las terminales ejecutan tus agentes sin todo eso.',
@@ -358,7 +358,7 @@ const eu: HomeContent = {
     whyLead: 'Zure agentea berdin exekutatzen du. Hau da Adarrek inguruan jartzen diona:',
     reasons: [
       ['Zeinek behar zaituen esaten dizu', 'Zure agente guztiak zerrenda batean, proiektua edozein dela ere: nor dagoen erantzun baten zain, nor ari den lanean eta nork amaitu duen. Fitxako puntu batek ere esaten du nork behar zaituen eta nork amaitu duen, eta jakinarazpen batek abisatzen dizu beste zerbaitetan zabiltzanean.'],
-      ['Galdetu zenuenetik zer aldatu den erakusten dizu', 'Zure azken promptetik aldatutako fitxategiak, commitak, adarrak eta pushak, terminalaren gaineko txartel batean. Irakurri bertan diffa, galdetu agenteari lerro bati buruz eta egin commita.'],
+      ['Commita egiteko dagoena erakusten dizu', 'Agente bakoitzak lan egin bitartean aldatutako fitxategiak, bere terminalaren gaineko txartel batean, commita egin arte. Irakurri bertan diffa, galdetu agenteari lerro bati buruz eta egin commita.'],
       ['Utzi zenuen lekuan jarraitzen du', 'Itxi edo eguneratu Adar, eta zure terminalak berriro irekiko dira. Claude Code eta Codex beren elkarrizketara itzultzen dira.'],
     ],
     note: 'Agenteen egoerek, haien abisuek, galdetu zenuenetik aldatu denak eta berriro irekitzen diren terminalek macOS eta Linuxen funtzionatzen dute. Windowsen, terminalek horiek gabe exekutatzen dituzte zure agenteak.',

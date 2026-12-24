@@ -1,23 +1,17 @@
-import { Download, Folder, FolderGit2, FolderOpen, FolderPlus, Layers } from 'lucide-react'
+import { Download, FolderOpen, FolderPlus, Layers } from 'lucide-react'
 import { isElectron, isMac } from '@renderer/api/client'
 import { openRepoAt } from '@renderer/actions/git'
 import { openGroup } from '@renderer/actions/groups'
 import { chooseFolder } from '@renderer/actions/projects'
+import { IconMark, ProjectIcon } from '@renderer/components/common/ProjectIcon'
 import { distinctParents } from '@renderer/components/layout/chrome'
 import { groupInk } from '@renderer/lib/groupColors'
-import { groupOf, projectColor } from '@renderer/lib/tabGroups'
+import { groupOf } from '@renderer/lib/tabGroups'
 import { useApp } from '@renderer/store/appStore'
 import type { Entry } from './CommandPalette'
 import { fuzzyFilter, type FuzzyResult } from './fuzzy'
 
 const OTHERS = 'Somewhere else'
-
-export function ProjectIcon({ path, plain }: { path: string; plain?: boolean }) {
-  const settings = useApp.getState().settings
-  const color = projectColor(settings, path)
-  const Icon = plain ? Folder : FolderGit2
-  return <Icon size={14} color={color ? groupInk(color) : undefined} />
-}
 
 export function projectEntries(): Entry[] {
   const s = useApp.getState()
@@ -44,7 +38,7 @@ export function projectEntries(): Entry[] {
         label: g.name || 'Unnamed group',
         group: 'Groups',
         aside: `${g.repos.length} ${g.repos.length === 1 ? 'project' : 'projects'}`,
-        icon: <Layers size={14} color={groupInk(g.color)} />,
+        icon: g.icon ? <IconMark icon={g.icon} color={g.color} Fallback={Layers} /> : <Layers size={14} color={groupInk(g.color)} />,
         run: () => void openGroup(g.id)
       })),
     { id: 'project-choose', label: !isElectron ? 'Open by path…' : isMac ? 'Choose in Finder…' : 'Choose a folder…', group: OTHERS, icon: <FolderOpen size={14} />, run: chooseFolder },

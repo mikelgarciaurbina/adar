@@ -68,9 +68,9 @@ export const shownView = (): EditorView | null => [...views].at(-1) ?? null
 // ── Looks: Adar's tokens, so both themes work and follow a theme switch live ──────────────────────────────────────
 
 const theme = EditorView.theme({
-  '&': { height: '100%', color: 'var(--text-0)', backgroundColor: 'var(--bg-0)', fontSize: 'var(--ed-font-size, 12.5px)' },
+  '&': { height: '100%', color: 'var(--text-0)', backgroundColor: 'var(--bg-0)', fontSize: 'var(--ed-font-size)' },
   '&.cm-focused': { outline: 'none' },
-  '.cm-scroller': { fontFamily: 'var(--font-mono)', lineHeight: '1.6', overflow: 'auto' },
+  '.cm-scroller': { fontFamily: 'var(--ed-font)', lineHeight: '1.6', overflow: 'auto' },
   // Room under the last line, so it is never stuck to the bottom edge.
   '.cm-content': { caretColor: 'var(--accent)', padding: '8px 0 72px' },
   '.cm-line': { padding: '0 18px 0 10px' },
@@ -422,6 +422,11 @@ export function selectedWord(state: EditorState): string {
   if (from === to || to - from > 200) return ''
   const text = state.doc.sliceString(from, to)
   return text.includes('\n') ? '' : text
+}
+
+/** With a file shorter than its pane, only a change of theme makes CodeMirror take the height of its lines again. */
+export function remeasure(view: EditorView): void {
+  view.dispatch({ effects: StateEffect.appendConfig.of(EditorView.theme({})) })
 }
 
 export { indentLess, indentMore, redo, selectNextOccurrence, undo }

@@ -8,6 +8,7 @@ import { Button, EmptyState, IconButton, Spinner } from '@renderer/components/co
 import { showContextMenu, showMenuBelow, type MenuItem } from '@renderer/components/common/ContextMenu'
 import { confirm } from '@renderer/components/common/dialogs'
 import { FileBar } from '@renderer/components/diff/parts'
+import { useEditorFont } from '@renderer/lib/editorFont'
 import { basename, pluralize } from '@renderer/lib/format'
 import { isEditableTarget, isMod } from '@renderer/lib/keys'
 import { useApp, type RepoTab } from '@renderer/store/appStore'
@@ -244,6 +245,7 @@ export function MergeEditor({ repo, path, versions, segments, oursLabel, theirsL
   const rootRef = useRef<HTMLDivElement>(null)
   const host = useRef<HTMLDivElement>(null)
   const view = useRef<EditorView | null>(null)
+  const font = useEditorFont(() => view.current && merge?.remeasure(view.current))
   const saveRef = useRef<() => void>(() => undefined)
 
   useEffect(() => {
@@ -437,7 +439,7 @@ export function MergeEditor({ repo, path, versions, segments, oursLabel, theirsL
       )}
       <div className="cf-split">
         {both && <BothFiles versions={versions} segments={segments} oursLabel={oursLabel} theirsLabel={theirsLabel} />}
-        <div className="cf-result" ref={host} onContextMenu={onContextMenu}>
+        <div className="cf-result" ref={host} style={font} onContextMenu={onContextMenu}>
           {!merge && (
             <div className="cf-center">
               <Spinner />

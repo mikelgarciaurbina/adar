@@ -44,14 +44,17 @@ passphrase, Adar asks for it in a dialog and git stores it with your usual crede
   account you already use. Split the terminal, add tabs, drop a screenshot on it.
 - **Who needs you**: a dot on the tab of an agent that waits for your answer or has finished, and a notification that takes you to
   that terminal (Claude Code and an up-to-date Codex, on macOS and Linux).
-- **Since you asked**: beside an agent's terminal, how many files changed since you last asked it something. Click it to
-  read their diffs, ask about a line, or commit those files and nothing else.
+- **What it changed**: over an agent's terminal, a small card with the files it left without a commit. Read their diffs
+  there, ask about a line, or commit those files and nothing else. Fold it when it is in your way.
+- **The page beside the agent**: ⌘-click an address in the terminal, such as the local server your agent just started, and it
+  opens on the right, in Adar. With ⇧ too, in your browser.
 - **Every agent in one place**: who needs your answer, who is working and who finished, across all your projects, with
   what each one has changed so far.
 - **Terminals that come back**: quit Adar or update it, and its terminals open again where they were, with each Claude
   Code and Codex back in its own conversation (macOS and Linux).
 - **Tab groups**: keep a project's repositories (say api, app and landing) together under a named, coloured chip;
   collapse them, and reopen the whole group in one click from the welcome screen, the **+** menu or the palette.
+- **A colour and an icon for each project**: its own logo, one from a short list or your SVG or PNG, from the tab's menu.
 
 ### Git
 

@@ -138,6 +138,16 @@ export interface AdarApi {
   /** Delete a draft of a repository, by its path (only a draft: nothing else is ever deleted this way). */
   deleteDraft(repo: string, path: string): Promise<void>
 
+  // ── A project's icon (the desktop app only) ─────────────────────────────
+  /** The logo a project carries (a favicon, a logo.svg…), as a data: URL to offer; null when none is found. */
+  findProjectLogo(repo: string): Promise<string | null>
+  /** Keep a copy of that logo in Adar's folder; the name to put in the settings. */
+  keepProjectLogo(repo: string): Promise<string | null>
+  /** Ask for an SVG or PNG and keep a copy of it; the name to put in the settings, null when cancelled. */
+  pickProjectIcon(opts?: { defaultPath?: string }): Promise<string | null>
+  /** A picture kept that way, as a data: URL; null when it is gone. */
+  readProjectIcon(name: string): Promise<string | null>
+
   // ── Markdown documents (the desktop app only) ───────────────────────────
   /**
    * A Markdown file to preview, by its full path. Null when `unless` is still its version: the preview asks again to
@@ -535,6 +545,10 @@ export const API_METHODS = [
   'listDrafts',
   'createDraft',
   'deleteDraft',
+  'findProjectLogo',
+  'keepProjectLogo',
+  'pickProjectIcon',
+  'readProjectIcon',
   'readMarkdownFile',
   'markdownImage',
   'markdownLink',

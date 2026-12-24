@@ -8,6 +8,7 @@ import path from 'node:path'
 import { agentOfCommand, DEFAULT_TERMINAL_LAUNCHERS, MAX_TERMINAL_LAUNCHERS, sanitizeTerminalLaunchers, TERMINAL_CURSORS, TERMINAL_VIEWS, type TerminalViewMode } from '@shared/terminal'
 import type { HostingServer, ServerAuth } from '@shared/hosting'
 import { normalizeHexColor } from '@shared/groupColor'
+import { isProjectIcon } from '@shared/projectIcon'
 import {
   DEFAULT_SETTINGS,
   LEGACY_GROUP_COLORS,
@@ -85,7 +86,8 @@ export function sanitizeTabGroups(raw: unknown): TabGroup[] | null {
       color: groupColor(g.color),
       repos: unique,
       collapsed: g.collapsed === true,
-      ...(typeof g.folder === 'string' && path.isAbsolute(g.folder) && g.folder.length <= 4096 ? { folder: g.folder } : {})
+      ...(typeof g.folder === 'string' && path.isAbsolute(g.folder) && g.folder.length <= 4096 ? { folder: g.folder } : {}),
+      ...(isProjectIcon(g.icon) ? { icon: g.icon } : {})
     })
     if (out.length >= MAX_TAB_GROUPS) break
   }
@@ -149,6 +151,7 @@ const MAX_TERMINAL_VIEWS = 300
 const MAX_TAB_COLORS = 300
 /** Number settings kept inside a range. */
 const NUMBER_RANGES: Record<string, readonly [number, number]> = {
+  editorFontSize: [8, 32],
   terminalFontSize: [8, 32],
   terminalDockHeight: [120, 2000]
 }
@@ -186,6 +189,13 @@ export function sanitizeSettings(base: AppSettings, rawPatch: unknown): AppSetti
           if (path.isAbsolute(repo) && color) colors[repo] = color
         }
         target[key] = colors
+      }
+      continue
+    }
+    if (key === 'tabIcons') {
+      if (isPlainObject(value)) {
+        const icons = Object.entries(value).filter((e): e is [string, string] => path.isAbsolute(e[0]) && isProjectIcon(e[1]))
+        target[key] = Object.fromEntries(icons.slice(-MAX_TAB_COLORS))
       }
       continue
     }

@@ -127,36 +127,6 @@ export function badgeCount(n: number | undefined | null): string {
   return n > 99 ? '99+' : String(n)
 }
 
-/** Window geometry used to detect native full screen (no Electron API in the renderer). */
-export interface WindowMetrics {
-  /** CSS px (window.innerWidth / innerHeight): shrink as the UI zoom grows. */
-  innerWidth: number
-  innerHeight: number
-  /** UI zoom factor applied to the page (settings.zoom). */
-  zoom: number
-  /** DIPs (window.screen.width / height): not affected by the zoom. */
-  screenWidth: number
-  screenHeight: number
-  /** document.fullscreenElement is set (HTML fullscreen API). */
-  htmlFullscreen: boolean
-}
-
-/**
- * True when the window covers the whole screen: HTML fullscreen, or native (green button /
- * View → Toggle Full Screen) full screen, where the viewport is exactly the screen size. A
- * maximised ("zoomed") macOS window never covers the menu bar, so it does not match.
- * The viewport is used rather than window.outerWidth/outerHeight because Electron updates the
- * outer size only after the full-screen animation, without a further resize event.
- */
-export function isFullscreenWindow(m: WindowMetrics): boolean {
-  if (m.htmlFullscreen) return true
-  if (!(m.screenWidth > 0) || !(m.screenHeight > 0) || !(m.innerWidth > 0) || !(m.innerHeight > 0)) return false
-  const zoom = m.zoom > 0 ? m.zoom : 1
-  // innerWidth is rounded to whole CSS px, so allow up to one CSS px of slack.
-  const slack = Math.max(1, zoom)
-  return m.innerWidth * zoom >= m.screenWidth - slack && m.innerHeight * zoom >= m.screenHeight - slack
-}
-
 /** The tab bar shows an "Update" pill while a newer release is available or downloaded. */
 export function pendingUpdateVersion(status: UpdateStatus | null | undefined): string | null {
   if (!status?.info) return null
@@ -167,8 +137,8 @@ const WIDE = /[\u1100-\u115f\u2e80-\u9fff\uac00-\ud7a3\uf900-\ufaff\uff00-\uff60
 const chars = (text: string): string => `${Math.round([...text].reduce((n, c) => n + (WIDE.test(c) ? 2 : /[A-Zmw]/.test(c) ? 1.35 : 1), 0) * 92) / 100}ch`
 
 /** Room for the whole name, in the strip's own letters; dot and close button have a fixed one. */
-export function tabWidth(tab: { name: string; mainWorktree?: string | null }, hint = ''): string {
-  return `clamp(92px, ${chars(hint ? `${tab.name} ${hint}` : tab.name)} + ${tab.mainWorktree ? 136 : 60}px, 240px)`
+export function tabWidth(tab: { name: string; mainWorktree?: string | null }, hint = '', icon = false): string {
+  return `clamp(92px, ${chars(hint ? `${tab.name} ${hint}` : tab.name)} + ${(tab.mainWorktree ? 136 : 60) + (icon ? 8 : 0)}px, 240px)`
 }
 
 /** 160px: the most `.tb-group-chip` takes. */

@@ -11,19 +11,39 @@ import { committedFiles, readTurn, startTurn, touchedFiles, type Look, type Turn
 import { changedFiles, tabOf } from './board'
 
 const AWAY_MS = 3000
+const FINISHED_EVERY = 5
 /** The watcher tells the last changes a moment after the agent says it is done. */
 const SETTLE_MS = 1500
 
 interface ActivityState {
   turns: Record<string, Turn>
-  left: Record<string, true>
-  /** The terminal whose card is open. */
-  open: string | null
+  folded: Record<string, true>
   /** The commit message being written in each terminal's card. */
   messages: Record<string, string>
 }
 
-export const useActivity = create<ActivityState>()(() => ({ turns: {}, left: {}, open: null, messages: {} }))
+const FOLDED_KEY = 'adar.activity.folded'
+
+function storedFolds(): Record<string, true> {
+  try {
+    const ids = JSON.parse(localStorage.getItem(FOLDED_KEY) ?? '[]') as unknown
+    return Array.isArray(ids) ? Object.fromEntries(ids.map((id) => [String(id), true])) : {}
+  } catch {
+    return {}
+  }
+}
+
+export const useActivity = create<ActivityState>()(() => ({ turns: {}, folded: storedFolds(), messages: {} }))
+
+function setFolds(folded: Record<string, true>): void {
+  if (folded === useActivity.getState().folded) return
+  useActivity.setState({ folded })
+  try {
+    localStorage.setItem(FOLDED_KEY, JSON.stringify(Object.keys(folded)))
+  } catch {
+    return
+  }
+}
 
 function lookOf(tab: RepoTab): Look | null {
   if (!tab.refs || !tab.status) return null
@@ -57,11 +77,10 @@ function without<T>(map: Record<string, T>, id: string): Record<string, T> {
   return rest
 }
 
-export function leaveTurn(id: string): void {
-  if (turnOf(id) && turnOf(id)?.state !== 'working') useActivity.setState((s) => ({ left: { ...s.left, [id]: true }, open: s.open === id ? null : s.open }))
+export function foldActivity(id: string, fold: boolean): void {
+  const { folded } = useActivity.getState()
+  setFolds(fold ? { ...folded, [id]: true } : without(folded, id))
 }
-
-export const openActivity = (open: string | null): void => useActivity.setState({ open })
 
 export const writeMessage = (id: string, text: string): void => useActivity.setState((s) => ({ messages: text ? { ...s.messages, [id]: text } : without(s.messages, id) }))
 
@@ -76,8 +95,8 @@ const read = new Map<string, { status: unknown; refs: unknown; commits: unknown;
 
 function begin(id: string, repo: string, start: number, found: boolean): void {
   const tab = tabAt(repo)
-  const turn = startTurn(repo, start, found || !tab ? null : lookOf(tab))
-  useActivity.setState((s) => ({ turns: { ...s.turns, [id]: turn }, left: without(s.left, id), open: s.open === id ? null : s.open }))
+  const turn = startTurn(repo, start, found || !tab ? null : lookOf(tab), turnOf(id))
+  useActivity.setState((s) => ({ turns: { ...s.turns, [id]: turn } }))
   void api.getIdentity(repo).then(({ email }) => update(id, start, (t) => ({ ...t, me: email })), () => undefined)
   if (tab && turn.last) read.set(id, { status: tab.status, refs: tab.refs, commits: tab.commits, turn: start })
   else read.delete(id)
@@ -88,7 +107,11 @@ function begin(id: string, repo: string, start: number, found: boolean): void {
 async function findAway(id: string, turn: Turn): Promise<void> {
   const before = await worktrees.get(id)
   if (!before?.size) return
-  const made = (await useWorktrees.getState().load(turn.repo)).find((w) => !before.has(w.path) && !w.missing)
+  const now = (await useWorktrees.getState().load(turn.repo)).filter((w) => !w.missing)
+  // A listing that failed is an empty one: a repository has its own folder at least.
+  if (!now.length) return
+  const own = now.find((w) => w.path === turn.away?.path)
+  const made = own && turn.away?.files.some((f) => !f.committed) ? own : (now.find((w) => !before.has(w.path)) ?? own)
   update(id, turn.start, (t) => (made?.path === t.away?.path ? t : { ...t, away: made ? { path: made.path, name: made.name, branch: made.branch, files: [] } : null }))
 }
 
@@ -96,19 +119,28 @@ async function readAway(id: string, turn: Turn): Promise<void> {
   if (!turn.away) return
   const { path } = turn.away
   const files = changedFiles(await api.getStatus(path))
+  if (turn.state !== 'working') {
+    const here = new Set(files.map((f) => f.path))
+    return update(id, turn.start, (t) => (t.away?.path !== path || t.away.files.every((f) => f.committed || here.has(f.path)) ? t : { ...t, away: { ...t.away, files: t.away.files.filter((f) => f.committed || here.has(f.path)) } }))
+  }
   const times = await api.getFileTimes(path, files.map((f) => f.path))
   update(id, turn.start, (t) => {
     if (t.away?.path !== path) return t
-    const next = [...touchedFiles(files, times, t.start, new Set(), t.away.files, Date.now()), ...committedFiles(t.away.files, files, t.commits.filter((c) => c.away))]
+    const next = [...touchedFiles(files, times, t.from, new Set(), t.away.files, Date.now()), ...committedFiles(t.away.files, files, t.commits.filter((c) => c.away))]
     return JSON.stringify(next) === JSON.stringify(t.away.files) ? t : { ...t, away: { ...t.away, files: next } }
   })
 }
 
+let polls = 0
+
 function pollAway(): void {
+  if (!useApp.getState().settings.terminalActivity) return
+  const slow = ++polls % FINISHED_EVERY === 0
   for (const [id, turn] of Object.entries(useActivity.getState().turns)) {
-    if (turn.state !== 'working' || !turn.away || readingAway.has(id)) continue
+    if (!turn.away || readingAway.has(id) || (turn.state !== 'working' && (!slow || turn.away.files.every((f) => f.committed)))) continue
     readingAway.add(id)
     void readAway(id, turn)
+      .catch(() => findAway(id, turn))
       .catch(() => undefined)
       .finally(() => readingAway.delete(id))
   }
@@ -164,6 +196,7 @@ export function followAgents(): void {
       end(info.id, turn.start, info.state === 'finished' ? 'finished' : 'stopped')
     }
   }
+  if (!started && Object.keys(infos).length) setFolds(Object.fromEntries(Object.entries(useActivity.getState().folded).filter(([id]) => infos[id])))
   started = true
   for (const id of states.keys()) {
     if (infos[id]) continue
@@ -172,7 +205,8 @@ export function followAgents(): void {
     ending.delete(id)
     worktrees.delete(id)
     read.delete(id)
-    useActivity.setState((s) => ({ turns: without(s.turns, id), left: without(s.left, id), open: s.open === id ? null : s.open, messages: without(s.messages, id) }))
+    foldActivity(id, false)
+    useActivity.setState((s) => ({ turns: without(s.turns, id), messages: without(s.messages, id) }))
   }
 }
 

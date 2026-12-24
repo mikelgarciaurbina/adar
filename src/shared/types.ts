@@ -1,6 +1,8 @@
 // Domain types shared by the main process (git backend), the dev HTTP bridge
 // and the renderer. Everything here must be JSON-serialisable.
 
+import type { WebRefusal } from './web'
+import type { ProjectIcon } from './projectIcon'
 import type { AgentEvent, AgentOpen } from './agents'
 import type { TerminalCursor, TerminalInfo, TerminalLauncher, TerminalViewMode } from './terminal'
 import { DEFAULT_TERMINAL_LAUNCHERS } from './terminal'
@@ -599,6 +601,7 @@ export interface TabGroup {
   collapsed: boolean
   /** Where the group's own terminals start; the folder its repositories share when absent. */
   folder?: string
+  icon?: ProjectIcon
 }
 
 /** A Git repository found directly inside a folder (see AdarApi.findRepositories). */
@@ -641,6 +644,9 @@ export interface AppSettings {
   terminalLaunchers: TerminalLauncher[]
   /** The agents whose launcher was offered once: one removed by the user is not added again. */
   terminalAgentsOffered: string[]
+  /** The file editor's font; '' is Geist Mono. */
+  editorFontFamily: string
+  editorFontSize: number
   /** The terminals' font; '' is Geist Mono, the bundled one. */
   terminalFontFamily: string
   terminalFontSize: number
@@ -672,6 +678,8 @@ export interface AppSettings {
   tabGroups: TabGroup[]
   /** Colours of single tabs (repository path → colour); inside a group the group's colour is drawn instead. */
   tabColors: Record<string, GroupColor>
+  /** Icons of single projects (repository path → icon), in a group or not. */
+  tabIcons: Record<string, ProjectIcon>
   /** The accent where no project's or group's own colour is in front. */
   accentColor: GroupColor
   /** Custom group colours picked lately, newest first (the colour picker's Recent row). */
@@ -762,6 +770,8 @@ export const DEFAULT_SETTINGS: AppSettings = {
   terminalApp: 'Terminal',
   terminalLaunchers: DEFAULT_TERMINAL_LAUNCHERS.map((l) => ({ ...l })),
   terminalAgentsOffered: DEFAULT_TERMINAL_LAUNCHERS.map((l) => l.id),
+  editorFontFamily: '',
+  editorFontSize: 13,
   terminalFontFamily: '',
   terminalFontSize: 13,
   terminalCursor: 'block',
@@ -780,6 +790,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   activeTab: null,
   tabGroups: [],
   tabColors: {},
+  tabIcons: {},
   accentColor: 'fern',
   recentGroupColors: [],
   groupSuggestionsDismissed: [],
@@ -957,6 +968,15 @@ export type AdarEvent =
       type: 'open-terminal'
       owner: string
       id: string
+    }
+  | WebRefusal
+  | {
+      type: 'window-focus'
+      focused: boolean
+    }
+  | {
+      type: 'window-fullscreen'
+      fullscreen: boolean
     }
 
 export const MENU_COMMANDS = [

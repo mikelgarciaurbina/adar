@@ -37,6 +37,7 @@ import { LeftPanel } from '@renderer/components/sidebar/LeftPanel'
 import { GroupWorkspace } from '@renderer/components/terminal/GroupView'
 import { TerminalWorkspace } from '@renderer/components/terminal/TerminalView'
 import { useTerminalSync } from '@renderer/components/terminal/terminalStore'
+import { WebLayer } from '@renderer/components/web/WebPane'
 import { TerminalLinkLayer } from '@renderer/components/terminal/LinkLayer'
 import { MarkdownReader } from '@renderer/components/markdown/MarkdownReader'
 import { FilesView } from '@renderer/components/editor/FilesView'
@@ -219,6 +220,7 @@ export function App() {
       ) : (
         <Welcome />
       )}
+      <WebLayer />
       <ModalHost />
       <CommandPalette />
       <TabSwitcher />

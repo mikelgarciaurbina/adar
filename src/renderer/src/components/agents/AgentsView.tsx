@@ -1,24 +1,28 @@
 import { useEffect, useRef, useState } from 'react'
 import { Bot, Plus } from 'lucide-react'
-import { showWorktree, startAgent } from '@renderer/actions/agents'
+import { startAgent } from '@renderer/actions/agents'
 import { showTerminal } from '@renderer/actions/terminal'
-import { openWorkReview, reviewTurn } from '@renderer/actions/workReview'
+import { reviewTurn } from '@renderer/actions/workReview'
 import { Button, EmptyState, IconButton } from '@renderer/components/common/Button'
 import { showMenuBelow, type MenuItem } from '@renderer/components/common/ContextMenu'
+import { IconMark } from '@renderer/components/common/ProjectIcon'
 import { useNow } from '@renderer/components/layout/hooks'
 import { AgentIcon, LauncherIcon } from '@renderer/components/terminal/LauncherIcon'
 import { offeredLaunchers } from '@renderer/components/terminal/model'
 import { ReminderMark, StateDot } from '@renderer/components/terminal/parts'
 import { LoneTerminal } from '@renderer/components/terminal/TerminalView'
 import { focusTerminal, lookUpLaunchers, useTerminals } from '@renderer/components/terminal/terminalStore'
-import { pluralize } from '@renderer/lib/format'
 import { isEditableTarget } from '@renderer/lib/keys'
+import { projectColor } from '@renderer/lib/tabGroups'
 import { useApp } from '@renderer/store/appStore'
-import { AGENT_NAMES, agentOfCommand } from '@shared/terminal'
+import { WebPane } from '@renderer/components/web/WebPane'
+import { useWeb } from '@renderer/components/web/webStore'
+import { AGENT_NAMES, agentOfCommand, groupOwner } from '@shared/terminal'
+import { useUncommitted } from './Activity'
 import { useActivity } from './activityStore'
 import { reviewOf, turnWords } from './turn'
 import { useBoard } from './AgentsButton'
-import { changedFiles, howLong, type AgentRow } from './board'
+import { howLong, type AgentRow } from './board'
 
 function Changes({ row }: { row: AgentRow }) {
   const turn = useActivity((s) => s.turns[row.id])
@@ -45,10 +49,12 @@ export function AgentsView() {
   const [chosen, setChosen] = useState<string | null>(null)
   const rows = board.lanes.flatMap((l) => l.rows)
   const row = rows.find((r) => r.id === chosen) ?? rows[0]
+  const web = useWeb((s) => !!row && s.agent === row.id && !!s.pages[row.owner])
   const list = useRef<HTMLDivElement>(null)
   const repos = [...new Set(rows.flatMap((r) => r.repo ?? []))].join('\n')
 
   useEffect(() => void lookUpLaunchers(), [])
+  useEffect(() => () => useWeb.setState({ agent: null }), [])
   // The first of the list is another one as soon as it is answered: never the terminal changed under who types.
   useEffect(() => setChosen(row?.id ?? null), [row?.id])
   useEffect(() => {
@@ -85,7 +91,7 @@ export function AgentsView() {
     )
   return (
     <div className="ag-view">
-      <div className="ag-main" ref={list} onKeyDown={onArrow}>
+      <div className="ag-main" hidden={web} ref={list} onKeyDown={onArrow}>
         <IconButton className="ag-start" label="Start an agent" disabled={!tabs.length} onClick={(e) => showMenuBelow(e.currentTarget, startItems())}>
           <Plus size={15} />
         </IconButton>
@@ -110,7 +116,10 @@ export function AgentsView() {
                 <AgentIcon agent={r.agent} size={15} />
                 <span className="ag-what">
                   <span className="ag-task">{r.task || AGENT_NAMES[r.agent]}</span>
-                  <span className="ag-place">{[r.place, r.branch].filter(Boolean).join(' / ')}</span>
+                  <span className="ag-place">
+                    <PlaceIcon row={r} />
+                    {[r.place, r.branch].filter(Boolean).join(' / ')}
+                  </span>
                 </span>
                 <Changes row={r} />
                 <span className="ag-since">{howLong(r.since, now)}</span>
@@ -120,17 +129,24 @@ export function AgentsView() {
         ))}
       </div>
       <AgentPane key={row.id} row={row} />
+      {web && <WebPane owner={row.owner} />}
     </div>
   )
 }
 
+function PlaceIcon({ row }: { row: AgentRow }) {
+  const project = row.repo ?? row.owner
+  const own = useApp((s) => s.settings.tabIcons[project])
+  const color = useApp((s) => projectColor(s.settings, project))
+  const group = useApp((s) => (row.repo ? undefined : s.settings.tabGroups.find((g) => groupOwner(g.id) === row.owner)))
+  const icon = own ?? group?.icon
+  return icon ? <IconMark icon={icon} color={color ?? group?.color ?? null} size={12} /> : null
+}
+
 function AgentPane({ row }: { row: AgentRow }) {
-  const status = useApp((s) => s.tabs.find((t) => t.path === row.repo)?.status)
   const reminders = useTerminals((s) => s.infos[row.id]?.reminders)
   const turn = useActivity((s) => s.turns[row.id])
-  const files = changedFiles(status).length
-  const review = turn && reviewOf(turn)
-  const { repo } = row
+  const hasCard = useUncommitted(row.id) !== null
   return (
     <section className="ag-pane" aria-label={row.task || AGENT_NAMES[row.agent]}>
       <header className="ag-pane-head">
@@ -138,13 +154,8 @@ function AgentPane({ row }: { row: AgentRow }) {
           {row.place}
         </button>
         {reminders && <ReminderMark reminders={reminders} who={AGENT_NAMES[row.agent]} words />}
-        {repo && files > 0 && (
-          <button className="ag-pane-files" data-tip="Show the changes" onClick={() => void showWorktree(repo, repo, 'changes')}>
-            {pluralize(files, 'file')}
-          </button>
-        )}
-        {repo && (files > 0 || review) && (
-          <Button size="sm" onClick={() => void (turn && review ? reviewTurn(turn) : openWorkReview(repo))}>
+        {!hasCard && turn && reviewOf(turn) && (
+          <Button size="sm" onClick={() => void reviewTurn(turn)}>
             Review
           </Button>
         )}

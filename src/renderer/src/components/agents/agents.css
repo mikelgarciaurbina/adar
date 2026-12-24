@@ -56,6 +56,12 @@
 .ag-main section:first-of-type h2 {
   margin-top: 0;
 }
+.ag-main[hidden] {
+  display: none;
+}
+.ag-main[hidden] + .ag-pane {
+  border-left: none;
+}
 .ag-start {
   float: right;
   margin-right: 8px;
@@ -100,6 +106,10 @@
   text-overflow: ellipsis;
   white-space: nowrap;
   color: var(--text-2);
+}
+.ag-place .ui-mark {
+  margin-right: 6px;
+  vertical-align: -2px;
 }
 .ag-row > svg {
   flex: none;
@@ -200,20 +210,64 @@
   top: 10px;
   right: 10px;
   z-index: 5;
-  width: 360px;
+  width: 310px;
   max-width: calc(100% - 20px);
-  max-height: calc(100% - 20px);
+  max-height: calc(100% - 84px);
   display: flex;
   flex-direction: column;
   padding: 5px;
   border: 1px solid var(--border-strong);
   border-radius: var(--radius);
   background: var(--bg-2);
+  box-shadow: var(--shadow-1);
   font-size: var(--fs-sm);
 }
-.tm-pane:has(> .tm-pane-head) .ag-card {
+.tm-pane:has(> .tm-pane-head) :is(.ag-card, .ag-pill) {
   top: 38px;
-  max-height: calc(100% - 48px);
+}
+.tm-pane:has(> .tm-pane-head) .ag-card {
+  width: 250px;
+  max-height: min(calc(100% - 48px), max(140px, calc(100% - 112px)));
+}
+.ag-view .ag-card {
+  width: 290px;
+}
+:is(.tm-pane:has(> .tm-pane-head), .ag-view) .ag-activity-words i {
+  display: none;
+}
+:has(> .tm-find) :is(.ag-card, .ag-pill) {
+  margin-top: 40px;
+}
+.ag-card-head {
+  flex: none;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 28px;
+  padding-left: 8px;
+  color: var(--text-0);
+}
+.ag-card-head > b {
+  font-weight: 500;
+}
+.ag-card-head > button {
+  width: 26px;
+  height: 26px;
+  margin-left: auto;
+  display: grid;
+  place-items: center;
+  border: none;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text-2);
+}
+.ag-card-head > button:hover {
+  background: var(--bg-3);
+  color: var(--text-0);
+}
+.ag-activity > li {
+  overflow: hidden;
+  border-radius: var(--radius-sm);
 }
 .ag-card > .ag-activity {
   min-height: 0;
@@ -344,23 +398,22 @@
   color: var(--text-2);
 }
 .ag-pill {
-  flex: none;
-  align-self: center;
-  height: 22px;
-  max-width: 160px;
-  padding: 0 7px;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  z-index: 5;
+  height: 24px;
+  padding: 0 8px;
   white-space: nowrap;
-  border: none;
+  border: 1px solid var(--border-strong);
   border-radius: var(--radius-sm);
-  background: transparent;
+  background: var(--bg-2);
+  box-shadow: var(--shadow-1);
   color: var(--text-1);
   font: inherit;
   font-size: var(--fs-sm);
 }
-.ag-pill:hover,
-.ag-pill[aria-expanded='true'] {
+.ag-pill:hover {
   background: var(--bg-4);
   color: var(--text-0);
 }

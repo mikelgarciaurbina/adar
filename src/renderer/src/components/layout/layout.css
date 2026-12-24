@@ -107,6 +107,27 @@
   outline: 2px solid var(--focus);
   outline-offset: -2px;
 }
+.tb-tab-icon {
+  position: relative;
+  flex: none;
+  display: inline-flex;
+}
+/* On the icon's corner, cut out of it by the tab's own background. */
+.tb-tab-icon .tm-dot {
+  position: absolute;
+  right: -4px;
+  bottom: -3px;
+  border-radius: 50%;
+  background: var(--tab-bg, var(--bg-0));
+  box-shadow: 0 0 0 1px var(--tab-bg, var(--bg-0));
+}
+.tb-tab:hover .tb-tab-icon .tm-dot {
+  --tab-bg: color-mix(in srgb, var(--text-0) 5%, var(--bg-0));
+}
+.tb-tab-active .tb-tab-icon .tm-dot,
+.tb-tab-active:hover .tb-tab-icon .tm-dot {
+  --tab-bg: var(--bg-2);
+}
 .tb-tab-name {
   flex: 1;
   min-width: 0;
@@ -268,6 +289,7 @@
 }
 .tb-group-mark {
   flex: none;
+  display: flex;
   color: var(--tb-group-ink);
 }
 .tb-group-name {
@@ -284,6 +306,82 @@
 }
 .tb-group-dot-custom {
   background: conic-gradient(from 90deg, var(--lane-5), var(--lane-6), var(--lane-1), var(--lane-2), var(--lane-3), var(--lane-4), var(--lane-5));
+}
+
+.tb-look {
+  -webkit-app-region: no-drag;
+  position: fixed;
+  z-index: 1500;
+  display: grid;
+  gap: 14px;
+  width: 304px;
+  padding: 14px;
+  box-sizing: border-box;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--bg-2);
+  box-shadow: var(--shadow-2);
+  outline: none;
+}
+.tb-look h3 {
+  margin: 0 0 6px;
+  font-size: var(--fs-sm);
+  font-weight: 500;
+  color: var(--text-2);
+}
+.tb-look-colours,
+.tb-look-icons {
+  display: grid;
+  gap: 2px;
+}
+.tb-look-colours {
+  grid-template-columns: repeat(10, 1fr);
+}
+.tb-look-icons {
+  grid-template-columns: repeat(9, 1fr);
+}
+.tb-look button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 28px;
+  padding: 0;
+  border: none;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text-2);
+}
+.tb-look button:hover {
+  background: var(--bg-3);
+}
+.tb-look button[aria-pressed='true'] {
+  background: var(--bg-4);
+}
+.tb-look button:focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: -2px;
+}
+.tb-look-dot {
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+}
+.tb-look .tb-look-row {
+  justify-content: flex-start;
+  gap: 8px;
+  width: 100%;
+  margin: 4px 0;
+  padding: 0 6px;
+  font-size: var(--fs-md);
+  color: var(--text-0);
+}
+.tb-look .tb-look-row:last-child {
+  margin-bottom: 0;
+}
+.tb-look-row small {
+  margin-left: auto;
+  font-size: var(--fs-sm);
+  color: var(--text-2);
 }
 
 /* A group's colour picker, under its label. */

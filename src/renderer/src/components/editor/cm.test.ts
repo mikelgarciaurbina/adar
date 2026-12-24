@@ -2,7 +2,9 @@
 // on disk, going to a line, counting what a search finds, and which language colours a file.
 
 import { describe, expect, it } from 'vitest'
-import { countMatches, createState, languageOf, replaceText, selectedWord, withCursor } from './cm'
+import type { TransactionSpec } from '@codemirror/state'
+import { EditorView } from '@codemirror/view'
+import { countMatches, createState, languageOf, remeasure, replaceText, selectedWord, withCursor } from './cm'
 import type { FindOptions } from './model'
 
 const state = (text: string) => createState(text, { indent: { tabs: false, size: 2 }, readOnly: false, wrap: false })
@@ -114,4 +116,12 @@ describe('the language that colours a file', () => {
     expect(await languageOf('LICENSE')).toBeNull()
     expect(await languageOf('data.unknownext')).toBeNull()
   })
+})
+
+it('gives the editor a new theme, which makes it measure its lines again', () => {
+  const before = state('one')
+  let after = before
+  remeasure({ dispatch: (spec: TransactionSpec) => (after = before.update(spec).state) } as unknown as EditorView)
+  expect(after.facet(EditorView.styleModule).length).toBe(before.facet(EditorView.styleModule).length + 1)
+  expect(after.doc.eq(before.doc)).toBe(true)
 })

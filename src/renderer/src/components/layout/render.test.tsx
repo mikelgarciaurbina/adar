@@ -6,10 +6,12 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import { CommandPalette } from '@renderer/components/palette/CommandPalette'
 import { useTerminals } from '@renderer/components/terminal/terminalStore'
 import { useUpdates } from '@renderer/components/update/updateStore'
+import type { IconPicture } from '@renderer/lib/iconFiles'
 import { useApp, type RepoTab } from '@renderer/store/appStore'
 import { DEFAULT_SETTINGS, type RefsResult } from '@shared/types'
 import { colourToSave } from './GroupColourPopover'
-import { colourItems, colourTarget, repoLifecycleItems, TabBar } from './TabBar'
+import { LookPanel } from './LookPopover'
+import { colourTarget, lookTarget, repoLifecycleItems, TabBar } from './TabBar'
 import { Toolbar } from './Toolbar'
 import { Welcome } from './Welcome'
 
@@ -207,6 +209,8 @@ describe('chrome render smoke tests', () => {
         expect(bar(state).match(/tm-dot /g)).toHaveLength(1)
         expect(bar(state, ['t1'])).not.toContain('tm-dot')
       }
+      seed({ settings: { ...DEFAULT_SETTINGS, tabIcons: { [api.path]: 'rocket' } } })
+      expect(bar('needs-you')).toMatch(/class="tb-tab-icon">.*<\/svg><\/span><span class="tm-dot tm-dot-needs-you"/)
       for (const state of ['working', null]) expect(bar(state)).not.toContain('tm-dot')
     } finally {
       Object.assign(initial, before)
@@ -230,14 +234,50 @@ describe('chrome render smoke tests', () => {
     expect(colourToSave('ember', 'ember', true)).toBeNull()
   })
 
-  it('lists the colours to pick, with the group that already uses one and the custom ones in use', () => {
-    const group = { id: 'g', name: 'Proj', color: '#e8559a' as const, repos: ['/w/a'], collapsed: false }
-    const items = colourItems('sea', [group, { ...group, id: 'h', name: 'Web', color: 'moss' }], () => undefined, () => undefined)
-    const find = (label: string) => items.find((i) => 'label' in i && i.label === label)
-    expect(find('Blue')).toMatchObject({ checked: true })
-    expect(find('Mint')).toMatchObject({ checked: false, shortcut: 'Web' })
-    expect(find('#E8559A')).toMatchObject({ checked: false, shortcut: 'Proj' })
-    expect(find('Custom Colour…')).toBeTruthy()
+  it('shows a project’s icon in its colour instead of the line, with the agent’s dot on it', () => {
+    const api = makeTab('/w/api', 'api')
+    const other = makeTab('/w/other', 'other')
+    const settings = { ...DEFAULT_SETTINGS, tabColors: { [api.path]: 'ember' as const }, tabIcons: { [api.path]: 'rocket' } }
+    seed({ tabs: [api, other], activePath: other.path, settings })
+    const html = renderToStaticMarkup(<TabBar />)
+    expect(html).toContain('lucide-rocket')
+    expect(html).toContain('class="ui-mark" style="width:16px;height:16px;color:var(--group-ember-ink)"')
+    expect(html).not.toContain('tb-tab-coloured')
+    expect(html.match(/tb-tab-icon/g)).toHaveLength(1)
+
+    const group = { id: 'g', name: 'P', color: 'sea' as const, repos: [api.path], collapsed: false, icon: 'leaf' }
+    seed({ settings: { ...settings, tabGroups: [group] } })
+    const grouped = renderToStaticMarkup(<TabBar />)
+    expect(grouped).toContain('lucide-leaf')
+    expect(grouped).toContain('lucide-rocket')
+    expect(grouped).toContain('color:var(--group-sea-ink)')
+    expect(grouped).not.toContain('group-ember')
+  })
+
+  it('lets a tab in a group choose its icon only, and a group no project’s logo', () => {
+    const one = { path: '/p/one', name: 'one' }
+    const g = { id: 'g', name: 'G', color: 'moss' as const, repos: ['/p/one'], collapsed: false }
+    const settings = { tabGroups: [], tabColors: { '/p/one': 'ember' as const }, tabIcons: { '/p/one': 'flag' } }
+    expect(lookTarget({ kind: 'tab', id: '/p/one' }, [one], settings)).toEqual({ name: 'one', repo: '/p/one', color: 'ember', icon: 'flag', colours: 'any' })
+    expect(lookTarget({ kind: 'tab', id: '/p/one' }, [one], { ...settings, tabGroups: [g] })).toMatchObject({ color: 'moss', colours: 'none' })
+    expect(lookTarget({ kind: 'group', id: 'g' }, [one], { ...settings, tabGroups: [g] })).toEqual({ name: 'G', color: 'moss', icon: null, colours: 'required' })
+    expect(lookTarget({ kind: 'tab', id: '/p/one' }, [], settings)).toBeNull()
+  })
+
+  it('offers the colours, who uses each one, the icons and the logo found', () => {
+    const group = { id: 'g', name: 'Proj', color: 'moss' as const, repos: ['/w/a'], collapsed: false }
+    const none = () => undefined
+    const panel = (colours: 'any' | 'required' | 'none', logo: IconPicture | null = null) =>
+      renderToStaticMarkup(<LookPanel name="a" color="sea" icon="flag" colours={colours} others={[group]} logo={logo} onColor={none} onCustom={none} onIcon={none} onLogo={none} onFile={none} />)
+    const html = panel('any', { url: 'data:image/png;base64,AA==', ink: 'many' })
+    expect(html).toContain('aria-label="Blue" data-tip="Blue" aria-pressed="true"')
+    expect(html).toContain('aria-label="Mint, Used by Proj"')
+    expect(html).toContain('aria-label="Flag" data-tip="Flag" aria-pressed="true"')
+    expect(html).toContain('found in the project')
+    expect(html).toContain('No colour')
+    expect(panel('required')).not.toContain('No colour')
+    expect(panel('none')).not.toContain('tb-look-colours')
+    expect(panel('any')).not.toContain('found in the project')
   })
 
   it('shows one main button for what the branch needs, and only the tools that can do something', () => {

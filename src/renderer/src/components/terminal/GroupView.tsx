@@ -9,6 +9,7 @@ import * as git from '@renderer/actions/git'
 import { renameGroup } from '@renderer/actions/groups'
 import { showMenuBelow } from '@renderer/components/common/ContextMenu'
 import { ErrorBoundary } from '@renderer/components/common/ErrorBoundary'
+import { IconMark, ProjectIcon } from '@renderer/components/common/ProjectIcon'
 import { Resizer } from '@renderer/components/common/Resizer'
 import { groupStyle } from '@renderer/components/layout/GroupTray'
 import { pluralize } from '@renderer/lib/format'
@@ -28,6 +29,7 @@ async function chooseFolder(group: TabGroup): Promise<void> {
 
 function RepoRow({ path, tab }: { path: string; tab: RepoTab | undefined }) {
   const state = useNews(path)
+  const hasIcon = useApp((s) => !!s.settings.tabIcons[path])
   const cur = currentBranch(tab?.refs ?? null)
   const head = tab?.refs?.head ?? tab?.info?.head
   const branch = head?.branch ?? (head?.sha ? head.sha.slice(0, 7) : '')
@@ -40,7 +42,7 @@ function RepoRow({ path, tab }: { path: string; tab: RepoTab | undefined }) {
       data-tip={tab ? `${path}\nOpen its tab` : `${path}\nNot open: click to open it`}
       onClick={() => (tab ? useApp.getState().setActive(path) : void git.openRepoAt(path))}
     >
-      <FolderGit2 size={15} className="tm-repo-icon" />
+      <span className="tm-repo-icon">{hasIcon ? <ProjectIcon path={path} size={15} /> : <FolderGit2 size={15} />}</span>
       <span className="tm-repo-text">
         <span className="tm-repo-line">
           <span className="tm-repo-name">{tab?.name ?? folderName(path)}</span>
@@ -92,7 +94,7 @@ export function GroupWorkspace({ group }: { group: TabGroup }) {
         <div className="tb-toolbar-left">
           <button className="tb-dropdown" data-tip="Rename the group" onClick={() => void renameGroup(group.id)}>
             <span className="tb-dropdown-value">
-              <span className="tb-group-mark" aria-hidden="true" />
+              {group.icon && <IconMark icon={group.icon} color={group.color} size={15} />}
               <span className="tb-dropdown-text">{label}</span>
             </span>
           </button>

@@ -56,9 +56,8 @@ it('leaves no room after a terminal tab on its own in the toolbar', () => {
   expect(tabs?.values).toContainEqual({ name: 'min-width', value: 'min-content' })
 })
 
-it('centres what changed since you asked in the bar of terminals below', () => {
-  const pill = rules.find((r) => r.where === 'agents.css .ag-pill')
-  expect(pill?.values).toContainEqual({ name: 'align-self', value: 'center' })
+it('keeps the changes of an agent over its terminal, open or folded, never beside it', () => {
+  for (const where of ['agents.css .ag-card', 'agents.css .ag-pill']) expect(rules.find((r) => r.where === where)?.values).toContainEqual({ name: 'position', value: 'absolute' })
 })
 
 /** Elements with a `title` of the system's, by the tag each `title=` is really in. */

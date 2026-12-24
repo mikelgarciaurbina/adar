@@ -1,6 +1,7 @@
 // Commits and pushes Adar did not make, UI side: tells the main process which repositories to follow (the open
 // tabs), turns what it reports into notifications, and opens the folder a clicked notification was about.
 
+import { userIsHere } from '@renderer/lib/windowFocus'
 import { useEffect } from 'react'
 import type { AgentEvent } from '@shared/agents'
 import { api, onAdarEvent } from '@renderer/api/client'
@@ -12,7 +13,7 @@ import { noticesFor } from './model'
 function notice(events: readonly AgentEvent[]): void {
   const s = useApp.getState()
   // The tab in front while Adar is: the user sees it happen. A group's view in front shows no tab.
-  const front = document.hasFocus() && !s.groupView ? s.activePath : null
+  const front = userIsHere() && !s.groupView ? s.activePath : null
   const name = (repo: string) => s.tabs.find((t) => t.path === repo)?.name ?? repo.split(/[\\/]/).pop() ?? repo
   for (const n of noticesFor(events, s.settings, front, name)) void api.notifyAgent(n).catch(() => undefined)
 }
