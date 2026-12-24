@@ -38,9 +38,10 @@ de una clave SSH, Adar te lo pide en un diálogo y git lo guarda con tu helper d
   proyecto con la cuenta que ya usas. Divide la terminal, añade pestañas, suelta encima una captura.
 - **Quién te necesita**: un punto en la pestaña del agente que espera tu respuesta o ha terminado, y una notificación que te
   lleva a esa terminal (Claude Code y un Codex actualizado, en macOS y Linux).
-- **Desde que preguntaste** (*Since you asked*): junto a la terminal de un agente, cuántos archivos han cambiado desde lo
-  último que le pediste. Pulsa ahí para leer sus diffs, preguntar por una línea o hacer commit de esos archivos y de
-  nada más.
+- **Lo que ha cambiado**: sobre la terminal de un agente, una pequeña tarjeta con los archivos que ha dejado sin commit.
+  Lee ahí sus diffs, pregunta por una línea o haz commit de esos archivos y de nada más. Pliégala cuando te estorbe.
+- **La página junto al agente**: haz ⌘-clic en una dirección de la terminal, como la del servidor local que acaba de
+  arrancar tu agente, y se abre a la derecha, en Adar. Con ⇧ también, en tu navegador.
 - **Todos los agentes en un sitio**: quién espera tu respuesta, quién trabaja y quién ha terminado, en todos tus
   proyectos, con lo que ha cambiado cada uno.
 - **Terminales que vuelven**: cierra Adar o actualízalo y sus terminales se abren otra vez donde estaban, con cada Claude
@@ -48,6 +49,8 @@ de una clave SSH, Adar te lo pide en un diálogo y git lo guarda con tu helper d
 - **Grupos de pestañas**: mantén juntos los repositorios de un proyecto (por ejemplo api, app y landing) bajo una
   etiqueta con nombre y color; pliégalos y vuelve a abrir el grupo entero con un clic desde la pantalla de inicio, el
   menú **+** o la paleta.
+- **Un color y un icono para cada proyecto**: su propio logo, uno de una lista corta o tu SVG o PNG, desde el menú de la
+  pestaña.
 
 ### Git
 

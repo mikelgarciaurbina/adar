@@ -31,9 +31,9 @@ const C = chaptersFor(lang);
 const views = [['terminal', viewTerminal], ['graph', viewGraph], ['files', viewFiles]] as const;
 const at = (i: number) => `#${C[i].id}`;
 const NOTES: Record<string, [number, number, 'end'?][]> = {
-  terminal: [[8, -3.4], [18, 61.6], [51, 21.8, 'end'], [53, 88]],
-  graph: [[47.5, 25.2], [2, 45, 'end']],
-  files: [[38, 47.2], [42, 79]],
+  terminal: [[8, -3.4], [17, 57.2], [51, 30, 'end'], [53, 82]],
+  graph: [[46, 24.8], [2, 29, 'end']],
+  files: [[40, 48.6], [42, 79]],
 };
 
 const releases = await getReleases();

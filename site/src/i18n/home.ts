@@ -36,7 +36,7 @@ const en = {
       files: ['Files', 'And an editor, for the fix that is not worth a prompt.', 'Adar’s file editor with the lines the agent changed marked, the project’s files on the left and Claude Code in the terminal below.'],
     },
     notes: {
-      terminal: ['Projects in groups, each with its colour', 'Claude Code is waiting for you', 'What changed since you asked', 'Your own shell, in panes'],
+      terminal: ['Projects in groups, each with its colour', 'Claude Code is waiting for you', 'What it has left to commit', 'Your own shell, in panes'],
       graph: ['Each agent, its own branch', 'Not committed yet'],
       files: ['The line the agent changed', 'And the terminal, below'],
     },
@@ -52,7 +52,7 @@ const en = {
       ['It shows what is still to commit', 'The files that changed while each agent worked, in a card over its terminal until you commit them. Read the diff there, ask the agent about a line and commit.'],
       ['It picks up where you left off', 'Quit Adar or update it, and your terminals open again. Claude Code and Codex go back to their conversations.'],
     ],
-    note: 'Agent states, their notifications, what changed since you asked and terminals that open again work on macOS and Linux. On Windows, terminals run your agents without them.',
+    note: 'Agent states, their notifications, the card with what is still to commit and terminals that open again work on macOS and Linux. On Windows, terminals run your agents without them.',
     whyLink: 'Adar or your current terminal?',
   },
   branches: {
@@ -192,7 +192,7 @@ const es: HomeContent = {
       files: ['Archivos', 'Y un editor, para el arreglo que no merece un prompt.', 'El editor de archivos de Adar con las líneas que cambió el agente marcadas, los archivos del proyecto a la izquierda y Claude Code en la terminal de debajo.'],
     },
     notes: {
-      terminal: ['Proyectos en grupos, cada uno con su color', 'Claude Code te está esperando', 'Lo que ha cambiado desde que preguntaste', 'Tu propio shell, en paneles'],
+      terminal: ['Proyectos en grupos, cada uno con su color', 'Claude Code te está esperando', 'Pendiente de commit', 'Tu propio shell, en paneles'],
       graph: ['Cada agente, en su rama', 'Aún sin commit'],
       files: ['La línea que cambió el agente', 'Y la terminal, debajo'],
     },
@@ -208,7 +208,7 @@ const es: HomeContent = {
       ['Te enseña lo que falta por commitear', 'Los archivos que han cambiado mientras trabajaba cada agente, en una tarjeta sobre su terminal hasta que haces el commit. Lee ahí el diff, pregúntale al agente por una línea y haz el commit.'],
       ['Sigue donde lo dejaste', 'Cierra Adar o actualízalo y tus terminales se abren de nuevo. Claude Code y Codex vuelven a su conversación.'],
     ],
-    note: 'Los estados de los agentes, sus avisos, lo que ha cambiado desde que preguntaste y las terminales que se abren de nuevo funcionan en macOS y Linux. En Windows, las terminales ejecutan tus agentes sin todo eso.',
+    note: 'Los estados de los agentes, sus avisos, la tarjeta con lo que falta por commitear y las terminales que se abren de nuevo funcionan en macOS y Linux. En Windows, las terminales ejecutan tus agentes sin todo eso.',
     whyLink: '¿Adar o tu terminal actual?',
   },
   branches: {
@@ -345,7 +345,7 @@ const eu: HomeContent = {
       files: ['Fitxategiak', 'Eta editore bat, prompt bat merezi ez duen konponketarako.', 'Adarren fitxategi-editorea, agenteak aldatutako lerroak markatuta, proiektuaren fitxategiak ezkerrean eta Claude Code beheko terminalean.'],
     },
     notes: {
-      terminal: ['Proiektuak taldeka, bakoitza bere kolorearekin', 'Claude Code zure zain dago', 'Galdetu zenuenetik aldatu dena', 'Zure shella, paneletan'],
+      terminal: ['Proiektuak taldeka, bakoitza bere kolorearekin', 'Claude Code zure zain dago', 'Commita egiteko duena', 'Zure shella, paneletan'],
       graph: ['Agente bakoitza, bere adarrean', 'Oraindik commitik gabe'],
       files: ['Agenteak aldatutako lerroa', 'Eta terminala, behean'],
     },
@@ -361,7 +361,7 @@ const eu: HomeContent = {
       ['Commita egiteko dagoena erakusten dizu', 'Agente bakoitzak lan egin bitartean aldatutako fitxategiak, bere terminalaren gaineko txartel batean, commita egin arte. Irakurri bertan diffa, galdetu agenteari lerro bati buruz eta egin commita.'],
       ['Utzi zenuen lekuan jarraitzen du', 'Itxi edo eguneratu Adar, eta zure terminalak berriro irekiko dira. Claude Code eta Codex beren elkarrizketara itzultzen dira.'],
     ],
-    note: 'Agenteen egoerek, haien abisuek, galdetu zenuenetik aldatu denak eta berriro irekitzen diren terminalek macOS eta Linuxen funtzionatzen dute. Windowsen, terminalek horiek gabe exekutatzen dituzte zure agenteak.',
+    note: 'Agenteen egoerek, haien abisuek, commita egiteko dagoenaren txartelak eta berriro irekitzen diren terminalek macOS eta Linuxen funtzionatzen dute. Windowsen, terminalek horiek gabe exekutatzen dituzte zure agenteak.',
     whyLink: 'Adar ala zure oraingo terminala?',
   },
   branches: {

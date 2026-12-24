@@ -128,7 +128,7 @@ export const everything: Record<Locale, { title: string; items: [string, string]
   en: {
     title: "Everything Adar does",
     items: [
-      ["Every agent in one view", "Claude Code, Codex, Gemini CLI and Grok in your own shell, with who needs you, who is working and what each one changed since you asked (macOS and Linux)."],
+      ["Every agent in one view", "Claude Code, Codex, Gemini CLI and Grok in your own shell, with who needs you, who is working and the files each one has left to commit (macOS and Linux)."],
       ["Commit graph", "Coloured lanes, avatars, branch, tag and remote labels, stashes and your uncommitted changes. Search by message, author, SHA, content or path — smooth through tens of thousands of commits."],
       ["Command palette", "Every action, branch and file a few keystrokes away: press ⌘P and type a part of its name."],
       ["Tabs & tab groups", "Keep a project’s repositories together under a named, coloured group and reopen them in one click."],
@@ -138,7 +138,7 @@ export const everything: Record<Locale, { title: string; items: [string, string]
   es: {
     title: "Todo lo que hace Adar",
     items: [
-      ["Todos los agentes en una vista", "Claude Code, Codex, Gemini CLI y Grok en tu propio shell, con quién te necesita, quién trabaja y qué ha cambiado cada uno desde que preguntaste (macOS y Linux)."],
+      ["Todos los agentes en una vista", "Claude Code, Codex, Gemini CLI y Grok en tu propio shell, con quién te necesita, quién trabaja y los archivos que cada uno tiene sin commit (macOS y Linux)."],
       ["Grafo de commits", "Carriles de colores, avatares, etiquetas de ramas, tags y remotos, stashes y tus cambios sin commit. Busca por mensaje, autor, SHA, contenido o ruta, fluido incluso con decenas de miles de commits."],
       ["Paleta de comandos", "Cada acción, rama y archivo a unas pocas teclas: pulsa ⌘P y escribe una parte de su nombre."],
       ["Pestañas y grupos", "Mantén juntos los repositorios de un proyecto en un grupo con nombre y color, y vuelve a abrirlos con un clic."],
@@ -148,7 +148,7 @@ export const everything: Record<Locale, { title: string; items: [string, string]
   eu: {
     title: "Adarrek egiten duen guztia",
     items: [
-      ["Agente guztiak ikuspegi batean", "Claude Code, Codex, Gemini CLI eta Grok zure shellean: nork behar zaituen, nor ari den lanean eta zer aldatu duen bakoitzak galdetu zenuenetik (macOS eta Linux)."],
+      ["Agente guztiak ikuspegi batean", "Claude Code, Codex, Gemini CLI eta Grok zure shellean: nork behar zaituen, nor ari den lanean eta bakoitzak commitik gabe dituen fitxategiak (macOS eta Linux)."],
       ["Commit grafoa", "Kolorezko erreiak, avatarrak, adar, etiketa eta urruneko etiketak, stashak eta commit gabeko zure aldaketak. Bilatu mezuz, egilez, SHAz, edukiz edo bidez, arin hamarnaka mila committen artean ere."],
       ["Komando-paleta", "Ekintza, adar eta fitxategi guztiak tekla gutxira: sakatu ⌘P eta idatzi izenaren zati bat."],
       ["Fitxak eta fitxa-taldeak", "Eduki proiektu baten biltegiak elkarrekin, izena eta kolorea dituen talde batean, eta ireki berriro klik bakarrarekin."],

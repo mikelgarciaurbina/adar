@@ -52,7 +52,7 @@ const en = {
     ],
   },
   review: {
-    alt: 'Claude Code in Adar’s terminal and, over its corner, the card with what changed since it was asked: the diff of src/card/charge.ts with one line chosen and a question about it being written.',
+    alt: 'Claude Code in Adar’s terminal and, over its corner, the card with the files still to commit: the diff of src/card/charge.ts with one line chosen and a question about it being written.',
     bar: 'payments — Terminal',
     caption: 'The question goes to the agent with <code>src/card/charge.ts:15</code> in front, so it knows which line you mean.',
   },
@@ -154,7 +154,7 @@ const es: AgentsCopy = {
     ],
   },
   review: {
-    alt: 'Claude Code en la terminal de Adar y, sobre su esquina, la tarjeta con lo que ha cambiado desde que se le preguntó: el diff de src/card/charge.ts con una línea elegida y una pregunta a medio escribir.',
+    alt: 'Claude Code en la terminal de Adar y, sobre su esquina, la tarjeta con los archivos sin commit: el diff de src/card/charge.ts con una línea elegida y una pregunta a medio escribir.',
     bar: 'payments — Terminal',
     caption: 'La pregunta le llega al agente con <code>src/card/charge.ts:15</code> delante, así sabe de qué línea hablas.',
   },
@@ -254,7 +254,7 @@ const eu: AgentsCopy = {
     ],
   },
   review: {
-    alt: 'Claude Code Adarren terminalean eta, izkinaren gainean, galdetu zitzaionetik aldatu dena duen txartela: src/card/charge.ts fitxategiaren diffa, lerro bat hautatuta eta hari buruzko galdera bat idazten.',
+    alt: 'Claude Code Adarren terminalean eta, izkinaren gainean, commitik gabeko fitxategien txartela: src/card/charge.ts fitxategiaren diffa, lerro bat hautatuta eta hari buruzko galdera bat idazten.',
     bar: 'payments — Terminal',
     caption: 'Galdera <code>src/card/charge.ts:15</code> aurretik duela iristen zaio agenteari; horrela badaki zein lerrori buruz ari zaren.',
   },

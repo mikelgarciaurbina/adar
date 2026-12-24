@@ -17,7 +17,7 @@ export const contributing = REPO_URL + '/blob/main/CONTRIBUTING.md';
 export const application = {
   '@type': 'SoftwareApplication', '@id': SITE_URL + '#adar', name: 'Adar',
   applicationCategory: 'DeveloperApplication', applicationSubCategory: 'Terminal and Git client',
-  featureList: ['Terminal for Claude Code, Codex, Gemini CLI and Grok', 'Every running agent in one view', 'What changed since you asked an agent', 'Commit graph', 'Line staging', 'Pull request review', 'Git worktrees', 'File editor'],
+  featureList: ['Terminal for Claude Code, Codex, Gemini CLI and Grok', 'Every running agent in one view', 'What each agent has left to commit', 'Commit graph', 'Line staging', 'Pull request review', 'Git worktrees', 'File editor'],
   operatingSystem: ['macOS (Apple Silicon)', 'Windows (x64)', 'Linux (x64)'],
   isAccessibleForFree: true, license, sameAs: [REPO_URL],
 };
