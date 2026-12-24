@@ -1,6 +1,7 @@
 // Global side effects mounted once by App: backend events, keyboard shortcuts,
 // auto-fetch, refresh on focus and theme.
 
+import type { AdarEvent } from '@shared/types'
 import { useEffect } from 'react'
 import { cli, isElectron, isMac, onAdarEvent } from '@renderer/api/client'
 import { openPath } from '@renderer/actions/editor'
@@ -30,6 +31,10 @@ function scheduleRefresh(repo: string, scopes: RefreshScope[]) {
   pending.set(repo, e)
 }
 
+export function noteFullscreen(ev: Extract<AdarEvent, { type: 'window-fullscreen' }>): void {
+  useApp.setState({ fullscreen: ev.fullscreen })
+}
+
 export function useBackendEvents(): void {
   useEffect(
     () =>
@@ -49,6 +54,9 @@ export function useBackendEvents(): void {
             if (scopes.size) scheduleRefresh(ev.repoPath, [...scopes])
             break
           }
+          case 'window-fullscreen':
+            noteFullscreen(ev)
+            break
           case 'progress':
             if (ev.done) s.setProgress(ev.opId, null)
             else s.setProgress(ev.opId, { message: ev.message, percent: ev.percent, repoPath: ev.repoPath })

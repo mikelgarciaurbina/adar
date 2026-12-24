@@ -28,7 +28,6 @@ import { TAB_GROUP_COLORS, type GroupColor, type TabGroup } from '@shared/types'
 import { distinctParents, groupWidth, pendingUpdateVersion, tabHints, tabWidth } from './chrome'
 import { GroupColourPopover } from './GroupColourPopover'
 import { groupStyle } from './GroupTray'
-import { useWindowFullscreen } from './hooks'
 import './layout.css'
 
 const carriesFiles = (e: React.DragEvent): boolean => Array.from(e.dataTransfer.types).includes('Files')
@@ -387,8 +386,7 @@ export function TabBar() {
 
   // macOS traffic lights sit over the bar's left end, except in full screen (hidden there).
   const macChrome = isElectron && isMac
-  const zoom = useApp((s) => s.settings.zoom || 1)
-  const fullscreen = useWindowFullscreen(macChrome, zoom)
+  const fullscreen = useApp((s) => s.fullscreen)
   const reserveTrafficLights = macChrome && !fullscreen
 
   const updateVersion = useUpdates((s) => pendingUpdateVersion(s.status))

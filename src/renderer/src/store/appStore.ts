@@ -188,6 +188,7 @@ export interface AppState {
   groupView: string | null
   leftCollapsed: boolean
   narrow: boolean
+  fullscreen: boolean
   /** The user opened the left panel in a narrow window. */
   leftOverNarrow: boolean
   rightCollapsed: boolean
@@ -474,6 +475,7 @@ export const useApp = create<AppState>()((set, get) => {
     groupView: null,
     leftCollapsed: false,
     narrow: false,
+    fullscreen: false,
     leftOverNarrow: false,
     rightCollapsed: false,
     asidePanel: false,

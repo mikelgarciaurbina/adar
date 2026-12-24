@@ -964,6 +964,10 @@ export type AdarEvent =
       type: 'window-focus'
       focused: boolean
     }
+  | {
+      type: 'window-fullscreen'
+      fullscreen: boolean
+    }
 
 export const MENU_COMMANDS = [
   'open-repo',

@@ -194,6 +194,7 @@ function releaseHeldEvents(): void {
   // A moment later: every part of the page has its listeners by then.
   setTimeout(() => {
     events.forEach(emit)
+    tellFullscreen()
     if (page === pageCount) openGate.ready()
   }, 300)
 }
@@ -325,6 +326,11 @@ const platform: PlatformAdapter = {
   }
 }
 
+/** Never measured in the page: with a notch, a window in full screen is shorter than its screen. */
+function tellFullscreen(): void {
+  emit({ type: 'window-fullscreen', fullscreen: !!mainWindow?.isFullScreen() })
+}
+
 function createWindow(): void {
   mainWindow = new BrowserWindow({
     width: 1440,
@@ -350,6 +356,9 @@ function createWindow(): void {
 
   mainWindow.on('focus', () => emit({ type: 'window-focus', focused: true }))
   mainWindow.on('blur', () => emit({ type: 'window-focus', focused: false }))
+  mainWindow.on('enter-full-screen', tellFullscreen)
+  mainWindow.on('leave-full-screen', tellFullscreen)
+  mainWindow.webContents.on('did-finish-load', tellFullscreen)
   mainWindow.on('ready-to-show', () => mainWindow?.show())
 
   // Never let the renderer navigate away or open new windows inside the app.
