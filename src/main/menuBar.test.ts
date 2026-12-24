@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 const notifications: Array<{ title: string; body: string; click?: () => void }> = []
+const onAllSpaces = vi.hoisted(() => vi.fn())
 const trays: Array<{ image: string; destroyed: boolean }> = []
 
 vi.mock('electron', () => {
@@ -14,6 +15,9 @@ vi.mock('electron', () => {
     setTitle() {}
     setIgnoreDoubleClickEvents() {}
     on() {}
+    getBounds() {
+      return { x: 0, y: 0, width: 20, height: 20 }
+    }
     setImage(image: { name: string }) {
       this.state.image = image.name
     }
@@ -23,11 +27,25 @@ vi.mock('electron', () => {
   }
   return {
     app: { quit: () => undefined },
-    BrowserWindow: class {},
+    BrowserWindow: class {
+      webContents = { setWindowOpenHandler: () => undefined, on: () => undefined, send: () => undefined }
+      setVisibleOnAllWorkspaces = onAllSpaces
+      on() {}
+      isDestroyed() {
+        return false
+      }
+      getSize() {
+        return [360, 520]
+      }
+      setPosition() {}
+      show() {}
+      focus() {}
+      destroy() {}
+    },
     Menu: { buildFromTemplate: () => ({ popup: () => undefined }) },
     // The file name without the folder (path.join uses backslashes on Windows).
     nativeImage: { createFromPath: (p: string) => ({ name: p.split(/[\\/]/).pop()!.replace('.png', ''), setTemplateImage: () => undefined }) },
-    screen: {},
+    screen: { getCursorScreenPoint: () => ({ x: 0, y: 0 }), getDisplayMatching: () => ({ workArea: { x: 0, y: 25, width: 1440, height: 875 } }) },
     Tray
   }
 })
@@ -213,5 +231,14 @@ describe('MenuBar', () => {
     await mb.handle('menuBarOpenTerminal', ['t1'])
     await mb.handle('menuBarOpenTerminal', ['gone'])
     expect(opened).toEqual([`${REPO}#t1`])
+  })
+})
+
+describe('the panel’s window', () => {
+  it('leaves Adar its menu, its Dock icon and its place in ⌘Tab', () => {
+    const { mb } = setup()
+    mb.showPanel()
+    expect(onAllSpaces).toHaveBeenCalledWith(true, { visibleOnFullScreen: true, skipTransformProcessType: true })
+    mb.dispose()
   })
 })

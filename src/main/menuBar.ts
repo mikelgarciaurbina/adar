@@ -279,7 +279,8 @@ export class MenuBar {
       hasShadow: true,
       webPreferences: { preload: this.deps.preload, contextIsolation: true, nodeIntegration: false, sandbox: true, spellcheck: false }
     })
-    win.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true })
+    // Without the skip, macOS takes Adar's menu, its Dock icon and its place in ⌘Tab away.
+    win.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true, skipTransformProcessType: true })
     win.on('blur', () => {
       if (!win.webContents.isDevToolsOpened() && !this.stayOpen) this.hidePanel()
     })
