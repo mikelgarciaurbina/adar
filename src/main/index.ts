@@ -19,6 +19,7 @@ import { MenuBar } from './menuBar'
 import { Notices, WindowGate, type NoticeTarget, type NoticeText } from './notices'
 import { endOpenRequests, pauseOpenRequests, requestOpen, resumeOpenRequests, takeOpenRequests } from './openRequests'
 import { bypassQuitGuard, isQuitGuardBypassed, quitQuestion } from './quitGuard'
+import { followSummon } from './summon'
 import { Updater } from './updater'
 import { followTheme, windowBackground } from './windowTheme'
 
@@ -54,6 +55,7 @@ migrateLegacyUserData()
 
 let mainWindow: BrowserWindow | null = null
 let setTheme: ReturnType<typeof followTheme> | null = null
+let setSummon: ReturnType<typeof followSummon> | null = null
 let backend: Backend | null = null
 let updater: Updater | null = null
 let menuBar: MenuBar | null = null
@@ -207,6 +209,7 @@ async function invokeBackend(method: unknown, args: unknown, fromPanel: boolean)
     if (res.ok && method === 'updateSettings') {
       mb?.apply(res.value as AppSettings)
       setTheme?.((res.value as AppSettings).theme)
+      setSummon?.(res.value as AppSettings)
     }
     if (res.ok && REPO_OPENING_METHODS.has(method as string)) mb?.admit((res.value as RepoInfo).path)
     return res
@@ -717,12 +720,15 @@ app.whenReady().then(() => {
     emit
   })
   setTheme = followTheme(nativeTheme, () => mainWindow)
+  // A scripted run leaves the developer's keys alone.
+  if (!CAPTURE_MODE) setSummon = followSummon({ window: () => mainWindow, show: focusMainWindow })
   // Notifications an earlier run left in Notification Center open their project again.
   if (!CAPTURE_MODE) void notices.restore()
   void b.getSettings().then(
     (s) => {
       menuBar?.apply(s)
       setTheme?.(s.theme)
+      setSummon?.(s)
     },
     () => undefined
   )
@@ -783,7 +789,7 @@ app.whenReady().then(() => {
   updater.start()
 
   app.on('activate', () => {
-    if (BrowserWindow.getAllWindows().length === 0) createWindow()
+    if (!mainWindow || mainWindow.isDestroyed()) createWindow()
   })
 })
 

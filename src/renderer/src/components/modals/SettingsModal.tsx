@@ -19,9 +19,11 @@ import { useUpdates } from '@renderer/components/update/updateStore'
 import { LauncherIcon } from '@renderer/components/terminal/LauncherIcon'
 import { lookUpLaunchers, useTerminals } from '@renderer/components/terminal/terminalStore'
 import { GROUP_COLOR_LABELS, groupLine } from '@renderer/lib/groupColors'
+import { shortcutLabel } from '@renderer/lib/keys'
 import { useApp, useSettings } from '@renderer/store/appStore'
 import { isCustomGroupColor } from '@shared/groupColor'
 import { DEFAULT_SETTINGS, TAB_GROUP_COLORS, type AppSettings, type ChangesLists, type CustomGroupColor, type GroupColor, type Identity, type PullMode, type ThemeSetting } from '@shared/types'
+import { FROM_ANY_APP } from '@shared/shortcuts'
 import { MAX_TERMINAL_LAUNCHERS, type TerminalLauncher } from '@shared/terminal'
 import { closeIfTopmost, Segmented, Select, SettingGroup, SettingRow, Switch } from './controls'
 import { identityProblem, validateIdentity } from './identity'
@@ -155,6 +157,7 @@ function GeneralSection() {
       <OutsideAdar />
       <SettingGroup title="Adar">
         {desktop && appInfo?.platform === 'darwin' && <SwitchRow label="Menu bar icon" of="menuBarIcon" />}
+        {desktop && appInfo?.platform === 'darwin' && <SwitchRow label="Shortcut from any app" description={`${shortcutLabel(FROM_ANY_APP)} shows Adar, or hides it.`} of="globalShortcut" />}
         <UpdateRows />
       </SettingGroup>
     </>

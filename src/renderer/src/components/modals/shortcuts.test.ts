@@ -2,7 +2,7 @@ import { expect, it } from 'vitest'
 import menu from '../../../../main/index.ts?raw'
 import { COMMANDS, getCommand } from '@renderer/commands'
 import { isMac } from '@renderer/api/client'
-import { acceleratorFor, pageKeyFor, shortcutFor, SHORTCUT_IDS } from '@shared/shortcuts'
+import { acceleratorFor, FROM_ANY_APP, pageKeyFor, shortcutFor, SHORTCUT_IDS } from '@shared/shortcuts'
 import { findShortcuts, shortcutGroups } from './shortcuts'
 
 const rowsOf = (desktop: boolean) => shortcutGroups(desktop).flatMap((g) => g.rows)
@@ -47,6 +47,12 @@ it('gives no key two meanings, on a Mac or elsewhere', () => {
     // Those are the terminal's while it has the keyboard, and only then.
     expect(twice).toEqual(mac ? [] : [['pull', 'terminal-next-command'], ['push', 'terminal-prev-command']])
   }
+})
+
+it('lists the shortcut from any app only while it is on, and no command has its keys', () => {
+  const listed = (on: boolean) => shortcutGroups(true, on).flatMap((g) => g.rows).filter((r) => r.keys.includes(FROM_ANY_APP)).length
+  expect([listed(true), listed(false)]).toEqual([1, 0])
+  expect(SHORTCUT_IDS.map((id) => shortcutFor(id, true))).not.toContain(FROM_ANY_APP)
 })
 
 it('finds a shortcut by any of its words, whatever their case or accents', () => {

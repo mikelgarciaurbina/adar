@@ -1,6 +1,7 @@
 import { isElectron, isMac } from '@renderer/api/client'
 import { COMMANDS, type Command } from '@renderer/commands'
 import { BINDINGS } from '@renderer/hooks/useAppEffects'
+import { FROM_ANY_APP } from '@shared/shortcuts'
 
 export interface ShortcutRow {
   label: string
@@ -60,11 +61,11 @@ const GROUPS: Array<{ title: string; of: Array<Command['group']>; more?: Shortcu
 ]
 
 /** From the commands themselves, so that a new one is listed without being written here. */
-export function shortcutGroups(desktop = isElectron): ShortcutGroup[] {
+export function shortcutGroups(desktop = isElectron, fromAnyApp = false): ShortcutGroup[] {
   const works = (c: Command) => desktop || ['shortcuts', 'view-graph', 'view-files'].includes(c.id) || BINDINGS.some((b) => b.command === c.id)
   return GROUPS.filter((g) => desktop || g.title !== 'Terminal').map(({ title, of, more = [] }) => ({
     title,
-    rows: [...of.flatMap((g) => COMMANDS.filter((c) => c.group === g && c.shortcut && works(c)).sort((a, b) => place(a) - place(b)).map((c) => ({ label: c.label, keys: [c.shortcut!] }))), ...more]
+    rows: [...of.flatMap((g) => COMMANDS.filter((c) => c.group === g && c.shortcut && works(c)).sort((a, b) => place(a) - place(b)).map((c) => ({ label: c.label, keys: [c.shortcut!] }))), ...more, ...(fromAnyApp && title === 'Projects and app' ? [{ label: 'Show or hide Adar, from any app', keys: [FROM_ANY_APP] }] : [])]
   })).filter((g) => g.rows.length)
 }
 

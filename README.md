@@ -187,6 +187,7 @@ or on its tab bar; on a tab group there, it joins the group.
 | Terminal / graph / files / agents | ⌥⌘1 / ⌥⌘2 / ⌥⌘3 / ⌥⌘4 |
 | Next agent that needs you | ⇧⌘J |
 | Graph ↔ terminal | ⌘E |
+| Show or hide Adar, from any app (macOS) | ⌃⌥⌘A |
 | Every shortcut | ? |
 
 ## Development

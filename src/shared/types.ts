@@ -693,6 +693,8 @@ export interface AppSettings {
   checkForUpdates: boolean
   /** macOS: the icon in the menu bar, with a panel for the agents and the projects to push or pull. */
   menuBarIcon: boolean
+  /** macOS: a shortcut that shows Adar from any app, and hides it from Adar. */
+  globalShortcut: boolean
   /** A system notification when a fetch brings new commits to the upstream of a local branch (any that tracks a remote). */
   notifyNewCommits: boolean
   /** A notification when someone asks for the user's review (or asks again). */
@@ -791,6 +793,7 @@ export const DEFAULT_SETTINGS: AppSettings = {
   graphColumns: { author: true, date: true, hash: false },
   checkForUpdates: true,
   menuBarIcon: true,
+  globalShortcut: true,
   notifyNewCommits: true,
   notifyReviewRequests: true,
   notifyFollowedPulls: true,

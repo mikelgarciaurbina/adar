@@ -52,7 +52,8 @@ private hosts). Clean-room implementation: never copy GitKraken code, assets or 
 - `src/main/` — Electron main process.
   - `index.ts` window, native menu, IPC (`dispatch.ts`), dev/e2e hooks; `quitGuard.ts` asks the renderer before quitting
     (and, with no window to ask in, shows a dialog of the system's own when an agent in a terminal has something set
-    for later: `quitQuestion`).
+    for later: `quitQuestion`); `summon.ts` is the one shortcut that works in every app (macOS, `FROM_ANY_APP`, `settings.globalShortcut`):
+    it shows Adar, and hides it only while its window has the keyboard.
   - `backend.ts` composes the read side (`git/read/*`, parsers in `git/parsers/*`), the write side (`git/write/*`) and
     `hosting/` (pull requests).
   - `git/runner.ts` spawns git (argument arrays only, deterministic env); `git/context.ts` (`GitContext`: `git`,
