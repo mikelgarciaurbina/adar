@@ -9,7 +9,7 @@ import { openMarkdownDialog, openMarkdownWithAdar } from '@renderer/actions/mark
 import { closeFiles, closeSheet, newDraft, openFileDialog } from '@renderer/actions/editor'
 import { showSection, toggleBelow, toggleFiles, type Section } from '@renderer/actions/view'
 import { offeredLaunchers } from '@renderer/components/terminal/model'
-import { openActivity } from '@renderer/components/agents/activityStore'
+import { foldCard } from '@renderer/components/agents/Activity'
 import { clearTerminal, locate, useTerminals } from '@renderer/components/terminal/terminalStore'
 import { editorKey, useEditor } from '@renderer/components/editor/editorStore'
 import { closeMarkdown, useMarkdown } from '@renderer/components/markdown/markdownStore'
@@ -318,7 +318,8 @@ export function runCommand(id: MenuCommand | string, named = false): void {
     // What is over the window is what ⌘W closes: a file being edited there, a Markdown document.
     if (useEditor.getState().sheet) return void closeSheet()
     if (useMarkdown.getState().doc) return closeMarkdown()
-    if (!named && document.activeElement?.closest('.ag-card')) return openActivity(null)
+    const card = document.activeElement?.closest<HTMLElement>('.ag-card')
+    if (!named && card?.dataset.terminal) return foldCard(card.dataset.terminal)
     if (agentsInFront() && !named) return useApp.getState().setGroupView(null)
     // Among terminals it is theirs: the pane in front and, with none left, their view. Never the project's tab,
     // which ⌘W closes from where its graph shows.

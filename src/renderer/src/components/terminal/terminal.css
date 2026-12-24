@@ -39,8 +39,7 @@
 .tm-bar > .tm-tabs:has(> .tm-tab + .tm-tab) {
   min-width: 120px;
 }
-.tm-bar > .tm-tabs,
-.tm-bar > .ag-pill {
+.tm-bar > .tm-tabs {
   -webkit-app-region: no-drag;
 }
 .tm-bar .tm-add {
@@ -288,10 +287,6 @@
 .tb-toolbar-left:has(> .tm-bar) > .tb-dropdown {
   flex-shrink: 20;
   min-width: 72px;
-}
-.tm-bar > .ag-pill {
-  flex: 0 10 auto;
-  min-width: 62px;
 }
 @container tb-toolbar (max-width: 1100px) {
   .tb-toolbar-left:has(> .tm-bar) .tb-primary-label {

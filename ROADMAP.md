@@ -84,7 +84,7 @@ repository (never among the changes, still there when Adar is opened again) unti
 discarded · new files and folders made from the file tree, their name typed where they go · terminals that come back
 when Adar opens again, as after an update: the same tabs and splits in their folders, with each Claude Code and Codex
 in the conversation it was in · every agent running in Adar's terminals in one view, by what it needs from you, with what
-each has changed since you asked · what changed while an agent works, on a card over its terminal · what is new since
+each has changed since you asked · what an agent changed and is not committed yet, on a card over its terminal · what is new since
 your last visit, above the graph · one main button that changes with the repository, and the next steps once everything
 is committed · commit and push in one click · undo for merges, rebases, pulls, cherry-picks and reverts · all the files
 of a commit read one after another, generated and long ones folded · a search in the settings · Focus Mode · a terminal

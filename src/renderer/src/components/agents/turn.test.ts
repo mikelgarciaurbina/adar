@@ -18,6 +18,21 @@ describe('a turn', () => {
     expect(readTurn(t, { ...base, files }, { ...times, 'mine.ts': START + 40 }, START + 50).files.map((f) => f.path)).toEqual(['mine.ts', 'a.ts', 'new.ts'])
   })
 
+  it('puts a new file first, and leaves one written again where it was', () => {
+    const files = [file('a.ts'), file('b.ts')]
+    const one = readTurn(begin(), { ...base, files }, { 'a.ts': START + 10, 'b.ts': START + 20 }, START + 30)
+    const two = readTurn(one, { ...base, files: [...files, file('c.ts')] }, { 'a.ts': START + 40, 'b.ts': START + 20, 'c.ts': START + 35 }, START + 50)
+    expect(itemsOf(two).map((i) => i.kind === 'file' && [i.path, i.at - START])).toEqual([['c.ts', 35], ['b.ts', 20], ['a.ts', 40]])
+  })
+
+  it('takes in what the turn before wrote at its end, when asked again before it was read', () => {
+    const files = [file('mine.ts'), file('late.ts')]
+    const times = { 'mine.ts': START - 5, 'late.ts': START + 90 }
+    const read = (was: Turn) => readTurn(startTurn('/p/adar', START + 100, { ...base, files }, was), { ...base, files }, times, START + 200).files.map((f) => f.path)
+    expect(read(begin())).toEqual(['late.ts'])
+    expect(read({ ...begin(), state: 'finished' })).toEqual([])
+  })
+
   it('counts a deleted file, and one copied with its old date, only when new among the changes', () => {
     const t = readTurn(begin(), { ...base, files: [file('mine.ts', 'deleted'), file('gone.ts', 'deleted'), file('copied.ts', 'untracked')] }, { 'copied.ts': 5 }, START + 9)
     expect(t.files.map((f) => [f.path, f.at])).toEqual([['gone.ts', START + 9], ['copied.ts', START + 9]])
@@ -104,13 +119,14 @@ it('takes in a file renamed, which keeps its date', () => {
 describe('its words', () => {
   const full: Turn = {
     ...begin(),
-    files: ['src/auth/a.ts', 'src/auth/deep/b.ts'].map((path, i) => ({ path, status: 'modified' as const, at: START + 20 + i, committed: null })),
+    files: ['src/auth/a.ts', 'src/auth/deep/b.ts'].map((path, i) => ({ path, status: 'modified' as const, first: START + 20 + i, at: START + 20 + i, committed: null })),
     moves: [{ branch: 'fix', created: true, at: START + 10 }],
     commits: [{ sha: 'c1', subject: 'Fix', at: START + 30, away: false }],
     push: { to: 'origin/fix', at: START + 40 }
   }
-  it('go from the latest, the other worktree first', () => {
-    expect(kinds(full)).toEqual(['push', 'commit', 'file', 'file', 'branch'])
+  it('are the other worktree, the files not committed and then the rest, from the latest', () => {
+    expect(kinds(full)).toEqual(['file', 'file', 'push', 'commit', 'branch'])
+    expect(kinds({ ...full, files: full.files.map((f, i) => (i ? f : { ...f, committed: 'c1' })) })).toEqual(['file', 'push', 'commit', 'branch'])
     expect(kinds({ ...full, away: { path: '/w', name: 'w', branch: 'x', files: [] } })[0]).toBe('away')
   })
   it('keep each place apart, and review the work where it is', () => {
@@ -122,15 +138,16 @@ describe('its words', () => {
     expect(reviewOf({ ...full, commits: [], files: [] })).toBeNull()
   })
   it('say how far it got', () => {
-    expect(turnWords(full)).toBe('2 files · pushed')
-    expect(turnWords({ ...full, push: null })).toBe('2 files · 1 commit')
+    expect(turnWords(full)).toBe('2 files')
+    expect(turnWords({ ...full, files: full.files.map((f) => ({ ...f, committed: 'c1' })) })).toBe('Pushed')
+    expect(turnWords({ ...full, files: [], push: null })).toBe('1 commit')
     expect(turnWords({ ...full, files: [], push: null, commits: [] })).toBe('New branch')
     expect(turnWords(begin())).toBe('No changes yet')
   })
 })
 
 describe('what its Commit takes', () => {
-  const t: Turn = { ...begin(), files: ['a.ts', 'new.ts', 'done.ts'].map((path) => ({ path, status: 'modified' as const, at: START, committed: path === 'done.ts' ? 'c1' : null })) }
+  const t: Turn = { ...begin(), files: ['a.ts', 'new.ts', 'done.ts'].map((path) => ({ path, status: 'modified' as const, first: START, at: START, committed: path === 'done.ts' ? 'c1' : null })) }
   const status = (staged: FileChange[], unstaged: FileChange[]) => ({ staged, unstaged, conflicted: [] }) as unknown as WorkingStatus
 
   it('is its own files, with the old name of a renamed one', () => {

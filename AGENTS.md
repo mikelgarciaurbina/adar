@@ -306,12 +306,16 @@ private hosts). Clean-room implementation: never copy GitKraken code, assets or 
     What changed since an agent was last asked something is a *turn*: `turn.ts` (pure: the files written since then —
     by their time on disk, `getFileTimes`, so what was changed before is told apart —, the branch, commits and push of
     its repository, and a worktree made meanwhile), kept by `activityStore.ts` from the terminals' states and the tabs'
-    refreshes. Adar sees what changes, not who changes it, so its words are "Since you asked", never "by Claude". It
-    shows in the terminal (`Activity.tsx`, `settings.terminalActivity`): "2 files" in the pane's header, or beside the
-    tabs when it is alone, which opens a card over the pane's corner: each file with its diff under it, Review, and
-    Commit, whose message is written there. It commits the turn's own files and nothing else that is staged
+    refreshes. Adar sees what changes, not who changes it, so its words are never "by Claude". The files not committed
+    yet go on to the next turn in the same repository (`startTurn`), while Adar runs, so finishing, typing or asking again takes none away; commits,
+    branch and push are of the last turn only. They show in the terminal (`Activity.tsx`, `settings.terminalActivity`) on
+    a card that floats in the pane's corner, in its project and in the agents view, and never changes the terminal's size:
+    each file with its diff under it, Review, and Commit, whose message is written there. Only the user folds it, to a
+    "3 files" button in the same corner, per terminal and kept in localStorage. A file keeps the place where it first came
+    in; what is new since the card was last seen is lit for a moment (`shown.ts`, pure). The keyboard stays in the terminal,
+    and Esc there is the agent's. It commits the card's own files and nothing else that is staged
     (`toCommit`, `paths` of `api.commit` → `git commit --only`); where a file is partly staged or a merge is under way the
-    user chooses in the graph's changes instead. A finished turn goes when the user types. It is no notification.
+    user chooses in the graph's changes instead. It is no notification.
     A line of that diff can be asked about (`ask.ts`; also a line of any diff, from its context menu, and the cursor's in Files, from the ⋯: `actions/askAgent.ts`): `path:line`
     and the question go into the agent's prompt, never sent, once it is neither at work nor showing a choice (until then they wait in the card).
     The main process looks again at what runs there before typing it (`terminalPut`); not on Windows, which does not say.

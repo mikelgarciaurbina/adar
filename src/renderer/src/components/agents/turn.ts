@@ -14,6 +14,7 @@ export interface Look {
 export interface Touched {
   path: string
   status: FileStatusCode
+  first: number
   at: number
   /** The commit of this turn that has it, once no longer among the changes. */
   committed: string | null
@@ -26,10 +27,12 @@ export interface AwayWorktree {
   files: Touched[]
 }
 
-/** What changed in a repository since its agent was last asked something, whoever changed it. */
+/** What changed in a repository since its agent was last asked something, whoever changed it, with the files of the turns before not committed yet. */
 export interface Turn {
   repo: string
   start: number
+  /** Files written since then count: before `start` when the turn before had not been read to its end. */
+  from: number
   /** The email commits made here carry: one with it was not brought by a pull. */
   me: string
   state: 'working' | 'finished' | 'stopped'
@@ -47,27 +50,34 @@ export interface Turn {
 
 export type Item =
   | { kind: 'away'; name: string }
-  | { kind: 'file'; path: string; status: FileStatusCode; at: number; committed: string | null; away: boolean }
+  | { kind: 'file'; path: string; status: FileStatusCode; first: number; at: number; away: boolean }
   | { kind: 'branch'; branch: string; created: boolean; at: number }
   | { kind: 'commit'; sha: string; subject: string; at: number }
   | { kind: 'push'; to: string; at: number }
 
 const MAX_COMMITS = 50
 
-export function startTurn(repo: string, start: number, look: Look | null): Turn {
+const left = (files: readonly Touched[]): Touched[] => files.filter((f) => !f.committed)
+
+export function startTurn(repo: string, start: number, look: Look | null, was?: Turn): Turn {
+  const kept = was?.repo === repo ? was : null
+  const unread = kept?.state === 'working' ? kept : null
+  const here = look && new Set(look.files.map((f) => f.path))
+  const away = kept?.away && { ...kept.away, files: left(kept.away.files) }
   return {
     repo,
     start,
+    from: unread?.from ?? start,
     me: '',
     state: 'working',
-    before: look && new Set(look.files.map((f) => f.path)),
+    before: unread ? unread.before : here,
     branches: new Set(Object.keys(look?.branches ?? {})),
     last: look,
-    files: [],
+    files: left(kept?.files ?? []).filter((f) => !here || here.has(f.path)),
     moves: [],
     commits: [],
     push: null,
-    away: null
+    away: away?.files.length ? away : null
   }
 }
 
@@ -79,7 +89,8 @@ export function touchedFiles(files: readonly FileChange[], times: Readonly<Recor
     const written = time !== undefined && time >= start
     const silent = time === undefined || f.status === 'untracked' || f.status === 'added' || f.status === 'renamed'
     if (!written && !was.has(f.path) && (!silent || !before || before.has(f.path))) return []
-    return [{ path: f.path, status: f.status, at: written ? Math.min(time, now) : (was.get(f.path)?.at ?? now), committed: null }]
+    const at = written ? Math.min(time, now) : (was.get(f.path)?.at ?? now)
+    return [{ path: f.path, status: f.status, first: was.get(f.path)?.first ?? at, at, committed: null }]
   })
 }
 
@@ -138,7 +149,7 @@ export function readTurn(turn: Turn, look: Look, times: Readonly<Record<string, 
   }
   const last = turn.last ?? look
   const commits = commitsOf(turn, look, last)
-  const files = [...touchedFiles(look.files, times, turn.start, turn.before, turn.files, now), ...committedFiles(turn.files, look.files, commits)]
+  const files = [...touchedFiles(look.files, times, turn.from, turn.before, turn.files, now), ...committedFiles(turn.files, look.files, commits)]
   const { branch } = look
   const moves = branch && branch !== last.branch ? [...turn.moves.filter((m) => m.branch !== branch), { branch, created: turn.branches.size > 0 && !turn.branches.has(branch), at: now }] : turn.moves
   const push = look.upstream && pushed(last, look, commits) ? { to: look.upstream.name, at: now } : turn.push
@@ -148,15 +159,17 @@ export function readTurn(turn: Turn, look: Look, times: Readonly<Record<string, 
 }
 
 export function itemsOf(turn: Turn): Item[] {
-  const items: Array<Exclude<Item, { kind: 'away' }>> = [
+  const files = [...left(turn.away?.files ?? []).map((f) => ({ ...f, away: true })), ...left(turn.files).map((f) => ({ ...f, away: false }))]
+  const rest: Array<Exclude<Item, { kind: 'away' | 'file' }>> = [
     ...(turn.push ? [{ kind: 'push' as const, ...turn.push }] : []),
     ...turn.commits.map((c) => ({ kind: 'commit' as const, ...c })),
-    ...(turn.away?.files ?? []).map((f) => ({ kind: 'file' as const, ...f, away: true })),
-    ...turn.files.map((f) => ({ kind: 'file' as const, ...f, away: false })),
     ...turn.moves.map((m) => ({ kind: 'branch' as const, ...m }))
   ]
-  items.sort((a, b) => b.at - a.at)
-  return turn.away ? [{ kind: 'away', name: turn.away.name }, ...items] : items
+  return [
+    ...(turn.away ? [{ kind: 'away' as const, name: turn.away.name }] : []),
+    ...files.sort((a, b) => b.first - a.first || b.at - a.at).map(({ path, status, first, at, away }) => ({ kind: 'file' as const, path, status, first, at, away })),
+    ...rest.sort((a, b) => b.at - a.at)
+  ]
 }
 
 /** The folder where the work of a turn is, with its commits there; null when there is nothing to review. */
@@ -168,18 +181,21 @@ export function reviewOf(turn: Turn): { path: string; commits: Turn['commits'] }
 
 /** What Commit takes: the turn's files not committed yet; 'choose' where only the user can say what goes; null with none. */
 export function toCommit(turn: Turn, status: WorkingStatus | null | undefined, state: RepoOperationState): string[] | 'choose' | null {
-  const left = new Set(turn.files.filter((f) => !f.committed).map((f) => f.path))
-  if (!left.size || !status) return null
+  const own = new Set(left(turn.files).map((f) => f.path))
+  if (!own.size || !status) return null
   const unstaged = new Set(status.unstaged.map((f) => f.path))
-  if (state !== 'none' || status.conflicted.length || status.staged.some((f) => left.has(f.path) && unstaged.has(f.path))) return 'choose'
-  const changed = [...status.staged, ...status.unstaged].filter((f) => left.has(f.path))
+  if (state !== 'none' || status.conflicted.length || status.staged.some((f) => own.has(f.path) && unstaged.has(f.path))) return 'choose'
+  const changed = [...status.staged, ...status.unstaged].filter((f) => own.has(f.path))
   return changed.length ? withRenameSources([...new Set(changed.map((f) => f.path))], changed) : null
 }
 
-export const fileCount = (turn: Turn): number => turn.files.length + (turn.away?.files.length ?? 0)
+export const fileCount = (turn: Turn): number => left(turn.files).length + left(turn.away?.files ?? []).length
+
+export const filesWords = (n: number): string => `${n} ${n === 1 ? 'file' : 'files'}`
 
 export function turnWords(turn: Turn): string {
   const n = fileCount(turn)
+  if (n) return filesWords(n)
   const far = turn.push
     ? 'pushed'
     : turn.commits.length
@@ -189,6 +205,5 @@ export function turnWords(turn: Turn): string {
         : turn.moves.some((m) => m.created)
           ? 'new branch'
           : ''
-  const words = [n ? `${n} ${n === 1 ? 'file' : 'files'}` : '', far].filter(Boolean).join(' · ')
-  return words ? words[0].toUpperCase() + words.slice(1) : turn.state === 'working' ? 'No changes yet' : 'No changes'
+  return far ? far[0].toUpperCase() + far.slice(1) : turn.state === 'working' ? 'No changes yet' : 'No changes'
 }
