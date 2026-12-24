@@ -6,7 +6,7 @@ import { renderToStaticMarkup } from 'react-dom/server'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { useApp, type AppState } from '@renderer/store/appStore'
 import { DEFAULT_SETTINGS, type RepoInfo } from '@shared/types'
-import { AccentPicker } from './SettingsModal'
+import { AccentPicker, editorChoice, EditorRows } from './SettingsModal'
 
 vi.mock('@renderer/components/common/Modal', () => ({
   Modal: ({ title, children, footer, className }: { title: ReactNode; children: ReactNode; footer?: ReactNode; className?: string }) => (
@@ -296,5 +296,23 @@ describe('AccentPicker', () => {
     const own = renderToStaticMarkup(<AccentPicker value="#00b8c4" />)
     expect(chosen(own)).toEqual(['Custom…'])
     expect(own).toContain('ui-colour-sv')
+  })
+})
+
+describe('the editor to open files in', () => {
+  it('is chosen from a list, and asks for a command only when it is another one', () => {
+    const shown = (command: string) => {
+      const html = renderToStaticMarkup(<EditorRows command={command} />)
+      return [html.match(/<option[^>]*selected[^>]*>([^<]*)/)?.[1], html.match(/<input[^>]*value="([^"]*)"/)?.[1]]
+    }
+    expect(shown('')).toEqual(['The system’s', undefined])
+    expect(shown('zed')).toEqual(['Zed', undefined])
+    expect(shown('code -n')).toEqual(['Other…', 'code -n'])
+  })
+  it('gives back the command written by hand after another choice', () => {
+    expect(editorChoice('zed', 'code -n', 'code -n')).toBe('zed')
+    expect(editorChoice('other', 'zed', 'code -n')).toBe('code -n')
+    expect(editorChoice('other', 'zed', '')).toBe('zed')
+    expect(editorChoice('', 'zed', '')).toBe('')
   })
 })

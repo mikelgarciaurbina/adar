@@ -534,33 +534,63 @@ function AccountsSection() {
   )
 }
 
-function OutsideAdar() {
-  const s = useSettings()
-  const platform = useApp((st) => st.appInfo?.platform)
+const OTHER = 'other'
+const isListed = (command: string): boolean => !command || EDITORS.some((e) => e.cmd === command)
+
+export const editorChoice = (value: string, command: string, written: string): string => (value === OTHER ? written || command : value)
+
+export function EditorRows({ command }: { command: string }) {
   const editorId = useId()
-  const termId = useId()
-  const listId = useId()
+  const commandId = useId()
+  const [typing, setTyping] = useState(false)
+  const [written, setWritten] = useState(isListed(command) ? '' : command)
+  const other = typing || !isListed(command)
+  const choose = (value: string) => {
+    setTyping(value === OTHER)
+    const next = editorChoice(value, command, written)
+    if (next !== command) update({ editorCommand: next })
+  }
   return (
-    <SettingGroup title="Outside Adar">
-      <SettingRow label="Editor" description="The command “Open in editor” runs." htmlFor={editorId}>
-        <input
-          id={editorId}
-          className="ui-input ui-mono md-font"
-          list={listId}
-          placeholder="The system’s"
-          value={s.editorCommand}
-          spellCheck={false}
-          autoComplete="off"
-          onChange={(e) => update({ editorCommand: e.target.value })}
-        />
-        <datalist id={listId}>
+    <>
+      <SettingRow label="Editor" description="“Open in Editor” runs its command." htmlFor={editorId}>
+        <Select id={editorId} value={other ? OTHER : command} onChange={(e) => choose(e.target.value)}>
+          <option value="">The system’s</option>
           {EDITORS.map((e) => (
             <option key={e.cmd} value={e.cmd}>
               {e.label}
             </option>
           ))}
-        </datalist>
+          <option value={OTHER}>Other…</option>
+        </Select>
       </SettingRow>
+      {other && (
+        <SettingRow label="Editor command" htmlFor={commandId}>
+          <input
+            id={commandId}
+            className="ui-input ui-mono md-text"
+            value={command}
+            autoFocus={typing}
+            spellCheck={false}
+            autoComplete="off"
+            onChange={(e) => {
+              setTyping(true)
+              setWritten(e.target.value)
+              update({ editorCommand: e.target.value })
+            }}
+          />
+        </SettingRow>
+      )}
+    </>
+  )
+}
+
+function OutsideAdar() {
+  const s = useSettings()
+  const platform = useApp((st) => st.appInfo?.platform)
+  const termId = useId()
+  return (
+    <SettingGroup title="Outside Adar">
+      <EditorRows command={s.editorCommand} />
       {platform === 'darwin' && (
         <SettingRow label="Terminal" htmlFor={termId}>
           <Select id={termId} value={s.terminalApp || 'Terminal'} onChange={(e) => update({ terminalApp: e.target.value })}>
