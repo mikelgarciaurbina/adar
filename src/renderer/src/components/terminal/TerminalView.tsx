@@ -15,6 +15,8 @@ import { type AgentRunState, type TerminalInfo, type TerminalLauncher } from '@s
 import { hasPane, moveBefore, neighbour, panesOf, sideAt, type Direction, type PaneTree, type SplitPath } from './layout'
 import { AgentIcon, LauncherIcon } from './LauncherIcon'
 import { agentIn, labelText, markSays, offeredLaunchers, shortFolder, tabLabel, tabLabels, terminalLabel, type TabLabel } from './model'
+import { WebPane } from '@renderer/components/web/WebPane'
+import { useWeb } from '@renderer/components/web/webStore'
 import { Activity } from '@renderer/components/agents/Activity'
 import type { AccentMenu } from './accents'
 import { failed, tookText } from './commandMarks'
@@ -269,6 +271,7 @@ export function TerminalWorkspace({ owner, cwd, bare }: { owner: string; cwd: st
   const ws = useTerminals((s) => s.workspaces[owner]) ?? EMPTY
   const starting = useTerminals((s) => !!s.starting[owner])
   const ready = useTerminals((s) => s.ready)
+  const web = useWeb((s) => !!s.pages[owner])
   const [finding, setFinding] = useState(false)
   const tab = frontTab(ws)
   const [begun, setBegun] = useState(() => !heldFor(owner))
@@ -322,20 +325,23 @@ export function TerminalWorkspace({ owner, cwd, bare }: { owner: string; cwd: st
     <div className="tm-root">
       {!bare && <TerminalStrip owner={owner} cwd={cwd} />}
       <div className="tm-body">
-        {tab ? (
-          tab.zoomed ? (
-            <Pane key={tab.focused} owner={owner} cwd={cwd} tab={tab} id={tab.focused} only />
-          ) : (
-            <Tree owner={owner} cwd={cwd} tab={tab} node={tab.tree} at={[]} only={panes.length === 1} />
-          )
-        ) : ready && begun && !starting ? (
-          <div className="tm-empty">
-            <button className="ui-btn" onClick={() => void openTerminal(owner, cwd)}>
-              Start a shell
-            </button>
-          </div>
-        ) : null}
-        {finding && tab && <FindBar id={tab.focused} onClose={closeFind} />}
+        <div className="tm-area">
+          {tab ? (
+            tab.zoomed || web ? (
+              <Pane key={tab.focused} owner={owner} cwd={cwd} tab={tab} id={tab.focused} only={tab.zoomed || panes.length === 1} />
+            ) : (
+              <Tree owner={owner} cwd={cwd} tab={tab} node={tab.tree} at={[]} only={panes.length === 1} />
+            )
+          ) : ready && begun && !starting ? (
+            <div className="tm-empty">
+              <button className="ui-btn" onClick={() => void openTerminal(owner, cwd)}>
+                Start a shell
+              </button>
+            </div>
+          ) : null}
+          {finding && tab && <FindBar id={tab.focused} onClose={closeFind} />}
+        </div>
+        {web && tab && <WebPane owner={owner} />}
       </div>
     </div>
   )

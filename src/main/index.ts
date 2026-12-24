@@ -21,6 +21,7 @@ import { endOpenRequests, pauseOpenRequests, requestOpen, resumeOpenRequests, ta
 import { bypassQuitGuard, isQuitGuardBypassed, quitQuestion } from './quitGuard'
 import { followSummon } from './summon'
 import { Updater } from './updater'
+import { guardWebPages } from './webPages'
 import { followTheme, windowBackground } from './windowTheme'
 
 /** The installed app's bundle id on macOS (`appId` in electron-builder.yml). */
@@ -340,11 +341,15 @@ function createWindow(): void {
       contextIsolation: true,
       nodeIntegration: false,
       sandbox: true,
+      webviewTag: true,
       spellcheck: false,
       backgroundThrottling: !CAPTURE_MODE
     }
   })
+  guardWebPages(mainWindow.webContents, emit)
 
+  mainWindow.on('focus', () => emit({ type: 'window-focus', focused: true }))
+  mainWindow.on('blur', () => emit({ type: 'window-focus', focused: false }))
   mainWindow.on('ready-to-show', () => mainWindow?.show())
 
   // Never let the renderer navigate away or open new windows inside the app.

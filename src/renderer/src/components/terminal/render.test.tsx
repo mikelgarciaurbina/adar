@@ -5,7 +5,8 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import { useApp } from '@renderer/store/appStore'
 import type { TerminalInfo } from '@shared/terminal'
 import { DEFAULT_SETTINGS } from '@shared/types'
-import { pane } from './layout'
+import { useWeb } from '@renderer/components/web/webStore'
+import { pane, splitPane } from './layout'
 import { TerminalBar, TerminalWorkspace } from './TerminalView'
 import { useTerminals } from './terminalStore'
 
@@ -43,6 +44,17 @@ describe('the terminals of a project', () => {
   })
   const html = () => renderToStaticMarkup(<TerminalWorkspace owner="/p/landing" cwd="/p/landing" />)
   const one = { '/p/landing': { tabs: [{ id: 'tab1', tree: pane('t1'), focused: 't1', zoomed: false, name: '' }], active: 'tab1' } }
+
+  it('shows only the terminal in front beside a page, with its name when there are more', () => {
+    terminals({ infos: { t1: info('t1'), t2: info('t2') }, workspaces: { '/p/landing': { tabs: [{ id: 'tab1', tree: splitPane(pane('t1'), 't1', 't2', 'row'), focused: 't2', zoomed: false, name: '' }], active: 'tab1' } } })
+    expect(html().match(/class="tm-pane[ "]/g)).toHaveLength(2)
+    Object.assign(useWeb.getInitialState(), { pages: { '/p/landing': { url: 'http://localhost:5173/', loading: false, back: false, error: null } } })
+    const beside = html()
+    Object.assign(useWeb.getInitialState(), { pages: {} })
+    expect(beside.match(/class="tm-pane[ "]/g)).toHaveLength(1)
+    expect(beside).toContain('tm-pane-head')
+    expect(beside).toContain('localhost:5173')
+  })
 
   it('offers no choice of what to start: only a shell, when none could be started', () => {
     expect(html()).toContain('Start a shell')

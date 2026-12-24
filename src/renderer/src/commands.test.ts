@@ -42,6 +42,7 @@ vi.mock('@xterm/xterm', () => ({
 vi.stubGlobal('requestAnimationFrame', (run: () => void) => (run(), 0))
 vi.stubGlobal('CSS', { escape: (s: string) => s })
 vi.stubGlobal('getComputedStyle', () => ({ getPropertyValue: () => '' }))
+let inPage = false
 vi.stubGlobal('document', {
   documentElement: {},
   createElement: () => ({ className: '', addEventListener() {}, remove() {} }),
@@ -49,7 +50,7 @@ vi.stubGlobal('document', {
   hasFocus: () => true,
   visibilityState: 'visible',
   get activeElement() {
-    return { closest: (selector: string) => null }
+    return { closest: (selector: string) => (inPage && selector.includes('.web-pane') ? {} : null) }
   }
 })
 
@@ -59,6 +60,7 @@ const { useEditor } = await import('@renderer/components/editor/editorStore')
 const { AGENTS_VIEW, useApp } = await import('@renderer/store/appStore')
 const { pane, panesOf, splitPane } = await import('@renderer/components/terminal/layout')
 const { handleKey, useTerminals, workspaceOf } = await import('@renderer/components/terminal/terminalStore')
+const { useWeb } = await import('@renderer/components/web/webStore')
 const { runCommand } = await import('./commands')
 type RepoTab = ReturnType<typeof useApp.getState>['tabs'][number]
 
@@ -92,6 +94,18 @@ beforeEach(() => {
 })
 
 describe('⌘W among terminals', () => {
+  it('closes the page that has the keyboard, not the terminal beside it', async () => {
+    given('terminal', one('t1'), null)
+    useWeb.setState({ shown: REPO, pages: { [REPO]: { url: 'https://x.dev', loading: false, back: false, error: null } } })
+    inPage = true
+    runCommand('close-tab')
+    inPage = false
+    await settled()
+    expect(useWeb.getState().pages).toEqual({})
+    expect(panes()).toEqual(['t1'])
+    expect(calls.terminalClose).not.toHaveBeenCalled()
+  })
+
   it('closes the pane with the keyboard, and the tab shows its graph again when that was the last one', async () => {
     given('terminal', { tabs: [{ id: 'tab1', tree: splitPane(pane('t1'), 't1', 't2', 'row'), focused: 't2', zoomed: false, name: '' }], active: 'tab1' }, 't2')
     runCommand('close-tab')

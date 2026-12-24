@@ -1,6 +1,7 @@
 // Domain types shared by the main process (git backend), the dev HTTP bridge
 // and the renderer. Everything here must be JSON-serialisable.
 
+import type { WebRefusal } from './web'
 import type { AgentEvent, AgentOpen } from './agents'
 import type { TerminalCursor, TerminalInfo, TerminalLauncher, TerminalViewMode } from './terminal'
 import { DEFAULT_TERMINAL_LAUNCHERS } from './terminal'
@@ -957,6 +958,11 @@ export type AdarEvent =
       type: 'open-terminal'
       owner: string
       id: string
+    }
+  | WebRefusal
+  | {
+      type: 'window-focus'
+      focused: boolean
     }
 
 export const MENU_COMMANDS = [

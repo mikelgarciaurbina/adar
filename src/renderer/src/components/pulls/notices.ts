@@ -2,6 +2,7 @@
 // run, and what changed while Adar was not in front becomes a system notification (review asked, commits or a reply
 // on one the user follows, a review, a failed check or "ready to merge" on theirs). More than three at once: one.
 
+import { userIsHere } from '@renderer/lib/windowFocus'
 import { api } from '@renderer/api/client'
 import { marksOf, pullKey, pullNews } from '@renderer/lib/following'
 import { pullRef } from '@renderer/lib/pulls'
@@ -79,7 +80,7 @@ export function bundle(notices: PendingNotice[]): PendingNotice[] {
 export function noticePulls(repo: string, data: RepoPullRequests, first: boolean): void {
   const tab = useApp.getState().tabs.find((t) => t.path === repo)
   const found = noticesFor(repo, tab?.name ?? data.name, data, first)
-  if (!found.length || document.hasFocus()) return
+  if (!found.length || userIsHere()) return
   for (const n of bundle(found)) void api.notifyPullRequest(n.repo, n.notice).catch(() => undefined)
 }
 

@@ -13,6 +13,8 @@ import { LoneTerminal } from '@renderer/components/terminal/TerminalView'
 import { focusTerminal, lookUpLaunchers, useTerminals } from '@renderer/components/terminal/terminalStore'
 import { isEditableTarget } from '@renderer/lib/keys'
 import { useApp } from '@renderer/store/appStore'
+import { WebPane } from '@renderer/components/web/WebPane'
+import { useWeb } from '@renderer/components/web/webStore'
 import { AGENT_NAMES, agentOfCommand } from '@shared/terminal'
 import { useUncommitted } from './Activity'
 import { useActivity } from './activityStore'
@@ -45,10 +47,12 @@ export function AgentsView() {
   const [chosen, setChosen] = useState<string | null>(null)
   const rows = board.lanes.flatMap((l) => l.rows)
   const row = rows.find((r) => r.id === chosen) ?? rows[0]
+  const web = useWeb((s) => !!row && s.agent === row.id && !!s.pages[row.owner])
   const list = useRef<HTMLDivElement>(null)
   const repos = [...new Set(rows.flatMap((r) => r.repo ?? []))].join('\n')
 
   useEffect(() => void lookUpLaunchers(), [])
+  useEffect(() => () => useWeb.setState({ agent: null }), [])
   // The first of the list is another one as soon as it is answered: never the terminal changed under who types.
   useEffect(() => setChosen(row?.id ?? null), [row?.id])
   useEffect(() => {
@@ -85,7 +89,7 @@ export function AgentsView() {
     )
   return (
     <div className="ag-view">
-      <div className="ag-main" ref={list} onKeyDown={onArrow}>
+      <div className="ag-main" hidden={web} ref={list} onKeyDown={onArrow}>
         <IconButton className="ag-start" label="Start an agent" disabled={!tabs.length} onClick={(e) => showMenuBelow(e.currentTarget, startItems())}>
           <Plus size={15} />
         </IconButton>
@@ -120,6 +124,7 @@ export function AgentsView() {
         ))}
       </div>
       <AgentPane key={row.id} row={row} />
+      {web && <WebPane owner={row.owner} />}
     </div>
   )
 }

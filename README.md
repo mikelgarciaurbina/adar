@@ -46,6 +46,8 @@ passphrase, Adar asks for it in a dialog and git stores it with your usual crede
   that terminal (Claude Code and an up-to-date Codex, on macOS and Linux).
 - **What it changed**: over an agent's terminal, a small card with the files it left without a commit. Read their diffs
   there, ask about a line, or commit those files and nothing else. Fold it when it is in your way.
+- **The page beside the agent**: ⌘-click an address in the terminal, such as the local server your agent just started, and it
+  opens on the right, in Adar. With ⇧ too, in your browser.
 - **Every agent in one place**: who needs your answer, who is working and who finished, across all your projects, with
   what each one has changed so far.
 - **Terminals that come back**: quit Adar or update it, and its terminals open again where they were, with each Claude

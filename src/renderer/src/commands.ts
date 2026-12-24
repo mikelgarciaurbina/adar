@@ -9,6 +9,7 @@ import { openMarkdownDialog, openMarkdownWithAdar } from '@renderer/actions/mark
 import { closeFiles, closeSheet, newDraft, openFileDialog } from '@renderer/actions/editor'
 import { showSection, toggleBelow, toggleFiles, type Section } from '@renderer/actions/view'
 import { offeredLaunchers } from '@renderer/components/terminal/model'
+import { leavePage, pageWithKeyboard } from '@renderer/components/web/WebPane'
 import { foldCard } from '@renderer/components/agents/Activity'
 import { clearTerminal, locate, useTerminals } from '@renderer/components/terminal/terminalStore'
 import { editorKey, useEditor } from '@renderer/components/editor/editorStore'
@@ -320,6 +321,8 @@ export function runCommand(id: MenuCommand | string, named = false): void {
     if (useMarkdown.getState().doc) return closeMarkdown()
     const card = document.activeElement?.closest<HTMLElement>('.ag-card')
     if (!named && card?.dataset.terminal) return foldCard(card.dataset.terminal)
+    const page = named ? null : pageWithKeyboard()
+    if (page) return leavePage(page)
     if (agentsInFront() && !named) return useApp.getState().setGroupView(null)
     // Among terminals it is theirs: the pane in front and, with none left, their view. Never the project's tab,
     // which ⌘W closes from where its graph shows.

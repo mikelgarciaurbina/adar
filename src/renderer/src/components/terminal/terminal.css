@@ -350,6 +350,12 @@
   display: flex;
   position: relative;
 }
+.tm-area {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  position: relative;
+}
 .tm-split {
   flex: 1;
   min-width: 0;

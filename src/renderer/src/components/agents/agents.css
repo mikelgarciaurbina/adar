@@ -56,6 +56,12 @@
 .ag-main section:first-of-type h2 {
   margin-top: 0;
 }
+.ag-main[hidden] {
+  display: none;
+}
+.ag-main[hidden] + .ag-pane {
+  border-left: none;
+}
 .ag-start {
   float: right;
   margin-right: 8px;
