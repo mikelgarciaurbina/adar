@@ -39,8 +39,12 @@ function guardPage(page: WebContents, tell: Tell): void {
     else if (isWebUrl(url)) void page.loadURL(url).catch(() => undefined)
     return { action: 'deny' }
   })
-  // An address set from the window comes with no 'will-navigate'.
-  page.on('did-start-navigation', (e) => e.isMainFrame && e.url !== 'about:blank' && !isWebUrl(e.url) && page.stop())
+  // An address set from the window comes with no 'will-navigate'. Stopped once Electron has told everyone: stopping a
+  // navigation from inside this event crashes the whole app, with every terminal in it.
+  page.on('did-start-navigation', (e) => {
+    if (!e.isMainFrame || e.url === 'about:blank' || isWebUrl(e.url)) return
+    setImmediate(() => !page.isDestroyed() && page.stop())
+  })
   page.on('will-navigate', (e) => !isWebUrl(e.url) && e.preventDefault())
   page.on('will-redirect', (e) => e.isMainFrame && !isWebUrl(e.url) && e.preventDefault())
   // Prevented, the page is left: one that asks to stay could never be closed.

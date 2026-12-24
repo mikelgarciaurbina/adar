@@ -274,7 +274,7 @@ private hosts). Clean-room implementation: never copy GitKraken code, assets or 
     all fit; `.tb-tabbar-grip` always leaves room to take the window by. A tab in no group can have a colour of its own (`setTabColor`, `settings.tabColors` by path, kept while it is closed
     or in a group, whose colour is the one drawn). A project, in a group or not, and a group can have an icon (`settings.tabIcons` by path, `TabGroup.icon`;
     chosen with the colour in `LookPopover.tsx`, drawn everywhere by `common/ProjectIcon.tsx`): on a tab it carries the colour, so there is no
-    line under it, and the agents' dot is on its corner. A picture is only ever an `<img>` or a mask; one of a single colour takes the
+    line under it unless it is a picture of several colours, and the agents' dot is on its corner. A picture is only ever an `<img>` or a mask; one of a single colour takes the
     project's (`inkOf` in `lib/iconFiles.ts`). On the bar, colour only marks: a group's label and the line under its tabs, the
     line under a tab with a colour of its own, the dot of its agents' news, the name of the tab in front; and it is the whole window's accent while that tab or group is in front (`accentTokens`
     in `lib/colors.ts`, else `settings.accentColor`), which the current branch takes everywhere (the lane that had that colour takes the current branch's; draw a branch with `branchColor`, never
@@ -309,7 +309,7 @@ private hosts). Clean-room implementation: never copy GitKraken code, assets or 
     with its repository's branch and changes and since when (`TerminalInfo.since`). It is in front instead of a tab
     as a group's view is (`groupView` is `AGENTS_VIEW`); a command that would act on the repository behind it only leaves
     the view (`runCommand`), as ⌘W and Esc do, and the palette does not offer it. Beside the list is the chosen agent's
-    own terminal (`LoneTerminal`), where what it asks is answered; the choice stays as the list moves, so the terminal
+    own terminal (`LoneTerminal`), where what it asks is answered, with its files and Review in its header while no card says them; the choice stays as the list moves, so the terminal
     never changes under who types. That terminal is one pane of a layout that is not on screen: ⌘K clears it, any other
     terminal command shows it in its project first, and it counts as looked at only with the keyboard (`terminalStore.ts`).
     What changed since an agent was last asked something is a *turn*: `turn.ts` (pure: the files written since then —

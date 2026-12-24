@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 const readProjectIcon = vi.hoisted(() => vi.fn())
 vi.mock('@renderer/api/client', () => ({ api: { readProjectIcon }, isElectron: true }))
 
-import { iconFile, inkOf, loadIcon } from './iconFiles'
+import { iconFile, inkOf, keepsColours, loadIcon } from './iconFiles'
 
 afterEach(() => vi.unstubAllGlobals())
 
@@ -21,6 +21,11 @@ describe('the ink of a picture', () => {
     expect(inkOf(pixels([10, 10, 10, 255], [10, 10, 10, 255]))).toBe('many')
     expect(inkOf(pixels(CLEAR, CLEAR))).toBe('many')
   })
+})
+
+it('keeps its colours only when it has several: a drawn icon, or one still being read, takes the project’s', () => {
+  const files = { 'a.svg': { url: 'data:a', ink: 'many' as const }, 'b.svg': { url: 'data:b', ink: 'one' as const }, 'gone.svg': null }
+  expect(['a.svg', 'b.svg', 'gone.svg', 'unread.svg', 'rocket', undefined].map((i) => keepsColours(files, i))).toEqual([true, false, false, false, false, false])
 })
 
 describe('a kept picture', () => {

@@ -17,6 +17,7 @@ import { StateDot } from '@renderer/components/terminal/parts'
 import { useNews, useTerminals } from '@renderer/components/terminal/terminalStore'
 import { groupOwner, topState } from '@shared/terminal'
 import { groupInk, groupLine } from '@renderer/lib/groupColors'
+import { useKeepsColours } from '@renderer/lib/iconFiles'
 import { isMod, shortcutLabel } from '@renderer/lib/keys'
 import { arrangeTabs, groupOf, projectColor, tabSegments } from '@renderer/lib/tabGroups'
 import { placed } from '@renderer/lib/stripPlace'
@@ -155,6 +156,7 @@ export function TabBar() {
   const savedGroups = useApp((s) => s.settings.tabGroups)
   const tabColors = useApp((s) => s.settings.tabColors)
   const tabIcons = useApp((s) => s.settings.tabIcons)
+  const keepsColours = useKeepsColours()
   const stripRef = useRef<HTMLDivElement>(null)
   const { over: dragged, onPointerDown } = useStripDrag(stripRef, (id, place) => {
     const next = placed(openTabs.map((t) => t.path), savedGroups, id, place)
@@ -375,7 +377,7 @@ export function TabBar() {
           if (el) tabEls.current.set(tab.path, el)
           else tabEls.current.delete(tab.path)
         }}
-        className={`tb-tab${active ? ' tb-tab-active' : ''}${isBusy ? ' tb-tab-busy' : ''}${group ? ' tb-tab-grouped' : ''}${color && !group && !icon ? ' tb-tab-coloured' : ''}${dragged?.id === tab.path ? ' tb-dragged' : ''}`}
+        className={`tb-tab${active ? ' tb-tab-active' : ''}${isBusy ? ' tb-tab-busy' : ''}${group ? ' tb-tab-grouped' : ''}${color && !group && (!icon || keepsColours(icon)) ? ' tb-tab-coloured' : ''}${dragged?.id === tab.path ? ' tb-dragged' : ''}`}
         data-strip={tab.path}
         style={{ ...(color && !group ? groupStyle(color) : {}), flexBasis: tabWidth(tab, hints.get(tab.path), !!icon) }}
         role="tab"

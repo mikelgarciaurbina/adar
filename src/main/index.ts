@@ -35,6 +35,9 @@ if (CAPTURE_MODE) {
   for (const sw of ['disable-backgrounding-occluded-windows', 'disable-renderer-backgrounding', 'disable-background-timer-throttling']) {
     app.commandLine.appendSwitch(sw)
   }
+  // A scripted run may have a home folder of its own, with no keychain in it: macOS would ask, each time, where to store
+  // Chromium's key. Its stand-in for the keychain asks for nothing and never touches the user's.
+  app.commandLine.appendSwitch('use-mock-keychain')
 }
 
 // The app was called "Rama" before; carry settings and recent repos over once.

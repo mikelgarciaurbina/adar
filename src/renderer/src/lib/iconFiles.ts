@@ -69,6 +69,14 @@ export async function loadIcon(name: string): Promise<void> {
 
 export const iconFile = (name: string): IconPicture | null | undefined => useIconFiles.getState().files[name]
 
+/** Whether an icon keeps its own colours instead of being drawn in its project's, which then has to show elsewhere. */
+export const keepsColours = (files: Record<string, IconPicture | null>, icon: ProjectIcon | undefined): boolean => !!icon && files[icon]?.ink === 'many'
+
+export function useKeepsColours(): (icon: ProjectIcon | undefined) => boolean {
+  const files = useIconFiles((s) => s.files)
+  return (icon) => keepsColours(files, icon)
+}
+
 /** Undefined while it is read, null when it is gone. */
 export function useIconFile(icon: ProjectIcon | undefined): IconPicture | null | undefined {
   const file = isIconFile(icon) ? icon : null

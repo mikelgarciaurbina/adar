@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import { Bot, Plus } from 'lucide-react'
-import { startAgent } from '@renderer/actions/agents'
+import { showWorktree, startAgent } from '@renderer/actions/agents'
 import { showTerminal } from '@renderer/actions/terminal'
-import { reviewTurn } from '@renderer/actions/workReview'
+import { openWorkReview, reviewTurn } from '@renderer/actions/workReview'
 import { Button, EmptyState, IconButton } from '@renderer/components/common/Button'
 import { showMenuBelow, type MenuItem } from '@renderer/components/common/ContextMenu'
 import { IconMark } from '@renderer/components/common/ProjectIcon'
@@ -12,6 +12,7 @@ import { offeredLaunchers } from '@renderer/components/terminal/model'
 import { ReminderMark, StateDot } from '@renderer/components/terminal/parts'
 import { LoneTerminal } from '@renderer/components/terminal/TerminalView'
 import { focusTerminal, lookUpLaunchers, useTerminals } from '@renderer/components/terminal/terminalStore'
+import { pluralize } from '@renderer/lib/format'
 import { isEditableTarget } from '@renderer/lib/keys'
 import { projectColor } from '@renderer/lib/tabGroups'
 import { useApp } from '@renderer/store/appStore'
@@ -22,7 +23,7 @@ import { useUncommitted } from './Activity'
 import { useActivity } from './activityStore'
 import { reviewOf, turnWords } from './turn'
 import { useBoard } from './AgentsButton'
-import { howLong, type AgentRow } from './board'
+import { changedFiles, howLong, type AgentRow } from './board'
 
 function Changes({ row }: { row: AgentRow }) {
   const turn = useActivity((s) => s.turns[row.id])
@@ -143,10 +144,14 @@ function PlaceIcon({ row }: { row: AgentRow }) {
   return icon ? <IconMark icon={icon} color={color ?? group?.color ?? null} size={12} /> : null
 }
 
-function AgentPane({ row }: { row: AgentRow }) {
+export function AgentPane({ row }: { row: AgentRow }) {
   const reminders = useTerminals((s) => s.infos[row.id]?.reminders)
   const turn = useActivity((s) => s.turns[row.id])
   const hasCard = useUncommitted(row.id) !== null
+  // What the card would say, when there is none: nothing was asked of the agent since Adar opened, or it is off.
+  const files = useApp((s) => (hasCard ? 0 : changedFiles(s.tabs.find((t) => t.path === row.repo)?.status).length))
+  const review = !hasCard && turn && reviewOf(turn)
+  const { repo } = row
   return (
     <section className="ag-pane" aria-label={row.task || AGENT_NAMES[row.agent]}>
       <header className="ag-pane-head">
@@ -154,8 +159,13 @@ function AgentPane({ row }: { row: AgentRow }) {
           {row.place}
         </button>
         {reminders && <ReminderMark reminders={reminders} who={AGENT_NAMES[row.agent]} words />}
-        {!hasCard && turn && reviewOf(turn) && (
-          <Button size="sm" onClick={() => void reviewTurn(turn)}>
+        {repo && files > 0 && (
+          <button data-tip="Show the changes" onClick={() => void showWorktree(repo, repo, 'changes')}>
+            {pluralize(files, 'file')}
+          </button>
+        )}
+        {repo && (files > 0 || review) && (
+          <Button size="sm" onClick={() => void (turn && review ? reviewTurn(turn) : openWorkReview(repo))}>
             Review
           </Button>
         )}

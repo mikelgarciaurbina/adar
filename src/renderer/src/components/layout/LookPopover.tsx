@@ -9,6 +9,7 @@ import { loadIcon, pictureOf, type IconPicture } from '@renderer/lib/iconFiles'
 import { isCustomGroupColor } from '@shared/groupColor'
 import { isIconFile, PROJECT_ICONS, type ProjectIcon } from '@shared/projectIcon'
 import { TAB_GROUP_COLORS, type GroupColor, type TabGroup } from '@shared/types'
+import { onClickOutside } from './hooks'
 
 export interface LookProps {
   name: string
@@ -129,15 +130,15 @@ export function LookPopover({ anchor, onClose, ...look }: LookProps & { anchor: 
       e.stopPropagation()
       close.current()
     }
-    const onDown = (e: PointerEvent) => {
-      if (!ref.current?.contains(e.target as Node)) close.current()
-    }
     window.addEventListener('keydown', onKey, true)
-    window.addEventListener('pointerdown', onDown, true)
+    const stop = onClickOutside((t) => !!ref.current?.contains(t), () => close.current())
     return () => {
       window.removeEventListener('keydown', onKey, true)
-      window.removeEventListener('pointerdown', onDown, true)
-      if (before instanceof HTMLElement && (document.activeElement === document.body || !document.activeElement)) before.focus()
+      stop()
+      // Once the custom colour's picker, when this gave way to it, has the keyboard: a page given it back would close it.
+      setTimeout(() => {
+        if (before instanceof HTMLElement && (document.activeElement === document.body || !document.activeElement)) before.focus()
+      })
     }
   }, [])
 

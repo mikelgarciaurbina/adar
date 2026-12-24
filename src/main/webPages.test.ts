@@ -57,10 +57,10 @@ it('refuses downloads and every permission but copying text', () => {
   expect(web.agents).toEqual(['Mozilla/5.0 (KHTML) Chrome/152.0.0.0 Safari/537.36'])
 })
 
-it('opens a new window in the same page, never one that leaves the web, and gives no certificate', () => {
+it('opens a new window in the same page, never one that leaves the web, and gives no certificate', async () => {
   const { host } = attach({ src: 'https://x.dev', partition: WEB_PARTITION })
   let open: (d: { url: string; disposition?: string }) => unknown = () => null
-  const page = Object.assign(new EventEmitter(), { setWindowOpenHandler: (fn: typeof open) => void (open = fn), loadURL: vi.fn(async () => undefined), stop: vi.fn(), getURL: () => 'https://x.dev/', id: 7 })
+  const page = Object.assign(new EventEmitter(), { setWindowOpenHandler: (fn: typeof open) => void (open = fn), loadURL: vi.fn(async () => undefined), stop: vi.fn(), isDestroyed: () => false, getURL: () => 'https://x.dev/', id: 7 })
   host.emit('did-attach-webview', {}, page)
   expect(open({ url: 'https://y.dev/a' })).toEqual({ action: 'deny' })
   expect(open({ url: 'file:///a' })).toEqual({ action: 'deny' })
@@ -76,10 +76,15 @@ it('opens a new window in the same page, never one that leaves the web, and give
   const redirect = event({ url: 'file:///a', isMainFrame: true })
   page.emit('will-redirect', redirect)
   expect(redirect.preventDefault).toHaveBeenCalled()
+  const later = () => new Promise((done) => setImmediate(done))
   page.emit('did-start-navigation', { url: 'https://y.dev', isMainFrame: true })
+  await later()
   expect(page.stop).not.toHaveBeenCalled()
-  page.emit('did-start-navigation', { url: 'file:///a', isMainFrame: true })
-  expect(page.stop).toHaveBeenCalled()
+  page.emit('did-start-navigation', { url: 'mailto:a@b.c', isMainFrame: true })
+  // Not inside the event: Electron crashes.
+  expect(page.stop).not.toHaveBeenCalled()
+  await later()
+  expect(page.stop).toHaveBeenCalledOnce()
   const unload = event()
   page.emit('will-prevent-unload', unload)
   expect(unload.preventDefault).toHaveBeenCalled()

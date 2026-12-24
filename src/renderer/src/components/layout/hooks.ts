@@ -10,6 +10,26 @@ export function useNow(intervalMs = 30_000): number {
   return now
 }
 
+/**
+ * Calls `then` for a click outside a popover; returns what stops it. A click in a web page beside the terminal is never
+ * heard in the window, which only loses the keyboard to it. Losing it to another app, or to the system's dialog that
+ * chooses a file, leaves the popover open.
+ */
+export function onClickOutside(isInside: (target: Node) => boolean, then: () => void): () => void {
+  const onDown = (e: Event) => {
+    if (!isInside(e.target as Node)) then()
+  }
+  const onBlur = () => {
+    if (document.activeElement?.tagName === 'WEBVIEW') then()
+  }
+  window.addEventListener('pointerdown', onDown, true)
+  window.addEventListener('blur', onBlur)
+  return () => {
+    window.removeEventListener('pointerdown', onDown, true)
+    window.removeEventListener('blur', onBlur)
+  }
+}
+
 /** Close a popover on outside pointer-down, Escape, window blur or resize. */
 export function useDismiss(active: boolean, isInside: (target: Node) => boolean, onDismiss: () => void): void {
   useEffect(() => {

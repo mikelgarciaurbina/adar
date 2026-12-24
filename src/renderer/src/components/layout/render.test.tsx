@@ -2,13 +2,15 @@
 // catch runtime errors (no DOM / Electron needed). Portal-based UI is not covered.
 
 import { renderToStaticMarkup } from 'react-dom/server'
-import { beforeEach, describe, expect, it } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { CommandPalette } from '@renderer/components/palette/CommandPalette'
 import { useTerminals } from '@renderer/components/terminal/terminalStore'
 import { useUpdates } from '@renderer/components/update/updateStore'
 import type { IconPicture } from '@renderer/lib/iconFiles'
 import { useApp, type RepoTab } from '@renderer/store/appStore'
 import { DEFAULT_SETTINGS, type RefsResult } from '@shared/types'
+vi.mock('@renderer/lib/iconFiles', async (real) => ({ ...(await real<object>()), useKeepsColours: () => (icon?: string) => icon === 'logo.png' }))
+
 import { colourToSave } from './GroupColourPopover'
 import { LookPanel } from './LookPopover'
 import { colourTarget, lookTarget, repoLifecycleItems, TabBar } from './TabBar'
@@ -244,6 +246,10 @@ describe('chrome render smoke tests', () => {
     expect(html).toContain('class="ui-mark" style="width:16px;height:16px;color:var(--group-ember-ink)"')
     expect(html).not.toContain('tb-tab-coloured')
     expect(html.match(/tb-tab-icon/g)).toHaveLength(1)
+
+    // A logo of several colours keeps them, so the line still says the project's.
+    seed({ settings: { ...settings, tabIcons: { [api.path]: 'logo.png' } } })
+    expect(renderToStaticMarkup(<TabBar />)).toContain('tb-tab-coloured')
 
     const group = { id: 'g', name: 'P', color: 'sea' as const, repos: [api.path], collapsed: false, icon: 'leaf' }
     seed({ settings: { ...settings, tabGroups: [group] } })

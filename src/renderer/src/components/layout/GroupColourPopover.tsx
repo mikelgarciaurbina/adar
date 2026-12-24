@@ -11,6 +11,7 @@ import { useApp } from '@renderer/store/appStore'
 import { groupColorVariants, isCustomGroupColor, normalizeHexColor } from '@shared/groupColor'
 import { TAB_GROUP_COLORS, type CustomGroupColor, type GroupColor } from '@shared/types'
 import { GroupTrayPreview, TabColourPreview } from './GroupTray'
+import { onClickOutside } from './hooks'
 
 /** Where a custom colour starts: the group's colour as this theme shows it, else the last one picked. */
 function startingColor(color: GroupColor, recent: readonly CustomGroupColor[]): CustomGroupColor {
@@ -82,14 +83,11 @@ export function GroupColourPopover(props: {
       e.stopPropagation()
       latest.current.cancel()
     }
-    const onDown = (e: PointerEvent) => {
-      if (ref.current && !ref.current.contains(e.target as Node)) latest.current.done(false)
-    }
     window.addEventListener('keydown', onKey, true)
-    window.addEventListener('pointerdown', onDown, true)
+    const stop = onClickOutside((t) => !ref.current || ref.current.contains(t), () => latest.current.done(false))
     return () => {
       window.removeEventListener('keydown', onKey, true)
-      window.removeEventListener('pointerdown', onDown, true)
+      stop()
     }
   }, [])
 
