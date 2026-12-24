@@ -1,13 +1,15 @@
 import { useState } from 'react'
+import { isElectron, isMac } from '@renderer/api/client'
 import { Kbd } from '@renderer/components/common/Button'
 import { Modal } from '@renderer/components/common/Modal'
 import { shortcutLabel } from '@renderer/lib/keys'
-import { useApp } from '@renderer/store/appStore'
+import { useApp, useSettings } from '@renderer/store/appStore'
 import { findShortcuts, shortcutGroups } from './shortcuts'
 
 export function ShortcutsModal() {
   const [query, setQuery] = useState('')
-  const groups = findShortcuts(shortcutGroups(), query)
+  const { globalShortcut } = useSettings()
+  const groups = findShortcuts(shortcutGroups(isElectron, isElectron && isMac && globalShortcut), query)
   return (
     <Modal title="Keyboard shortcuts" onClose={() => useApp.getState().closeModal()} width={760} className="md-keys">
       <input className="ui-input" autoFocus placeholder="Search shortcuts" aria-label="Search shortcuts" spellCheck={false} value={query} onChange={(e) => setQuery(e.target.value)} />

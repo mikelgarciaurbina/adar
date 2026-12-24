@@ -56,6 +56,9 @@ const KEYS = {
   'terminal-next-command': { mac: 'Mod+Down', other: 'Ctrl+Shift+Down' }
 } satisfies Partial<Record<MenuCommand | 'shortcuts' | 'terminal-prev-command' | 'terminal-next-command', Keys>>
 
+/** macOS: it works in every app, so not ⌃⌘A, which is Mail's Archive and the Finder's Make Alias. */
+export const FROM_ANY_APP = 'Ctrl+Alt+Mod+A'
+
 /** Not the menu's: the system's own Edit items have undo and redo, and the page the others. */
 const PAGE_ONLY = new Set(['undo', 'redo', 'shortcuts', 'terminal-prev-command', 'terminal-next-command'])
 
