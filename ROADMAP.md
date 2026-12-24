@@ -94,7 +94,7 @@ from one command to another in the terminal · conflicts resolved in the text it
 graph · pictures in the Files view · uncommitted changes in one list, or in Changes and Staged · a stash of only what
 is staged · a finder for projects and groups, the project just closed opened again, and the projects by when they were
 last used · the next agent that needs an answer, one key away · tabs, groups and terminal tabs that move as they are
-dragged, and folders dropped on the tab bar.
+dragged, and folders dropped on the tab bar · Adar shown or hidden from any app with one shortcut (macOS).
 
 ---
 
