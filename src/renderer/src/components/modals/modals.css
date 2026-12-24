@@ -904,6 +904,7 @@
 }
 .md-group-title + .md-prefixes {
   justify-content: flex-start;
+  padding-bottom: 10px;
 }
 .md-prefix {
   display: inline-flex;

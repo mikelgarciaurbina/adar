@@ -486,8 +486,8 @@ private hosts). Clean-room implementation: never copy GitKraken code, assets or 
     a file of a commit, a stash or a comparison opens in `ChangesView.tsx`, all of them one after another, generated and
     long ones folded: `changesModel.ts`; it shows under the graph, `GraphAndChanges.tsx` — `below` on its centre view —, and follows
     what is selected there, `selectedScope` in `details/selectedChanges.ts`, or takes the graph's place where both do not fit,
-    `fitsBelow`, or when asked to; a commit of one file has that file on the bar), `conflicts`, `rebase`, `modals` (the settings are four
-    sections — General, Terminal, Git, Accounts —, and a `SwitchRow` may stand for several settings), `palette`, `update`.
+    `fitsBelow`, or when asked to; a commit of one file has that file on the bar), `conflicts`, `rebase`, `modals` (the settings have a
+    section for each view — General for the whole app, Terminal, Graph, Files, Accounts —, and what a view can change itself is not repeated there, and a `SwitchRow` may stand for several settings), `palette`, `update`.
     A diff, a history, a blame, a reviewed file and the conflict tool share one bar (`FileBar` in `diff/parts.tsx`: the file,
     one or two buttons and a ⋯ with the rest) and `common/LineCounts.tsx` (+12 −3, a side with nothing says nothing).
     What a view can do beyond its main action is in its ⋯ and its context menu, not on the bar.

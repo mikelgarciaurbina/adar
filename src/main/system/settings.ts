@@ -151,6 +151,7 @@ const MAX_TERMINAL_VIEWS = 300
 const MAX_TAB_COLORS = 300
 /** Number settings kept inside a range. */
 const NUMBER_RANGES: Record<string, readonly [number, number]> = {
+  editorFontSize: [8, 32],
   terminalFontSize: [8, 32],
   terminalDockHeight: [120, 2000]
 }

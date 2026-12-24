@@ -167,18 +167,50 @@ describe('ModalHost', () => {
     said({})
   })
 
-  it('has four sections, each with only what cannot be changed where it shows', () => {
+  it('has a section for each view, each with only what cannot be changed where it shows', () => {
     const html = render({ kind: 'settings' })
-    expect([...html.matchAll(/md-settings-nav-item[^>]*>([^<]+)</g)].map((m) => m[1])).toEqual(['General', 'Terminal', 'Git', 'Accounts'])
-    for (const row of ['Theme', 'Accent', 'Author pictures', 'Commits', 'Pull requests', 'Agents', 'Editor']) expect(html).toContain(`>${row}</`)
+    expect([...html.matchAll(/md-settings-nav-item[^>]*>([^<]+)</g)].map((m) => m[1])).toEqual(['General', 'Terminal', 'Graph', 'Files', 'Accounts'])
+    for (const row of ['Theme', 'Accent', 'Commits', 'Pull requests', 'Agents']) expect(html).toContain(`>${row}</`)
     for (const gone of ['Zoom', 'Dates', 'Confirm dangerous', 'Gaua', 'Search settings']) expect(html).not.toContain(gone)
+    for (const moved of ['Author pictures', 'Gravatar', 'Open in Editor uses', 'Open in Terminal uses']) expect(html).not.toContain(moved)
+    const groups = (section: string) => [...render({ kind: 'settings', section }).matchAll(/<h3[^>]*>([^<]+)</g)].map((m) => m[1])
+    expect(groups('terminal')).toEqual(['Agents', 'Look', 'Keyboard and mouse', 'Sessions'])
+    expect(groups('graph')).toEqual(['Commits', 'Changes', 'Remote', 'Global identity'])
+    expect(groups('files')).toEqual(['Editor', 'Outside Adar'])
     const terminal = render({ kind: 'settings', section: 'terminal' })
+    expect(terminal).toContain('Open in Terminal uses')
     expect(terminal).toContain('<code>codex</code>')
     expect(terminal).toContain('Hold a key for its accents')
     expect(terminal).toContain('zsh integration')
     for (const gone of ['Scrollback', 'Blinking', 'Dim the panes', 'Follow the shell', 'Let agents say']) expect(terminal).not.toContain(gone)
-    expect(render({ kind: 'settings', section: 'git' })).toMatch(/aria-checked="true" aria-label="Fetch in the background"/)
+    const graph = render({ kind: 'settings', section: 'graph' })
+    expect(graph).toMatch(/aria-checked="true" aria-label="Fetch in the background"/)
+    expect(graph).toContain('Author pictures')
+    const files = render({ kind: 'settings', section: 'files' })
+    expect(files).toContain('aria-label="Font size"')
+    expect(files).toContain('Open in Editor uses')
     expect(render({ kind: 'settings', section: 'accounts' })).toContain('Follow what you review or comment on')
+  })
+
+  it('offers on each system what it can do, and in a browser what does not need the desktop app', () => {
+    const appInfo = useApp.getState().appInfo!
+    const on = (platform: string, desktop: boolean) => {
+      seed({ appInfo: { ...appInfo, platform, isElectron: desktop } })
+      return (section: string) => render({ kind: 'settings', section })
+    }
+    for (const platform of ['win32', 'linux', 'darwin']) {
+      const at = on(platform, true)
+      const mac = platform === 'darwin'
+      for (const row of ['Open in Terminal uses', 'Option key as Meta', 'Hold a key for its accents']) expect(at('terminal').includes(row), `${row} on ${platform}`).toBe(mac)
+      for (const row of ['Reopen terminals when Adar opens', 'zsh integration']) expect(at('terminal').includes(row), `${row} on ${platform}`).toBe(platform !== 'win32')
+      for (const row of ['Menu bar icon', 'Shortcut from any app', 'On this Mac']) expect(at('general').includes(row), `${row} on ${platform}`).toBe(mac)
+      expect(at('files')).toContain('Open in Editor uses')
+    }
+    const browser = on('darwin', false)
+    expect(browser('terminal')).toContain('Terminals need the desktop app.')
+    expect(browser('terminal')).toContain('Open in Terminal uses')
+    expect(browser('files')).toContain('aria-label="Font size"')
+    expect(on('linux', false)('terminal')).not.toContain('Open in Terminal uses')
   })
 
   it('has one switch for settings kept apart, on while any of them is', () => {

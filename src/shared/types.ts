@@ -644,6 +644,9 @@ export interface AppSettings {
   terminalLaunchers: TerminalLauncher[]
   /** The agents whose launcher was offered once: one removed by the user is not added again. */
   terminalAgentsOffered: string[]
+  /** The file editor's font; '' is Geist Mono. */
+  editorFontFamily: string
+  editorFontSize: number
   /** The terminals' font; '' is Geist Mono, the bundled one. */
   terminalFontFamily: string
   terminalFontSize: number
@@ -767,6 +770,8 @@ export const DEFAULT_SETTINGS: AppSettings = {
   terminalApp: 'Terminal',
   terminalLaunchers: DEFAULT_TERMINAL_LAUNCHERS.map((l) => ({ ...l })),
   terminalAgentsOffered: DEFAULT_TERMINAL_LAUNCHERS.map((l) => l.id),
+  editorFontFamily: '',
+  editorFontSize: 13,
   terminalFontFamily: '',
   terminalFontSize: 13,
   terminalCursor: 'block',

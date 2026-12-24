@@ -1,7 +1,7 @@
 import { invertedEffects, redo, undo } from '@codemirror/commands'
 import { EditorState, Facet, RangeSetBuilder, StateEffect, StateField, Text, type ChangeSpec, type Extension, type Transaction } from '@codemirror/state'
 import { Decoration, EditorView, lineNumbers, WidgetType, type DecorationSet } from '@codemirror/view'
-import { createState, languageOf, mount, setLanguage, setReadOnly, unmount } from '@renderer/components/editor/cm'
+import { createState, languageOf, mount, remeasure, setLanguage, setReadOnly, unmount } from '@renderer/components/editor/cm'
 import { detectIndent } from '@renderer/components/editor/model'
 import { basename } from '@renderer/lib/format'
 import { buildOutput, conflictBlocks, parseConflicts, type ChunkChoice, type ConflictBlock } from './conflictParser'
@@ -236,4 +236,4 @@ export async function colour(view: EditorView, path: string, live: () => boolean
   if (support && live()) setLanguage(view, support)
 }
 
-export { mount, setReadOnly, unmount }
+export { mount, remeasure, setReadOnly, unmount }

@@ -1,5 +1,5 @@
 // Preferences. Every control applies immediately through store.updateSettings
-// (persisted, debounced, by the store). The Git section edits the global identity.
+// (persisted, debounced, by the store). The Graph section edits the global identity.
 
 import { useEffect, useId, useRef, useState } from 'react'
 import { Download, Plus, RefreshCw, X } from 'lucide-react'
@@ -29,12 +29,13 @@ import { closeIfTopmost, Segmented, Select, SettingGroup, SettingRow, Switch } f
 import { identityProblem, validateIdentity } from './identity'
 import { describeUpdateStatus, type UpdateAction } from './updates'
 
-type SectionId = 'general' | 'terminal' | 'git' | 'accounts'
+type SectionId = 'general' | 'terminal' | 'graph' | 'files' | 'accounts'
 
 const SECTIONS: Array<{ id: SectionId; label: string; page: () => React.ReactNode }> = [
   { id: 'general', label: 'General', page: () => <GeneralSection /> },
   { id: 'terminal', label: 'Terminal', page: () => <TerminalSection /> },
-  { id: 'git', label: 'Git', page: () => <GitSection /> },
+  { id: 'graph', label: 'Graph', page: () => <GraphSection /> },
+  { id: 'files', label: 'Files', page: () => <FilesSection /> },
   { id: 'accounts', label: 'Accounts', page: () => <AccountsSection /> }
 ]
 
@@ -144,8 +145,6 @@ function GeneralSection() {
         <SettingRow label="Accent">
           <AccentPicker value={s.accentColor} />
         </SettingRow>
-        <SwitchRow label="Author pictures" description="From your pull requests’ service." of="providerAvatars" />
-        <SwitchRow label="Gravatar" description="gravatar.com gets a hash of each email." of="gravatar" />
       </SettingGroup>
       {desktop && (
         <SettingGroup title="Notify me about">
@@ -154,10 +153,10 @@ function GeneralSection() {
           <SwitchRow label="Agents" of={['notifyTerminalNeedsYou', 'notifyTerminalFinished', 'notifyAgentCommits']} />
         </SettingGroup>
       )}
-      <OutsideAdar />
-      <SettingGroup title="Adar">
+      <SettingGroup title={appInfo?.platform === 'darwin' ? 'On this Mac' : 'On this computer'}>
         {desktop && appInfo?.platform === 'darwin' && <SwitchRow label="Menu bar icon" of="menuBarIcon" />}
         {desktop && appInfo?.platform === 'darwin' && <SwitchRow label="Shortcut from any app" description={`${shortcutLabel(FROM_ANY_APP)} shows Adar, or hides it.`} of="globalShortcut" />}
+        {isElectron && <CliSetting />}
         <UpdateRows />
       </SettingGroup>
     </>
@@ -166,38 +165,69 @@ function GeneralSection() {
 
 const FONT_SIZES = [10, 11, 12, 13, 14, 15, 16, 18, 20]
 
+function FontRow({ family, size }: { family: 'terminalFontFamily' | 'editorFontFamily'; size: 'terminalFontSize' | 'editorFontSize' }) {
+  const s = useSettings()
+  const id = useId()
+  return (
+    <SettingRow label="Font" htmlFor={id}>
+      <input
+        id={id}
+        className="ui-input ui-mono md-font"
+        placeholder="Geist Mono"
+        spellCheck={false}
+        defaultValue={s[family]}
+        onBlur={(e) => update({ [family]: e.target.value.trim().slice(0, 80) })}
+        onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()}
+      />
+      <Select className="md-font-size" aria-label="Font size" value={s[size]} onChange={(e) => update({ [size]: Number(e.target.value) })}>
+        {[...new Set([...FONT_SIZES, s[size]])].sort((x, y) => x - y).map((n) => (
+          <option key={n} value={n}>
+            {n}
+          </option>
+        ))}
+      </Select>
+    </SettingRow>
+  )
+}
+
+function ExternalTerminalRow() {
+  const app = useApp((s) => s.settings.terminalApp)
+  const mac = useApp((s) => s.appInfo?.platform === 'darwin')
+  const id = useId()
+  if (!mac) return null
+  return (
+    <SettingRow label="Open in Terminal uses" htmlFor={id}>
+      <Select id={id} value={app || 'Terminal'} onChange={(e) => update({ terminalApp: e.target.value })}>
+        {[...new Set([...TERMINALS, ...(app ? [app] : [])])].map((t) => (
+          <option key={t} value={t}>
+            {t}
+          </option>
+        ))}
+      </Select>
+    </SettingRow>
+  )
+}
+
 function TerminalSection() {
   const s = useSettings()
   const appInfo = useApp((st) => st.appInfo)
   const mac = (appInfo?.platform ?? (isMac ? 'darwin' : '')) === 'darwin'
-  const fontId = useId()
   if (!(appInfo?.isElectron ?? isElectron)) {
-    return <p className="md-settings-none">Terminals need the desktop app.</p>
+    return (
+      <>
+        <p className="md-settings-none">Terminals need the desktop app.</p>
+        <ExternalTerminalRow />
+      </>
+    )
   }
   return (
     <>
-      <SettingGroup title="Launchers">
+      <SettingGroup title="Agents">
         <LauncherEditor value={s.terminalLaunchers} />
+        <SwitchRow label="Show what changes while an agent works" of="terminalActivity" />
       </SettingGroup>
       <SettingGroup title="Look">
-        <SettingRow label="Font" htmlFor={fontId}>
-          <input
-            id={fontId}
-            className="ui-input ui-mono md-font"
-            placeholder="Geist Mono"
-            spellCheck={false}
-            defaultValue={s.terminalFontFamily}
-            onBlur={(e) => update({ terminalFontFamily: e.target.value.trim().slice(0, 80) })}
-            onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()}
-          />
-          <Select className="md-font-size" aria-label="Font size" value={s.terminalFontSize} onChange={(e) => update({ terminalFontSize: Number(e.target.value) })}>
-            {[...new Set([...FONT_SIZES, s.terminalFontSize])].sort((x, y) => x - y).map((n) => (
-              <option key={n} value={n}>
-                {n}
-              </option>
-            ))}
-          </Select>
-        </SettingRow>
+        <FontRow family="terminalFontFamily" size="terminalFontSize" />
         <SettingRow label="Cursor">
           <Segmented
             ariaLabel="Cursor"
@@ -211,18 +241,20 @@ function TerminalSection() {
           />
         </SettingRow>
       </SettingGroup>
-      <SettingGroup title="Behaviour">
+      <SettingGroup title="Keyboard and mouse">
         {mac && <SwitchRow label="Option key as Meta" description="⌥ then types no characters." of="terminalOptionAsMeta" />}
         {mac && <SwitchRow label="Hold a key for its accents" description="Off, a held key repeats, as vim expects." of="terminalPressAndHold" />}
         <SwitchRow label="Copy on select" of="terminalCopyOnSelect" />
-        {appInfo?.platform !== 'win32' && (
-          <SwitchRow label="zsh integration" description="Tabs say what runs, agents typed by hand included, and file names complete in any case. New terminals." of="terminalShellIntegration" />
-        )}
+      </SettingGroup>
+      <SettingGroup title="Sessions">
         {appInfo?.platform !== 'win32' && (
           <SwitchRow label="Reopen terminals when Adar opens" description="Claude Code and Codex go back to their conversations; nothing else runs again." of="terminalReopen" />
         )}
-        <SwitchRow label="Show what changes while an agent works" of="terminalActivity" />
         <SwitchRow label="Ask before closing a running program" of="terminalConfirmClose" />
+        {appInfo?.platform !== 'win32' && (
+          <SwitchRow label="zsh integration" description="Tabs say what runs, agents typed by hand included, and file names complete in any case. New terminals." of="terminalShellIntegration" />
+        )}
+        <ExternalTerminalRow />
       </SettingGroup>
     </>
   )
@@ -552,7 +584,7 @@ export function EditorRows({ command }: { command: string }) {
   }
   return (
     <>
-      <SettingRow label="Editor" description="“Open in Editor” runs its command." htmlFor={editorId}>
+      <SettingRow label="Open in Editor uses" htmlFor={editorId}>
         <Select id={editorId} value={other ? OTHER : command} onChange={(e) => choose(e.target.value)}>
           <option value="">The system’s</option>
           {EDITORS.map((e) => (
@@ -584,33 +616,25 @@ export function EditorRows({ command }: { command: string }) {
   )
 }
 
-function OutsideAdar() {
-  const s = useSettings()
-  const platform = useApp((st) => st.appInfo?.platform)
-  const termId = useId()
+function FilesSection() {
+  const command = useApp((s) => s.settings.editorCommand)
+  const platform = useApp((s) => s.appInfo?.platform)
   return (
-    <SettingGroup title="Outside Adar">
-      <EditorRows command={s.editorCommand} />
-      {platform === 'darwin' && (
-        <SettingRow label="Terminal" htmlFor={termId}>
-          <Select id={termId} value={s.terminalApp || 'Terminal'} onChange={(e) => update({ terminalApp: e.target.value })}>
-            {[...new Set([...TERMINALS, ...(s.terminalApp ? [s.terminalApp] : [])])].map((t) => (
-              <option key={t} value={t}>
-                {t}
-              </option>
-            ))}
-          </Select>
-        </SettingRow>
-      )}
-      {isElectron && platform === 'darwin' && (
-        <SettingRow label="Markdown files">
-          <Button size="sm" onClick={() => void openMarkdownWithAdar()}>
-            Open with Adar…
-          </Button>
-        </SettingRow>
-      )}
-      {isElectron && <CliSetting />}
-    </SettingGroup>
+    <>
+      <SettingGroup title="Editor">
+        <FontRow family="editorFontFamily" size="editorFontSize" />
+      </SettingGroup>
+      <SettingGroup title="Outside Adar">
+        <EditorRows command={command} />
+        {isElectron && platform === 'darwin' && (
+          <SettingRow label="Markdown files">
+            <Button size="sm" onClick={() => void openMarkdownWithAdar()}>
+              Open with Adar…
+            </Button>
+          </SettingRow>
+        )}
+      </SettingGroup>
+    </>
   )
 }
 
@@ -648,7 +672,7 @@ function CliSetting() {
   )
 }
 
-function GitSection() {
+function GraphSection() {
   const s = useSettings()
   const [identity, setIdentity] = useState<Identity | null>(null)
   const [loadError, setLoadError] = useState<string | null>(null)
@@ -699,7 +723,24 @@ function GitSection() {
 
   return (
     <>
-      <SettingGroup title="Every repository">
+      <SettingGroup title="Commits">
+        <SwitchRow label="Author pictures" description="From your pull requests’ service." of="providerAvatars" />
+        <SwitchRow label="Gravatar" description="gravatar.com gets a hash of each email." of="gravatar" />
+      </SettingGroup>
+      <SettingGroup title="Changes">
+        <SettingRow label="Lists">
+          <Segmented<ChangesLists>
+            ariaLabel="Lists"
+            value={s.changesLists}
+            onChange={(changesLists) => update({ changesLists })}
+            options={[
+              { value: 'one', label: 'One list' },
+              { value: 'two', label: 'Changes and Staged' }
+            ]}
+          />
+        </SettingRow>
+      </SettingGroup>
+      <SettingGroup title="Remote">
         <SettingRow label="Fetch in the background">
           <Switch label="Fetch in the background" checked={s.autoFetchMinutes > 0} onChange={(on) => update({ autoFetchMinutes: on ? DEFAULT_SETTINGS.autoFetchMinutes : 0 })} />
         </SettingRow>
@@ -712,17 +753,6 @@ function GitSection() {
               { value: 'ff-only', label: 'Fast-forward' },
               { value: 'merge', label: 'Merge' },
               { value: 'rebase', label: 'Rebase' }
-            ]}
-          />
-        </SettingRow>
-        <SettingRow label="Changes">
-          <Segmented<ChangesLists>
-            ariaLabel="Changes"
-            value={s.changesLists}
-            onChange={(changesLists) => update({ changesLists })}
-            options={[
-              { value: 'one', label: 'One list' },
-              { value: 'two', label: 'Changes and Staged' }
             ]}
           />
         </SettingRow>

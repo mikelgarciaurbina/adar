@@ -5,6 +5,7 @@
 // terminal says it is doing. The layout survives a reload of the window (localStorage); the terminals themselves
 // live in the main process.
 
+import { fontStack } from '@renderer/lib/editorFont'
 import { userIsHere } from '@renderer/lib/windowFocus'
 import { useEffect } from 'react'
 import { create } from 'zustand'
@@ -240,10 +241,7 @@ const SCROLLBACK = 10_000
 
 type TermSettings = Pick<AppSettings, 'terminalFontFamily' | 'terminalFontSize' | 'terminalCursor' | 'terminalOptionAsMeta'>
 
-function fontOf(s: TermSettings): string {
-  const own = s.terminalFontFamily.trim().replace(/["\\]/g, '')
-  return own ? `"${own}", ${FONT_FALLBACK}` : FONT_FALLBACK
-}
+const fontOf = (s: TermSettings): string => fontStack(s.terminalFontFamily, FONT_FALLBACK)
 
 function applySettings(term: Terminal, s: TermSettings): void {
   term.options.fontFamily = fontOf(s)

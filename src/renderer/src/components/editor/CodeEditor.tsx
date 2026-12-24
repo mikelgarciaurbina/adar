@@ -3,6 +3,7 @@
 
 import { forwardRef, useEffect, useImperativeHandle, useLayoutEffect, useRef, useState } from 'react'
 import { Spinner } from '@renderer/components/common/Button'
+import { useEditorFont } from '@renderer/lib/editorFont'
 import { attach, detach, loadCodeMirror, loadedCodeMirror, useEditor, viewOf } from './editorStore'
 import { FindBar, type FindRequest } from './FindBar'
 import { oddities } from './model'
@@ -25,6 +26,10 @@ export interface CodeEditorProps {
 export const CodeEditor = forwardRef<CodeEditorHandle, CodeEditorProps>(function CodeEditor({ docKey, autoFocus, onEscape, onSave }, ref) {
   const ready = useEditor((s) => s.docs[docKey]?.phase === 'ready')
   const doc = useEditor((s) => s.docs[docKey])
+  const font = useEditorFont(() => {
+    const view = viewOf(docKey)
+    if (view) loadedCodeMirror()?.remeasure(view)
+  })
   const [cm, setCm] = useState(() => loadedCodeMirror())
   const host = useRef<HTMLDivElement>(null)
   const [finding, setFinding] = useState<FindRequest | null>(null)
@@ -83,7 +88,7 @@ export const CodeEditor = forwardRef<CodeEditorHandle, CodeEditorProps>(function
 
   return (
     <div className="ed-code">
-      <div className="ed-code-host" ref={host} data-editor={docKey} />
+      <div className="ed-code-host" ref={host} style={font} data-editor={docKey} />
       {(!cm || !ready) && (
         <div className="ed-code-wait">
           <Spinner />

@@ -281,7 +281,8 @@ describe('settings', () => {
     // Settings of features that are gone (Agents at work) are dropped when read.
     expect(sanitizeSettings(DEFAULT_SETTINGS, { agentsOn: true, agentsScope: 'all', worktreesSeen: {}, dateFormat: 'absolute', confirmDangerous: false, terminalScrollback: 5 })).toEqual(DEFAULT_SETTINGS)
     // Terminals: launchers and numbers are kept well formed, views only for real folders.
-    expect(sanitizeSettings(DEFAULT_SETTINGS, { terminalCursor: 'bar', terminalFontSize: 99, terminalDockHeight: 400.4 })).toMatchObject({
+    expect(sanitizeSettings(DEFAULT_SETTINGS, { terminalCursor: 'bar', terminalFontSize: 99, editorFontSize: 2, terminalDockHeight: 400.4 })).toMatchObject({
+      editorFontSize: 8,
       terminalCursor: 'bar',
       terminalFontSize: 32,
       terminalDockHeight: 400

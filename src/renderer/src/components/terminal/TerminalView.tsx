@@ -98,7 +98,7 @@ function newTerminalItems(owner: string, cwd: string, launchers: readonly Termin
     { label: 'Shell', icon: <LauncherIcon launcher={null} />, shortcut: termShortcut('T'), onClick: () => void openTerminal(owner, cwd) },
     ...launchers.map((l): MenuItem => ({ label: l.name, icon: <LauncherIcon launcher={l} />, onClick: () => void openTerminal(owner, cwd, { launcher: l.id }) })),
     { type: 'separator' },
-    { label: 'Edit Launchers…', onClick: () => useApp.getState().openModal({ kind: 'settings', section: 'terminal' }) }
+    { label: 'Edit Agents…', onClick: () => useApp.getState().openModal({ kind: 'settings', section: 'terminal' }) }
   ]
 }
 
