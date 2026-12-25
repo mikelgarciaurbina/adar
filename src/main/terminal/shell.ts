@@ -39,7 +39,7 @@ _adar_report_cwd() {
     c=$PWD[i]
     if [[ $c == [a-zA-Z0-9/._~-] ]]; then out+=$c; else out+=%\${(l:2::0:)$(( [##16] #c ))}; fi
   done
-  builtin printf '\\e]7;file://%s%s\\a' "$HOST" "$out"
+  builtin printf '\\e]7;file://localhost%s\\a' "$out"
 }
 autoload -Uz add-zsh-hook
 add-zsh-hook chpwd _adar_report_cwd

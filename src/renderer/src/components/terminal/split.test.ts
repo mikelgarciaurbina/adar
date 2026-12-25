@@ -29,6 +29,7 @@ vi.mock('@xterm/xterm', () => ({
     onSelectionChange(): void {}
     attachCustomKeyEventHandler(): void {}
     focus = terminalFocus
+    dispose(): void {}
   }
 }))
 
@@ -36,17 +37,18 @@ vi.stubGlobal('requestAnimationFrame', (run: () => void) => (run(), 0))
 vi.stubGlobal('CSS', { escape: (s: string) => s })
 vi.stubGlobal('getComputedStyle', () => ({ getPropertyValue: () => '' }))
 let dialog: object | null = null
+let removed = (): void => undefined
 vi.stubGlobal('document', {
   querySelector: () => dialog,
   documentElement: {},
-  createElement: () => ({ className: '', addEventListener() {}, remove() {} }),
+  createElement: () => ({ className: '', addEventListener() {}, remove: () => removed() }),
   hasFocus: () => false,
   visibilityState: 'hidden'
 })
 
 const { useApp } = await import('@renderer/store/appStore')
 const { pane } = await import('./layout')
-const { closeTerminal, ensureTerminal, lookUpLaunchers, openTerminal, runLauncher, splitFocused, useTerminals, workspaceOf } = await import('./terminalStore')
+const { closeTerminal, ensureTerminal, forget, lookUpLaunchers, openTerminal, runLauncher, splitFocused, termOf, useTerminals, workspaceOf } = await import('./terminalStore')
 
 const OWNER = '/p/landing'
 const info = (id: string, cwd: string): TerminalInfo => ({
@@ -109,6 +111,45 @@ describe('splitting a terminal', () => {
     })
     await splitFocused(OWNER, OWNER, 'row')
     expect(tabs().map((t) => t.tree)).toEqual([pane('t2')])
+  })
+})
+
+describe('closing the pane that has the keyboard', () => {
+  it('gives it to the one that takes its place', async () => {
+    api.terminalOpen.mockResolvedValueOnce(info('k1', OWNER)).mockResolvedValueOnce(info('k2', OWNER))
+    useTerminals.setState({ infos: {}, workspaces: {}, focus: null, starting: {} })
+    await openTerminal(OWNER, OWNER)
+    await splitFocused(OWNER, OWNER, 'row')
+    useTerminals.setState({ focus: 'k2' })
+    terminalFocus.mockClear()
+    await closeTerminal('k2')
+    expect(tabs()[0].focused).toBe('k1')
+    expect(terminalFocus).toHaveBeenCalledTimes(1)
+    expect(terminalFocus.mock.contexts[0]).toBe(termOf('k1'))
+  })
+
+  it('gives it too when the shell itself ends, which takes the pane off the page first', async () => {
+    api.terminalOpen.mockResolvedValueOnce(info('k5', OWNER)).mockResolvedValueOnce(info('k6', OWNER))
+    useTerminals.setState({ infos: {}, workspaces: {}, focus: null, starting: {} })
+    await openTerminal(OWNER, OWNER)
+    await splitFocused(OWNER, OWNER, 'row')
+    useTerminals.setState({ focus: 'k6' })
+    removed = () => useTerminals.setState({ focus: null })
+    terminalFocus.mockClear()
+    forget('k6')
+    removed = () => undefined
+    expect(terminalFocus.mock.contexts[0]).toBe(termOf('k5'))
+  })
+
+  it('takes it from nowhere else', async () => {
+    api.terminalOpen.mockResolvedValueOnce(info('k3', OWNER)).mockResolvedValueOnce(info('k4', OWNER))
+    useTerminals.setState({ infos: {}, workspaces: {}, focus: null, starting: {} })
+    await openTerminal(OWNER, OWNER)
+    await splitFocused(OWNER, OWNER, 'row')
+    useTerminals.setState({ focus: null })
+    terminalFocus.mockClear()
+    await closeTerminal('k4')
+    expect(terminalFocus).not.toHaveBeenCalled()
   })
 })
 

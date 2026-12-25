@@ -128,6 +128,7 @@ interface Session {
   lastInput: number
   /** A UI is drawing it: output goes out as events and is counted until acknowledged. */
   attached: boolean
+  drawn: boolean
   unacked: number
   paused: boolean
   ended: boolean
@@ -164,6 +165,12 @@ export function terminalEnv(base: NodeJS.ProcessEnv, extra: Record<string, strin
   return Object.assign(env, extra)
 }
 
+/** Over ssh a shell names a folder of the other machine. */
+function isThisMachine(host: string | undefined): boolean {
+  const name = (h: string) => h.toLowerCase().split('.')[0]
+  return !host || name(host) === name(os.hostname())
+}
+
 /**
  * A shell line that tells Adar something from a hook: a line appended to the file it watches ($ADAR_SIGNALS), with
  * the terminal it is about. Hooks have no terminal of their own to print to; outside Adar's terminals the variable
@@ -191,7 +198,9 @@ function sayStart(): string {
   return (
     `[ -n "$ADAR_SIGNALS" ] || exit 0; i=$(tr -d '\\n'); c=-; ` +
     `printf '%s' "$i" | grep -Eq '"source"[[:space:]]*:[[:space:]]*"(resume|compact)"' && c=$(printf '%s' "$i" | sed -n '${CONVERSATION}'); ` +
-    `printf '%s idle\\n%s conversation %s\\n' "$ADAR_TERMINAL" "$ADAR_TERMINAL" "\${c:--}" >> "$ADAR_SIGNALS"; true`
+    // Compacting happens in the middle of a turn too, which goes on.
+    `printf '%s' "$i" | grep -Eq '"source"[[:space:]]*:[[:space:]]*"compact"' || printf '%s idle\\n' "$ADAR_TERMINAL" >> "$ADAR_SIGNALS"; ` +
+    `printf '%s conversation %s\\n' "$ADAR_TERMINAL" "\${c:--}" >> "$ADAR_SIGNALS"; true`
   )
 }
 
@@ -401,11 +410,10 @@ export class TerminalManager {
         if (size === this.signalsRead) return
         const buf = Buffer.alloc(Math.min(size - this.signalsRead, 1_000_000))
         const { bytesRead } = await handle.read(buf, 0, buf.length, this.signalsRead)
-        const text = buf.subarray(0, bytesRead).toString('utf8')
-        const end = text.lastIndexOf('\n')
+        const end = buf.subarray(0, bytesRead).lastIndexOf(0x0a)
         if (end < 0) return
-        this.signalsRead += Buffer.byteLength(text.slice(0, end + 1))
-        for (const line of text.slice(0, end).split('\n')) {
+        this.signalsRead += end + 1
+        for (const line of buf.subarray(0, end).toString('utf8').split('\n')) {
           const parsed = parseSignalLine(line)
           const s = parsed && this.sessions.get(parsed.id)
           if (!parsed || !s) continue
@@ -536,6 +544,7 @@ export class TerminalManager {
       timer: null,
       lastInput: 0,
       attached: false,
+      drawn: false,
       unacked: 0,
       paused: false,
       ended: false
@@ -650,9 +659,10 @@ export class TerminalManager {
   attach(id: unknown): TerminalAttach {
     const s = this.get(id)
     this.flush(s)
-    s.attached = true
+    const again = s.drawn
+    s.attached = s.drawn = true
     s.unacked = 0
-    return { info: { ...s.info }, replay: s.replay }
+    return { info: { ...s.info }, replay: s.replay, again }
   }
 
   /** The window went away or reloads: nothing draws the terminals now, so nothing may hold them back. */
@@ -830,7 +840,7 @@ export class TerminalManager {
       const said = titleState(s.agent, sig.title)
       if (said) this.setRun(s, afterTitle(s.run, said))
     } else if (sig.kind === 'cwd') {
-      if (path.isAbsolute(sig.cwd) && sig.cwd !== s.info.cwd) {
+      if (isThisMachine(sig.host) && path.isAbsolute(sig.cwd) && sig.cwd !== s.info.cwd) {
         this.change(s, { cwd: sig.cwd })
         this.keep()
       }

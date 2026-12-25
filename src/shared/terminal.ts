@@ -93,6 +93,8 @@ export interface TerminalImage {
 export interface TerminalAttach {
   info: TerminalInfo
   replay: string
+  /** It was drawn before (the window was closed, or reloaded). */
+  again: boolean
 }
 
 /** A notification the UI asks the main process to show; a click sends an 'open-terminal' event with `open`. */
@@ -217,7 +219,7 @@ export type TerminalSignal =
   /** A bell or a desktop notification (OSC 9, OSC 777) from whatever runs there. */
   | { kind: 'attention'; message: string }
   | { kind: 'title'; title: string }
-  | { kind: 'cwd'; cwd: string }
+  | { kind: 'cwd'; cwd: string; host?: string }
   /** The shell is at its prompt, waiting for a command (what Adar adds to zsh says so). */
   | { kind: 'prompt' }
   /** The shell started what was typed; '' for a line that is kept out of its history (it starts with a space). */
@@ -317,7 +319,7 @@ function oscSignal(body: string): TerminalSignal | null {
     try {
       const url = new URL(rest)
       if (url.protocol !== 'file:') return null
-      return { kind: 'cwd', cwd: decodeURIComponent(url.pathname) }
+      return { kind: 'cwd', cwd: decodeURIComponent(url.pathname), ...(url.hostname && { host: url.hostname }) }
     } catch {
       return null
     }
@@ -462,16 +464,21 @@ export function afterTitle(cur: RunState, said: 'working' | 'asks' | 'ready'): R
   return cur.by === 'agent' && (cur.state === 'working' || cur.state === 'needs-you') ? { state: 'finished', message: '', by: 'agent' } : cur
 }
 
+/** What a terminal answers by itself when a program asks about it: its kind, the cursor's place, a colour, a mode. */
+export const isAnswer = (data: string): boolean => /^\x1b(?:\[(?:[?>=]?[\d;]*\$?[cnRty]|\?\d+u)|[\]P])/.test(data)
+
 /** The state after the user typed into the terminal (moving to another pane or tab is no answer to anything). */
 export function afterInput(cur: RunState, sent: string): RunState {
   const data = typedOf(sent)
   if (!data) return cur
   if (cur.state === 'finished') return IDLE_RUN
+  // Esc or Ctrl-C alone: the turn was interrupted, and nothing reports that.
+  const interrupts = data === '\x1b' || data === '\x03'
+  if (interrupts && cur.state === 'needs-you' && cur.by === 'agent') return IDLE_RUN
   // An answer to what an agent asked (one key is enough for its menus): it goes on. A bell had nothing more to say.
   if (cur.state === 'needs-you' && cur.by === 'agent') return { state: 'working', message: '', by: 'agent' }
   if (cur.state === 'needs-you' && data.includes('\r')) return IDLE_RUN
-  // Esc or Ctrl-C alone: the turn was interrupted, and nothing reports that.
-  if (cur.state === 'working' && (data === '\x1b' || data === '\x03')) return IDLE_RUN
+  if (cur.state === 'working' && interrupts) return IDLE_RUN
   return cur
 }
 

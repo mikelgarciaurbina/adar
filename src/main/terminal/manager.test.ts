@@ -115,7 +115,9 @@ describe('starting a terminal', () => {
       expect(run('SessionStart', start('startup'))).toBe('t1-x idle\nt1-x conversation -\n')
       expect(run('SessionStart', start('clear'))).toBe('t1-x idle\nt1-x conversation -\n')
       expect(run('SessionStart', start('resume'))).toBe(`t1-x idle\nt1-x conversation ${id}\n`)
-      expect(run('SessionStart', start('compact'), 2)).toBe(`t1-x idle\nt1-x conversation ${id}\n`)
+      // Compacting happens in the middle of a turn, which goes on.
+      expect(run('SessionStart', start('compact'), 2)).toBe(`t1-x conversation ${id}\n`)
+      expect(run('SessionStart', start('compact'))).toBe(`t1-x conversation ${id}\n`)
       // What was asked is not passed on, nor taken for the id.
       const asked = { session_id: id, hook_event_name: 'UserPromptSubmit', prompt: 'a secret: "session_id":"00000000-0000-0000-0000-000000000000"\nñ 日本' }
       expect(run('UserPromptSubmit', asked)).toBe(`t1-x working\nt1-x conversation ${id}\n`)
@@ -886,5 +888,58 @@ describe.skipIf(process.platform === 'win32')('TerminalManager, with a stand-in 
     m.write(info.id, 'x')
     prints('\x07')
     expect(now().state).toBeNull()
+  })
+})
+
+describe('what a terminal and its agent say, without a real shell', () => {
+  const setup = async () => {
+    const dir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'adar-fake-')))
+    let say: (s: string) => void = () => {}
+    let exit: (e: { exitCode: number }) => void = () => {}
+    const pty = { pid: 1, process: 'claude', onData: (f: typeof say) => (say = f), onExit: (f: typeof exit) => (exit = f), write() {}, resize() {}, pause() {}, resume() {}, kill: () => exit({ exitCode: 0 }) }
+    const states: Array<string | null> = []
+    const manager = new TerminalManager({
+      emit: (e) => void (e.type === 'terminal-info' && states.push(e.info.state)),
+      settings: async () => ({ ...DEFAULT_SETTINGS }),
+      userDataDir: dir,
+      appVersion: '1',
+      flushMs: 0,
+      load: async () => ({ spawn: () => pty }) as never
+    })
+    const info = await manager.open({ owner: dir, cwd: dir, cols: 80, rows: 24 })
+    return { dir, manager, id: info.id, states, say: (s: string) => say(s), done: () => (manager.dispose(), fs.rmSync(dir, { recursive: true, force: true })) }
+  }
+
+  it('says whether it was drawn before', async () => {
+    const t = await setup()
+    t.say('hello')
+    expect(t.manager.attach(t.id)).toMatchObject({ replay: 'hello', again: false })
+    t.manager.detachAll()
+    expect(t.manager.attach(t.id)).toMatchObject({ again: true })
+    t.done()
+  })
+
+  it('takes no folder of another machine for its own', async () => {
+    const t = await setup()
+    t.say('\x1b]7;file://build-server/srv/www\x07')
+    expect(t.manager.list()[0].cwd).toBe(t.dir)
+    t.say(`\x1b]7;file://${os.hostname()}/tmp\x07`)
+    expect(t.manager.list()[0].cwd).toBe('/tmp')
+    t.say('\x1b]7;file:///usr\x07')
+    expect(t.manager.list()[0].cwd).toBe('/usr')
+    t.done()
+  })
+
+  it('reads each signal once, also after a character cut in half', async () => {
+    const t = await setup()
+    const file = path.join(t.dir, 'terminal', 'signals')
+    fs.appendFileSync(file, Buffer.concat([Buffer.from(`${t.id} working\n${t.id} notify a`), Buffer.from([0xc3]), Buffer.from(`\n${t.id} finished\n`)]))
+    await t.manager.readSignalsNow()
+    t.manager.seen(t.id)
+    t.states.length = 0
+    await t.manager.readSignalsNow()
+    await t.manager.readSignalsNow()
+    expect(t.states).toEqual([])
+    t.done()
   })
 })
