@@ -33,6 +33,10 @@ export interface GitContext {
   ): Promise<GitResult>
   /** Serialise mutating operations per repository (prevents index.lock races). */
   exclusive<T>(repo: string, fn: () => Promise<T>): Promise<T>
+  /** Run what `cancel(repo)` stops while it lasts: it hands `signal` to the git command that may take for ever. */
+  cancellable<T>(repo: string, fn: (signal: AbortSignal) => Promise<T>): Promise<T>
+  /** Stop what runs in `cancellable` in this repository; false when nothing does. */
+  cancel(repo: string): boolean
   /** Absolute .git directory for the repo (cached). */
   gitDir(repo: string): Promise<string>
   /** In-progress operation (merge/rebase/cherry-pick/...) from files in the git dir. */
@@ -103,6 +107,7 @@ export function repoFolderNotFound(repo: string, command?: string): AdarError {
 export function createGitContext(platform: PlatformAdapter, emit: (e: AdarEvent) => void): GitContext {
   const locks = new Map<string, Promise<unknown>>()
   const gitDirs = new Map<string, string>()
+  const stoppable = new Map<string, Set<AbortController>>()
   let networkEnv: Record<string, string> = {}
   let credentialProbe: CredentialProbe | null = null
   const tmpDir = defaultTmpDir()
@@ -156,6 +161,24 @@ export function createGitContext(platform: PlatformAdapter, emit: (e: AdarEvent)
         if (locks.get(repo) === tail) locks.delete(repo)
       })
       return next
+    },
+
+    async cancellable(repo, fn) {
+      const stop = new AbortController()
+      const running = stoppable.get(repo) ?? new Set()
+      stoppable.set(repo, running.add(stop))
+      try {
+        return await fn(stop.signal)
+      } finally {
+        running.delete(stop)
+        if (!running.size) stoppable.delete(repo)
+      }
+    },
+
+    cancel(repo) {
+      const running = [...(stoppable.get(repo) ?? [])]
+      for (const stop of running) stop.abort()
+      return running.length > 0
     },
 
     async gitDir(repo) {

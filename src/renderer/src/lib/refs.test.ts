@@ -48,4 +48,13 @@ describe('mainItTracks', () => {
     expect(mainItTracks({ name: 'my-fix', upstream: 'origin/main' })).toEqual({ remote: 'origin', branch: 'main' })
     for (const b of [{ name: 'main', upstream: 'origin/main' }, { name: 'x', upstream: 'origin/y' }, { name: 'x' }, { name: 'x', upstream: 'origin/main', upstreamGone: true }]) expect(mainItTracks(b)).toBeNull()
   })
+
+  it('knows a main branch of any name by its remote or its service', () => {
+    const b = { name: 'my-fix', upstream: 'origin/release/next' }
+    const found = { remote: 'origin', branch: 'release/next' }
+    expect(mainItTracks(b)).toBeNull()
+    expect(mainItTracks(b, refs([], [head('origin', 'origin/release/next')]))).toEqual(found)
+    expect(mainItTracks(b, refs([], [head('origin', 'origin/main')]))).toBeNull()
+    expect(mainItTracks(b, null, ['origin/release/next'])).toEqual(found)
+  })
 })

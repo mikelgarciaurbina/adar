@@ -3,6 +3,7 @@
 
 import { existsSync, promises as fs } from 'node:fs'
 import path from 'node:path'
+import type { AdarError } from '@shared/errors'
 import type { OperationResult, RepoOperationState } from '@shared/types'
 import type { GitContext } from '../context'
 import type { WriteOps } from '../ops'
@@ -194,7 +195,7 @@ export function createOperationOps(ctx: GitContext): OperationOps {
 
     async continueOperation(repo, opts = {}) {
       const message = typeof opts.message === 'string' && opts.message.trim() ? opts.message : undefined
-      return ctx.exclusive(repo, async () => {
+      return ctx.cancellable(repo, (signal) => ctx.exclusive(repo, async () => {
         const state = await ctx.operationState(repo)
         if (state === 'none') throw invalid('There is no operation in progress')
         if (state === 'bisect') throw invalid('A bisect has no continue step')
@@ -214,7 +215,12 @@ export function createOperationOps(ctx: GitContext): OperationOps {
               ? ['commit', '-F', '-', '--cleanup=whitespace']
               : // MERGE_MSG lists the conflicted files as '#' comments: strip them.
                 ['commit', '--no-edit', '--cleanup=strip']
-            const res = await ctx.git(repo, args, { input: message, allowFailure: true })
+            // Only this one can be cancelled: a commit is made or not, while the others move files as they go.
+            const res = await ctx.git(repo, args, { input: message, allowFailure: true, signal }).catch(async (err: unknown) => {
+              // The merge was committed already, and what was stopped is a hook that runs after it.
+              if ((err as AdarError).code === 'CANCELLED' && (await ctx.operationState(repo)) === 'none') return { stdout: '', stderr: '', code: 0 }
+              throw err
+            })
             result = await finishOperation(ctx, repo, args, res, FAMILY.merge)
             break
           }
@@ -232,7 +238,7 @@ export function createOperationOps(ctx: GitContext): OperationOps {
         }
         await cleanupRebaseFiles(ctx, repo)
         return result
-      })
+      }))
     },
 
     async abortOperation(repo) {

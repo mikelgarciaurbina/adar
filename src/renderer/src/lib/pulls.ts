@@ -171,9 +171,9 @@ export type PushPlan =
   /** Tracks a branch on another remote (pull requests between forks are not supported). */
   | { kind: 'other-remote'; head: string; upstream: string }
 
-export function pushPlan(branch: Pick<Ref, 'name' | 'upstream' | 'upstreamGone' | 'ahead' | 'behind'>, remote: string): PushPlan {
+export function pushPlan(branch: Pick<Ref, 'name' | 'upstream' | 'upstreamGone' | 'ahead' | 'behind'>, remote: string, defaultBranch?: string): PushPlan {
   const up = branch.upstream
-  if (!up || branch.upstreamGone || mainItTracks(branch)?.remote === remote) return { kind: 'publish', head: branch.name }
+  if (!up || branch.upstreamGone || mainItTracks(branch, null, defaultBranch ? [`${remote}/${defaultBranch}`] : [])?.remote === remote) return { kind: 'publish', head: branch.name }
   if (!up.startsWith(remote + '/')) return { kind: 'other-remote', head: branch.name, upstream: up }
   const head = up.slice(remote.length + 1)
   if (branch.behind) return { kind: 'behind', head, behind: branch.behind }

@@ -1,14 +1,13 @@
 // Pure helpers of the menu bar panel (src/renderer/menubar.html): the projects it offers to push or pull.
 
 import { distinctParents } from '@renderer/components/layout/chrome'
-import { mainItTracks } from '@renderer/lib/refs'
 import type { WorkingStatus } from '@shared/types'
 
 export interface SyncRow {
   path: string
   name: string
   branch: string
-  /** For Adar itself, since there is a choice to make: commits on both sides, or a push that would go to a main branch of another name. */
+  /** For Adar itself, since there may be a choice to make: commits on both sides, or a push to a branch of another name, which only Adar's window knows to be a main one. */
   action: 'push' | 'pull' | 'open'
   count: number
 }
@@ -21,7 +20,8 @@ export function toSync(paths: readonly string[], statuses: Readonly<Record<strin
     const st = statuses[path]
     if (!st?.branch || !st.upstream || (!st.ahead && !st.behind)) return []
     const name = hints.has(path) ? `${basename(path)} — ${hints.get(path)}` : basename(path)
-    const action = st.ahead && (st.behind || mainItTracks({ name: st.branch, upstream: st.upstream })) ? 'open' : st.ahead ? 'push' : 'pull'
+    const otherName = st.upstream.slice(st.upstream.indexOf('/') + 1) !== st.branch
+    const action = st.ahead && (st.behind || otherName) ? 'open' : st.ahead ? 'push' : 'pull'
     return [{ path, name, branch: st.branch, action, count: st.ahead || st.behind }]
   })
 }

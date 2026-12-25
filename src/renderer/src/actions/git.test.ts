@@ -21,6 +21,8 @@ const apiMock = vi.hoisted(() => ({
   merge: vi.fn(async () => ({ ok: true, state: 'none', conflicts: [], message: '', moved: { from: 'b'.repeat(40), to: 'c'.repeat(40), branch: 'next' } })),
   reset: vi.fn(async (): Promise<void> => undefined),
   commit: vi.fn(async (): Promise<string> => 'd'.repeat(40)),
+  cancelCommit: vi.fn(async (): Promise<boolean> => true),
+  fetch: vi.fn(async (): Promise<void> => undefined),
   stashSave: vi.fn(async (_repo: string, _opts: unknown): Promise<string> => 'new'),
   stashDrop: vi.fn(async (): Promise<void> => undefined),
   stashApply: vi.fn(async () => ({ ok: true, state: 'none', conflicts: [], message: '' })),
@@ -44,7 +46,7 @@ import { usePulls } from '@renderer/components/pulls/pullStore'
 import { useApp } from '@renderer/store/appStore'
 import { AdarError } from '@shared/errors'
 import type { PullRequest, RepoPullRequests } from '@shared/hosting'
-import { checkoutRemote, commit, deleteBranch, dropStash, merge, push, reset, stash } from './git'
+import { checkoutRemote, commit, deleteBranch, dropStash, fetchAll, merge, push, reset, silentFetch, stash } from './git'
 
 const REPO = '/repo'
 
@@ -410,4 +412,68 @@ describe('what changed since it was on screen', () => {
     await entry.undo()
     expect(updateDraft).toHaveBeenCalledWith(REPO, { summary: 'one', description: '' })
   })
+})
+
+describe('a commit whose hooks take long', () => {
+  it('offers to stop it after a while, and says it was stopped', async () => {
+    vi.useFakeTimers()
+    try {
+      setBranches([branch('next', { isHead: true })])
+      let stop = (_e: Error): void => undefined
+      apiMock.commit.mockImplementationOnce(() => new Promise((_done, fail) => (stop = fail)))
+      const done = commit(REPO, 'one')
+      await vi.advanceTimersByTimeAsync(4000)
+      expect(toasts.loading).not.toHaveBeenCalled()
+      await vi.advanceTimersByTimeAsync(1500)
+      const [said, opts] = toasts.loading.mock.calls[0] as unknown as [string, { actions: { label: string; onClick: () => void }[] }]
+      expect([said, opts.actions[0].label]).toEqual(['Still committing in repo', 'Cancel commit'])
+      opts.actions[0].onClick()
+      expect(apiMock.cancelCommit).toHaveBeenCalledWith(REPO)
+      stop(new AdarError({ code: 'CANCELLED', message: 'Cancelled' }))
+      expect(await done).toBeNull()
+      expect(toasts.info).toHaveBeenCalledWith('Commit cancelled. Your changes are still here.')
+      expect(toasts.dismiss).toHaveBeenCalled()
+      expect(toasts.error).not.toHaveBeenCalled()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+})
+
+describe('an automatic fetch that is not let in', () => {
+  const refused = () => new AdarError({ code: 'AUTH_FAILED', message: 'Authentication required for example.com' })
+  const said = () => useApp.getState().tabs[0].fetchRefused ?? null
+
+  it('is told until a fetch works, and no more once the user saw it fail', async () => {
+    setBranches([branch('next', { isHead: true })])
+    apiMock.fetch.mockRejectedValueOnce(new AdarError({ code: 'NETWORK', message: 'offline' }))
+    await silentFetch(REPO)
+    expect(said()).toBeNull()
+    apiMock.fetch.mockRejectedValueOnce(refused())
+    await silentFetch(REPO)
+    expect(said()).toBe('Authentication required for example.com')
+    expect(toasts.error).not.toHaveBeenCalled()
+    await silentFetch(REPO)
+    expect(said()).toBeNull()
+
+    apiMock.fetch.mockRejectedValueOnce(refused()).mockRejectedValueOnce(refused()).mockRejectedValueOnce(refused())
+    await silentFetch(REPO)
+    await fetchAll(REPO)
+    expect(said()).toBeNull()
+    await silentFetch(REPO)
+    expect(said()).toBeNull()
+    await fetchAll(REPO)
+    apiMock.fetch.mockRejectedValueOnce(refused())
+    await silentFetch(REPO)
+    expect(said()).not.toBeNull()
+  })
+})
+
+it('asks before pushing to the main branch a remote names, whatever it is called', async () => {
+  const head = { name: 'origin/HEAD', fullName: 'refs/remotes/origin/HEAD', type: 'remote', sha: 'b'.repeat(40), remote: 'origin', isSymbolic: true, target: 'origin/release' } as Ref
+  setBranches([branch('my-fix', { isHead: true, upstream: 'origin/release', ahead: 1 })], [head])
+  dialogs.choose.mockResolvedValueOnce('own')
+  await push(REPO)
+  expect(dialogs.choose.mock.calls[0][0]).toMatchObject({ title: 'Push my-fix to origin/release?' })
+  expect(apiMock.push.mock.calls[0][1]).toMatchObject({ remote: 'origin', remoteBranch: 'my-fix', setUpstream: true })
 })

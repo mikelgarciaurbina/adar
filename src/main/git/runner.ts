@@ -28,7 +28,7 @@ export interface GitRunOptions {
   maxBuffer?: number
   /** Return stdout as Buffer in `stdoutBuffer` as well (for binary content). */
   binary?: boolean
-  /** Abort signal to cancel the process. */
+  /** Cancels the command (CANCELLED) once nothing of it is left running, hooks included: see stopTree. */
   signal?: AbortSignal
 }
 
@@ -144,18 +144,54 @@ export function runGit(args: string[], given: GitRunOptions = {}): Promise<GitRe
   })
 }
 
+const isWindows = process.platform === 'win32'
+const pause = (ms: number) => new Promise((done) => setTimeout(done, ms))
+
+/**
+ * Stop a process and all it started. As Ctrl-C does in a terminal, so that a hook puts back what it had set aside, and
+ * harder each time it is not heard. `pid` leads a process group of its own (spawned detached), except on Windows.
+ */
+export async function stopTree(pid: number, waits: readonly [NodeJS.Signals, number][] = [['SIGINT', 5000], ['SIGTERM', 2000], ['SIGKILL', 1000]]): Promise<void> {
+  if (isWindows) {
+    const taskkill = path.join(process.env.SystemRoot ?? 'C:\\Windows', 'System32', 'taskkill.exe')
+    return new Promise((done) => {
+      const kill = spawn(taskkill, ['/pid', String(pid), '/t', '/f'], { stdio: 'ignore', windowsHide: true })
+      kill.on('error', () => done())
+      kill.on('close', () => done())
+    })
+  }
+  const signal = (name: NodeJS.Signals | 0) => {
+    try {
+      return process.kill(-pid, name)
+    } catch {
+      return false
+    }
+  }
+  for (const [name, ms] of waits) {
+    if (!signal(name)) return
+    for (const until = Date.now() + ms; Date.now() < until; ) {
+      await pause(50)
+      if (!signal(0)) return
+    }
+  }
+}
+
 function runProcess(proc: GitProcess, display: string, opts: GitRunOptions): Promise<GitResult> {
   const okCodes = opts.okCodes ?? [0]
   const timeoutMs = opts.timeoutMs ?? 120_000
   const maxBuffer = opts.maxBuffer ?? 256 * 1024 * 1024
 
   return new Promise<GitResult>((resolve, reject) => {
+    const cancelled = () => new AdarError({ message: 'Cancelled', code: 'CANCELLED', command: display })
+    if (opts.signal?.aborted) return reject(cancelled())
     let child: ReturnType<typeof spawn>
     try {
       child = spawn(proc.file, proc.args, {
         cwd: proc.cwd,
         env: proc.env,
         stdio: ['pipe', 'pipe', 'pipe'],
+        // A group of its own, for stopTree. (On Windows it would be a console window.)
+        detached: !!opts.signal && !isWindows,
         windowsHide: true
       })
     } catch (err) {
@@ -180,13 +216,9 @@ function runProcess(proc: GitProcess, display: string, opts: GitRunOptions): Pro
     }
 
     const onAbort = () => {
-      child.kill('SIGTERM')
-      finish(() => reject(new AdarError({ message: 'Cancelled', code: 'CANCELLED', command: display })))
+      void (child.pid ? stopTree(child.pid) : Promise.resolve()).then(() => finish(() => reject(cancelled())))
     }
-    if (opts.signal) {
-      if (opts.signal.aborted) return onAbort()
-      opts.signal.addEventListener('abort', onAbort)
-    }
+    opts.signal?.addEventListener('abort', onAbort)
 
     if (timeoutMs > 0) {
       timer = setTimeout(() => {
@@ -226,6 +258,8 @@ function runProcess(proc: GitProcess, display: string, opts: GitRunOptions): Pro
     child.on('error', (err) => finish(() => reject(spawnError(err, display, opts.cwd, proc.wsl))))
 
     child.on('close', (code, signal) => {
+      // Being cancelled, what is left of it is still ending (onAbort waits for it).
+      if (opts.signal?.aborted && code !== 0) return
       finish(() => {
         const stdoutBuffer = Buffer.concat(out)
         const result: GitResult = {

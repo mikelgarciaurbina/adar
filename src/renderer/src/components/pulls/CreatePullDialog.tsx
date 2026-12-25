@@ -45,7 +45,7 @@ export function CreatePullDialog({ repo, head: initialHead, base: initialBase }:
   const noun = pullNoun(data?.provider)
 
   const branch = locals.find((b) => b.name === head)
-  const plan = branch ? pushPlan(branch, remote) : null
+  const plan = branch ? pushPlan(branch, remote, data?.defaultBranch) : null
 
   // The branch's commits that the base does not have: they write the title and the description.
   useEffect(() => {

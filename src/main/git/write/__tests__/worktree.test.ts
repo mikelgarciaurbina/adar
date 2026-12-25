@@ -1,6 +1,6 @@
 import fs from 'node:fs'
 import path from 'node:path'
-import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { createOperationOps } from '../operations'
 import { createConflictOps } from '../conflicts'
 import { createWorktreeOps } from '../worktree'
@@ -335,6 +335,74 @@ describe('commit', () => {
     const before = git(dir, ['status', '--porcelain'])
     await expect(ops.commit(dir, { message: 'No', paths: ['a.txt', 'new.txt'] })).rejects.toThrow()
     expect(git(dir, ['status', '--porcelain'])).toBe(before)
+  })
+
+  describe('cancelling a commit', () => {
+    const hook = (dir: string, name: string, body: string) => {
+      fs.mkdirSync(path.join(dir, '.git/hooks'), { recursive: true })
+      fs.writeFileSync(path.join(dir, '.git/hooks', name), `#!/bin/sh\n${body}\n`, { mode: 0o755 })
+    }
+    const until = (file: string) => vi.waitFor(() => expect(fs.existsSync(file)).toBe(true), { timeout: 5000 })
+    const alive = (pid: string) => {
+      try {
+        return process.kill(Number(pid), 0)
+      } catch {
+        return false
+      }
+    }
+
+    it.skipIf(windows)('ends the hook and what it started, commits nothing and frees the repository', async () => {
+      const ops = createWorktreeOps(testContext())
+      const dir = initRepo()
+      const at = commitFile(dir, 'a.txt', 'a\n', 'a')
+      // What a hook set aside is put back, as after Ctrl-C.
+      hook(dir, 'pre-commit', "trap 'touch .git/restored; exit 1' INT\nsleep 60 & echo $! > .git/child\nwait")
+      write(dir, 'a.txt', 'changed\n')
+      git(dir, ['add', 'a.txt'])
+      expect(await ops.cancelCommit(dir)).toBe(false)
+      const commit = ops.commit(dir, { message: 'Two' })
+      const refused = expectCode(commit, 'CANCELLED')
+      await until(path.join(dir, '.git/child'))
+      const staging = ops.stageAll(dir)
+      expect(await ops.cancelCommit(dir)).toBe(true)
+      await refused
+      await staging
+      expect(fs.existsSync(path.join(dir, '.git/restored'))).toBe(true)
+      expect(alive(fs.readFileSync(path.join(dir, '.git/child'), 'utf8'))).toBe(false)
+      expect(git(dir, ['rev-parse', 'HEAD']).trim()).toBe(at)
+      expect(git(dir, ['status', '--porcelain'])).toBe('M  a.txt\n')
+    }, 20_000)
+
+    it('leaves the files named as they were', async () => {
+      const ops = createWorktreeOps(testContext())
+      const dir = initRepo()
+      commitFile(dir, 'a.txt', 'a\n', 'a')
+      hook(dir, 'pre-commit', 'touch .git/running; sleep 60')
+      write(dir, 'a.txt', 'changed\n')
+      write(dir, 'new.txt', 'new\n')
+      const before = git(dir, ['status', '--porcelain'])
+      const refused = expectCode(ops.commit(dir, { message: 'No', paths: ['a.txt', 'new.txt'] }), 'CANCELLED')
+      await until(path.join(dir, '.git/running'))
+      await ops.cancelCommit(dir)
+      await refused
+      expect(git(dir, ['status', '--porcelain'])).toBe(before)
+      expect(fs.existsSync(path.join(dir, '.git/index.lock'))).toBe(false)
+    })
+
+    it('says the commit was made when only the hook after it was left', async () => {
+      const ops = createWorktreeOps(testContext())
+      const dir = initRepo()
+      const at = commitFile(dir, 'a.txt', 'a\n', 'a')
+      hook(dir, 'post-commit', 'touch .git/running; sleep 60')
+      write(dir, 'a.txt', 'changed\n')
+      git(dir, ['add', 'a.txt'])
+      const commit = ops.commit(dir, { message: 'Two' })
+      await until(path.join(dir, '.git/running'))
+      await ops.cancelCommit(dir)
+      const sha = await commit
+      expect(sha).not.toBe(at)
+      expect(git(dir, ['rev-parse', 'HEAD']).trim()).toBe(sha)
+    })
   })
 
   it('reports nothing to commit as INVALID_ARGUMENT', async () => {

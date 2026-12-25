@@ -184,7 +184,7 @@ export async function startPullRequest(repo: string, opts: { head?: string; base
 export async function createPullRequest(repo: string, data: RepoPullRequests, opts: CreatePullOptions): Promise<PullRequest> {
   const branch = tabOf(repo)?.refs?.branches.find((b) => b.name === opts.head)
   if (!branch) throw new Error(`${opts.head} is not a local branch`)
-  const plan = pushPlan(branch, data.remote)
+  const plan = pushPlan(branch, data.remote, data.defaultBranch)
   if (plan.kind === 'behind') throw new Error(`${data.remote}/${plan.head} has ${pluralize(plan.behind, 'commit')} that ${opts.head} does not have. Pull first.`)
   const noun = pullNoun(data.provider)
   if (plan.kind === 'other-remote') throw new Error(`${opts.head} tracks ${plan.upstream}. ${noun[0].toUpperCase()}${noun.slice(1)}s from other remotes are not supported yet.`)

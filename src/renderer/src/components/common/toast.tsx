@@ -110,7 +110,7 @@ export const toast = {
     const detail = opts?.detail ?? (typeof err === 'string' ? undefined : errorDetail(err, message))
     return useToasts.getState().add({ kind: 'error', message, duration: defaultDuration('error'), ...defined(opts), detail })
   },
-  loading: (message: ReactNode) => useToasts.getState().add({ kind: 'loading', message, duration: 0 }),
+  loading: (message: ReactNode, opts?: ToastOpts) => useToasts.getState().add({ kind: 'loading', message, duration: 0, ...defined(opts) }),
   /** Asking for a star on GitHub (actions say how): stays until answered or dismissed. */
   star: (message: ReactNode, opts?: ToastOpts) => useToasts.getState().add({ kind: 'star', message, duration: 0, ...defined(opts) }),
   update: (id: number, patch: Partial<Omit<Toast, 'id'>>) => useToasts.getState().update(id, patch),

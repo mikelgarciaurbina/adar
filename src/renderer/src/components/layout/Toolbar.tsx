@@ -360,6 +360,11 @@ function RepoToolbar({ tab }: { tab: RepoTab }) {
             <ChevronDown size={13} />
           </button>
         </div>
+        {tab.fetchRefused && !fetching && (
+          <button className="ui-tag tb-state" data-tip={`Adar could not fetch on its own\n${tab.fetchRefused}\nClick to fetch now and sign in if asked`} onClick={() => void git.fetchAll(repo)}>
+            Fetch needs you
+          </button>
+        )}
         {lastUndo && (
           <ToolButton
             icon={<Undo2 size={16} />}

@@ -1,6 +1,6 @@
-import { readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
-import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { createConflictOps } from '../conflicts'
 import { createOperationNames } from '../../operationNames'
 import { createOperationOps } from '../operations'
@@ -108,6 +108,24 @@ describe('merge', () => {
     expect(done).toMatchObject({ ok: true, conflicts: [], state: 'none' })
     expect(git(dir, ['log', '-1', '--format=%B']).trim()).toBe("Merge branch 'other'")
     expect(git(dir, ['log', '-1', '--format=%P']).trim().split(' ')).toHaveLength(2)
+  })
+
+  it.skipIf(process.platform === 'win32')('stops the commit of a merge, which stays to be finished', async () => {
+    const ctx = testContext()
+    const ops = createOperationOps(ctx)
+    const { dir } = conflictRepo()
+    await ops.merge(dir, 'other')
+    write(dir, 'f.txt', 'resolved\n')
+    git(dir, ['add', 'f.txt'])
+    mkdirSync(path.join(dir, '.git/hooks'), { recursive: true })
+    writeFileSync(path.join(dir, '.git/hooks/pre-commit'), '#!/bin/sh\ntouch .git/running; sleep 60\n', { mode: 0o755 })
+    const refused = expectCode(ops.continueOperation(dir), 'CANCELLED')
+    await vi.waitFor(() => expect(existsSync(path.join(dir, '.git/running'))).toBe(true), { timeout: 5000 })
+    expect(ctx.cancel(dir)).toBe(true)
+    await refused
+    expect(await ctx.operationState(dir)).toBe('merge')
+    rmSync(path.join(dir, '.git/hooks/pre-commit'))
+    expect(await ops.continueOperation(dir)).toMatchObject({ ok: true, state: 'none' })
   })
 
   it('continues a merge with a custom message and aborts another', async () => {

@@ -111,6 +111,31 @@ async function run<T>(repo: string, opts: RunOpts<T>, fn: () => Promise<T>): Pro
   return value
 }
 
+const SLOW_COMMIT_MS = 5000
+
+/** A commit takes as long as its hooks do, and holds up the rest of the repository meanwhile: a slow one can be stopped. */
+async function stoppable<T>(repo: string, commits: () => Promise<T>): Promise<T> {
+  let id: number | null = null
+  const slow = setTimeout(() => {
+    id = toast.loading(`Still committing in ${tabOf(repo)?.name ?? repo}`, {
+      detail: 'A hook or the signature has not finished.',
+      actions: [{ label: 'Cancel commit', onClick: () => {
+        id = toast.loading('Stopping the commit…')
+        api.cancelCommit(repo).catch(toast.error)
+      } }]
+    })
+  }, SLOW_COMMIT_MS)
+  try {
+    return await commits()
+  } catch (err) {
+    if (err instanceof AdarError && err.code === 'CANCELLED') toast.info('Commit cancelled. Your changes are still here.')
+    throw err
+  } finally {
+    clearTimeout(slow)
+    if (id !== null) toast.dismiss(id)
+  }
+}
+
 function headSha(repo: string): string | null {
   return tabOf(repo)?.refs?.head.sha ?? tabOf(repo)?.info?.head.sha ?? null
 }
@@ -1048,18 +1073,30 @@ export async function fetchAll(repo: string, opts: { quiet?: boolean; prune?: bo
     () => api.fetch(repo, { all: true, prune: opts.prune ?? true, opId }).then(() => true)
   )
   store().setProgress(opId, null)
-  if (res) store().markFetched(repo)
+  if (res) {
+    store().markFetched(repo)
+    knownRefused.delete(repo)
+  }
+  // Whatever came of it, the user knows now.
+  else {
+    knownRefused.add(repo)
+    store().setFetchRefused(repo, null)
+  }
 }
 
-/** Background fetch that never toasts errors (used by the auto-fetch timer). */
+/** Repositories whose fetch the user saw fail: nothing more is said of it until one works. */
+const knownRefused = new Set<string>()
+
+/** Background fetch that never toasts errors (used by the auto-fetch timer). It cannot ask for a password: the toolbar says when it was not let in. */
 export async function silentFetch(repo: string): Promise<void> {
   if (store().busy[`fetch:${repo}`] || !(tabOf(repo)?.info?.remotes.length)) return
   store().setBusy(`fetch:${repo}`, 'Fetching…')
   try {
     await api.fetch(repo, { all: true, prune: true, background: true })
     store().markFetched(repo)
-  } catch {
-    /* offline / auth — ignore for background fetches */
+    knownRefused.delete(repo)
+  } catch (err) {
+    if (err instanceof AdarError && err.code === 'AUTH_FAILED' && !knownRefused.has(repo)) store().setFetchRefused(repo, err.message)
   } finally {
     store().setBusy(`fetch:${repo}`, null)
     void refresh(repo, ['refs', 'log'])
@@ -1143,7 +1180,8 @@ export async function push(
     setUpstream = true
   }
 
-  const trunk = !remote && branch ? mainItTracks(branch) : null
+  const service = usePulls.getState().repos[repo]?.data
+  const trunk = !remote && branch ? mainItTracks(branch, refs, service ? [`${service.remote}/${service.defaultBranch}`] : []) : null
   if (trunk) {
     const to = await choose<'own' | 'main'>({
       title: `Push ${branchName} to ${trunk.remote}/${trunk.branch}?`,
@@ -1361,7 +1399,7 @@ export async function commit(repo: string, message: string, opts: { amend?: bool
   const sha = await run(
     repo,
     { busy: 'commit', busyLabel: 'Committing…', note, success: (s: string) => `${opts.amend ? 'Amended' : 'Committed'} ${s.slice(0, 7)}` },
-    () => api.commit(repo, { message: msg, amend: opts.amend, noVerify: opts.noVerify, paths: opts.paths, ...(opts.amend && { expect: seen }) })
+    () => stoppable(repo, () => api.commit(repo, { message: msg, amend: opts.amend, noVerify: opts.noVerify, paths: opts.paths, ...(opts.amend && { expect: seen }) }))
   )
   if (!sha) return null
   if (before) {
@@ -1378,7 +1416,7 @@ export async function commit(repo: string, message: string, opts: { amend?: bool
       redo: async (at) => {
         // Those files may have been written again since.
         if (opts.paths) await api.reset(repo, sha, 'soft', at)
-        else await api.commit(repo, { message: msg, amend: opts.amend, noVerify: opts.noVerify, expect: at })
+        else await stoppable(repo, () => api.commit(repo, { message: msg, amend: opts.amend, noVerify: opts.noVerify, expect: at }))
         await refresh(repo)
       }
     }, note)
@@ -1496,7 +1534,8 @@ export async function continueOperation(repo: string, message?: string): Promise
     return
   }
   const label = OPERATION_LABEL[state] ?? 'Operation'
-  const res = await run(repo, { busy: 'continue', busyLabel: 'Continuing…' }, () => api.continueOperation(repo, { message }))
+  const go = () => api.continueOperation(repo, { message })
+  const res = await run(repo, { busy: 'continue', busyLabel: 'Continuing…' }, () => (state === 'merge' ? stoppable(repo, go) : go()))
   if (handleOperationResult(repo, res, `${label} completed`)) showGraph(repo)
 }
 
@@ -1582,6 +1621,8 @@ export async function redo(repo: string): Promise<void> {
 }
 
 function handleHistoryError(repo: string, err: unknown): void {
+  // A commit made again that the user stopped, which has been said.
+  if (err instanceof AdarError && err.code === 'CANCELLED') return
   if (err instanceof StaleHistoryError) {
     // Running an old inverse on a changed repository could destroy newer work: drop the history instead.
     store().clearHistory(repo)

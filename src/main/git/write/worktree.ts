@@ -22,6 +22,7 @@ import {
   createSafeResolver,
   readWorktreeEntry,
   repoPaths,
+  tryResolveCommit,
   withCode
 } from './util'
 
@@ -35,6 +36,7 @@ type WorktreeOps = Pick<
   | 'discardAll'
   | 'applyPatch'
   | 'commit'
+  | 'cancelCommit'
   | 'addToGitignore'
 >
 
@@ -45,6 +47,15 @@ function specKey(p: string): string {
   while (s.length > 1 && s.endsWith('/')) s = s.slice(0, -1)
   if (s === './' || s === '') s = '.'
   return s
+}
+
+/**
+ * A commit of the files named holds the index's lock while its hooks run, and one that had to be killed (always, on
+ * Windows) leaves it there, where it would stop every other git command. One made since is somebody else's.
+ */
+async function dropStaleLock(lock: string, started: number, stopped: number): Promise<void> {
+  const made = await fs.stat(lock).then((st) => st.mtimeMs, () => null)
+  if (made !== null && made >= started - 1000 && made <= stopped) await fs.rm(lock, { force: true })
 }
 
 /** All parent directories of a repo-relative file path ("a/b/c" → ["a/b", "a"]). */
@@ -288,8 +299,9 @@ export function createWorktreeOps(ctx: GitContext): WorktreeOps {
       if (!message.trim()) throw invalid('Commit message is required')
       const only = o.paths === undefined ? null : repoPaths(repo, o.paths)
       if (only && !only.length) throw invalid('No files to commit')
-      return ctx.exclusive(repo, async () => {
+      return ctx.cancellable(repo, (signal) => ctx.exclusive(repo, async () => {
         await assertHead(ctx, repo, o.expect)
+        const before = await tryResolveCommit(ctx, repo, 'HEAD')
         const args = ['commit', '-F', '-', '--cleanup=whitespace']
         if (o.amend) args.push('--amend')
         if (o.allowEmpty) args.push('--allow-empty')
@@ -305,11 +317,21 @@ export function createWorktreeOps(ctx: GitContext): WorktreeOps {
           await fs.writeFile(list, pathspecInput(only.map((p) => `:(literal)${p}`)), { mode: 0o600 })
           args.push('--only', `--pathspec-from-file=${gitPath(repo, list)}`, '--pathspec-file-nul')
         }
-        const res = await ctx.git(repo, args, { input: message, allowFailure: true })
+        const started = Date.now()
+        let stopped = 0
+        signal.addEventListener('abort', () => (stopped = Date.now()))
+        const res = await ctx.git(repo, args, { input: message, allowFailure: true, signal }).catch((err: unknown) => err as AdarError)
         if (list) await fs.rm(list, { force: true })
-        if (res.code !== 0 && added.length) {
+        if (res instanceof Error) {
+          // The commit was made already, and what was stopped is a hook that runs after it.
+          const now = await tryResolveCommit(ctx, repo, 'HEAD')
+          if (res.code === 'CANCELLED' && now && now !== before) return now
+          if (only) await dropStaleLock(path.join(await ctx.gitDir(repo), 'index.lock'), started, stopped)
+        }
+        if ((res instanceof Error || res.code !== 0) && added.length) {
           await ctx.git(repo, ['rm', '--cached', '-q', ...PATHSPEC_STDIN], { input: pathspecInput(added), env: LITERAL_ENV, allowFailure: true })
         }
+        if (res instanceof Error) throw res
         if (res.code !== 0) {
           const out = `${res.stdout}\n${res.stderr}`
           if (/nothing to commit|nothing added to commit|no changes added to commit/i.test(out)) {
@@ -322,7 +344,11 @@ export function createWorktreeOps(ctx: GitContext): WorktreeOps {
         }
         const head = await ctx.git(repo, ['rev-parse', 'HEAD'])
         return head.stdout.trim()
-      })
+      }))
+    },
+
+    async cancelCommit(repo) {
+      return ctx.cancel(repo)
     },
 
     async addToGitignore(repo, pattern) {

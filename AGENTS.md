@@ -59,7 +59,11 @@ private hosts). Clean-room implementation: never copy GitKraken code, assets or 
   - `backend.ts` composes the read side (`git/read/*`, parsers in `git/parsers/*`), the write side (`git/write/*`) and
     `hosting/` (pull requests).
   - `git/runner.ts` spawns git (argument arrays only, deterministic env); `git/context.ts` (`GitContext`: `git`,
-    `gitNetwork`, `exclusive`, `gitDir`, `operationState`); `git/ops.ts` (read/write split).
+    `gitNetwork`, `exclusive`, `gitDir`, `operationState`); `git/ops.ts` (read/write split). What writes files or runs hooks
+    has no time limit (`defaultTimeout`). Only a commit, or a merge's, can be stopped (`cancelCommit`; `ctx.cancellable` and
+    `ctx.cancel`), since it is made or not, while the others move files as they go: `stopTree` does as Ctrl-C does to git and
+    all its hooks started, then harder, and the repository is free once nothing of it is left. The window offers it after
+    some seconds (`stoppable` in `actions/git.tsx`).
   - `git/wsl.ts` — Windows: repositories inside WSL (`\\wsl.localhost\<distro>\…` or `\\wsl$\…`) run the distribution's own
     git, `wsl.exe -d <distro> --cd <linux dir> --exec [env PATH=…] git …` (no shell; System32's wsl.exe). Only the
     variables Adar sets cross over (WSLENV), plus PATH and SSH_AUTH_SOCK from the user's login shell there (read once per
@@ -228,8 +232,10 @@ private hosts). Clean-room implementation: never copy GitKraken code, assets or 
   - `actions/git.tsx` — user-level git actions (confirmations, toasts, busy state, refresh, undo entries). UI code calls
     these instead of `api` for anything that mutates a repository. What was on screen may have moved: a stash is named by its
     `sha`, never by its place alone, and deleting a branch, here or on a remote, says at which commit the user saw it
-    (`expect`, `HEAD_MOVED` otherwise). A branch that tracks a main branch of another name (`mainItTracks` in `lib/refs.ts`)
-    is asked about before it is pushed there. Deleting one branch (`deleteBranch`) lets git say
+    (`expect`, `HEAD_MOVED` otherwise). A branch that tracks a main branch of another name (`mainItTracks` in `lib/refs.ts`:
+    a usual name, the one the remote's HEAD names or the service's default) is asked about before it is pushed there. The
+    automatic fetch (`silentFetch`) can ask for no password: when it is not let in, `RepoTab.fetchRefused` puts "Fetch needs
+    you" on the toolbar, until a fetch works or the user has seen one fail. Deleting one branch (`deleteBranch`) lets git say
     first; "not fully merged" from git only means the branch is not in its upstream or, with none left, in HEAD, so
     Adar then asks only about commits that would be lost: none of its own (`getBranchOwnCommits`: in no other local
     branch and no remote branch, the count Clean up branches uses — `ownCommits` in `git/read/refs.ts`) or a pull

@@ -10,12 +10,20 @@ export function remoteBranchName(ref: Ref): string {
 /** Branches nobody means to clean up, wherever they are. */
 export const LONG_LIVED: readonly string[] = ['main', 'master', 'develop', 'development', 'dev', 'trunk', 'staging', 'production', 'stable']
 
-/** The main branch that a branch of another name tracks (`git checkout -b x origin/main` makes it so): a push would go there. */
-export function mainItTracks(branch: Pick<Ref, 'name' | 'upstream' | 'upstreamGone'>): { remote: string; branch: string } | null {
+/**
+ * The main branch that a branch of another name tracks (`git checkout -b x origin/main` makes it so): a push would go
+ * there. A main branch is one of LONG_LIVED, the one a remote's HEAD names, or the one its service says (`mains`).
+ */
+export function mainItTracks(
+  branch: Pick<Ref, 'name' | 'upstream' | 'upstreamGone'>,
+  refs?: Pick<RefsResult, 'remotes'> | null,
+  mains: readonly string[] = []
+): { remote: string; branch: string } | null {
   const at = branch.upstreamGone ? -1 : (branch.upstream?.indexOf('/') ?? -1)
   if (at < 0) return null
   const name = branch.upstream!.slice(at + 1)
-  return name !== branch.name && LONG_LIVED.includes(name) ? { remote: branch.upstream!.slice(0, at), branch: name } : null
+  const isMain = LONG_LIVED.includes(name) || mains.includes(branch.upstream!) || refs?.remotes.some((r) => r.isSymbolic && r.target === branch.upstream)
+  return name !== branch.name && isMain ? { remote: branch.upstream!.slice(0, at), branch: name } : null
 }
 
 /** Find the local branch tracking a remote branch, if any. */

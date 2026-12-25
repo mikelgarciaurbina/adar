@@ -107,6 +107,7 @@ describe('pull requests on branches', () => {
     expect(pushPlan({ name: 'feat/x', upstream: 'origin/feature-x', ahead: 2 }, 'origin')).toEqual({ kind: 'push', head: 'feature-x', ahead: 2 })
     expect(pushPlan({ name: 'feat/x', upstream: 'origin/feat/x', ahead: 1, behind: 3 }, 'origin')).toEqual({ kind: 'behind', head: 'feat/x', behind: 3 })
     expect(pushPlan({ name: 'feat/x', upstream: 'origin/feat/x' }, 'origin')).toEqual({ kind: 'none', head: 'feat/x' })
+    expect(pushPlan({ name: 'feat/x', upstream: 'origin/next', ahead: 1 }, 'origin', 'next')).toEqual({ kind: 'publish', head: 'feat/x' })
     expect(pushPlan({ name: 'feat/x', upstream: 'fork/feat/x' }, 'origin')).toEqual({ kind: 'other-remote', head: 'feat/x', upstream: 'fork/feat/x' })
   })
 

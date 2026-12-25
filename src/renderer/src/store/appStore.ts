@@ -132,6 +132,8 @@ export interface RepoTab {
   redoStack: HistoryEntry[]
   draft: CommitDraft
   lastFetch: number | null
+  /** Why the automatic fetch was not let in, which asks for nothing; null once a fetch works or the user tried one. */
+  fetchRefused?: string | null
 }
 
 export type ModalState =
@@ -246,6 +248,7 @@ export interface AppState {
   /** Hide/show several refs with a single log refresh. */
   setRefsHidden(path: string, fullNames: string[], hidden: boolean): void
   markFetched(path: string): void
+  setFetchRefused(path: string, reason: string | null): void
   setSoloRef(path: string, fullName: string | null): void
   updateDraft(path: string, patch: Partial<CommitDraft>): void
 
@@ -321,7 +324,8 @@ function newTab(path: string, name: string, info: RepoInfo | null = null): RepoT
     undoStack: [],
     redoStack: [],
     draft: { summary: '', description: '', amend: false },
-    lastFetch: null
+    lastFetch: null,
+    fetchRefused: null
   }
 }
 
@@ -873,7 +877,11 @@ export const useApp = create<AppState>()((set, get) => {
     },
 
     markFetched(path) {
-      updateTab(path, () => ({ lastFetch: Date.now() }))
+      updateTab(path, () => ({ lastFetch: Date.now(), fetchRefused: null }))
+    },
+
+    setFetchRefused(path, fetchRefused) {
+      updateTab(path, () => ({ fetchRefused }))
     },
 
     setSoloRef(path, fullName) {

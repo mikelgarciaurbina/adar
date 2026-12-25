@@ -1,13 +1,16 @@
 ### Fixed
-- **Pushing no longer turns the window black.** While a push showed its progress, the whole window could go. If a part of
-  the window ever fails, the rest now stays, and your terminals keep running.
+- **Pushing and pulling no longer turn the window black.** While either showed its progress, the whole window could go. If
+  a part of the window ever fails, the rest now stays, and your terminals keep running.
 - **A branch you start from `origin/main` is pushed as itself.** Its commits used to go straight to `main`. When a branch
-  already tracks a main branch of another name, Push asks where they should go.
+  already tracks a main branch of another name, whatever your team calls it, Push asks where they should go.
 - **What you did not mean to lose stays.** Apply, Pop and Delete act on the stash you chose, even if the list changed
   meanwhile. Removing a branch or a worktree asks first when it has commits that are nowhere else. Closing the window
   asks about text that was not saved.
-- **Slow Git work is no longer cut short.** A commit whose hooks take more than two minutes finishes, and a remote that
-  does not answer no longer holds up your commits while you pull.
+- **Slow Git work is no longer cut short.** A commit whose hooks take more than two minutes finishes, and one that never
+  ends can be stopped with **Cancel commit**, which keeps your changes and your message. A remote that does not answer no
+  longer holds up your commits while you pull.
+- **The automatic fetch asks for no passwords.** When it is not let in, the toolbar says **Fetch needs you**: click it to
+  fetch and sign in.
 - **Terminals**: reloading the window types nothing at your prompt, and closing a pane gives the keyboard to the one
   beside it.
 - **Pull requests**: a review that failed half way repeats no comments, what you were writing is kept when you leave, and

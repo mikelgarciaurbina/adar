@@ -286,6 +286,8 @@ export interface AdarApi {
     repo: string,
     opts: { message: string; amend?: boolean; allowEmpty?: boolean; noVerify?: boolean; signoff?: boolean; expect?: HeadSnapshot; paths?: string[] }
   ): Promise<string>
+  /** Stop the commit that is being made (or a merge's), with its hooks: it ends as CANCELLED. False when there is none. */
+  cancelCommit(repo: string): Promise<boolean>
   /** Full message of HEAD (for amend prefill); '' on unborn branch. */
   getHeadMessage(repo: string): Promise<string>
   /** Prepared message of an in-progress merge/cherry-pick/revert (.git/MERGE_MSG, comments stripped); '' when none. */
@@ -611,6 +613,7 @@ export const API_METHODS = [
   'discardAll',
   'applyPatch',
   'commit',
+  'cancelCommit',
   'getHeadMessage',
   'getMergeMessage',
   'addToGitignore',

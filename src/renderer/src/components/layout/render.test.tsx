@@ -111,6 +111,12 @@ describe('chrome render smoke tests', () => {
     expect(html).toContain('data-tip="/Users/me/Projects/adar"')
   })
 
+  it('says that the automatic fetch needs the user only while it does', () => {
+    const tab = useApp.getState().tabs[0]
+    expect(renderToStaticMarkup(<Toolbar tab={tab} />)).not.toContain('Fetch needs you')
+    expect(renderToStaticMarkup(<Toolbar tab={{ ...tab, fetchRefused: 'Authentication required for example.com' }} />)).toContain('Authentication required for example.com')
+  })
+
   it('shows the update pill only while an update is available or downloaded', () => {
     expect(renderToStaticMarkup(<TabBar />)).not.toContain('tb-update-pill')
     seedUpdates({ status: { state: 'available', currentVersion: '0.1.0', info: releaseInfo, canInstall: false } })

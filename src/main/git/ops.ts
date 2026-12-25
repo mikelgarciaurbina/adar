@@ -15,6 +15,7 @@ export const WRITE_METHODS = [
   'discardAll',
   'applyPatch',
   'commit',
+  'cancelCommit',
   'addToGitignore',
   'checkout',
   'createBranch',
