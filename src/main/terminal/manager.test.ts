@@ -932,6 +932,7 @@ describe('what a terminal and its agent say, without a real shell', () => {
 
   it('reads each signal once, also after a character cut in half', async () => {
     const t = await setup()
+    await t.manager.readSignalsNow()
     const file = path.join(t.dir, 'terminal', 'signals')
     fs.appendFileSync(file, Buffer.concat([Buffer.from(`${t.id} working\n${t.id} notify a`), Buffer.from([0xc3]), Buffer.from(`\n${t.id} finished\n`)]))
     await t.manager.readSignalsNow()
