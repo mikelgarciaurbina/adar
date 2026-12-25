@@ -6,7 +6,7 @@
 // each agent's work last reviewed.
 
 import { create } from 'zustand'
-import type { DraftComment, PullReviewData, ReviewRange, WorkReviewMark, WorkReviewRange } from '@shared/review'
+import type { DraftComment, PullReviewData, ReviewEvent, ReviewRange, WorkReviewMark, WorkReviewRange } from '@shared/review'
 import type { Commit, FileChange } from '@shared/types'
 
 export interface ReviewEntry {
@@ -37,13 +37,22 @@ interface ReviewState {
   /** The version of each agent's work last reviewed, by its key (workKey). */
   reviewed: Record<string, WorkReviewMark>
   /** The comment box open in the diff (one at a time). */
-  composer: { key: string; path: string; side: 'LEFT' | 'RIGHT'; line: number; startLine?: number; body: string } | null
+  composer: { key: string; path: string; side: 'LEFT' | 'RIGHT'; line: number; startLine?: number; body: string; commit?: string } | null
+  /** The verdict and what is being written in each review's boxes, by pull request, kept as the line comments are. */
+  texts: Record<string, ReviewText>
   patch(key: string, p: Partial<ReviewEntry>): void
   setDrafts(pull: string, drafts: DraftComment[]): void
+  setText(pull: string | null, p: Partial<ReviewText>): void
   /** Mark a file viewed at `head`, or not (null). */
   setViewedMark(pull: string, path: string, head: string | null): void
   setWorkReviewed(key: string, mark: WorkReviewMark | null): void
   setComposer(c: ReviewState['composer']): void
+}
+
+export interface ReviewText {
+  event: ReviewEvent
+  summary: string
+  comment: string
 }
 
 export interface ViewedMarks {
@@ -88,6 +97,22 @@ function saveDrafts(drafts: Record<string, DraftComment[]>): void {
     localStorage.setItem(DRAFTS_KEY, JSON.stringify(drafts))
   } catch {
     /* storage unavailable: kept for this run only */
+  }
+}
+
+const TEXTS_KEY = 'adar.reviewTexts.v1'
+const NO_TEXT: ReviewText = { event: 'comment', summary: '', comment: '' }
+
+function loadTexts(): Record<string, ReviewText> {
+  try {
+    const out: Record<string, ReviewText> = {}
+    for (const [k, v] of Object.entries(JSON.parse(localStorage.getItem(TEXTS_KEY) ?? '{}') as Record<string, Partial<ReviewText> | null>)) {
+      if (typeof v?.summary !== 'string' || typeof v.comment !== 'string') continue
+      out[k] = { event: v.event === 'approve' || v.event === 'request-changes' ? v.event : 'comment', summary: v.summary, comment: v.comment }
+    }
+    return out
+  } catch {
+    return {}
   }
 }
 
@@ -147,6 +172,7 @@ export const useReview = create<ReviewState>()((set) => ({
   viewed: loadViewed(),
   reviewed: loadReviewed(),
   composer: null,
+  texts: loadTexts(),
 
   patch(key, p) {
     set((s) => ({ entries: { ...s.entries, [key]: { ...(s.entries[key] ?? EMPTY_ENTRY), ...p } } }))
@@ -159,6 +185,21 @@ export const useReview = create<ReviewState>()((set) => ({
       else delete drafts[pull]
       saveDrafts(drafts)
       return { drafts }
+    })
+  },
+
+  setText(pull, p) {
+    if (!pull) return
+    set((s) => {
+      const texts = { ...s.texts, [pull]: { ...(s.texts[pull] ?? NO_TEXT), ...p } }
+      const { event, summary, comment } = texts[pull]
+      if (event === NO_TEXT.event && !summary && !comment) delete texts[pull]
+      try {
+        localStorage.setItem(TEXTS_KEY, JSON.stringify(texts))
+      } catch {
+        /* storage unavailable: kept for this run only */
+      }
+      return { texts }
     })
   },
 
@@ -204,6 +245,8 @@ const NO_DRAFTS: DraftComment[] = []
 
 /** The line comments kept for a pull request's next review. */
 export const useDrafts = (pull: string | null) => useReview((s) => (pull ? (s.drafts[pull] ?? NO_DRAFTS) : NO_DRAFTS))
+
+export const useReviewText = (pull: string | null): ReviewText => useReview((s) => (pull ? s.texts[pull] : undefined) ?? NO_TEXT)
 
 /** A review view's entry (EMPTY_ENTRY until loaded). */
 export const useReviewEntry = (repo: string, id: ReviewId) => useReview((s) => s.entries[entryKey(repo, id)] ?? EMPTY_ENTRY)

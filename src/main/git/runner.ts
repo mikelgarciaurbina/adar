@@ -20,7 +20,7 @@ export interface GitRunOptions {
   okCodes?: number[]
   /** Never throw on non-zero exit; caller inspects result.code. */
   allowFailure?: boolean
-  /** Kill after this many ms (default 120s; network ops should pass a larger value or 0 for none). */
+  /** Kill after this many ms (default 120s, none for what writes: defaultTimeout; 0 for none). */
   timeoutMs?: number
   /** Called with each progress line git writes to stderr (\r or \n terminated). */
   onProgress?: (line: string) => void
@@ -118,7 +118,16 @@ interface GitProcess {
   wsl?: WslLocation
 }
 
-export function runGit(args: string[], opts: GitRunOptions = {}): Promise<GitResult> {
+const WRITES = new Set(['add', 'am', 'apply', 'bisect', 'checkout', 'cherry-pick', 'clean', 'commit', 'merge', 'pull', 'rebase', 'reset', 'restore', 'revert', 'rm', 'stash', 'submodule', 'switch', 'worktree'])
+
+/** What writes files or runs the user's hooks has no limit: killed half way, it leaves the working tree in pieces. */
+export function defaultTimeout(args: readonly string[]): number {
+  const at = args.findIndex((a, i) => !a.startsWith('-') && args[i - 1] !== '-c')
+  return WRITES.has(args[at]) ? 0 : 120_000
+}
+
+export function runGit(args: string[], given: GitRunOptions = {}): Promise<GitResult> {
+  const opts = { ...given, timeoutMs: given.timeoutMs ?? defaultTimeout(args) }
   const fullArgs = [...GLOBAL_FLAGS, ...args]
   const display = commandDisplay(args)
   const wsl = wslTarget(opts.cwd)

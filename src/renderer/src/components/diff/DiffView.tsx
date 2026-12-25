@@ -3,6 +3,7 @@ import { AlertTriangle, ChevronDown, ChevronUp, Eye, FileDiff as FileDiffIcon, H
 import { api } from '@renderer/api/client'
 import * as git from '@renderer/actions/git'
 import { editFromDiff } from '@renderer/actions/editor'
+import { withRenameSources } from '@renderer/components/details/targets'
 import { liveSiblings, wipSiblings, type WipKind } from '@renderer/components/details/wipList'
 import { lineOfChange } from '@renderer/components/editor/model'
 import { Button, EmptyState, IconButton, Spinner } from '@renderer/components/common/Button'
@@ -219,8 +220,9 @@ export function DiffView({ tab, target, siblings }: { tab: RepoTab; target: Diff
       const path = target.path
       setBusy(true)
       try {
-        if (action === 'stage') await git.stageFiles(repo, [path])
-        else if (action === 'unstage') await git.unstageFiles(repo, [path])
+        const now = tabOf(repo)?.status
+        if (action === 'stage') await git.stageFiles(repo, withRenameSources([path], now?.unstaged ?? []))
+        else if (action === 'unstage') await git.unstageFiles(repo, withRenameSources([path], now?.staged ?? []))
         else await git.discardFiles(repo, [path])
         await useApp.getState().refresh(repo, ['status'])
         const st = tabOf(repo)?.status

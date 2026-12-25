@@ -263,10 +263,10 @@ export function createHistoryOps(ctx: GitContext): HistoryOps {
       }
     },
 
-    async getStashDetails(repo, index): Promise<CommitDetails> {
+    async getStashDetails(repo, index, sha): Promise<CommitDetails> {
       await assertRepo(ctx, repo)
       if (typeof index !== 'number' || !Number.isInteger(index) || index < 0) throw invalidArgument(`Invalid stash index: ${index}`)
-      const commit = await showCommit(ctx, repo, `stash@{${index}}`)
+      const commit = await showCommit(ctx, repo, sha ? validateRev(sha) : `stash@{${index}}`)
       if (!commit) throw notFound(`stash@{${index}} does not exist`)
       const base = commit.parents[0]
       const tracked = base

@@ -1,5 +1,6 @@
 // Branches & HEAD: checkout, create/delete/rename, upstreams, fast-forward, moving a branch, reset.
 
+import { AdarError } from '@shared/errors'
 import type { ResetMode } from '@shared/types'
 import type { GitContext } from '../context'
 import type { WriteOps } from '../ops'
@@ -16,7 +17,8 @@ import {
   reclassifyDirty,
   refExists,
   resolveCommit,
-  splitRemoteRef
+  splitRemoteRef,
+  tryResolveCommit
 } from './util'
 
 type BranchOps = Pick<
@@ -81,7 +83,11 @@ export function createBranchOps(ctx: GitContext): BranchOps {
       const branch = nameArg(name, 'branch name')
       const start = optionalArg(startPoint, 'start point')
       await ctx.exclusive(repo, async () => {
-        const args = opts.checkout ? ['checkout', '-b', branch] : ['branch', branch]
+        const from = start?.replace(/^refs\/remotes\//, '')
+        const other = from && (await refExists(ctx, repo, `refs/remotes/${from}`)) && splitRemoteRef(from, await listRemotes(ctx, repo))?.branch !== branch
+        // Git would make it track the branch it starts from, and Push would then go straight to that one.
+        const track = other ? ['--no-track'] : []
+        const args = opts.checkout ? ['checkout', ...track, '-b', branch] : ['branch', ...track, branch]
         if (start) args.push(start)
         try {
           await ctx.git(repo, args)
@@ -95,6 +101,9 @@ export function createBranchOps(ctx: GitContext): BranchOps {
       const branch = nameArg(name, 'branch name')
       await ctx.exclusive(repo, async () => {
         try {
+          if (opts.expect && (await tryResolveCommit(ctx, repo, `refs/heads/${branch}`)) !== opts.expect) {
+            throw new AdarError({ code: 'HEAD_MOVED', message: `${branch} has moved since, so it was not deleted.` })
+          }
           await ctx.git(repo, ['branch', opts.force ? '-D' : '-d', branch])
         } catch (err) {
           throw mapInvalid(err, /cannot delete branch .* (checked out|used by worktree)/i)

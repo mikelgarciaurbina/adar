@@ -237,7 +237,7 @@ export function attach(key: string, parent: HTMLElement, on: Pick<EditorEvents, 
   const view = cm.mount(parent, session.state, {
     onUpdate(update) {
       if (update.docChanged) {
-        const dirty = !!session.saved && !update.state.doc.eq(session.saved)
+        const dirty = !session.saved || !update.state.doc.eq(session.saved)
         const doc = get(key)
         if (doc?.dirty !== dirty) patch(key, { dirty })
         if (doc?.draft) {
@@ -332,7 +332,7 @@ export async function checkDisk(key: string): Promise<void> {
   if (doc.phase !== 'ready' || doc.saving) return
   checking.add(key)
   try {
-    const file = await api.readTextFile(key, { ...rootOf(doc), unless: doc.version })
+    const file = await api.readTextFile(key, { ...rootOf(doc), ...(!doc.disk && { unless: doc.version }) })
     const now = get(key)
     if (!file || !now || now.phase !== 'ready' || now.saving || now.version !== doc.version) return
     // The same text as here (it was only touched, or put back as it was): nothing to tell.
@@ -369,12 +369,18 @@ export async function reloadDoc(key: string): Promise<void> {
 export async function keepMine(key: string): Promise<void> {
   const doc = get(key)
   if (!doc?.disk) return
-  if (doc.disk === 'gone') return patch(key, { disk: undefined, version: undefined })
+  // None of what was saved is on disk now, so no undo takes the text back to it.
+  const keep = (facts: Partial<EditorDoc>) => {
+    const session = sessions.get(key)
+    if (session) session.saved = null
+    patch(key, { ...facts, disk: undefined, dirty: true })
+  }
+  if (doc.disk === 'gone') return keep({ version: undefined })
   try {
     const file = await api.readTextFile(key, rootOf(doc))
-    if (file && get(key)) patch(key, { ...diskFacts(file), disk: undefined, dirty: true })
+    if (file && get(key)) keep(diskFacts(file))
   } catch (err) {
-    if (err instanceof AdarError && err.code === 'NOT_FOUND') patch(key, { disk: undefined, version: undefined })
+    if (err instanceof AdarError && err.code === 'NOT_FOUND') keep({ version: undefined })
     else toast.error(describeError(err))
   }
 }

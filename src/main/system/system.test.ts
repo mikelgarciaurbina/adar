@@ -685,3 +685,31 @@ describe('watcher fallback helpers', () => {
     expect(await worktreeSignature(path.join(repo, 'missing'))).toBeNull()
   })
 })
+
+describe('what is not answered, or cannot be read', () => {
+  it('takes back a question for a password nobody answered', async () => {
+    vi.useFakeTimers()
+    try {
+      const events: AdarEvent[] = []
+      const service = new AskpassService(path.join(tmp(), 'askpass'), (e) => events.push(e))
+      const asked = service.request('Password for x:', 'op')
+      await vi.advanceTimersByTimeAsync(5 * 60_000)
+      await expect(asked).resolves.toBeNull()
+      const id = events[0].type === 'credential-request' ? events[0].id : ''
+      expect(events[1]).toEqual({ type: 'credential-expired', id })
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('keeps settings it could not read beside the new ones', async () => {
+    const dir = tmp()
+    const file = path.join(dir, 'settings.json')
+    await fs.writeFile(file, '{"openTabs":["/a"],')
+    await new SettingsStore(dir).updateSettings({ theme: 'light' })
+    expect(await fs.readFile(`${file}.bad`, 'utf8')).toBe('{"openTabs":["/a"],')
+    const fresh = tmp()
+    await new SettingsStore(fresh).updateSettings({ theme: 'light' })
+    expect(readdirSync(fresh)).not.toContain('settings.json.bad')
+  })
+})

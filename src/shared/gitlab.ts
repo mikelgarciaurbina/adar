@@ -37,6 +37,8 @@ type Obj = Record<string, unknown>
 const isObj = (v: unknown): v is Obj => typeof v === 'object' && v !== null && !Array.isArray(v)
 const obj = (v: unknown): Obj => (isObj(v) ? v : {})
 const str = (v: unknown): string => (typeof v === 'string' ? v : '')
+/** A commit's date has its author's own time zone, and dates are compared as text. */
+const utc = (at: string): string => (Number.isNaN(Date.parse(at)) ? at : new Date(at).toISOString().replace('.000Z', 'Z'))
 const num = (v: unknown): number => (typeof v === 'number' && Number.isFinite(v) ? v : 0)
 const arr = (v: unknown): Obj[] => (Array.isArray(v) ? v.filter(isObj) : [])
 const hexSha = (v: unknown): string => (/^[0-9a-f]{40}$/i.test(str(v)) ? str(v).toLowerCase() : '')
@@ -506,7 +508,7 @@ export function gitlabActivity(a: GitlabActivityAnswers, viewer: GitlabUser | nu
     .reverse()
     .map((c) => ({
       sha: hexSha(c.id),
-      at: str(c.committed_date) || str(c.created_at),
+      at: utc(str(c.committed_date) || str(c.created_at)),
       baseMerge: Array.isArray(c.parent_ids) && c.parent_ids.length > 1 && isBaseMerge(str(c.title) || str(c.message).split('\n')[0], baseRef)
     }))
   return { viewerReview, viewerCommentAt, commits, moreCommits: listed.length > MAX_ACTIVITY_COMMITS, others }

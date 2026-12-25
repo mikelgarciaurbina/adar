@@ -1,5 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { readHead } from '../../read/common'
 import { createBranchOps } from '../branches'
+import { currentBranch } from '../util'
 import {
   cleanupTmp,
   cloneSetup,
@@ -263,5 +265,38 @@ describe('moveBranch', () => {
     expect(err.message).toMatch(/checked out/)
     await expectCode(ops.moveBranch(dir, 'nope', first, second), 'NOT_FOUND')
     await expectCode(ops.moveBranch(dir, '-x', first, second), 'INVALID_ARGUMENT')
+  })
+})
+
+describe('acting on what is there now', () => {
+  it('starts a branch at a remote one without following it, so its first push makes its own', async () => {
+    const ops = createBranchOps(testContext())
+    const { repo } = cloneSetup()
+    const upstream = (b: string) => git(repo, ['for-each-ref', '--format=%(upstream)', `refs/heads/${b}`]).trim()
+    await ops.createBranch(repo, 'my-fix', 'origin/main', { checkout: true })
+    await ops.createBranch(repo, 'other', 'refs/remotes/origin/main')
+    expect([upstream('my-fix'), upstream('other'), upstream('main')]).toEqual(['', '', 'refs/remotes/origin/main'])
+  })
+
+  it('deletes a branch only where the user saw it', async () => {
+    const ops = createBranchOps(testContext())
+    const repo = initRepo()
+    const seen = commitFile(repo, 'a.txt', 'a\n', 'a')
+    git(repo, ['checkout', '-q', '-b', 'feat'])
+    const now = commitFile(repo, 'b.txt', 'b\n', 'b')
+    git(repo, ['checkout', '-q', 'main'])
+    await expectCode(ops.deleteBranch(repo, 'feat', { force: true, expect: seen }), 'HEAD_MOVED')
+    expect(head(repo, 'feat')).toBe(now)
+    await ops.deleteBranch(repo, 'feat', { force: true, expect: now })
+    expect(git(repo, ['branch', '--list', 'feat'])).toBe('')
+  })
+
+  it('names the branch checked out as it is called, also with a tag of the same name', async () => {
+    const repo = initRepo()
+    commitFile(repo, 'a.txt', 'a\n', 'a')
+    git(repo, ['checkout', '-q', '-b', 'v1'])
+    git(repo, ['tag', 'v1'])
+    expect(await currentBranch(testContext(), repo)).toBe('v1')
+    expect((await readHead(testContext(), repo)).branch).toBe('v1')
   })
 })

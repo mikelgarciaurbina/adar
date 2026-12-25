@@ -64,6 +64,9 @@ export function useBackendEvents(): void {
           case 'credential-request':
             s.pushCredentialRequest({ id: ev.id, prompt: ev.prompt, kind: ev.kind, secret: ev.secret })
             break
+          case 'credential-expired':
+            s.shiftCredentialRequest(ev.id)
+            break
           case 'menu':
             runCommand(ev.command)
             break

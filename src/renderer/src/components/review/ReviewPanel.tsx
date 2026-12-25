@@ -9,7 +9,7 @@ import { checksLabel } from '@renderer/lib/pulls'
 import { useApp, type RepoTab } from '@renderer/store/appStore'
 import type { ReviewEvent } from '@shared/review'
 import { linesLabel } from './parts'
-import { useDrafts, useReviewEntry } from './reviewStore'
+import { useDrafts, useReview, useReviewEntry, useReviewText } from './reviewStore'
 import './review.css'
 
 const VERDICTS: Array<{ event: ReviewEvent; label: string }> = [
@@ -24,8 +24,8 @@ export function ReviewPanel({ tab, number }: { tab: RepoTab; number: number }) {
   const entry = useReviewEntry(repo, number)
   const pull = keyOf(repo, number)
   const drafts = useDrafts(pull)
-  const [event, setEvent] = useState<ReviewEvent>('comment')
-  const [body, setBody] = useState('')
+  const { event, summary: body } = useReviewText(pull)
+  const { setText } = useReview.getState()
   const [busy, setBusy] = useState(false)
   const own = !!pr?.viewerIsAuthor
   const open = pr?.state === 'open' || pr?.state === 'draft'
@@ -37,12 +37,8 @@ export function ReviewPanel({ tab, number }: { tab: RepoTab; number: number }) {
 
   const submit = async () => {
     setBusy(true)
-    const ok = await submitReview(repo, number, event, body)
+    await submitReview(repo, number, event, body)
     setBusy(false)
-    if (ok) {
-      setBody('')
-      setEvent('comment')
-    }
   }
 
   return (
@@ -72,13 +68,13 @@ export function ReviewPanel({ tab, number }: { tab: RepoTab; number: number }) {
                 const disabled = own && v.event !== 'comment'
                 return (
                   <label key={v.event} className={`rv-vo${event === v.event ? ' rv-vo-on' : ''}${disabled ? ' rv-vo-off' : ''}`} data-tip={disabled ? 'Not on your own pull request' : pr?.provider === 'azure' && v.event !== 'comment' ? `Votes “${v.event === 'approve' ? 'Approved' : 'Waiting for author'}”` : undefined}>
-                    <input type="radio" name={`verdict-${number}`} checked={event === v.event} disabled={disabled} onChange={() => setEvent(v.event)} />
+                    <input type="radio" name={`verdict-${number}`} checked={event === v.event} disabled={disabled} onChange={() => setText(pull, { event: v.event })} />
                     <span>{v.label}</span>
                   </label>
                 )
               })}
             </div>
-            <textarea className="rv-textarea rv-summary" aria-label="Summary" placeholder="Summary. Click + on a line to comment there." value={body} onChange={(e) => setBody(e.target.value)} />
+            <textarea className="rv-textarea rv-summary" aria-label="Summary" placeholder="Summary. Click + on a line to comment there." value={body} onChange={(e) => setText(pull, { summary: e.target.value })} />
             <Button
               variant="primary"
               loading={busy}

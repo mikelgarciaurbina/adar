@@ -78,7 +78,7 @@ export async function restoreBranch(repo: string, group: LostGroup): Promise<voi
   git.record(repo, {
     label: `Restore ${branch}`,
     undo: async () => {
-      await api.deleteBranch(repo, branch, { force: true })
+      await api.deleteBranch(repo, branch, { force: true, expect: tip })
       await afterChange(repo)
     },
     redo: async () => {

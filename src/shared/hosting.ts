@@ -498,7 +498,7 @@ export function pullFromRest(v: unknown, viewer: string): PullRequest | null {
       author: { login: user.login },
       headRefName: head.ref,
       headRefOid: head.sha,
-      isCrossRepository: !!headRepo && !!baseRepo && headRepo !== baseRepo,
+      isCrossRepository: !!baseRepo && headRepo !== baseRepo,
       headRepository: { nameWithOwner: headRepo },
       baseRefName: base.ref,
       additions: v.additions,

@@ -168,8 +168,8 @@ export interface ProgressState {
   repoPath?: string
 }
 
-/** Asked before a tab closes: false keeps it open. */
-type CloseGuard = (path: string) => Promise<boolean>
+/** Asked before a tab closes: false keeps it open. A function is what goes with the tab, run once every guard agreed. */
+type CloseGuard = (path: string) => Promise<false | (() => void)>
 const closeGuards: CloseGuard[] = []
 export function addCloseGuard(guard: CloseGuard): void {
   closeGuards.push(guard)
@@ -339,9 +339,18 @@ export function refTips(tab: RepoTab, settings: AppSettings, query: string): str
   return shown.sort((a, b) => Number(b.name.toLowerCase() === q) - Number(a.name.toLowerCase() === q)).map((r) => r.sha)
 }
 
+const DISK = /^(?:\/Volumes\/[^/]+|\/mnt\/[^/]+|(?:\/run)?\/media\/[^/]+\/[^/]+|[a-z]:[\\/]|\\\\[^\\]+\\[^\\]+)/i
+/** On a disk or a share that is not there now, and not a folder deleted for good. */
+const isAway = async (path: string): Promise<boolean> => {
+  const disk = DISK.exec(path)?.[0]
+  return !!disk && (await api.pathKind(disk).catch(() => null)) === 'missing'
+}
+
+const hasRef = (refs: RefsResult, name: string) => [refs.branches, refs.remotes, refs.tags].some((list) => list.some((r) => r.fullName === name))
+
 /** Revisions the graph should show given hidden/solo refs and settings. undefined = --all. */
 export function graphRevisions(tab: RepoTab, settings: AppSettings): string[] | undefined {
-  if (tab.soloRef) return [tab.soloRef]
+  if (tab.soloRef && (!tab.refs || hasRef(tab.refs, tab.soloRef))) return [tab.soloRef]
   const refs = tab.refs
   const needsFilter = tab.hiddenRefs.length > 0 || !settings.graphShowRemotes
   if (!refs || !needsFilter) return undefined
@@ -425,9 +434,19 @@ export const useApp = create<AppState>()((set, get) => {
     }
   }
 
+  /** Saved tabs on a disk that is not there now: they stay saved, to be tried next time. */
+  let notRestored: string[] = []
+  let saveOnceReady = false
+
   const persistTabs = () => {
-    const { tabs, activePath } = get()
-    void get().updateSettings({ openTabs: tabs.map((t) => t.path), activeTab: activePath })
+    const { tabs, activePath, ready } = get()
+    if (!ready) {
+      // What is open is only some of the saved tabs until all of them are restored.
+      saveOnceReady = true
+      return
+    }
+    const open = tabs.map((t) => t.path)
+    void get().updateSettings({ openTabs: [...open, ...notRestored.filter((p) => !open.includes(p))], activeTab: activePath })
   }
 
   /** Save new groups, keeping each group's tabs together and its repository order in step with the tabs. */
@@ -506,12 +525,12 @@ export const useApp = create<AppState>()((set, get) => {
                 actions: [{ label: 'Review…', onClick: () => void import('@renderer/actions/git').then((m) => m.openRepoAt(p)) }]
               })
             }
-            // Repo moved or deleted — skip silently.
+            else if (err instanceof AdarError && err.code === 'NOT_FOUND' && (await isAway(p))) notRestored.push(p)
           }
         }
         set((s) => ({ tabs: arrangeTabs(s.tabs, s.settings.tabGroups ?? []) }))
         const tabs = get().tabs
-        const active = tabs.find((t) => t.path === settings.activeTab)?.path ?? tabs[0]?.path ?? null
+        const active = get().activePath ?? tabs.find((t) => t.path === settings.activeTab)?.path ?? tabs[0]?.path ?? null
         set({ activePath: active })
         for (const t of tabs) void get().refresh(t.path)
       } catch (err) {
@@ -519,6 +538,7 @@ export const useApp = create<AppState>()((set, get) => {
       } finally {
         set({ ready: true })
       }
+      if (saveOnceReady) persistTabs()
     },
 
     async openRepo(path, opts) {
@@ -540,6 +560,7 @@ export const useApp = create<AppState>()((set, get) => {
         const at = opts?.at ?? s.tabs.length
         return { tabs: arrangeTabs([...s.tabs.slice(0, at), newTab(info.path, info.name, info), ...s.tabs.slice(at)], s.settings.tabGroups), activePath: info.path, groupView: null }
       })
+      notRestored = notRestored.filter((p) => p !== path && p !== info.path)
       persistTabs()
       void get().refreshRecent()
       await get().refresh(info.path)
@@ -550,13 +571,20 @@ export const useApp = create<AppState>()((set, get) => {
       if (!get().tabs.some((t) => t.path === path)) return
       const view = get().settings.terminalViews[path]
       // What lives with the tab (its terminals) may ask first, and goes with it.
-      for (const guard of closeGuards) if (!(await guard(path))) return
+      const goWithIt: (() => void)[] = []
+      for (const guard of closeGuards) {
+        const go = await guard(path)
+        if (!go) return
+        goWithIt.push(go)
+      }
       const { tabs, activePath } = get()
       const idx = tabs.findIndex((t) => t.path === path)
       if (idx < 0) return
+      for (const go of goWithIt) go()
       const remaining = tabs.filter((t) => t.path !== path)
       let nextActive = activePath
       if (activePath === path) nextActive = remaining[Math.min(idx, remaining.length - 1)]?.path ?? null
+      notRestored = notRestored.filter((p) => p !== path)
       const { name, info } = tabs[idx]
       const closed = [...get().closed.filter((c) => c.path !== path), { path, name, index: idx, plain: !!info?.plain, view }].slice(-MAX_CLOSED)
       set({ tabs: remaining, activePath: nextActive, closed })
@@ -675,7 +703,7 @@ export const useApp = create<AppState>()((set, get) => {
             if (what.includes('refs')) {
               try {
                 const refs = await api.getRefs(path)
-                if (isCurrentGen(path, 'refs', refsGen)) updateTab(path, (t) => ({ refs, loading: { ...t.loading, refs: false } }))
+                if (isCurrentGen(path, 'refs', refsGen)) updateTab(path, (t) => ({ refs, soloRef: t.soloRef && hasRef(refs, t.soloRef) ? t.soloRef : null, loading: { ...t.loading, refs: false } }))
               } catch (err) {
                 if (isCurrentGen(path, 'refs', refsGen))
                   updateTab(path, (t) => ({ error: describeError(err), loading: { ...t.loading, refs: false } }))

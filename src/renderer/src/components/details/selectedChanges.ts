@@ -27,7 +27,7 @@ export function selectedScope({ selection, multiSelect, commits, refs }: Selecte
 
 export async function filesOf(repo: string, scope: ChangeScope): Promise<FileChange[]> {
   if (scope.kind === 'commit') return (await loadCached(commitDetailsKey(repo, scope.sha), () => api.getCommitDetails(repo, scope.sha))).files
-  if (scope.kind === 'stash') return (await loadCached(stashDetailsKey(repo, scope.sha), () => api.getStashDetails(repo, scope.index))).files
+  if (scope.kind === 'stash') return (await loadCached(stashDetailsKey(repo, scope.sha), () => api.getStashDetails(repo, scope.index, scope.sha))).files
   return loadCached(compareFilesKey(repo, scope.from, scope.to), () => api.getCompareFiles(repo, scope.from, scope.to))
 }
 

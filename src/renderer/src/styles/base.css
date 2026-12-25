@@ -112,6 +112,27 @@ body.ui-resizing * {
   background: var(--bg-0);
 }
 
+.app-failed {
+  -webkit-app-region: drag;
+}
+.app-failed code {
+  overflow-wrap: anywhere;
+}
+.app-failed-actions {
+  display: flex;
+  gap: 8px;
+  -webkit-app-region: no-drag;
+}
+.app-bar-failed {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  color: var(--text-1);
+}
+.app-bar-failed button {
+  -webkit-app-region: no-drag;
+}
+
 .app-main {
   flex: 1;
   display: flex;

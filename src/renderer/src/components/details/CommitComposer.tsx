@@ -15,7 +15,7 @@ import { useApp, type CommitDraft, type RepoTab } from '@renderer/store/appStore
 import { resolveBusyKey } from '@renderer/components/conflicts/resolveFlow'
 import { useIdentity } from './identity'
 import { prefillMergeMessage } from './mergeDraft'
-import { joinMessage, splitMessage, summaryLength, SUMMARY_SOFT_LIMIT, type SplitMessage } from './message'
+import { draftAfter, joinMessage, splitMessage, summaryLength, SUMMARY_SOFT_LIMIT, type SplitMessage } from './message'
 
 const COUNT_FROM = 12
 const DESC_MAX_HEIGHT = 220
@@ -128,6 +128,8 @@ export function CommitComposer({ tab, staged, unstaged, conflicted, counts, unav
   const problem = unavailable ?? (conflicted > 0 ? `Resolve ${pluralize(conflicted, 'conflict')} ${inMerge ? 'first' : 'before committing'}` : null)
 
   // ── Actions ──────────────────────────────────────────────────────────────
+  const clearDraft = (used: CommitDraft) => update(draftAfter(getDraft(repo), used))
+
   const finishMerge = async (): Promise<boolean> => {
     const d = getDraft(repo)
     const message = joinMessage(d.summary, d.description)
@@ -138,7 +140,7 @@ export function CommitComposer({ tab, staged, unstaged, conflicted, counts, unav
       const t = getTab(repo)
       if ((t?.info?.state ?? 'none') !== 'merge') {
         prefilled.current = null
-        update({ summary: '', description: '', amend: false })
+        clearDraft(d)
         // With nothing left the panel says what comes next (AllClear).
         return true
       }
@@ -173,7 +175,7 @@ export function CommitComposer({ tab, staged, unstaged, conflicted, counts, unav
       const sha = await actions.commit(repo, joinMessage(d.summary, d.description), { amend: d.amend })
       if (!sha) return false
       prefilled.current = null
-      update({ summary: '', description: '', amend: false })
+      clearDraft(d)
       const changesRemain = !!before && (before.unstaged.length > 0 || before.conflicted.length > 0)
       if (!changesRemain) useApp.getState().select(repo, { kind: 'none' })
       return true

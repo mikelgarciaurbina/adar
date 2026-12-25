@@ -295,7 +295,9 @@ function sanitizeRecents(raw: unknown): RecentRepo[] {
 async function readJson(file: string): Promise<unknown> {
   try {
     return JSON.parse(await fs.readFile(file, 'utf8'))
-  } catch {
+  } catch (err) {
+    // The next save writes over it: what could not be read stays beside it.
+    if ((err as NodeJS.ErrnoException).code !== 'ENOENT') await fs.copyFile(file, `${file}.bad`).catch(() => undefined)
     return undefined
   }
 }

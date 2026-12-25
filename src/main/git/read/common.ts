@@ -7,6 +7,7 @@ import { AdarError } from '@shared/errors'
 import type { HeadInfo } from '@shared/types'
 import type { GitContext } from '../context'
 import { commandDisplay, gitError, nativePath, type GitResult } from '../runner'
+import { branchOfHead } from '../write/util'
 
 /** Env making pathspecs literal (no glob magic) for paths that come from file lists. */
 export const LITERAL_PATHSPECS: Record<string, string> = { GIT_LITERAL_PATHSPECS: '1' }
@@ -93,10 +94,10 @@ export async function assertRepo(ctx: GitContext, repo: unknown): Promise<string
 
 export async function readHead(ctx: GitContext, repo: string): Promise<HeadInfo> {
   const [sym, rev] = await Promise.all([
-    ctx.git(repo, ['symbolic-ref', '-q', '--short', 'HEAD'], { allowFailure: true }),
+    ctx.git(repo, ['symbolic-ref', '-q', 'HEAD'], { allowFailure: true }),
     ctx.git(repo, ['rev-parse', '-q', '--verify', 'HEAD'], { allowFailure: true })
   ])
-  const branch = sym.code === 0 ? sym.stdout.trim() || null : null
+  const branch = sym.code === 0 ? branchOfHead(sym.stdout) : null
   const sha = rev.code === 0 ? rev.stdout.trim() || null : null
   return { sha, branch, detached: branch === null, unborn: sha === null && branch !== null }
 }

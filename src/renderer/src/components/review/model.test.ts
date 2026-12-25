@@ -59,6 +59,16 @@ describe('Review view helpers', () => {
     expect(threadCounts([...threads, thread({ id: 'done', resolved: true })])).toEqual(new Map([['a.ts', 3], ['b.ts', 1]]))
   })
 
+  it('puts aside a thread on a line the diff leaves out', () => {
+    const line = (type: 'context' | 'add' | 'del', oldLine: number | null, newLine: number | null) => ({ type, oldLine, newLine, content: '' })
+    const hunks = [{ lines: [line('context', 1, 1), line('del', 2, null), line('add', null, 2)] }] as never
+    const on = (id: string, side: 'LEFT' | 'RIGHT', n: number) => thread({ id, side, line: n })
+    const shown = threadsOf([on('ctx', 'RIGHT', 1), on('del', 'LEFT', 2), on('add', 'RIGHT', 2), on('far', 'RIGHT', 400)], 'a.ts', true, hunks)
+    expect([...shown.byLine.keys()]).toEqual(['R:1', 'L:2', 'R:2'])
+    expect(shown.elsewhere.map((t) => t.id)).toEqual(['far'])
+    expect(threadsOf([on('far', 'RIGHT', 400)], 'a.ts', true, []).elsewhere).toHaveLength(1)
+  })
+
   it('says how the pull request moved on since the review', () => {
     const r = (p: Partial<ReviewRange>): ReviewRange => ({ base: sha('a'), head: sha('b'), since: sha('c'), sinceState: 'ancestor', sinceCommits: 2, onlyMerges: false, ...p })
     expect(sinceBanner(r({}), 'review', 'yesterday', 'main')).toEqual({ text: '2 commits since your review yesterday.', tone: 'new' })

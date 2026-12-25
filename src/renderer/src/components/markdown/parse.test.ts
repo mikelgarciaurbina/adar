@@ -221,3 +221,7 @@ describe('parseMarkdown: whole documents', () => {
     expect(shape(blocks('﻿# bom\r\nline\r\n'))).toEqual(['h1:bom', 'p:line'])
   })
 })
+
+it('reads to the end a document with the line separators of Unicode', () => {
+  for (const text of ['> a\u2028b', '- a\u2029\n  b', '# a\u2028b']) expect(JSON.stringify(parseMarkdown(text).blocks)).toMatch(/a.*b/)
+})

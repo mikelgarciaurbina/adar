@@ -4,6 +4,7 @@
 // agent's work, see workReview.tsx) and submitting the review; following a pull request and marking it seen.
 
 import { api } from '@renderer/api/client'
+import { confirm } from '@renderer/components/common/dialogs'
 import { toast } from '@renderer/components/common/toast'
 import { usePulls } from '@renderer/components/pulls/pullStore'
 import { settleReview } from '@renderer/components/review/model'
@@ -12,7 +13,7 @@ import { marksOf, pullKey, pullNews } from '@renderer/lib/following'
 import { providerName, pullNoun } from '@renderer/lib/pulls'
 import { useApp, type ReviewMode, type ReviewTab } from '@renderer/store/appStore'
 import { describeError } from '@shared/errors'
-import type { HostingProvider, PullRequest, RepoPullRequests } from '@shared/hosting'
+import { sameCommit, type HostingProvider, type PullRequest, type RepoPullRequests } from '@shared/hosting'
 import type { DraftComment, FileViewed, PullReviewData, ReviewEvent } from '@shared/review'
 import { MAX_PULLS_SEEN } from '@shared/types'
 import { openWebPage } from './pulls'
@@ -153,6 +154,7 @@ export function loadReview(repo: string, number: number, opts: { force?: boolean
       review().patch(key, { data, range, files, sinceFiles: changed, commits: log.commits, loading: false, error: null, at: Date.now() })
     } catch (err) {
       review().patch(key, { loading: false, error: describeError(err), at: Date.now() })
+      if (prev.data) toast.error(err)
     }
   })().finally(() => loading.delete(key))
   loading.set(key, run)
@@ -184,6 +186,8 @@ async function reloadData(repo: string, number: number): Promise<void> {
 
 // ── Comments and the review ─────────────────────────────────────────────────
 
+export const headOf = (repo: string, number: number) => review().entries[entryKey(repo, number)]?.range?.head ?? pullOf(repo, number)?.headSha
+
 export function addDraft(pull: string, draft: DraftComment): void {
   review().setDrafts(pull, [...(review().drafts[pull] ?? []), draft])
 }
@@ -202,10 +206,24 @@ export function editDraft(pull: string, index: number, body: string): void {
   )
 }
 
+async function confirmMovedLines(pr: PullRequest, comments: readonly DraftComment[], head: string): Promise<boolean> {
+  const old = comments.filter((d) => d.commit && !sameCommit(d.commit, head))
+  if (!old.length) return true
+  const one = old.length === 1
+  const files = [...new Set(old.map((d) => d.path.split('/').pop()))].join(', ')
+  return confirm({
+    title: `The ${pullNoun(pr.provider)} changed after you wrote ${one ? 'a comment' : `${old.length} comments`}`,
+    message: `New commits may have moved the lines ${one ? 'it is' : 'they are'} on (${files}).`,
+    confirmLabel: 'Submit anyway',
+    startOnCancel: true
+  })
+}
+
 /** Post a line comment at once, outside a review. */
 export async function commentNow(repo: string, number: number, draft: DraftComment): Promise<boolean> {
-  const head = review().entries[entryKey(repo, number)]?.range?.head ?? pullOf(repo, number)?.headSha
-  if (!head) return false
+  const head = headOf(repo, number)
+  const pr = pullOf(repo, number)
+  if (!head || (pr && !(await confirmMovedLines(pr, [draft], head)))) return false
   try {
     await api.pullReviewAction(repo, number, { kind: 'comment', commit: head, comment: draft })
     await reloadData(repo, number)
@@ -276,11 +294,11 @@ const VERDICT_DONE: Record<ReviewEvent, string> = { approve: 'Approved', 'reques
 /** Submit the review with its verdict, summary and the comments kept for it; they are cleared once it went through. */
 export async function submitReview(repo: string, number: number, event: ReviewEvent, body: string): Promise<boolean> {
   const pull = keyOf(repo, number)
-  const entry = review().entries[entryKey(repo, number)]
   const pr = pullOf(repo, number)
-  const head = entry?.range?.head ?? pr?.headSha
+  const head = headOf(repo, number)
   if (!pull || !head || !pr) return false
   const drafts = review().drafts[pull] ?? []
+  if (!(await confirmMovedLines(pr, drafts, head))) return false
   try {
     await api.pullReviewAction(repo, number, { kind: 'submit', commit: head, event, body, comments: drafts })
   } catch (err) {
@@ -288,6 +306,7 @@ export async function submitReview(repo: string, number: number, event: ReviewEv
     return false
   }
   review().setDrafts(pull, [])
+  review().setText(pull, { event: 'comment', summary: '' })
   toast.success(`${VERDICT_DONE[event]} · ${pr.title}`, { detail: drafts.length ? `With ${drafts.length === 1 ? 'one comment' : `${drafts.length} comments`} on ${providerName(pr)}` : undefined })
   await Promise.all([reloadData(repo, number), usePulls.getState().load(repo, { force: true })])
   const fresh = pullOf(repo, number)

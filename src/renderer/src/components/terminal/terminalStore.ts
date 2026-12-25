@@ -17,7 +17,7 @@ import { WebLinksAddon } from '@xterm/addon-web-links'
 import { WebglAddon } from '@xterm/addon-webgl'
 import '@xterm/xterm/css/xterm.css'
 import type { AppSettings } from '@shared/types'
-import { isGroupOwner, SHELL_LAUNCHER, typedOf, typedPaths, wslDistroOf, type AgentRunState, type PathStyle, type TerminalInfo, type TerminalPut } from '@shared/terminal'
+import { isAnswer, isGroupOwner, SHELL_LAUNCHER, typedOf, typedPaths, wslDistroOf, type AgentRunState, type PathStyle, type TerminalInfo, type TerminalPut } from '@shared/terminal'
 import { api, filePath, isElectron, isMac, onAdarEvent, platform, terminalWindow } from '@renderer/api/client'
 import { confirm } from '@renderer/components/common/dialogs'
 import { returnKeyboardTo } from '@renderer/components/common/modalFocus'
@@ -169,6 +169,15 @@ function dropPane(id: string): void {
     const active = tabs.some((t) => t.id === ws.active) ? ws.active : (tabs[Math.min(i, tabs.length - 1)]?.id ?? '')
     return { tabs, active }
   })
+}
+
+function dropFocused(id: string): void {
+  const owner = useTerminals.getState().focus === id ? locate(id)?.owner : undefined
+  dropPane(id)
+  if (!owner) return
+  useTerminals.setState({ focus: null })
+  const next = activeTab(workspaceOf(owner))?.focused
+  if (next) giveKeyboard(next)
 }
 
 /** The pane that takes over from one that goes: the one before it, else the one after. */
@@ -415,7 +424,10 @@ function createEntry(id: string): Entry {
   host.addEventListener('mousedown', () => leaveCommand(id), true)
   entries.set(id, entry)
 
+  let replaying = false
   term.onData((data) => {
+    // What a program asked its terminal before this window drew it was answered then: again, it would be typed at the prompt.
+    if (replaying && (isAnswer(data) || !typedOf(data))) return
     if (typedOf(data)) leaveCommand(id)
     send(id, data)
   })
@@ -429,9 +441,13 @@ function createEntry(id: string): Entry {
 
   // What it printed before this window drew it, then what follows.
   void api.terminalAttach(id).then(
-    ({ info, replay }) => {
+    ({ info, replay, again }) => {
       useTerminals.setState((st) => ({ infos: { ...st.infos, [id]: info } }))
-      term.write(replay, () => (entry.marks.live = true))
+      replaying = again
+      term.write(replay, () => {
+        replaying = false
+        entry.marks.live = true
+      })
       entry.ready = true
       for (const data of entry.queue.splice(0)) write(id, entry, data)
     },
@@ -508,10 +524,12 @@ export function fitTerminal(id: string): void {
   }
 }
 
-function forget(id: string): void {
+export function forget(id: string): void {
   closeAccents(id)
   leaveCommand(id)
   leaveLink(id)
+  // First: taking a focused element off the page takes the keyboard from it.
+  dropFocused(id)
   const entry = entries.get(id)
   if (entry) {
     entries.delete(id)
@@ -519,7 +537,6 @@ function forget(id: string): void {
     entry.host.remove()
     entry.term.dispose()
   }
-  dropPane(id)
   useTerminals.setState((s) => {
     if (!(id in s.infos) && s.focus !== id) return s
     const infos = { ...s.infos }
@@ -797,9 +814,7 @@ export async function closeTerminal(id: string, opts: { ask?: boolean } = {}): P
   }
   await api.terminalClose(id).catch(() => undefined)
   // Its 'terminal-exit' event follows; the pane goes now so the layout does not wait for it.
-  dropPane(id)
-  const at = currentTerminal(null)
-  if (at) giveKeyboard(at)
+  dropFocused(id)
   return true
 }
 
@@ -817,21 +832,29 @@ export async function closeTermTab(owner: string, tabId: string): Promise<void> 
  * Every terminal of an owner goes (its tab or group was closed); asks first when programs run in them or an agent set
  * something for later there. False: keep them.
  */
-export async function closeOwner(owner: string, title = 'Close this tab and its terminals?'): Promise<boolean> {
-  const ids = workspaceOf(owner).tabs.flatMap((t) => panesOf(t.tree))
-  if (!ids.length) return true
+export async function closeOwner(owner: string, title?: string): Promise<boolean> {
+  const go = await mayCloseOwner(owner, title)
+  if (go) go()
+  return !!go
+}
+
+export async function mayCloseOwner(owner: string, title = 'Close this tab and its terminals?'): Promise<false | (() => void)> {
+  const idsNow = () => workspaceOf(owner).tabs.flatMap((t) => panesOf(t.tree))
+  const ids = idsNow()
+  if (!ids.length) return () => undefined
   const live = (await api.terminalList().catch(() => [])).filter((t) => ids.includes(t.id))
   const message = askToClose(live, (busy) => {
     const names = [...new Set(busy.map((t) => t.name || t.process || 'a program'))].join(', ')
     return `${busy.length === 1 ? 'A terminal is' : `${busy.length} terminals are`} still running ${names}, and will be stopped.`
   })
   if (message && !(await confirm({ title, message, confirmLabel: 'Close', danger: true }))) return false
-  for (const id of ids) void closeTerminal(id, { ask: false })
-  return true
+  return () => {
+    for (const id of idsNow()) void closeTerminal(id, { ask: false })
+  }
 }
 
 // A repository's terminals go with its tab.
-addCloseGuard((path) => closeOwner(path))
+addCloseGuard((path) => mayCloseOwner(path))
 
 // A group that no longer exists takes its terminals, and its view, with it (forgetGroup in actions/groups asks first).
 useApp.subscribe((state, prev) => {

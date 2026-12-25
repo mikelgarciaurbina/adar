@@ -12,6 +12,7 @@ vi.mock('@renderer/components/common/dialogs', async (importOriginal) => ({
   confirm: dialogs.confirm
 }))
 
+import { initialEntries, keepPlan, keptPlan, planKey, setAction, setMessage } from './rebaseModel'
 import { confirmRebaseOptions, RebaseEditor, RebaseView } from './RebaseView'
 
 function commit(n: number): Commit {
@@ -128,4 +129,14 @@ describe('merge commits in the range (they would be flattened)', () => {
     expect(await confirmRebaseOptions(3)).toEqual({ flattenMerges: true })
     expect(dialogs.confirm.mock.calls[1][0].title).toBe('Flatten 3 merge commits?')
   })
+})
+
+it('takes up a plan half made where it was left, for the same commits only', () => {
+  const commits = [commit(1), commit(2)]
+  const key = planKey('/repo', 'main', commits)
+  keepPlan(key, setMessage(setAction(initialEntries(commits), 1, 'reword'), 1, 'A better message'))
+  expect(renderToString(<RebaseEditor tab={makeTab()} base="main" commits={commits} />)).toContain('A better message')
+  expect(renderToString(<RebaseEditor tab={makeTab()} base="main" commits={[...commits, commit(3)]} />)).not.toContain('A better message')
+  keepPlan(key, null)
+  expect(keptPlan(key)).toBeUndefined()
 })

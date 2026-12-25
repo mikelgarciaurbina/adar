@@ -3,7 +3,7 @@
 // was about.
 
 import type { TerminalViewMode } from '@shared/terminal'
-import { isGroupOwner, terminalViewOf } from '@shared/terminal'
+import { groupOwner, isGroupOwner, terminalViewOf } from '@shared/terminal'
 import { isElectron } from '@renderer/api/client'
 import { toast } from '@renderer/components/common/toast'
 import type { Direction } from '@renderer/components/terminal/layout'
@@ -168,8 +168,10 @@ export function stepTerminalTab(step: 1 | -1): void {
 /** A terminal notification was clicked: bring its owner's terminals to the front, with that terminal focused. */
 export function showTerminal(owner: string, id: string): void {
   const s = useApp.getState()
-  if (isGroupOwner(owner)) s.setGroupView(owner)
-  else {
+  if (isGroupOwner(owner)) {
+    if (!s.settings.tabGroups.some((g) => groupOwner(g.id) === owner)) return
+    s.setGroupView(owner)
+  } else {
     if (!s.tabs.some((t) => t.path === owner)) return
     s.setGroupView(null)
     s.setActive(owner)

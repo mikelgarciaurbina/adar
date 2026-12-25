@@ -1,7 +1,7 @@
 // Terminals, the shared rules: what is read from a terminal's output, and the state it adds up to.
 
 import { describe, expect, it } from 'vitest'
-import { IDLE_RUN, afterInput, afterSeen, afterSignal, afterTitle, agentOfCommand, cleanText, newScan, parseTerminalNotice, pathInWsl, sanitizeTerminalLaunchers, scanOutput, shownCommand, titleState, topState, type RunState, type TerminalSignal, typedOf, typedPaths, wslDistroOf } from './terminal'
+import { IDLE_RUN, isAnswer, afterInput, afterSeen, afterSignal, afterTitle, agentOfCommand, cleanText, newScan, parseTerminalNotice, pathInWsl, sanitizeTerminalLaunchers, scanOutput, shownCommand, titleState, topState, type RunState, type TerminalSignal, typedOf, typedPaths, wslDistroOf } from './terminal'
 
 const scan = (...chunks: string[]): TerminalSignal[] => {
   const st = newScan()
@@ -17,7 +17,8 @@ describe('scanOutput', () => {
 
   it('reads titles, the folder and notifications, whichever way the sequence ends', () => {
     expect(scan('\x1b]2;vim README.md\x1b\\')).toEqual([{ kind: 'title', title: 'vim README.md' }])
-    expect(scan('\x1b]7;file://mac.local/Users/ana/My%20Projects/landing\x07')).toEqual([{ kind: 'cwd', cwd: '/Users/ana/My Projects/landing' }])
+    expect(scan('\x1b]7;file://mac.local/Users/ana/My%20Projects/landing\x07')).toEqual([{ kind: 'cwd', cwd: '/Users/ana/My Projects/landing', host: 'mac.local' }])
+    expect(scan('\x1b]7;file://localhost/srv\x07')).toEqual([{ kind: 'cwd', cwd: '/srv' }])
     expect(scan('\x1b]9;Approval requested: npm test\x07')).toEqual([{ kind: 'attention', message: 'Approval requested: npm test' }])
     expect(scan('\x1b]777;notify;Build;finished in 3 s\x07')).toEqual([{ kind: 'attention', message: 'Build: finished in 3 s' }])
     // A progress bar is not a message.
@@ -172,6 +173,11 @@ describe('the state of a terminal', () => {
     expect(typedOf('\x1b[A\x1b\x1b[Z')).toBe('\x1b[A\x1b\x1b[Z')
   })
 
+  it('tells what a terminal answers by itself from what is typed', () => {
+    for (const a of ['\x1b[?1;2c', '\x1b[>0;276;0c', '\x1b[2;4R', '\x1b[?2026;2$y', '\x1b[?0u', '\x1b[0n', '\x1b]11;rgb:1111/1111/1111\x1b\\', '\x1bP1$r0m\x1b\\']) expect(isAnswer(a)).toBe(true)
+    for (const k of ['ls\r', '\x1b', '\x1b[A', '\x1b[1;5C', '\x1b[Z', '\x1b[3~', '\x1b[200~pasted\x1b[201~', '\x1bOP', '\x1bb']) expect(isAnswer(k)).toBe(false)
+  })
+
   it('takes "it waits for you" only in the middle of a turn', () => {
     // After finishing, agents remind that they wait for a prompt: still finished.
     expect(run(agent('working'), agent('finished'), agent('notify', 'Claude is waiting for your input'))).toMatchObject({ state: 'finished' })
@@ -197,6 +203,8 @@ describe('the state of a terminal', () => {
     expect(afterInput(run(bell()), 'l')).toMatchObject({ state: 'needs-you' })
     expect(afterInput(run(bell()), 'ls\r')).toBe(IDLE_RUN)
     expect(afterInput(run(agent('working')), '\x1b')).toBe(IDLE_RUN)
+    // At a question too: nothing reports that it was refused.
+    for (const key of ['\x1b', '\x03']) expect(afterInput(asked, key)).toBe(IDLE_RUN)
     // An arrow key starts with Esc and interrupts nothing.
     expect(afterInput(run(agent('working')), '\x1b[A')).toMatchObject({ state: 'working' })
     expect(afterInput(run(agent('working'), agent('finished')), 'n')).toBe(IDLE_RUN)

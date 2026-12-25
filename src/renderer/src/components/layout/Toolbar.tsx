@@ -256,7 +256,7 @@ function RepoToolbar({ tab }: { tab: RepoTab }) {
   const lastUndo = tab.undoStack[tab.undoStack.length - 1]
   const lastRedo = tab.redoStack[tab.redoStack.length - 1]
   const terminalOnly = useApp((s) => terminalsAvailable && terminalViewOf(s.settings.terminalViews, repo) === 'terminal')
-  const progress = useApp((s) => pickProgress(s.progress, repo))?.state
+  const progress = useApp((s) => pickProgress(s.progress, repo))
   const now = useNow()
 
   const fetching = isBusyFor(busy, 'fetch', repo)

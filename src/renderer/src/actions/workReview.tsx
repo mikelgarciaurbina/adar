@@ -125,6 +125,7 @@ export function loadWorkReview(repo: string, opts: { force?: boolean } = {}): Pr
       })
     } catch (err) {
       review().patch(key, { loading: false, error: describeError(err), at: Date.now() })
+      if (prev.data) toast.error(err)
     }
   })().finally(() => loading.delete(key))
   loading.set(key, run)

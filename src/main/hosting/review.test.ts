@@ -345,6 +345,70 @@ describe('Reviewing on GitHub', () => {
     expect(notices).toEqual([{ repo, notice: { number: 42, title: '#42 · 2 new commits', subtitle: 'widgets', body: 'Ane pushed', open: 'review' } }])
   })
 
+  it('takes its comments back out of a review of the website that could not be submitted', async () => {
+    let made = 0
+    const { ops, calls } = setup((c) => {
+      const q = c.body.query ?? ''
+      if (q.includes('AdarPending')) return { data: { repository: { pullRequest: { id: 'PR_42', reviews: { nodes: [{ id: 'R4' }] } } } } }
+      if (q.includes('AdarAddThread')) return { data: { addPullRequestReviewThread: { thread: { id: `T${++made}`, comments: { nodes: [{ id: `C${made}` }] } } } } }
+      if (q.includes('AdarDeleteComment')) return { data: { ok: true } }
+      return { data: null, errors: [{ message: 'Refused' }] }
+    })
+    const repo = initRepo()
+    commitFile(repo, 'a.txt', 'a\n', 'first')
+    git(repo, ['remote', 'add', 'origin', 'git@github.com:acme/widgets.git'])
+    await ops.connectGithub('token', TOKEN)
+    const at = (line: number) => ({ path: 'src/a.ts', side: 'RIGHT' as const, line, body: 'Why?' })
+    await expect(ops.pullReviewAction(repo, 42, { kind: 'submit', commit: sha('b'), event: 'approve', body: '', comments: [at(1), at(2)] })).rejects.toThrow(/Refused/)
+    expect(calls.filter((c) => c.body.query?.includes('AdarDeleteComment')).map((c) => c.body.variables)).toEqual([{ input: { id: 'C1' } }, { input: { id: 'C2' } }])
+  })
+
+  it('never takes back what a review whose answer was lost has already published', async () => {
+    let review: string | null = 'R4'
+    let offline = false
+    const { ops, calls } = setup((c) => {
+      const q = c.body.query ?? ''
+      if (offline) throw new Error('offline')
+      if (q.includes('AdarPending')) return { data: { repository: { pullRequest: { id: 'PR_42', reviews: { nodes: review ? [{ id: review }] : [] } } } } }
+      if (q.includes('AdarAddThread')) return { data: { addPullRequestReviewThread: { thread: { id: 'T1', comments: { nodes: [{ id: 'C1' }] } } } } }
+      if (review === 'R5') offline = true
+      review = null
+      throw new Error('socket hang up')
+    })
+    const repo = initRepo()
+    commitFile(repo, 'a.txt', 'a\n', 'first')
+    git(repo, ['remote', 'add', 'origin', 'git@github.com:acme/widgets.git'])
+    await ops.connectGithub('token', TOKEN)
+    const submit = () => ops.pullReviewAction(repo, 42, { kind: 'submit', commit: sha('b'), event: 'approve', body: '', comments: [{ path: 'src/a.ts', side: 'RIGHT', line: 1, body: 'Why?' }] })
+    await submit()
+    review = 'R5'
+    await expect(submit()).rejects.toThrow(/Could not reach/)
+    expect(calls.filter((c) => c.body.query?.includes('AdarDeleteComment'))).toEqual([])
+  })
+
+  it('reads every file and thread of a long review', async () => {
+    const pull = (reviewAnswer as unknown as { repository: { pullRequest: Record<string, { nodes: unknown[] }> } }).repository.pullRequest
+    const page = (key: string, end: string | null) => ({ nodes: pull[key].nodes, pageInfo: { hasNextPage: !!end, endCursor: end } })
+    const more = { path: 'src/late.ts', viewerViewedState: 'VIEWED' }
+    const { ops, calls } = setup((c) => {
+      const q = c.body.query ?? ''
+      if (q.includes('AdarReview(')) return { data: { ...(reviewAnswer as object), repository: { pullRequest: { ...pull, files: page('files', 'F1'), reviewThreads: page('reviewThreads', null) } } } }
+      if (q.includes('AdarReviewMore')) return { data: { repository: { pullRequest: { files: { nodes: [more], pageInfo: { hasNextPage: false, endCursor: 'F2' } } } } } }
+      return undefined
+    })
+    const repo = initRepo()
+    commitFile(repo, 'a.txt', 'a\n', 'first')
+    git(repo, ['remote', 'add', 'origin', 'git@github.com:acme/widgets.git'])
+    await ops.connectGithub('token', TOKEN)
+    calls.length = 0
+    const review = await ops.getPullReview(repo, 42)
+    expect(review.viewed['src/late.ts']).toBe('viewed')
+    expect(review.viewed['src/a.ts']).toBeDefined()
+    expect(review.threads).toHaveLength(2)
+    expect(calls).toHaveLength(2)
+    expect(calls[1].body.variables).toMatchObject({ files: 'F1', threads: null, moreFiles: true, moreThreads: false })
+  })
+
   it('fails a change GitHub refuses', async () => {
     const { ops } = setup((c) => (c.body.query?.includes('AdarPending') ? { data: { repository: { pullRequest: { id: 'PR_42', reviews: { nodes: [] } } } } } : { data: null, errors: [{ message: 'Can not request changes on your own pull request' }] }))
     const repo = initRepo()

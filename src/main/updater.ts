@@ -22,7 +22,7 @@
 
 import { execFile, spawn } from 'node:child_process'
 import { createHash } from 'node:crypto'
-import { createWriteStream, existsSync, promises as fs } from 'node:fs'
+import { createWriteStream, existsSync, promises as fs, type WriteStream } from 'node:fs'
 import path from 'node:path'
 import { promisify } from 'node:util'
 import { app, net, shell } from 'electron'
@@ -45,7 +45,13 @@ import {
 } from '@shared/update'
 
 const execFileP = promisify(execFile)
+
+/** Resolves once written, so what arrives never piles up; a full disk rejects. */
+export const writeTo = (out: WriteStream, chunk: Uint8Array): Promise<void> =>
+  new Promise((resolve, reject) => out.write(chunk, (err) => (err ? reject(err) : resolve())))
+
 const FIRST_CHECK_DELAY = 15_000
+const STALLED_MS = 60_000
 const CHECK_INTERVAL = 6 * 60 * 60 * 1000
 /** Suffix of the previous bundle kept by the install helper until the new version has started. */
 const BACKUP_SUFFIX = '.adar-old'
@@ -346,12 +352,14 @@ export class Updater implements UpdateApi {
     this.downloadedFile = null
     await fs.rm(target, { force: true })
     this.set({ state: 'downloading', progress: 0, manual: false, error: undefined })
+    const stalled = new AbortController()
+    const patience = setTimeout(() => stalled.abort(new Error('The download stopped: nothing arrived for a minute')), STALLED_MS)
     try {
       if (!isAllowedDownloadUrl(asset.url, { allowLoopbackHttp: allowLoopbackHttp() })) {
         throw new Error(`Refusing to download the update from ${asset.url}`)
       }
       if (!asset.sha256 && !asset.size) throw new Error('The release gives no checksum or size to verify the download')
-      const res = await net.fetch(asset.url, { headers: { 'User-Agent': `Adar/${this.deps.currentVersion}` } })
+      const res = await net.fetch(asset.url, { headers: { 'User-Agent': `Adar/${this.deps.currentVersion}` }, signal: stalled.signal })
       // Redirects are followed (github.com → release-assets.githubusercontent.com): check where the body comes from.
       if (res.url && !isAllowedDownloadUrl(res.url, { allowLoopbackHttp: allowLoopbackHttp() })) {
         throw new Error(`Refusing to download the update from ${new URL(res.url).host}`)
@@ -359,6 +367,8 @@ export class Updater implements UpdateApi {
       if (!res.ok || !res.body) throw new Error(`Download failed (${res.status})`)
       const total = Number(res.headers.get('content-length')) || asset.size || 0
       const out = createWriteStream(partial)
+      // Each write reports its own failure; with nobody listening here it would be an uncaught exception.
+      out.on('error', () => undefined)
       const hash = createHash('sha256')
       const reader = res.body.getReader()
       let received = 0
@@ -366,6 +376,7 @@ export class Updater implements UpdateApi {
       for (;;) {
         const { done, value } = await reader.read()
         if (done) break
+        patience.refresh()
         received += value.byteLength
         if (asset.size && received > asset.size) {
           await reader.cancel().catch(() => undefined)
@@ -373,7 +384,7 @@ export class Updater implements UpdateApi {
           throw new Error('Downloaded file is larger than the release asset')
         }
         hash.update(value)
-        if (!out.write(Buffer.from(value))) await new Promise<void>((r) => out.once('drain', () => r()))
+        await writeTo(out, value)
         const now = Date.now()
         if (total && now - lastEmit > 150) {
           lastEmit = now
@@ -393,10 +404,14 @@ export class Updater implements UpdateApi {
         canInstall: !!currentBundle() && target.endsWith('.zip')
       })
     } catch (err) {
+      const why: unknown = stalled.signal.aborted ? stalled.signal.reason : err
+      stalled.abort()
       await fs.rm(partial, { force: true }).catch(() => undefined)
-      const message = err instanceof Error ? err.message : String(err)
+      const message = why instanceof Error ? why.message : String(why)
       this.set({ state: 'error', error: message, manual: true })
-      throw err
+      throw why
+    } finally {
+      clearTimeout(patience)
     }
   }
 

@@ -18,9 +18,11 @@ import { acceleratorFor } from '@shared/shortcuts'
 import { MenuBar } from './menuBar'
 import { Notices, WindowGate, type NoticeTarget, type NoticeText } from './notices'
 import { endOpenRequests, pauseOpenRequests, requestOpen, resumeOpenRequests, takeOpenRequests } from './openRequests'
+import { askPage, guardClose } from './closeGuard'
 import { bypassQuitGuard, isQuitGuardBypassed, quitQuestion } from './quitGuard'
 import { followSummon } from './summon'
 import { Updater } from './updater'
+import { reviveWindow } from './reviveWindow'
 import { guardWebPages } from './webPages'
 import { followTheme, windowBackground } from './windowTheme'
 
@@ -370,11 +372,13 @@ function createWindow(): void {
     return { action: 'deny' }
   })
   mainWindow.webContents.on('will-navigate', (e, url) => {
+    if (url === mainWindow?.webContents.getURL()) return
     const devUrl = process.env['ELECTRON_RENDERER_URL']
     if (devUrl && url.startsWith(devUrl)) return
     e.preventDefault()
   })
 
+  reviveWindow(mainWindow.webContents)
   loadRendererPage(mainWindow, 'index')
 
   // Open requests and what a clicked notification opens, arriving while the page (re)loads, wait until the renderer
@@ -396,6 +400,13 @@ function createWindow(): void {
     sameDocument = false
     resumeOpenRequests()
     openGate.resumed()
+  })
+  // On macOS Adar goes on without its window, terminals included; elsewhere closing it is quitting.
+  const quits = process.platform !== 'darwin'
+  guardClose(mainWindow, {
+    bypassed: isQuitGuardBypassed,
+    ask: quits ? 'window.__adarConfirmQuit?.() ?? true' : 'window.__adarConfirmClose?.() ?? true',
+    agreed: () => quits && bypassQuitGuard()
   })
   mainWindow.on('closed', () => {
     pageGone()
@@ -821,16 +832,13 @@ app.on('before-quit', (e) => {
     e.preventDefault()
     if (quitCheckRunning) return
     quitCheckRunning = true
-    mainWindow.webContents
-      .executeJavaScript('window.__adarConfirmQuit ? window.__adarConfirmQuit() : true', true)
-      .catch(() => true)
-      .then((ok) => {
-        quitCheckRunning = false
-        if (ok) {
-          bypassQuitGuard()
-          app.quit()
-        }
-      })
+    void askPage(mainWindow.webContents, 'window.__adarConfirmQuit?.() ?? true').then((ok) => {
+      quitCheckRunning = false
+      if (ok) {
+        bypassQuitGuard()
+        app.quit()
+      }
+    })
     return
   }
   // No window to ask in: what an agent set for later in a terminal would be lost with nobody looking.

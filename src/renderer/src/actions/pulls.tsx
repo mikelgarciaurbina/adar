@@ -14,7 +14,8 @@ import { useApp, type RepoTab, type HistoryEntry } from '@renderer/store/appStor
 import { describeError } from '@shared/errors'
 import { sameCommit, type CreatePullOptions, type HostingProvider, type MergeMethod, type PullRequest, type RepoPullRequests } from '@shared/hosting'
 import * as git from './git'
-import { finishWorktree, useWorktrees } from './worktrees'
+import { staysAfterMerge } from './cleanup'
+import { deleteMergedRemote, finishWorktree, useWorktrees } from './worktrees'
 import { folderName } from '@renderer/lib/tabGroups'
 
 const store = () => useApp.getState()
@@ -312,11 +313,13 @@ export async function cleanUpAfterMerge(repo: string, pr: PullRequest, data: Rep
       refs = tabOf(repo)?.refs ?? null
     }
     let deleted: HistoryEntry | null = null
-    const branch = local ? refs?.branches.find((b) => b.name === local.name) : undefined
+    let gone = !local
+    const branch = local && !staysAfterMerge(repo, pr) ? refs?.branches.find((b) => b.name === local.name) : undefined
     if (branch) {
       if (sameCommit(branch.sha, pr.headSha)) {
         // Exactly what the provider merged (a squash or rebase merge leaves it "unmerged" for git): safe to delete.
-        await api.deleteBranch(repo, branch.name, { force: true })
+        await api.deleteBranch(repo, branch.name, { force: true, expect: branch.sha })
+        gone = true
         deleted = {
           label: `Delete branch ${branch.name}`,
           undo: async () => {
@@ -324,17 +327,15 @@ export async function cleanUpAfterMerge(repo: string, pr: PullRequest, data: Rep
             await git.refresh(repo)
           },
           redo: async () => {
-            await api.deleteBranch(repo, branch.name, { force: true })
+            await api.deleteBranch(repo, branch.name, { force: true, expect: branch.sha })
             await git.refresh(repo)
           }
         }
-      } else await git.deleteBranch(repo, branch)
+      } else gone = await git.deleteBranch(repo, branch)
     }
-    const remoteRef = refs?.remotes.find((r) => r.name === `${remote}/${pr.headRef}`)
-    if (!pr.headFork && remoteRef && !data.deleteBranchOnMerge) {
-      await api.deleteRemoteBranch(repo, remote, pr.headRef).catch(() => undefined)
-    }
-    const note = { id: toast.success(`Cleaned up after ${pullRef(pr)}`) }
+    const there = gone && (await deleteMergedRemote(repo, pr, data))
+    const did = local?.isHead || (local && gone) || there
+    const note = { id: did ? toast.success(`Cleaned up after ${pullRef(pr)}`) : toast.info(`Nothing to clean up after ${pullRef(pr)}`) }
     if (deleted) git.record(repo, deleted, note, `Undo brings ${deleted.label.replace('Delete branch ', '')} back here`)
   } catch (err) {
     toast.error(`Could not finish cleaning up: ${describeError(err)}`)

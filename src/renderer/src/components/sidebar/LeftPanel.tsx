@@ -506,7 +506,7 @@ export function LeftPanel({ tab }: { tab: RepoTab }) {
         break
       }
       case 'stash':
-        void git.applyStash(repo, row.node.stash.index)
+        void git.applyStash(repo, row.node.stash)
         break
       case 'submodule':
         if (row.node.submodule.status !== 'uninitialized') void openSubmodule(repo, row.node.submodule.path)

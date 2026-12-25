@@ -951,7 +951,8 @@ function parseInline(src: string, st: State): Inline[] {
 function linesOf(source: string): string[] {
   return source
     .replace(/^﻿/, '')
-    .replace(/\r\n?/g, '\n')
+    // The dot of the patterns here stops at U+2028 and U+2029, which would leave a quote never read to its end.
+    .replace(/\r\n?|[\u2028\u2029]/g, '\n')
     .split('\n')
     .map((line) => {
       if (!line.includes('\t')) return line

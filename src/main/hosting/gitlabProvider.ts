@@ -312,26 +312,27 @@ export function gitlabProvider(api: ApiClient, at: HostingRemote, server: string
           throw invalid('GitLab keeps no Viewed marks Adar can change: Adar keeps them on this computer')
         case 'submit': {
           const refs = await current(number, action.commit)
+          const approve = async (sha: string) => {
+            try {
+              await api.json('POST', `${p}/approve`, { sha })
+            } catch (err) {
+              if (err instanceof AdarError && /sha|409|conflict/i.test(err.message)) throw changedSinceLooked('GitLab', 'merge request')
+              throw err
+            }
+          }
           const started = arr(await unlessRefused(() => api.json('GET', `${p}/draft_notes?per_page=100`))).length
           // The review is the user's draft notes published together: the summary first, then the line comments.
           const made: number[] = []
           try {
             if (action.body.trim()) made.push(num(obj(await api.json('POST', `${p}/draft_notes`, { note: action.body })).id))
             for (const c of action.comments) made.push(num(obj(await api.json('POST', `${p}/draft_notes`, { note: c.body, position: await positionOf(refs, c, repo) })).id))
+            // Approved before publishing, and not twice: whatever fails, submitting again repeats nothing.
+            if (action.event === 'approve' && obj(await unlessRefused(() => api.json('GET', `${p}/approvals`))).user_has_approved !== true) await approve(refs.head)
+            if (made.length || started || action.event !== 'approve')
+              await api.json('POST', `${p}/draft_notes/bulk_publish`, action.event === 'approve' ? {} : { reviewer_state: action.event === 'request-changes' ? 'requested_changes' : 'reviewed' })
           } catch (err) {
             // Nothing half sent stays behind as a review started on GitLab.
             await Promise.all(made.filter(Boolean).map((id) => api.json('DELETE', `${p}/draft_notes/${id}`).catch(() => undefined)))
-            throw err
-          }
-          if (action.event !== 'approve') {
-            await api.json('POST', `${p}/draft_notes/bulk_publish`, { reviewer_state: action.event === 'request-changes' ? 'requested_changes' : 'reviewed' })
-            return
-          }
-          if (made.length || started) await api.json('POST', `${p}/draft_notes/bulk_publish`, {})
-          try {
-            await api.json('POST', `${p}/approve`, { sha: refs.head })
-          } catch (err) {
-            if (err instanceof AdarError && /sha|409|conflict/i.test(err.message)) throw changedSinceLooked('GitLab', 'merge request')
             throw err
           }
           return

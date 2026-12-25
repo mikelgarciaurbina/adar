@@ -136,6 +136,9 @@ describe('pull request mapping', () => {
       'mikel'
     )
     expect(pr).toMatchObject({ number: 7, state: 'open', headRef: 'fix', headFork: 'ane/widgets', author: 'ane' })
+    // A fork deleted since is still not a branch of this repository.
+    const orphan = { number: 9, html_url: 'https://github.com/acme/widgets/pull/9', state: 'open', user: { login: 'x' }, head: { ref: 'main', sha, repo: null }, base: { ref: 'main', repo: { full_name: 'acme/widgets' } } }
+    expect(pullFromRest(orphan, 'mikel')?.headFork).toBe('a fork')
     expect(githubErrorMessage({ message: 'Validation Failed', errors: [{ message: 'A pull request already exists for acme:feat.' }] }, 'x')).toBe('A pull request already exists for acme:feat.')
     expect(githubErrorMessage({ message: 'Not Found' }, 'x')).toBe('Not Found')
     // Commits come oldest first from GitHub and are listed newest first, like git log.

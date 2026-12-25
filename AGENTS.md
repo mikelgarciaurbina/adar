@@ -50,7 +50,9 @@ private hosts). Clean-room implementation: never copy GitKraken code, assets or 
   colours: hex parsing, HSV for the picker, and each theme's version of a colour — same hue and chroma in OKLCH, lightness
   moved into the range the Basoa group colours use, so names stay readable).
 - `src/main/` — Electron main process.
-  - `index.ts` window, native menu, IPC (`dispatch.ts`), dev/e2e hooks; `quitGuard.ts` asks the renderer before quitting
+  - `index.ts` window, native menu, IPC (`dispatch.ts`), dev/e2e hooks; `closeGuard.ts` asks the renderer before the window
+    closes (on macOS only about what lives in the page, since Adar and its terminals go on; elsewhere it is quitting) and
+    `reviveWindow.ts` loads the page again when its process dies; `quitGuard.ts` asks the renderer before quitting
     (and, with no window to ask in, shows a dialog of the system's own when an agent in a terminal has something set
     for later: `quitQuestion`); `summon.ts` is the one shortcut that works in every app (macOS, `FROM_ANY_APP`, `settings.globalShortcut`):
     it shows Adar, and hides it only while its window has the keyboard.
@@ -215,12 +217,19 @@ private hosts). Clean-room implementation: never copy GitKraken code, assets or 
   `http://127.0.0.1:5898/#t=<token>` URL (the token authenticates the bridge).
 - `src/renderer/src/` — UI.
   - `api/client.ts` — `api` (typed AdarApi proxy), `updates`, `onAdarEvent`, `newOpId`, `isMac`.
+  - `App.tsx` — each part of the window in its own `ErrorBoundary`, so one that fails leaves the rest; when all of it does,
+    `components/layout/WindowFailed.tsx` offers to load it again. A zustand selector that makes a new object on each read
+    ends in React's error 185 and takes the page with it: `test/stableSnapshots.ts` makes every renderer test fail on one.
   - `store/appStore.ts` — zustand `useApp`: tabs (`RepoTab`), selection, centre view, settings, undo/redo stacks.
+    A close guard (`addCloseGuard`) answers false to keep a tab open, or what goes with it, run once all of them agreed.
     `store/panels.ts` (pure): whether the right panel shows. It is one switch for the graph and what opens over it, folded
     of its own in a file's history, a blame and the reflog (`asidePanel`), and another one in the Files view (`settings.filesPanel`).
     The left panel folds of its own in a window narrower than `NARROW_PX` until the user opens it (`leftHidden`); the tree of Files stays.
   - `actions/git.tsx` — user-level git actions (confirmations, toasts, busy state, refresh, undo entries). UI code calls
-    these instead of `api` for anything that mutates a repository. Deleting one branch (`deleteBranch`) lets git say
+    these instead of `api` for anything that mutates a repository. What was on screen may have moved: a stash is named by its
+    `sha`, never by its place alone, and deleting a branch, here or on a remote, says at which commit the user saw it
+    (`expect`, `HEAD_MOVED` otherwise). A branch that tracks a main branch of another name (`mainItTracks` in `lib/refs.ts`)
+    is asked about before it is pushed there. Deleting one branch (`deleteBranch`) lets git say
     first; "not fully merged" from git only means the branch is not in its upstream or, with none left, in HEAD, so
     Adar then asks only about commits that would be lost: none of its own (`getBranchOwnCommits`: in no other local
     branch and no remote branch, the count Clean up branches uses — `ownCommits` in `git/read/refs.ts`) or a pull
@@ -259,7 +268,7 @@ private hosts). Clean-room implementation: never copy GitKraken code, assets or 
     whose HEAD is detached are `RefsResult.worktreeHeads`: `git log --all` walks every worktree's HEAD, so the graph
     names each one at its commit (a dashed `HEAD · <folder>` pill) and draws the commits only a detached HEAD keeps —
     in no branch, remote branch or tag: `looseCommits` in `components/graph/model.ts` — with dashed lines and faded
-    words; removing such a worktree says how many it alone keeps. Backend: `git/read/worktrees.ts`,
+    words; removing such a worktree says how many it alone keeps (git says: `getWorktreeOwnCommits`). Backend: `git/read/worktrees.ts`,
     `git/write/worktrees.ts`.
   - `actions/groups.tsx` — tab groups (open/close a group, group a folder's repositories, the grouping suggestion,
     forgetting one — `forgetGroup`: its own terminals end with it, so it asks first as closing a tab does);
@@ -395,7 +404,7 @@ private hosts). Clean-room implementation: never copy GitKraken code, assets or 
     With the keyboard in a page `document.hasFocus()` is false: ask `userIsHere` (`lib/windowFocus.ts`).
   - `actions/review.tsx` — reviewing in Adar and keeping up: `openReview` (GitHub, GitLab, Bitbucket and Azure DevOps),
     `openInbox`, loading what the review shows, line comments kept for the review (`components/review/reviewStore.ts`,
-    in localStorage until submitted), replies, resolve, Viewed marks (the service's on GitHub; elsewhere Adar's own,
+    in localStorage until submitted, as the summary and verdict are), replies, resolve, Viewed marks (the service's on GitHub; elsewhere Adar's own,
     the head each file was viewed at, in localStorage — `settleReview` in `model.ts` says which changed since, and which
     threads a service kept on an earlier version's lines are now outdated), `submitReview`; `markSeen` and `setFollowing`
     (`settings.pullsSeen`, `pullsFollowed`, `pullsUnfollowed`). `components/review/` — the review view (a centre view:
