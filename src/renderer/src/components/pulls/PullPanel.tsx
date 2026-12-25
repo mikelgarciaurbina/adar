@@ -35,6 +35,7 @@ import {
   preferredMergeMethod
 } from '@renderer/actions/pulls'
 import { markSeen, openReview, REVIEW_PAGE, reviewsInAdar, setFollowing } from '@renderer/actions/review'
+import { staysAfterMerge, useKeepRules } from '@renderer/actions/cleanup'
 import { changesText, finishWorktree, mainWorktreeOf, openWorktree, useWorktrees, worktreeForPull } from '@renderer/actions/worktrees'
 import { isFollowing, marksOf, pullKey } from '@renderer/lib/following'
 import { folderName } from '@renderer/lib/tabGroups'
@@ -88,6 +89,7 @@ function PullDetails({ tab, pr, data }: { tab: RepoTab; pr: PullRequest; data: R
   const news = usePullNews(repo, pr)
   const settings = useApp((s) => s.settings)
   const following = isFollowing(pr, marksOf(settings, pullKey(data, pr.number)))
+  const stays = staysAfterMerge(repo, pr, useKeepRules(repo))
   return (
     <div className="det-panel pr-panel">
       <div className="ui-panel-header det-header">
@@ -177,7 +179,7 @@ function PullDetails({ tab, pr, data }: { tab: RepoTab; pr: PullRequest; data: R
           pr={pr}
           data={data}
           news={news}
-          hasLocal={!!local}
+          hasLocal={!!local && !stays}
           localName={local?.name ?? null}
           isCheckedOut={!!local?.isHead}
           elsewhere={local?.worktree ?? null}
@@ -185,6 +187,7 @@ function PullDetails({ tab, pr, data }: { tab: RepoTab; pr: PullRequest; data: R
       )}
       {pr.state === 'merged' &&
         local &&
+        !stays &&
         !keptBranches.has(`${repo}\0${local.name}`) &&
         (tab.info?.mainWorktree && local.isHead ? (
           <WorktreeEndBox tab={tab} pr={pr} data={data} branch={local.name} />

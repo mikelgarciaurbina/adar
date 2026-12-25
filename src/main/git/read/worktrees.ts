@@ -7,7 +7,7 @@ import type { Worktree, WorktreeHead } from '@shared/types'
 import type { GitContext } from '../context'
 import { nativePath } from '../runner'
 import type { ReadOps } from '../ops'
-import { assertRepo } from './common'
+import { assertRepo, notFound } from './common'
 
 /** Files listed by name for a worktree with changes (the rest are only counted). */
 const NAMED_CHANGES = 5
@@ -93,8 +93,19 @@ async function changesOf(ctx: GitContext, dir: string): Promise<{ count: number;
   return { count, files }
 }
 
-export function createWorktreeReadOps(ctx: GitContext): Pick<ReadOps, 'getWorktrees'> {
+export function createWorktreeReadOps(ctx: GitContext): Pick<ReadOps, 'getWorktrees' | 'getWorktreeOwnCommits'> {
   return {
+    async getWorktreeOwnCommits(repo, dir): Promise<number> {
+      await assertRepo(ctx, repo)
+      const list = await listWorktrees(ctx, repo)
+      const wt = list.find((w) => w.path === dir)
+      if (!wt) throw notFound(`The worktree ${dir} is no longer there`)
+      if (wt.branch || !wt.sha) return 0
+      const others = list.flatMap((w) => (w !== wt && w.sha ? [w.sha] : []))
+      const res = await ctx.git(repo, ['rev-list', '--count', wt.sha, '--not', '--branches', '--remotes', '--tags', ...others])
+      return Number(res.stdout.trim())
+    },
+
     async getWorktrees(repo): Promise<Worktree[]> {
       await assertRepo(ctx, repo)
       const list = await listWorktrees(ctx, repo)

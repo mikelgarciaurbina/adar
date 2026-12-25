@@ -817,21 +817,29 @@ export async function closeTermTab(owner: string, tabId: string): Promise<void> 
  * Every terminal of an owner goes (its tab or group was closed); asks first when programs run in them or an agent set
  * something for later there. False: keep them.
  */
-export async function closeOwner(owner: string, title = 'Close this tab and its terminals?'): Promise<boolean> {
-  const ids = workspaceOf(owner).tabs.flatMap((t) => panesOf(t.tree))
-  if (!ids.length) return true
+export async function closeOwner(owner: string, title?: string): Promise<boolean> {
+  const go = await mayCloseOwner(owner, title)
+  if (go) go()
+  return !!go
+}
+
+export async function mayCloseOwner(owner: string, title = 'Close this tab and its terminals?'): Promise<false | (() => void)> {
+  const idsNow = () => workspaceOf(owner).tabs.flatMap((t) => panesOf(t.tree))
+  const ids = idsNow()
+  if (!ids.length) return () => undefined
   const live = (await api.terminalList().catch(() => [])).filter((t) => ids.includes(t.id))
   const message = askToClose(live, (busy) => {
     const names = [...new Set(busy.map((t) => t.name || t.process || 'a program'))].join(', ')
     return `${busy.length === 1 ? 'A terminal is' : `${busy.length} terminals are`} still running ${names}, and will be stopped.`
   })
   if (message && !(await confirm({ title, message, confirmLabel: 'Close', danger: true }))) return false
-  for (const id of ids) void closeTerminal(id, { ask: false })
-  return true
+  return () => {
+    for (const id of idsNow()) void closeTerminal(id, { ask: false })
+  }
 }
 
 // A repository's terminals go with its tab.
-addCloseGuard((path) => closeOwner(path))
+addCloseGuard((path) => mayCloseOwner(path))
 
 // A group that no longer exists takes its terminals, and its view, with it (forgetGroup in actions/groups asks first).
 useApp.subscribe((state, prev) => {

@@ -213,6 +213,8 @@ export interface AdarApi {
   findDanglingCommits(repo: string): Promise<DanglingCommit[]>
   /** The repository's worktrees (the main one first), with their branch and changed files. */
   getWorktrees(repo: string): Promise<Worktree[]>
+  /** How many commits only the detached HEAD of the worktree at `path` keeps: removing it loses them. */
+  getWorktreeOwnCommits(repo: string, path: string): Promise<number>
   /**
    * Follow the folders and worktrees of these repositories (the open tabs) for commits and pushes Adar did not make;
    * they come as 'agents' events. An empty list stops.
@@ -574,6 +576,7 @@ export const API_METHODS = [
   'getLostCommits',
   'findDanglingCommits',
   'getWorktrees',
+  'getWorktreeOwnCommits',
   'watchAgents',
   'notifyAgent',
   'terminalOpen',

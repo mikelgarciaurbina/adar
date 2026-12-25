@@ -103,3 +103,23 @@ describe('worktrees', () => {
     expect((await refsOps.getRefs(repo)).worktreeHeads).toEqual([{ path: pre, name: 'repo-pre', sha, missing: true }])
   })
 })
+
+describe('the commits only a worktree keeps', () => {
+  it('counts what no branch, tag or other worktree has', async () => {
+    const repo = fs.realpathSync(initRepo())
+    commitFile(repo, 'a.txt', 'a\n', 'first')
+    const ctx = testContext()
+    const dir = path.join(fs.realpathSync(tmpDir('adar-wt-')), 'loose')
+    git(repo, ['worktree', 'add', '-q', '--detach', dir])
+    const read = createWorktreeReadOps(ctx)
+    expect(await read.getWorktreeOwnCommits(repo, dir)).toBe(0)
+    commitFile(dir, 'b.txt', 'b\n', 'second')
+    commitFile(dir, 'c.txt', 'c\n', 'third')
+    expect(await read.getWorktreeOwnCommits(repo, dir)).toBe(2)
+    git(dir, ['tag', 'kept', 'HEAD~1'])
+    expect(await read.getWorktreeOwnCommits(repo, dir)).toBe(1)
+    git(dir, ['checkout', '-q', '-b', 'named'])
+    expect(await read.getWorktreeOwnCommits(repo, dir)).toBe(0)
+    await expect(read.getWorktreeOwnCommits(repo, `${dir}-gone`)).rejects.toThrow(/no longer there/)
+  })
+})

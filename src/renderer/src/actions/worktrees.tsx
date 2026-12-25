@@ -7,17 +7,18 @@ import { TriangleAlert } from 'lucide-react'
 import { create } from 'zustand'
 import { api } from '@renderer/api/client'
 import { confirm } from '@renderer/components/common/dialogs'
-import { looseCommits, looseFrom } from '@renderer/components/graph/model'
 import { toast } from '@renderer/components/common/toast'
+import { pluralize } from '@renderer/lib/format'
 import { pullRef } from '@renderer/lib/pulls'
 import { folderName, groupOf } from '@renderer/lib/tabGroups'
 import { worktreeFolder } from '@renderer/lib/worktrees'
 
 export { worktreeFolder }
-import { useApp } from '@renderer/store/appStore'
+import { StaleHistoryError, useApp } from '@renderer/store/appStore'
 import { describeError } from '@shared/errors'
-import type { PullRequest, RepoPullRequests } from '@shared/hosting'
+import { sameCommit, type PullRequest, type RepoPullRequests } from '@shared/hosting'
 import type { Worktree } from '@shared/types'
+import { staysAfterMerge } from './cleanup'
 import * as git from './git'
 
 const store = () => useApp.getState()
@@ -113,26 +114,28 @@ export async function offerBusyBranch(repo: string, branch: string, path: string
 /** The tab showing a worktree, if one is open. */
 const tabAt = (path: string) => store().tabs.find((t) => t.path === path)
 
-async function closeTabOf(path: string): Promise<void> {
+/** False when the user chose to keep it open: its terminals and unsaved files are asked about. */
+async function closeTabOf(path: string): Promise<boolean> {
   if (tabAt(path)) await store().closeTab(path)
+  return !tabAt(path)
 }
 
-/**
- * Commits a detached worktree's HEAD alone keeps (in no branch, and no other HEAD on them), as far
- * as the graph of `repo`'s tab has loaded them.
- */
-function straysOf(repo: string, wt: Worktree): number {
-  const tab = tabOf(repo)
-  if (!wt.detached || !wt.sha || !tab?.refs) return 0
-  const others = (tab.refs.worktreeHeads ?? []).filter((w) => w.path !== wt.path).map((w) => w.sha)
-  if (tab.refs.head.detached && tab.refs.head.sha) others.push(tab.refs.head.sha)
-  return looseFrom(tab.commits, looseCommits(tab.commits, tab.refs), wt.sha, others)
+/** Redo of a removal: what was written there since it came back is git's to refuse and the tab's to ask about. */
+async function removeAgain(main: string, path: string, label: string): Promise<void> {
+  if (!(await closeTabOf(path))) throw new StaleHistoryError(label)
+  await api.removeWorktree(main, path, { force: false })
 }
 
 /** Remove a worktree after one confirmation (which names the files and the commits it would lose). */
 export async function removeWorktree(repo: string, wt: Worktree): Promise<void> {
   const dirty = (wt.changes ?? 0) > 0
-  const strays = straysOf(repo, wt)
+  let strays = 0
+  try {
+    if (wt.detached) strays = await api.getWorktreeOwnCommits(repo, wt.path)
+  } catch (err) {
+    toast.error(err)
+    return
+  }
   const ok = await confirm({
     title: `Remove worktree ${wt.name}?`,
     message: (
@@ -167,7 +170,7 @@ export async function removeWorktree(repo: string, wt: Worktree): Promise<void> 
   if (!ok) return
   const main = mainWorktreeOf(repo)
   try {
-    await closeTabOf(wt.path)
+    if (!(await closeTabOf(wt.path))) return
     await api.removeWorktree(main, wt.path, { force: dirty })
   } catch (err) {
     toast.error(err)
@@ -185,7 +188,7 @@ export async function removeWorktree(repo: string, wt: Worktree): Promise<void> 
         await git.refresh(main, ['refs'])
       },
       redo: async () => {
-        await api.removeWorktree(main, wt.path, { force: true })
+        await removeAgain(main, wt.path, `Remove worktree ${wt.name}`)
         reloadAll(main)
         await git.refresh(main, ['refs'])
       }
@@ -243,23 +246,36 @@ export async function finishWorktree(
   }
   const branch = wt.branch
   const sha = tabOf(repo)?.refs?.branches.find((b) => b.name === branch)?.sha ?? pr.headSha
+  if (branch && !sameCommit(sha, pr.headSha) && !staysAfterMerge(main, pr)) {
+    const own = await api.getBranchOwnCommits(main, branch).catch(() => null)
+    const ok =
+      own === 0 ||
+      (await confirm({
+        title: `${branch} has commits that were not merged`,
+        message:
+          own === null
+            ? `It is not at the commit that ${pullRef(pr)} merged. Removing the worktree deletes the branch too.`
+            : `${pluralize(own, 'commit')} ${own === 1 ? 'is' : 'are'} in no other branch, here or on a remote, and ${pullRef(pr)} did not have ${own === 1 ? 'it' : 'them'}. Removing the worktree deletes the branch too.`,
+        confirmLabel: 'Remove anyway',
+        danger: true
+      }))
+    if (!ok) return false
+  }
   store().setBusy(`cleanup:${main}`, `Removing worktree ${wt.name}…`)
   try {
     if (!(await openWorktree(repo, main))) return false
-    await closeTabOf(wt.path)
+    if (!(await closeTabOf(wt.path))) {
+      store().setActive(wt.path)
+      return false
+    }
     await api.removeWorktree(main, wt.path, { force: (wt.changes ?? 0) > 0 })
     const done: string[] = []
+    let gone = false
     if (branch) {
-      await api.deleteBranch(main, branch, { force: true }).catch(() => undefined)
-      done.push(`${branch} deleted here`)
+      gone = !staysAfterMerge(main, pr) && (await api.deleteBranch(main, branch, { force: true, expect: sha }).then(() => true, () => false))
       await git.refresh(main, ['refs', 'info'])
-      const remoteRef = tabOf(main)?.refs?.remotes.find((r) => r.name === `${data.remote}/${pr.headRef}`)
-      if (!pr.headFork && remoteRef && !data.deleteBranchOnMerge) {
-        await api.deleteRemoteBranch(main, data.remote, pr.headRef).then(
-          () => (done[done.length - 1] = `${branch} deleted here and on ${data.remote}`),
-          () => undefined
-        )
-      }
+      const there = gone && (await deleteMergedRemote(main, pr, data))
+      done.push(!gone ? `${branch} stays` : there ? `${branch} deleted here and on ${data.remote}` : `${branch} deleted here`)
     }
     const head = tabOf(main)?.refs?.branches.find((b) => b.isHead)
     if (head?.name === pr.baseRef && head.upstream) {
@@ -277,8 +293,8 @@ export async function finishWorktree(
           await git.refresh(main)
         },
         redo: async () => {
-          await api.removeWorktree(main, wt.path, { force: true })
-          await api.deleteBranch(main, branch, { force: true })
+          await removeAgain(main, wt.path, `Remove worktree ${wt.name}`)
+          if (gone) await api.deleteBranch(main, branch, { force: true, expect: sha })
           reloadAll(main)
           await git.refresh(main)
         }
@@ -293,6 +309,12 @@ export async function finishWorktree(
     reloadAll(main)
     void git.refresh(main)
   }
+}
+
+export async function deleteMergedRemote(repo: string, pr: PullRequest, data: RepoPullRequests): Promise<boolean> {
+  const ref = tabOf(repo)?.refs?.remotes.find((r) => r.name === `${data.remote}/${pr.headRef}`)
+  if (!ref || pr.headFork || data.deleteBranchOnMerge || staysAfterMerge(repo, pr) || !sameCommit(ref.sha, pr.headSha)) return false
+  return api.deleteRemoteBranch(repo, data.remote, pr.headRef, { expect: ref.sha }).then(() => true, () => false)
 }
 
 export async function setWorktreeLocked(repo: string, wt: Worktree, locked: boolean): Promise<void> {

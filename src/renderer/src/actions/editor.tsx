@@ -368,10 +368,11 @@ addCloseGuard(async (repo) => {
   }
   const lost = await draftsNotKept(repo)
   if (lost.length && !(await confirm({ title: 'Close this tab?', message: `This would be lost: ${lost[0]}.`, confirmLabel: 'Close Anyway', danger: true }))) return false
-  closeRepoDocs(repo)
-  forgetFiles(repo)
-  forgetDrafts(repo)
-  return true
+  return () => {
+    closeRepoDocs(repo)
+    forgetFiles(repo)
+    forgetDrafts(repo)
+  }
 })
 
 /**

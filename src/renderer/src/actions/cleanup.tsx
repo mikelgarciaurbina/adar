@@ -11,11 +11,12 @@ import type { MenuItem } from '@renderer/components/common/ContextMenu'
 import { toast } from '@renderer/components/common/toast'
 import { hostingKnown, hostingOn, repoHosting, usePulls } from '@renderer/components/pulls/pullStore'
 import { cleanupBase, cleanupPlan, cleanupSummary, keptBy, type CleanupItem, type CleanupPlan, type KeepRules } from '@renderer/lib/cleanup'
+import { forkBranch } from '@renderer/lib/pulls'
 import { currentBranch, defaultRemote, mainBranch } from '@renderer/lib/refs'
 import { folderName } from '@renderer/lib/tabGroups'
 import { useApp } from '@renderer/store/appStore'
 import { describeError } from '@shared/errors'
-import { PROVIDER_NAMES, type RepoPullRequests } from '@shared/hosting'
+import { PROVIDER_NAMES, type PullRequest, type RepoPullRequests } from '@shared/hosting'
 import type { BranchCleanupInfo } from '@shared/types'
 import * as git from './git'
 
@@ -86,6 +87,10 @@ export function keepRules(repo: string): KeepRules {
 }
 
 const NONE: readonly string[] = []
+
+/** A merged pull request's branch that is not cleaned up: `develop` after develop → main, or one the repository keeps. */
+export const staysAfterMerge = (repo: string, pr: Pick<PullRequest, 'provider' | 'number' | 'headRef' | 'headFork' | 'baseRef'>, rules = keepRules(repo)): boolean =>
+  keptBy(pr.headFork ? forkBranch(pr) : pr.headRef, pr.baseRef, rules) !== null
 
 /** keepRules(repo), kept up to date. */
 export function useKeepRules(repo: string): KeepRules {

@@ -6,7 +6,7 @@ import { api } from '@renderer/api/client'
 import { choose, form, prompt } from '@renderer/components/common/dialogs'
 import { toast } from '@renderer/components/common/toast'
 import { GroupTrayPreview } from '@renderer/components/layout/GroupTray'
-import { closeOwner, holdShell } from '@renderer/components/terminal/terminalStore'
+import { closeOwner, holdShell, mayCloseOwner } from '@renderer/components/terminal/terminalStore'
 import { summarizeList } from '@renderer/lib/format'
 import { GROUP_COLOR_LABELS, rememberGroupColor } from '@renderer/lib/groupColors'
 import { folderName, groupForFolder, groupOf, groupSuggestion, nextGroupColor, parentFolder } from '@renderer/lib/tabGroups'
@@ -238,6 +238,14 @@ export async function openFolderOfRepos(dir: string, repos: FoundRepo[]): Promis
     const existing = groupOf(groups, opened[0])
     if (existing && opened.every((p) => groupOf(groups, p) === existing)) await openGroup(existing.id)
     else {
+      const goWithThem: (() => void)[] = []
+      for (const g of groups) {
+        if (!g.repos.every((p) => opened.includes(p))) continue
+        const go = await mayCloseOwner(groupOwner(g.id), `Close the terminals of the group ${g.name || 'without a name'}?`)
+        if (!go) return true
+        goWithThem.push(go)
+      }
+      for (const go of goWithThem) go()
       store().createGroup(opened, { name })
       store().setActive(opened[0])
     }

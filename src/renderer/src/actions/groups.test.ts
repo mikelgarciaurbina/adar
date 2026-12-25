@@ -35,8 +35,12 @@ vi.mock('@renderer/api/client', () => ({
   onAdarEvent: () => () => undefined
 }))
 
+const chosen = vi.hoisted(() => vi.fn())
+vi.mock('@renderer/components/common/dialogs', async (original) => ({ ...(await original<object>()), choose: chosen }))
+
 const allowed = vi.hoisted(() => vi.fn(async (_owner: string) => true))
-vi.mock('@renderer/components/terminal/terminalStore', async (original) => ({ ...(await original<object>()), closeOwner: allowed }))
+const ended = vi.hoisted(() => vi.fn())
+vi.mock('@renderer/components/terminal/terminalStore', async (original) => ({ ...(await original<object>()), closeOwner: allowed, mayCloseOwner: async (owner: string) => (await allowed(owner)) && (() => ended(owner)) }))
 
 const { useApp } = await import('@renderer/store/appStore')
 const { clickGroup, moveToGroup, openGroup, placeTab, setTabColor, setTabIcon } = await import('./groups')
@@ -96,6 +100,26 @@ describe('opening a folder of repositories', () => {
     expect(groups()).toEqual([{ name: 'Proj (work)', color: 'heather', repos: ['/private/tmp/proj/api', '/private/tmp/proj/app'] }])
     expect(paths()).toEqual(['/private/tmp/proj/api', '/private/tmp/proj/app'])
   })
+})
+
+it('asks before a group with terminals of its own gives way to the folder opened', async () => {
+  repos = { '/w/shop': 'NOT_A_REPO', '/w/shop/api': '/w/shop/api', '/w/shop/libs/ui': '/w/shop/libs/ui', '/w/shop/tools/cli': '/w/shop/tools/cli' }
+  folders = { '/w/shop': ['api', 'libs/ui', 'tools/cli'].map((n) => ({ path: `/w/shop/${n}`, name: n })) }
+  const small = { id: 'one', name: 'Only the UI', color: 'fern' as const, repos: ['/w/shop/libs/ui'], collapsed: false }
+  useApp.setState({ settings: { ...useApp.getState().settings, tabGroups: [small] } })
+  chosen.mockResolvedValue('group')
+  allowed.mockClear().mockResolvedValueOnce(false)
+  await openRepoAt('/w/shop')
+  expect(allowed.mock.calls[0][0]).toBe('group:one')
+  expect(groups().map((g) => g.name)).toEqual(['Only the UI'])
+  const other = { ...small, id: 'two', name: 'Only the tools', repos: ['/w/shop/tools/cli'] }
+  useApp.setState({ settings: { ...useApp.getState().settings, tabGroups: [small, other] } })
+  allowed.mockResolvedValueOnce(true).mockResolvedValueOnce(false)
+  await openRepoAt('/w/shop')
+  expect(ended).not.toHaveBeenCalled()
+  await openRepoAt('/w/shop')
+  expect(ended.mock.calls.flat()).toEqual(['group:one', 'group:two'])
+  expect(groups().map((g) => g.name)).toEqual(['shop'])
 })
 
 describe('setTabColor', () => {

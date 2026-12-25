@@ -221,6 +221,7 @@ private hosts). Clean-room implementation: never copy GitKraken code, assets or 
     `components/layout/WindowFailed.tsx` offers to load it again. A zustand selector that makes a new object on each read
     ends in React's error 185 and takes the page with it: `test/stableSnapshots.ts` makes every renderer test fail on one.
   - `store/appStore.ts` — zustand `useApp`: tabs (`RepoTab`), selection, centre view, settings, undo/redo stacks.
+    A close guard (`addCloseGuard`) answers false to keep a tab open, or what goes with it, run once all of them agreed.
     `store/panels.ts` (pure): whether the right panel shows. It is one switch for the graph and what opens over it, folded
     of its own in a file's history, a blame and the reflog (`asidePanel`), and another one in the Files view (`settings.filesPanel`).
     The left panel folds of its own in a window narrower than `NARROW_PX` until the user opens it (`leftHidden`); the tree of Files stays.
@@ -267,7 +268,7 @@ private hosts). Clean-room implementation: never copy GitKraken code, assets or 
     whose HEAD is detached are `RefsResult.worktreeHeads`: `git log --all` walks every worktree's HEAD, so the graph
     names each one at its commit (a dashed `HEAD · <folder>` pill) and draws the commits only a detached HEAD keeps —
     in no branch, remote branch or tag: `looseCommits` in `components/graph/model.ts` — with dashed lines and faded
-    words; removing such a worktree says how many it alone keeps. Backend: `git/read/worktrees.ts`,
+    words; removing such a worktree says how many it alone keeps (git says: `getWorktreeOwnCommits`). Backend: `git/read/worktrees.ts`,
     `git/write/worktrees.ts`.
   - `actions/groups.tsx` — tab groups (open/close a group, group a folder's repositories, the grouping suggestion,
     forgetting one — `forgetGroup`: its own terminals end with it, so it asks first as closing a tab does);
