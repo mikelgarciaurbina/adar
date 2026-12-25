@@ -89,7 +89,8 @@ function showingOf(repo: string): string | undefined {
 function saysNothing(repo: string, key: string): boolean {
   const text = textOf(key)
   if (text !== null) return !text.trim()
-  return draftsOf(repo).find((d) => d.path === key)?.size === 0
+  const draft = draftsOf(repo).find((d) => d.path === key)
+  return draft?.size === 0 && !draft.title
 }
 
 /**
@@ -108,7 +109,7 @@ async function leave(repo: string, key: string): Promise<boolean> {
 }
 
 /** Write a draft that is being left; one that says nothing is deleted, as if it had never been started. */
-async function tidyDraft(repo: string, key: string): Promise<void> {
+export async function tidyDraft(repo: string, key: string): Promise<void> {
   await keepDraft(key)
   if (!saysNothing(repo, key)) return
   closeDoc(key)
@@ -293,7 +294,7 @@ export async function createInRepo(repo: string, rel: string, what: 'file' | 'fo
 
 /** Files kept open without changes, so going back to one finds it where it was: only the last few, and no picture. */
 function trim(repo: string, current: string): void {
-  const kept = Object.values(useEditor.getState().docs).filter((d) => d.repo === repo && !d.dirty && d.key !== current)
+  const kept = Object.values(useEditor.getState().docs).filter((d) => d.repo === repo && !d.dirty && !d.draft && d.key !== current)
   for (const doc of kept) if (doc.picture) closeDoc(doc.key)
   for (const doc of kept.slice(0, Math.max(0, kept.length - 8))) closeDoc(doc.key)
 }
