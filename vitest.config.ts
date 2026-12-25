@@ -25,7 +25,7 @@ export default defineConfig({
     environment: 'node',
     projects: [
       // Reuse workers with a fresh JS context for each renderer or shared test file.
-      { extends: true, test: { name: 'renderer-shared', include: [rendererAndShared], pool: 'vmForks' } },
+      { extends: true, test: { name: 'renderer-shared', include: [rendererAndShared], pool: 'vmForks', setupFiles: ['src/renderer/src/test/stableSnapshots.ts'] } },
       // Native integration suites change process settings and need separate OS processes.
       { extends: true, test: { name: 'backend', include: ['src/**/*.test.{ts,tsx}'], exclude: [...configDefaults.exclude, rendererAndShared] } }
     ],

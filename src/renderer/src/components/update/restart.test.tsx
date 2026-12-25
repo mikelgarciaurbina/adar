@@ -34,7 +34,7 @@ vi.mock('@renderer/components/common/toast', () => ({ toast: toasts }))
 
 import { cacheKeyOf, editorCache } from '@renderer/components/conflicts/editorCache'
 import { useApp } from '@renderer/store/appStore'
-import { confirmRestartForUpdate, installUpdate, manualInstallText, startUpdate, stoppedByQuitting, workLostOnRestart } from './restart'
+import { confirmCloseWindow, confirmQuit, confirmRestartForUpdate, installUpdate, manualInstallText, pageFailed, startUpdate, stoppedByQuitting, workLostOnRestart } from './restart'
 import { useUpdates } from './updateStore'
 
 const status = (canInstall: boolean): UpdateStatus =>
@@ -216,5 +216,35 @@ describe('terminals Adar opens again', () => {
     terminals.terminalList.mockResolvedValueOnce([t({ reminders, resumes: false })])
     await confirmRestartForUpdate()
     expect(text()).toContain('claude --resume')
+  })
+})
+
+describe('closing the window while Adar goes on', () => {
+  it('asks only about what lives in the page', async () => {
+    useApp.setState({ busy: { 'push:/r/app': 'Pushing…' }, tabs: [tab('/r/app')] })
+    terminals.terminalList.mockResolvedValue([{ id: 't', owner: '/r/app', busy: true, name: 'claude', process: 'claude', reminders: [] }])
+    expect(await confirmCloseWindow()).toBe(true)
+    expect(dialogs.confirm).not.toHaveBeenCalled()
+    useApp.setState({ tabs: [tab('/r/app', 'Fix the bug')] })
+    expect(await confirmCloseWindow()).toBe(false)
+    const asked = dialogs.confirm.mock.calls[0][0]
+    expect(asked.title).toBe('Close the window?')
+    const said = renderToStaticMarkup(<>{asked.message}</>)
+    expect(said).toContain('Unsaved commit message in app')
+    expect(said).not.toMatch(/claude|Pushing/)
+    terminals.terminalList.mockResolvedValue([])
+  })
+
+  it('asks with a dialog of the system’s own when the page failed', async () => {
+    const asks = vi.fn((_text: string) => false)
+    vi.stubGlobal('window', { confirm: asks })
+    terminals.terminalList.mockResolvedValue([{ id: 't', owner: '/r/app', busy: true, name: 'claude', process: 'claude', reminders: [] }])
+    pageFailed(true)
+    expect(await confirmQuit()).toBe(false)
+    pageFailed(false)
+    vi.unstubAllGlobals()
+    terminals.terminalList.mockResolvedValue([])
+    expect(dialogs.confirm).not.toHaveBeenCalled()
+    expect(asks.mock.calls[0][0]).toMatch(/^Quit Adar\?\n[^]*claude/)
   })
 })

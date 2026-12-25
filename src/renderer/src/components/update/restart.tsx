@@ -157,23 +157,38 @@ export async function confirmQuit(): Promise<boolean> {
   const terminals = await terminalsLost()
   // Drafts are written now, whatever was still waiting: only one that could not be is something to lose.
   const lost = [...workLostOnRestart(useApp.getState(), unsavedConflictEdits()), ...unsavedFileLines(), ...(await draftsNotKept()), ...terminals.lines]
+  return confirmLoss('Quit Adar?', 'Quitting now would interrupt or discard:', 'Quit anyway', lost, terminals.hints)
+}
+
+export async function confirmCloseWindow(): Promise<boolean> {
+  const { tabs } = useApp.getState()
+  const lost = [...workLostOnRestart({ busy: {}, tabs }, unsavedConflictEdits()), ...unsavedFileLines(), ...(await draftsNotKept())]
+  return confirmLoss('Close the window?', 'Adar and its terminals go on, but this would be lost:', 'Close anyway', lost, [])
+}
+
+let nothingDrawn = false
+/** With the whole page failed there is nothing to draw Adar's own dialog. */
+export const pageFailed = (failed: boolean): void => void (nothingDrawn = failed)
+
+async function confirmLoss(title: string, says: string, confirmLabel: string, lost: string[], hints: string[]): Promise<boolean> {
   if (!lost.length) return true
+  if (nothingDrawn) return window.confirm([title, says, ...lost.map((l) => `• ${l}`), ...hints].join('\n'))
   return confirm({
-    title: 'Quit Adar?',
+    title,
     message: (
       <>
-        <p>Quitting now would interrupt or discard:</p>
+        <p>{says}</p>
         <ul className="up-restart-list">
           {lost.map((line, i) => (
             <li key={i}>{line}</li>
           ))}
         </ul>
-        {terminals.hints.map((h) => (
+        {hints.map((h) => (
           <p key={h}>{h}</p>
         ))}
       </>
     ),
-    confirmLabel: 'Quit anyway',
+    confirmLabel,
     cancelLabel: 'Cancel',
     danger: true
   })

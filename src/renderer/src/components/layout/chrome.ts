@@ -17,13 +17,10 @@ export function reorderIndex(from: number, over: number, after: boolean): number
  * Latest progress line relevant to the active repo: entries for that repo or with
  * no repo (clone). The store keeps insertion order, so the last match is the newest op.
  */
-export function pickProgress(
-  progress: Record<string, ProgressState>,
-  activePath: string | null
-): { opId: string; state: ProgressState } | null {
-  let found: { opId: string; state: ProgressState } | null = null
+export function pickProgress(progress: Record<string, ProgressState>, activePath: string | null): ProgressState | null {
+  let found: ProgressState | null = null
   for (const [opId, state] of Object.entries(progress)) {
-    if (!state.repoPath || state.repoPath === activePath || opId.startsWith('clone')) found = { opId, state }
+    if (!state.repoPath || state.repoPath === activePath || opId.startsWith('clone')) found = state
   }
   return found
 }

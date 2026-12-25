@@ -1,11 +1,12 @@
-import { useEffect } from 'react'
+import { useEffect, type ReactNode } from 'react'
+import { isMac } from '@renderer/api/client'
 import { ContextMenuHost } from '@renderer/components/common/ContextMenu'
 import { DialogHost } from '@renderer/components/common/dialogs'
 import { ErrorBoundary } from '@renderer/components/common/ErrorBoundary'
 import { useVisits } from '@renderer/components/since/sinceStore'
 import { AgentsView } from '@renderer/components/agents/AgentsView'
 import { Resizer, RowResizer } from '@renderer/components/common/Resizer'
-import { ToastHost } from '@renderer/components/common/toast'
+import { toast, ToastHost } from '@renderer/components/common/toast'
 import { Avatar } from '@renderer/components/common/Avatar'
 import { TooltipHost, type PersonPicture } from '@renderer/components/common/Tooltip'
 import { Spinner } from '@renderer/components/common/Button'
@@ -40,7 +41,9 @@ import { useTerminalSync } from '@renderer/components/terminal/terminalStore'
 import { WebLayer } from '@renderer/components/web/WebPane'
 import { TerminalLinkLayer } from '@renderer/components/terminal/LinkLayer'
 import { MarkdownReader } from '@renderer/components/markdown/MarkdownReader'
+import { closeMarkdown, useMarkdown } from '@renderer/components/markdown/markdownStore'
 import { FilesView } from '@renderer/components/editor/FilesView'
+import { useEditor } from '@renderer/components/editor/editorStore'
 import { FileSheet } from '@renderer/components/editor/FileSheet'
 import { useAccentTokens } from '@renderer/lib/colors'
 import { projectColor } from '@renderer/lib/tabGroups'
@@ -84,6 +87,61 @@ function CenterPanel({ tab }: { tab: RepoTab }) {
   }
 }
 
+function Bar({ area, className, resetKey, children }: { area: string; className: string; resetKey?: unknown; children: ReactNode }) {
+  return (
+    <ErrorBoundary
+      area={area}
+      resetKey={resetKey}
+      fallback={(error, retry) => (
+        <div className={`${className} app-bar-failed`} role="alert">
+          <span data-tip={error.message}>Something went wrong in {area}</span>
+          <button className="ui-btn ui-btn-sm ui-btn-default" onClick={retry}>
+            Try again
+          </button>
+        </div>
+      )}
+    >
+      {children}
+    </ErrorBoundary>
+  )
+}
+
+/** What opens over the window: one that fails closes and says so, and the window under it stays. */
+function Over({ area, open, close, children }: { area: string; open: unknown; close: () => void; children: ReactNode }) {
+  const failed = (error: Error) => {
+    toast.error(`Something went wrong in ${area}`, { detail: error.message })
+    close()
+  }
+  return (
+    <ErrorBoundary area={area} resetKey={open} onError={failed} fallback={() => null}>
+      {children}
+    </ErrorBoundary>
+  )
+}
+
+function Overlays() {
+  const modal = useApp((s) => s.modal)
+  const palette = useApp((s) => s.paletteOpen)
+  const doc = useMarkdown((s) => s.doc)
+  const sheet = useEditor((s) => s.sheet)
+  return (
+    <>
+      <Over area="the dialog" open={modal} close={() => useApp.getState().closeModal()}>
+        <ModalHost />
+      </Over>
+      <Over area="the search" open={palette} close={() => useApp.getState().setPaletteOpen(false)}>
+        <CommandPalette />
+      </Over>
+      <Over area="the document" open={doc} close={closeMarkdown}>
+        <MarkdownReader />
+      </Over>
+      <Over area="the file" open={sheet} close={() => useEditor.setState({ sheet: null })}>
+        <FileSheet />
+      </Over>
+    </>
+  )
+}
+
 function RepoWorkspace({ tab }: { tab: RepoTab }) {
   const plain = !!tab.info?.plain
   const right = useApp((s) => !plain && rightShown(s, tab.center.kind))
@@ -100,7 +158,9 @@ function RepoWorkspace({ tab }: { tab: RepoTab }) {
   if (view === 'terminal') {
     return (
       <>
-        <Toolbar tab={tab} />
+        <Bar area="the toolbar" className="tb-toolbar" resetKey={tab.path}>
+          <Toolbar tab={tab} />
+        </Bar>
         <div className="app-main">
           <ErrorBoundary area="the terminal" resetKey={tab.path}>
             <TerminalWorkspace owner={tab.path} cwd={tab.path} bare />
@@ -112,7 +172,9 @@ function RepoWorkspace({ tab }: { tab: RepoTab }) {
 
   return (
     <>
-      <Toolbar tab={tab} />
+      <Bar area="the toolbar" className="tb-toolbar" resetKey={tab.path}>
+        <Toolbar tab={tab} />
+      </Bar>
       <div className="app-main">
         {left && (
           <>
@@ -125,7 +187,9 @@ function RepoWorkspace({ tab }: { tab: RepoTab }) {
           </>
         )}
         <div className="app-center">
-          <OperationBanner tab={tab} />
+          <ErrorBoundary area="the operation under way" resetKey={tab.path} fallback={() => null}>
+            <OperationBanner tab={tab} />
+          </ErrorBoundary>
           <div className="app-center-body">
             <ErrorBoundary area="this view" resetKey={`${tab.path}:${tab.center.kind}`}>
               <CenterPanel tab={tab} />
@@ -184,7 +248,7 @@ export function App() {
   const group = useApp((s) => (s.groupView ? (s.settings.tabGroups.find((g) => `group:${g.id}` === s.groupView) ?? null) : null))
 
   useEffect(() => {
-    void useApp.getState().init()
+    if (!useApp.getState().ready) void useApp.getState().init()
   }, [])
   useEffect(() => {
     if (ready) showWhatsNewAfterUpdate()
@@ -206,31 +270,34 @@ export function App() {
 
   return (
     <div className="app">
-      <TabBar />
+      <Bar area="the tabs" className={`tb-tabbar${isMac ? ' tb-tabbar-mac' : ''}`} resetKey={tab?.path}>
+        <TabBar />
+      </Bar>
       {!ready ? (
         <div className="app-loading">
           <Spinner size="lg" />
         </div>
       ) : agents ? (
-        <AgentsView />
+        <ErrorBoundary area="the agents">
+          <AgentsView />
+        </ErrorBoundary>
       ) : group ? (
-        <GroupWorkspace key={group.id} group={group} />
+        <ErrorBoundary area="this group" resetKey={group.id}>
+          <GroupWorkspace key={group.id} group={group} />
+        </ErrorBoundary>
       ) : tab ? (
         <RepoWorkspace key={tab.path} tab={tab} />
       ) : (
         <Welcome />
       )}
       <WebLayer />
-      <ModalHost />
-      <CommandPalette />
+      <Overlays />
       <TabSwitcher />
       <CredentialDialog />
       <UpdateNotice />
       <DialogHost />
       <ContextMenuHost />
       <TerminalLinkLayer />
-      <MarkdownReader />
-      <FileSheet />
       <ToastHost />
       <TooltipHost picture={tipPicture} />
     </div>

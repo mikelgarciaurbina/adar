@@ -50,7 +50,9 @@ private hosts). Clean-room implementation: never copy GitKraken code, assets or 
   colours: hex parsing, HSV for the picker, and each theme's version of a colour — same hue and chroma in OKLCH, lightness
   moved into the range the Basoa group colours use, so names stay readable).
 - `src/main/` — Electron main process.
-  - `index.ts` window, native menu, IPC (`dispatch.ts`), dev/e2e hooks; `quitGuard.ts` asks the renderer before quitting
+  - `index.ts` window, native menu, IPC (`dispatch.ts`), dev/e2e hooks; `closeGuard.ts` asks the renderer before the window
+    closes (on macOS only about what lives in the page, since Adar and its terminals go on; elsewhere it is quitting) and
+    `reviveWindow.ts` loads the page again when its process dies; `quitGuard.ts` asks the renderer before quitting
     (and, with no window to ask in, shows a dialog of the system's own when an agent in a terminal has something set
     for later: `quitQuestion`); `summon.ts` is the one shortcut that works in every app (macOS, `FROM_ANY_APP`, `settings.globalShortcut`):
     it shows Adar, and hides it only while its window has the keyboard.
@@ -215,6 +217,9 @@ private hosts). Clean-room implementation: never copy GitKraken code, assets or 
   `http://127.0.0.1:5898/#t=<token>` URL (the token authenticates the bridge).
 - `src/renderer/src/` — UI.
   - `api/client.ts` — `api` (typed AdarApi proxy), `updates`, `onAdarEvent`, `newOpId`, `isMac`.
+  - `App.tsx` — each part of the window in its own `ErrorBoundary`, so one that fails leaves the rest; when all of it does,
+    `components/layout/WindowFailed.tsx` offers to load it again. A zustand selector that makes a new object on each read
+    ends in React's error 185 and takes the page with it: `test/stableSnapshots.ts` makes every renderer test fail on one.
   - `store/appStore.ts` — zustand `useApp`: tabs (`RepoTab`), selection, centre view, settings, undo/redo stacks.
     `store/panels.ts` (pure): whether the right panel shows. It is one switch for the graph and what opens over it, folded
     of its own in a file's history, a blame and the reflog (`asidePanel`), and another one in the Files view (`settings.filesPanel`).

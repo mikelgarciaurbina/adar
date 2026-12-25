@@ -39,9 +39,9 @@ describe('progress & busy', () => {
       'push-1': { message: 'pushing', repoPath: '/repo', percent: 40 },
       'fetch-2': { message: 'fetch other 2', repoPath: '/other' }
     }
-    expect(pickProgress(progress, '/repo')).toEqual({ opId: 'push-1', state: progress['push-1'] })
+    expect(pickProgress(progress, '/repo')).toBe(progress['push-1'])
     expect(pickProgress(progress, '/none')).toBeNull()
-    expect(pickProgress({ 'clone-1': { message: 'Receiving objects' } }, null)?.opId).toBe('clone-1')
+    expect(pickProgress({ 'clone-1': { message: 'Receiving objects' } }, null)?.message).toBe('Receiving objects')
   })
 
   it('finds the latest entry with a prefix', () => {
