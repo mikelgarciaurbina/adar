@@ -404,7 +404,7 @@ private hosts). Clean-room implementation: never copy GitKraken code, assets or 
     With the keyboard in a page `document.hasFocus()` is false: ask `userIsHere` (`lib/windowFocus.ts`).
   - `actions/review.tsx` — reviewing in Adar and keeping up: `openReview` (GitHub, GitLab, Bitbucket and Azure DevOps),
     `openInbox`, loading what the review shows, line comments kept for the review (`components/review/reviewStore.ts`,
-    in localStorage until submitted), replies, resolve, Viewed marks (the service's on GitHub; elsewhere Adar's own,
+    in localStorage until submitted, as the summary and verdict are), replies, resolve, Viewed marks (the service's on GitHub; elsewhere Adar's own,
     the head each file was viewed at, in localStorage — `settleReview` in `model.ts` says which changed since, and which
     threads a service kept on an earlier version's lines are now outdated), `submitReview`; `markSeen` and `setFollowing`
     (`settings.pullsSeen`, `pullsFollowed`, `pullsUnfollowed`). `components/review/` — the review view (a centre view:

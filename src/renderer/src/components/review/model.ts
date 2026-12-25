@@ -5,7 +5,7 @@
 // agent's work: the files changed since the last review, its banner, and the notes as a message for the agent.
 
 import type { ConversationComment, DraftComment, FileViewed, PullReviewData, ReviewRange, ReviewSummary, ReviewThread, TimelineEvent, WorkReviewRange } from '@shared/review'
-import type { FileChange } from '@shared/types'
+import type { FileChange, FileDiff } from '@shared/types'
 import { pluralize } from '@renderer/lib/format'
 
 const LOCKFILES = new Set([
@@ -69,14 +69,15 @@ export const baseName = (path: string) => path.slice(path.lastIndexOf('/') + 1)
 export interface FileThreads {
   /** "R:12" (new side, line 12) / "L:4" (old side) → its threads. */
   byLine: Map<string, ReviewThread[]>
-  /** Threads that no longer sit on a line of this diff (outdated, or on the old side in "since" mode). */
+  /** Threads on no line this diff shows (outdated, on the old side in "since" mode, or on lines it leaves out). */
   elsewhere: ReviewThread[]
 }
 
 export const lineSlot = (side: 'LEFT' | 'RIGHT', line: number) => `${side === 'LEFT' ? 'L' : 'R'}:${line}`
 
 /** A file's comment threads by the diff line they belong to (the old side only exists against the base). */
-export function threadsOf(threads: readonly ReviewThread[], path: string, againstBase: boolean): FileThreads {
+export function threadsOf(threads: readonly ReviewThread[], path: string, againstBase: boolean, hunks?: FileDiff['hunks']): FileThreads {
+  const drawn = hunks && new Set(hunks.flatMap((h) => h.lines.map((l) => (l.type === 'del' ? lineSlot('LEFT', l.oldLine ?? 0) : lineSlot('RIGHT', l.newLine ?? 0)))))
   const byLine = new Map<string, ReviewThread[]>()
   const elsewhere: ReviewThread[] = []
   for (const t of threads) {
@@ -86,6 +87,10 @@ export function threadsOf(threads: readonly ReviewThread[], path: string, agains
       continue
     }
     const slot = lineSlot(t.side, t.line)
+    if (drawn && !drawn.has(slot)) {
+      elsewhere.push(t)
+      continue
+    }
     byLine.set(slot, [...(byLine.get(slot) ?? []), t])
   }
   return { byLine, elsewhere }

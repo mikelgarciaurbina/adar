@@ -5,6 +5,11 @@ import { PULLS_QUERY, githubProtected, pullCommitsFromRest, pullFromRest, pullsF
 import {
   ADD_REVIEW_MUTATION,
   ADD_THREAD_MUTATION,
+  DELETE_COMMENT_MUTATION,
+  MAX_REVIEW_PAGES,
+  moreOfReview,
+  REVIEW_MORE_QUERY,
+  threadComments,
   RESOLVE_MUTATION,
   REVIEW_EVENTS,
   REVIEW_QUERY,
@@ -103,7 +108,10 @@ export function githubProvider(client: GithubClient, at: HostingRemote, viewer: 
     image: (url) => client.image(url),
 
     async review(number) {
-      const data = reviewFromQuery(await client.graphql(REVIEW_QUERY, { owner: at.owner, name: at.name, number }))
+      const vars = { owner: at.owner, name: at.name, number }
+      const answer = await client.graphql(REVIEW_QUERY, vars)
+      for (let page = 1, more = moreOfReview(answer); more && page < MAX_REVIEW_PAGES; page++) more = moreOfReview(answer, await client.graphql(REVIEW_MORE_QUERY, { ...vars, ...more }))
+      const data = reviewFromQuery(answer)
       if (!data) throw new AdarError({ message: `Pull request #${number} was not found on GitHub`, code: 'NOT_FOUND' })
       return data
     },
@@ -139,8 +147,20 @@ export function githubProvider(client: GithubClient, at: HostingRemote, viewer: 
             return
           }
           // A review started on the website: Adar's comments join it, then it is submitted with them.
-          for (const c of action.comments) await client.mutate(ADD_THREAD_MUTATION, { input: { pullRequestReviewId: review, ...draftThread(c) } })
-          await client.mutate(SUBMIT_REVIEW_MUTATION, { input: { pullRequestReviewId: review, event, body } })
+          const added: string[] = []
+          let sent = false
+          try {
+            for (const c of action.comments) added.push(...threadComments(await client.mutate(ADD_THREAD_MUTATION, { input: { pullRequestReviewId: review, ...draftThread(c) } })))
+            sent = true
+            await client.mutate(SUBMIT_REVIEW_MUTATION, { input: { pullRequestReviewId: review, event, body } })
+          } catch (err) {
+            const now = await pending(number).catch(() => null)
+            // Submitted, though GitHub's answer was lost: its comments are public now.
+            if (sent && now && !now.review && err instanceof AdarError && err.code === 'NETWORK') return
+            // Taken back out of it: they stay in Adar, and submitting again adds them again.
+            if (now?.review === review) await Promise.all(added.map((id) => client.mutate(DELETE_COMMENT_MUTATION, { input: { id } }).catch(() => undefined)))
+            throw err
+          }
           return
         }
       }

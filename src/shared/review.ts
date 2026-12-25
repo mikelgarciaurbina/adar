@@ -129,6 +129,7 @@ export interface DraftComment {
   body: string
   /** The lines it is on, as the diff showed them (a note for an agent quotes them). */
   quote?: string[]
+  commit?: string
 }
 
 /** Something done to a pull request from the review view. */
@@ -196,17 +197,21 @@ export const MAX_DRAFTS = 200
 
 // ── GraphQL ──────────────────────────────────────────────────────────────────
 
+const PAGE_INFO = 'pageInfo { hasNextPage endCursor }'
+const FILES_PAGE = `nodes { path viewerViewedState } ${PAGE_INFO}`
+const THREADS_PAGE = `nodes {
+        id path line startLine originalLine diffSide isResolved isOutdated viewerCanResolve viewerCanUnresolve viewerCanReply
+        comments(first: 50) { nodes { databaseId author { login } body createdAt viewerDidAuthor state } }
+      } ${PAGE_INFO}`
+
 export const REVIEW_QUERY = `query AdarReview($owner: String!, $name: String!, $number: Int!) {
   viewer { login }
   repository(owner: $owner, name: $name) {
     pullRequest(number: $number) {
       id number title body headRefOid baseRefOid
       author { login }
-      files(first: 100) { nodes { path viewerViewedState } }
-      reviewThreads(first: 100) { nodes {
-        id path line startLine originalLine diffSide isResolved isOutdated viewerCanResolve viewerCanUnresolve viewerCanReply
-        comments(first: 50) { nodes { databaseId author { login } body createdAt viewerDidAuthor state } }
-      } }
+      files(first: 100) { ${FILES_PAGE} }
+      reviewThreads(first: 100) { ${THREADS_PAGE} }
       reviews(last: 50) { nodes { id author { login } state body submittedAt commit { oid } comments { totalCount } } }
       reviewRequests(first: 20) { nodes { requestedReviewer { __typename ... on User { login } ... on Team { name } ... on Bot { login } } } }
       comments(last: 100) { nodes { databaseId author { login } body createdAt viewerDidAuthor } }
@@ -226,12 +231,24 @@ export const REVIEW_QUERY = `query AdarReview($owner: String!, $name: String!, $
   }
 }`
 
+/** GitHub answers a hundred files and threads at a time: the next ones, after each cursor (null: none of those). */
+export const REVIEW_MORE_QUERY = `query AdarReviewMore($owner: String!, $name: String!, $number: Int!, $files: String, $threads: String, $moreFiles: Boolean!, $moreThreads: Boolean!) {
+  repository(owner: $owner, name: $name) {
+    pullRequest(number: $number) {
+      files(first: 100, after: $files) @include(if: $moreFiles) { ${FILES_PAGE} }
+      reviewThreads(first: 100, after: $threads) @include(if: $moreThreads) { ${THREADS_PAGE} }
+    }
+  }
+}`
+export const MAX_REVIEW_PAGES = 20
+
 export const ADD_REVIEW_MUTATION = `mutation AdarAddReview($input: AddPullRequestReviewInput!) {
   addPullRequestReview(input: $input) { pullRequestReview { id } }
 }`
 export const ADD_THREAD_MUTATION = `mutation AdarAddThread($input: AddPullRequestReviewThreadInput!) {
-  addPullRequestReviewThread(input: $input) { thread { id } }
+  addPullRequestReviewThread(input: $input) { thread { id comments(first: 1) { nodes { id } } } }
 }`
+export const DELETE_COMMENT_MUTATION = `mutation AdarDeleteComment($input: DeletePullRequestReviewCommentInput!) { deletePullRequestReviewComment(input: $input) { clientMutationId } }`
 export const SUBMIT_REVIEW_MUTATION = `mutation AdarSubmitReview($input: SubmitPullRequestReviewInput!) {
   submitPullRequestReview(input: $input) { pullRequestReview { id } }
 }`
@@ -261,6 +278,28 @@ const isObj = (v: unknown): v is Obj => typeof v === 'object' && v !== null && !
 const str = (v: unknown): string => (typeof v === 'string' ? v : '')
 const num = (v: unknown): number => (typeof v === 'number' && Number.isFinite(v) ? v : 0)
 const nodes = (v: unknown): Obj[] => (isObj(v) && Array.isArray(v.nodes) ? v.nodes.filter(isObj) : [])
+export function threadComments(answer: unknown): string[] {
+  const added = isObj(answer) && isObj(answer.addPullRequestReviewThread) ? answer.addPullRequestReviewThread.thread : null
+  return isObj(added) ? nodes(added.comments).map((c) => str(c.id)).filter(Boolean) : []
+}
+
+/** Join a REVIEW_MORE_QUERY's answer to the review's, and say what to ask for next (null: that is all). */
+export function moreOfReview(review: unknown, next?: unknown): { files: string | null; threads: string | null; moreFiles: boolean; moreThreads: boolean } | null {
+  const pullOf = (v: unknown) => (isObj(v) && isObj(v.repository) && isObj(v.repository.pullRequest) ? v.repository.pullRequest : null)
+  const pr = pullOf(review)
+  const page = next === undefined ? pr : pullOf(next)
+  if (!pr || !page) return null
+  const cursor = (key: 'files' | 'reviewThreads') => {
+    const list = page[key]
+    if (!isObj(list)) return null
+    if (list !== pr[key]) pr[key] = { nodes: [...nodes(pr[key]), ...nodes(list)] }
+    return isObj(list.pageInfo) && list.pageInfo.hasNextPage === true ? str(list.pageInfo.endCursor) || null : null
+  }
+  const files = cursor('files')
+  const threads = cursor('reviewThreads')
+  return files || threads ? { files, threads, moreFiles: !!files, moreThreads: !!threads } : null
+}
+
 const login = (v: unknown): string => (isObj(v) ? str(v.login) : '')
 const sha = (v: unknown): string | null => {
   const oid = isObj(v) ? str(v.oid) : str(v)

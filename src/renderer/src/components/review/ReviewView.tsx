@@ -26,7 +26,7 @@ import type { FileChange, FileDiff } from '@shared/types'
 import { baseName, coAuthorAgents, conversation, dirOf, fileGroups, fileOrder, sinceBanner, threadCounts, threadsOf, workSinceBanner } from './model'
 import { ago, CommentBody, Thread } from './parts'
 import { ReviewDiff } from './ReviewDiff'
-import { useDrafts, useReviewEntry, type ReviewEntry, type ReviewId } from './reviewStore'
+import { useDrafts, useReview, useReviewEntry, useReviewText, type ReviewEntry, type ReviewId } from './reviewStore'
 import '@renderer/components/diff/diff.css'
 import './review.css'
 
@@ -400,7 +400,7 @@ function FileBody(props: {
     }
   }, [repo, props.from, props.to, file.path, file.oldPath])
 
-  const threads = useMemo(() => threadsOf(props.data.threads, file.path, props.againstBase), [props.data.threads, file.path, props.againstBase])
+  const threads = useMemo(() => threadsOf(props.data.threads, file.path, props.againstBase, diff?.hunks), [props.data.threads, file.path, props.againstBase, diff])
   const drafts = useMemo(() => props.drafts.map((draft, index) => ({ draft, index })).filter((d) => d.draft.path === file.path), [props.drafts, file.path])
   const [showElsewhere, setShowElsewhere] = useState(false)
   const editable = id === 'work' && file.status !== 'deleted'
@@ -436,7 +436,7 @@ function FileBody(props: {
               threads.elsewhere.map((t) => (
                 <div key={t.id} className="rv-elsewhere-item">
                   <div className="rv-muted">
-                    {t.outdated ? 'Outdated' : 'Old side'} · line {t.originalLine ?? t.line ?? '?'}
+                    {t.outdated ? 'Outdated · line' : t.side === 'LEFT' ? 'Old side · line' : 'Line'} {(t.outdated ? t.originalLine : null) ?? t.line ?? '?'}
                   </div>
                   <Thread repo={repo} number={id} thread={t} canAct={props.canComment} />
                 </div>
@@ -491,7 +491,9 @@ function eventText(e: TimelineEvent, name: (who: string) => string): { who: stri
 
 function Conversation({ repo, number, data, pr }: { repo: string; number: number; data: PullReviewData; pr: PullRequest | undefined }) {
   const entries = useMemo(() => conversation(data, pr?.createdAt ?? ''), [data, pr?.createdAt])
-  const [body, setBody] = useState('')
+  const pull = keyOf(repo, number)
+  const { comment: body } = useReviewText(pull)
+  const setBody = (comment: string) => useReview.getState().setText(pull, { comment })
   const [busy, setBusy] = useState(false)
   const me = data.viewer.toLowerCase()
   const name = (who: string) => (who.toLowerCase() === me ? 'You' : who)

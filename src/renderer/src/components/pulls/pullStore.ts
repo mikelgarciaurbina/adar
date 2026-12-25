@@ -91,6 +91,14 @@ const tabAt = (path: string) => useApp.getState().tabs.find((t) => t.path === pa
 export const pullNounFor = (repo: string) => pullNoun(repoHosting(tabAt(repo))?.provider)
 
 const inFlight = new Map<string, Promise<RepoPullRequests | null>>()
+const afterRunning = new Map<string, Promise<RepoPullRequests | null>>()
+/** Changes with each sign-in or sign-out: what was asked before it is not shown after. */
+let signIn = 0
+const signInChanged = () => {
+  signIn++
+  inFlight.clear()
+  return { repos: {} }
+}
 
 export const usePulls = create<PullsState>()((set, get) => ({
   connection: null,
@@ -112,7 +120,7 @@ export const usePulls = create<PullsState>()((set, get) => ({
   setConnection(connection) {
     // Signing out (or in as someone else, here or on an Enterprise server) invalidates every list.
     const who = (c: GithubConnection | null) => JSON.stringify([c?.method, c?.login, c?.servers.map((x) => [x.url, x.login])])
-    set((s) => ({ connection, repos: who(connection) === who(s.connection) ? s.repos : {} }))
+    set((s) => ({ connection, ...(who(connection) !== who(s.connection) && signInChanged()) }))
   },
 
   async loadBitbucket() {
@@ -126,7 +134,7 @@ export const usePulls = create<PullsState>()((set, get) => ({
   },
 
   setBitbucket(bitbucket) {
-    set({ bitbucket, repos: {} })
+    set({ bitbucket, ...signInChanged() })
   },
 
   async loadGitlab(detect) {
@@ -140,7 +148,7 @@ export const usePulls = create<PullsState>()((set, get) => ({
   },
 
   setGitlab(gitlab) {
-    set({ gitlab, repos: {} })
+    set({ gitlab, ...signInChanged() })
   },
 
   async loadAzure() {
@@ -154,26 +162,35 @@ export const usePulls = create<PullsState>()((set, get) => ({
   },
 
   setAzure(azure) {
-    set({ azure, repos: {} })
+    set({ azure, ...signInChanged() })
   },
 
   load(repo, opts = {}) {
     const running = inFlight.get(repo)
-    if (running) return running
+    if (running && !opts.force) return running
+    // Asked before what was just done: its answer may not have it.
+    if (running) {
+      const next = afterRunning.get(repo) ?? running.then(() => (afterRunning.delete(repo), get().load(repo, opts)))
+      afterRunning.set(repo, next)
+      return next
+    }
     const prev = get().repos[repo]
     if (!hostingOn(repoHosting(tabAt(repo)), get())) return Promise.resolve(null)
     if (!opts.force && prev && !prev.error && Date.now() - prev.at < STALE_MS) return Promise.resolve(prev.data)
     const EMPTY: RepoPulls = { data: null, error: null, loading: false, at: 0 }
     const patch = (p: Partial<RepoPulls>) => set((s) => ({ repos: { ...s.repos, [repo]: { ...(s.repos[repo] ?? EMPTY), ...p } } }))
     patch({ loading: true })
+    const asked = signIn
     const run = api
       .getPullRequests(repo)
       .then((data) => {
+        if (asked !== signIn) return null
         patch({ data, error: null, loading: false, at: Date.now() })
         if (data) noticePulls(repo, data, !prev?.data)
         return data
       })
       .catch((err) => {
+        if (asked !== signIn) return null
         // Keep the last list; the panel shows why it is not fresh.
         patch({ error: describeError(err), loading: false, at: Date.now() })
         if ((err as { code?: string }).code === 'AUTH_FAILED') {
@@ -184,7 +201,7 @@ export const usePulls = create<PullsState>()((set, get) => ({
         }
         return get().repos[repo]?.data ?? null
       })
-      .finally(() => inFlight.delete(repo))
+      .finally(() => void (inFlight.get(repo) === run && inFlight.delete(repo)))
     inFlight.set(repo, run)
     return run
   }

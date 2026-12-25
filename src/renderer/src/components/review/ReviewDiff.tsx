@@ -4,6 +4,7 @@
 
 import { Fragment, useCallback, useMemo, useState } from 'react'
 import { Plus } from 'lucide-react'
+import { headOf } from '@renderer/actions/review'
 import { Code } from '@renderer/components/diff/DiffRenderer'
 import { buildDiffModel } from '@renderer/components/diff/diffModel'
 import { useSyntax } from '@renderer/components/diff/useSyntax'
@@ -85,7 +86,7 @@ export function ReviewDiff({ repo, number, pull, diff, path, threads, drafts, ag
       useReview.getState().setComposer({ ...c, line: hi, startLine: lo < hi ? lo : undefined })
       return
     }
-    useReview.getState().setComposer({ key: pull, path, side, line, body: '' })
+    useReview.getState().setComposer({ key: pull, path, side, line, body: '', ...(typeof number === 'number' && { commit: headOf(repo, number) }) })
   }
 
   const open = composer && composer.key === pull && composer.path === path ? composer : null

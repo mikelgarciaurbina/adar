@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { gitlabApprovers, gitlabCommits, gitlabErrorMessage, gitlabJobs, gitlabMergeChecks, gitlabMergeMethods, gitlabPull, type GitlabExtra } from './gitlab'
+import { gitlabActivity, gitlabApprovers, gitlabCommits, gitlabErrorMessage, gitlabJobs, gitlabMergeChecks, gitlabMergeMethods, gitlabPull, type GitlabExtra } from './gitlab'
 import { hostingOf, pickHostingRemote } from './remoteUrl'
 
 const sha = (c: string) => c.repeat(40)
@@ -124,4 +124,11 @@ describe('GitLab answers', () => {
     expect(gitlabErrorMessage({ error: 'insufficient_scope', scope: 'api' }, 'x')).toMatch(/^the token lacks the api scope/)
     expect(gitlabErrorMessage(null, '500 Internal Server Error')).toBe('500 Internal Server Error')
   })
+})
+
+it('compares when things happened whatever time zone each commit has', () => {
+  const at = (committed_date: string) =>
+    gitlabActivity({ versions: [], notes: [], commits: [{ id: 'b'.repeat(40), title: 'mine', committed_date, parent_ids: ['c'.repeat(40)] }] } as never, { id: 1, username: 'me', name: 'Me' } as never, 'main').commits[0].at
+  expect(at('2026-06-01T12:00:00.000+02:00')).toBe('2026-06-01T10:00:00Z')
+  expect(at('2026-06-01T10:00:00Z')).toBe('2026-06-01T10:00:00Z')
 })

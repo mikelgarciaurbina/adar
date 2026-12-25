@@ -190,7 +190,7 @@ export function Composer({
   if (!c) return null
   const set = (body: string) => useReview.getState().setComposer({ ...c, body })
   const close = () => useReview.getState().setComposer(null)
-  const draft = (): DraftComment => ({ path: c.path, side: c.side, line: c.line, ...(c.startLine && c.startLine < c.line ? { startLine: c.startLine } : {}), body: c.body })
+  const draft = (): DraftComment => ({ path: c.path, side: c.side, line: c.line, ...(c.startLine && c.startLine < c.line ? { startLine: c.startLine } : {}), body: c.body, ...(c.commit && { commit: c.commit }) })
   const add = () => {
     if (!c.body.trim()) return
     addDraft(pull, note ? { ...draft(), quote: noteQuote(lines) } : draft())

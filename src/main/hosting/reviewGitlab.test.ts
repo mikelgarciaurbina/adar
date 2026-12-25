@@ -274,6 +274,7 @@ describe('Reviewing on GitLab', () => {
     let drafts: Array<{ id: number }> = []
     let nextDraft = 50
     let failDraftAt = 0
+    let refuseApproval = false
     const mr = { ...mrAnswer, sha: head, diff_refs: { base_sha: base, start_sha: base, head_sha: head } }
     const { ops, calls } = setup((c) => {
       const key = `${c.method} ${c.url}`
@@ -283,6 +284,7 @@ describe('Reviewing on GitLab', () => {
       if (key === `GET ${MR}/approvals`) return { json: { approved_by: [] } }
       if (key === `GET ${MR}/draft_notes?per_page=100`) return { json: drafts }
       if (key === `GET ${MR}/commits?per_page=100`) return { json: [] }
+      if (refuseApproval && key === `POST ${MR}/approve`) return { status: 401, json: { message: '401 Unauthorized' } }
       if (key === `POST ${MR}/draft_notes`) {
         if (failDraftAt && nextDraft === failDraftAt) return { status: 400, json: { message: { base: ['Note is invalid'] } } }
         return { status: 201, json: { id: nextDraft++ } }
@@ -347,13 +349,13 @@ describe('Reviewing on GitLab', () => {
     // Approving with nothing to say: only the approval, of the head Adar showed.
     calls.length = 0
     await ops.pullReviewAction(repo, 7, { kind: 'submit', commit: head, event: 'approve', body: '', comments: [] })
-    expect(calls.map((c) => `${c.method} ${c.url.replace(MR, '')}`)).toEqual(['GET ', 'GET /draft_notes?per_page=100', 'POST /approve'])
-    expect(calls[2].body).toEqual({ sha: head })
-    // …with a review started on GitLab's website: it is published first.
+    expect(calls.map((c) => `${c.method} ${c.url.replace(MR, '')}`)).toEqual(['GET ', 'GET /draft_notes?per_page=100', 'GET /approvals', 'POST /approve'])
+    expect(calls[3].body).toEqual({ sha: head })
+    // …with a review started on GitLab's website: it is published too.
     drafts = [{ id: 3 }]
     calls.length = 0
     await ops.pullReviewAction(repo, 7, { kind: 'submit', commit: head, event: 'approve', body: '', comments: [] })
-    expect(calls.map((c) => `${c.method} ${c.url.replace(MR, '')}`)).toEqual(['GET ', 'GET /draft_notes?per_page=100', 'POST /draft_notes/bulk_publish', 'POST /approve'])
+    expect(calls.map((c) => `${c.method} ${c.url.replace(MR, '')}`)).toEqual(['GET ', 'GET /draft_notes?per_page=100', 'GET /approvals', 'POST /approve', 'POST /draft_notes/bulk_publish'])
 
     // A comment GitLab refuses: the drafts already made are taken back, nothing is published.
     drafts = []
@@ -361,6 +363,14 @@ describe('Reviewing on GitLab', () => {
     calls.length = 0
     await expect(ops.pullReviewAction(repo, 7, { kind: 'submit', commit: head, event: 'comment', body: 'Summary', comments: [comment] })).rejects.toThrow(/Note is invalid/)
     expect(calls.map((c) => `${c.method} ${c.url.replace(MR, '')}`)).toEqual(['GET ', 'GET /draft_notes?per_page=100', 'POST /draft_notes', 'POST /draft_notes', `DELETE /draft_notes/${failDraftAt - 1}`])
+
+    // An approval GitLab refuses: nothing was published, so submitting again repeats nothing.
+    failDraftAt = 0
+    refuseApproval = true
+    calls.length = 0
+    await expect(ops.pullReviewAction(repo, 7, { kind: 'submit', commit: head, event: 'approve', body: 'Nice', comments: [comment] })).rejects.toThrow()
+    expect(calls.filter((c) => c.url.endsWith('/bulk_publish'))).toEqual([])
+    expect(calls.filter((c) => c.method === 'DELETE')).toHaveLength(2)
   })
 
   it('reads each open merge request’s activity once until it changes', async () => {
