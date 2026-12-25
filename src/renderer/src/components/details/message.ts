@@ -88,3 +88,9 @@ export function stashTitle(message: string): string {
   if (named && named[1].trim()) return named[1].trim()
   return raw || 'Stash'
 }
+
+/** The draft once `used` is committed: what was typed while the hooks ran is the next commit's. */
+export function draftAfter(now: SplitMessage, used: SplitMessage): Partial<SplitMessage> & { amend: false } {
+  const same = now.summary === used.summary && now.description === used.description
+  return same ? { summary: '', description: '', amend: false } : { amend: false }
+}

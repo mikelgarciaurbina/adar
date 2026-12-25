@@ -79,6 +79,14 @@ export function createWorktreeOps(ctx: GitContext): WorktreeOps {
   const addPaths = (repo: string, paths: string[]) =>
     ctx.git(repo, ['add', '-A', ...PATHSPEC_STDIN], { input: pathspecInput(paths), env: LITERAL_ENV })
 
+  /** `git add -N` puts a file in the index with no content: out of it again, it is discarded as the new file it is. */
+  const dropIntentToAdd = async (repo: string, specs: string[]) => {
+    const res = await ctx.git(repo, ['diff', '--name-only', '--no-relative', '--no-renames', '--diff-filter=A', '-z'], { allowFailure: true })
+    const keys = new Set(specs.map(specKey))
+    const files = res.stdout.split('\0').filter((f) => f && (keys.has('.') || keys.has(f) || parentDirs(f).some((d) => keys.has(d))))
+    if (files.length) await ctx.git(repo, ['rm', '--cached', '-q', ...PATHSPEC_STDIN], { input: pathspecInput(files), env: LITERAL_ENV })
+  }
+
   /** Blob of `rev` (e.g. "HEAD:path", ":0:path") as bytes, or null when it does not exist. */
   const blob = async (repo: string, rev: string): Promise<Buffer | null> => {
     const res = await ctx.git(repo, ['cat-file', 'blob', rev], { binary: true, allowFailure: true })
@@ -182,6 +190,7 @@ export function createWorktreeOps(ctx: GitContext): WorktreeOps {
       const list = repoPaths(repo, paths)
       if (!list.length) return
       await ctx.exclusive(repo, async () => {
+        await dropIntentToAdd(repo, list)
         const [untracked, tracked] = await Promise.all([
           lsFiles(ctx, repo, ['--others', '--exclude-standard'], list),
           lsFiles(ctx, repo, ['--cached'], list)
@@ -244,6 +253,7 @@ export function createWorktreeOps(ctx: GitContext): WorktreeOps {
 
     async discardAll(repo) {
       await ctx.exclusive(repo, async () => {
+        await dropIntentToAdd(repo, ['.'])
         const args = ['restore', '--worktree', '--ignore-unmerged', '--', '.']
         const res = await ctx.git(repo, args, { allowFailure: true, env: LITERAL_ENV })
         // An empty index (fresh repo) has nothing to restore.

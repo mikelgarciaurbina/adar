@@ -21,7 +21,7 @@ export function StashPanel({ tab, index, sha }: { tab: RepoTab; index: number; s
   const stash = tab.refs?.stashes.find((s) => s.sha === sha) ?? null
   const curIndex = stash?.index ?? index
   const busy = useApp((s) => !!s.busy[`stash:${repo}`])
-  const details = useCached<CommitDetails>(stash ? stashDetailsKey(repo, sha) : null, () => api.getStashDetails(repo, curIndex))
+  const details = useCached<CommitDetails>(stash ? stashDetailsKey(repo, sha) : null, () => api.getStashDetails(repo, curIndex, sha))
   const gone = !!tab.refs && !stash
 
   // Once the stash is popped or dropped, fall back to the default view (WIP or empty) right away.
@@ -66,14 +66,14 @@ export function StashPanel({ tab, index, sha }: { tab: RepoTab; index: number; s
           </button>
         </div>
         <div className="det-actions-row">
-          <Button size="sm" icon={<ArchiveRestore size={13} />} disabled={busy} onClick={() => void actions.popStash(repo, curIndex)} data-tip="Apply the stash and remove it">
+          <Button size="sm" icon={<ArchiveRestore size={13} />} disabled={busy} onClick={() => void actions.popStash(repo, stash)} data-tip="Apply the stash and remove it">
             Pop
           </Button>
-          <Button size="sm" icon={<PackageOpen size={13} />} disabled={busy} onClick={() => void actions.applyStash(repo, curIndex)} data-tip="Apply the stash and keep it">
+          <Button size="sm" icon={<PackageOpen size={13} />} disabled={busy} onClick={() => void actions.applyStash(repo, stash)} data-tip="Apply the stash and keep it">
             Apply
           </Button>
           <span className="det-spacer" />
-          <Button size="sm" variant="ghost" className="det-btn-danger-ghost" icon={<Trash size={13} />} disabled={busy} onClick={() => void actions.dropStash(repo, curIndex)}>
+          <Button size="sm" variant="ghost" className="det-btn-danger-ghost" icon={<Trash size={13} />} disabled={busy} onClick={() => void actions.dropStash(repo, stash)}>
             Delete
           </Button>
         </div>

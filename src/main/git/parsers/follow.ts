@@ -1,4 +1,5 @@
 import type { FilePaths, FileStatusCode } from '@shared/types'
+import { unquoteGitPath } from './util'
 
 const STATUS_BY_LETTER: Record<string, FileStatusCode> = {
   A: 'added',
@@ -20,7 +21,7 @@ export function parseFollowLog(stdout: string): FilePaths {
     if (!/^[0-9a-f]{7,64}$/i.test(sha)) continue
     const entry = lines.slice(1).find((l) => /^[A-Z]\d*\t/.test(l))
     if (!entry) continue
-    const parts = entry.split('\t')
+    const parts = entry.split('\t').map(unquoteGitPath)
     const status = STATUS_BY_LETTER[parts[0][0]] ?? 'modified'
     if ((status === 'renamed' || status === 'copied') && parts.length >= 3) out[sha] = { status, oldPath: parts[1], path: parts[2] }
     else out[sha] = { status, path: parts[1] }

@@ -902,6 +902,10 @@ export type AdarEvent =
       secret: boolean
     }
   | {
+      type: 'credential-expired'
+      id: string
+    }
+  | {
       /** Native menu item clicked; command ids are listed in MENU_COMMANDS. */
       type: 'menu'
       command: MenuCommand

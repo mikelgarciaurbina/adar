@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import type { Ref, RefsResult } from '@shared/types'
-import { mainBranch } from './refs'
+import { mainBranch, mainItTracks } from './refs'
 
 const SHA = 'a'.repeat(40)
 const local = (name: string, upstream?: string): Ref => ({ name, fullName: `refs/heads/${name}`, type: 'branch', sha: SHA, upstream })
@@ -40,5 +40,12 @@ describe('mainBranch', () => {
     expect(mainBranch(refs([local('develop'), local('pre')], [head('origin', 'origin/develop')]), 'develop')?.name).toBe('pre')
     expect(mainBranch(refs([local('pre')]), 'pre')).toBeUndefined()
     expect(mainBranch(null)).toBeUndefined()
+  })
+})
+
+describe('mainItTracks', () => {
+  it('finds a branch whose push would go to a main branch of another name', () => {
+    expect(mainItTracks({ name: 'my-fix', upstream: 'origin/main' })).toEqual({ remote: 'origin', branch: 'main' })
+    for (const b of [{ name: 'main', upstream: 'origin/main' }, { name: 'x', upstream: 'origin/y' }, { name: 'x' }, { name: 'x', upstream: 'origin/main', upstreamGone: true }]) expect(mainItTracks(b)).toBeNull()
   })
 })

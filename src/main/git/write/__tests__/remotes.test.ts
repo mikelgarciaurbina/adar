@@ -2,7 +2,7 @@ import { execFileSync } from 'node:child_process'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
-import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import type { AdarEvent } from '@shared/types'
 import { createGitContext } from '../../context'
 import { createConfigOps, keptBranches } from '../config'
@@ -404,5 +404,96 @@ describe('remotes & config', () => {
     git(cloned, ['config', '--global', 'protocol.file.allow', 'always'])
     await ops.updateSubmodules(cloned, { init: true, recursive: true })
     expect(read(cloned, 'libs/sub/s.txt')).toBe('s\n')
+  })
+})
+
+describe('remotes that changed, or do not answer', () => {
+  it('deletes a remote branch only where the user saw it', async () => {
+    const ops = createRemoteOps(testContext())
+    const { origin, repo, clone } = cloneSetup()
+    git(repo, ['push', '-q', 'origin', 'main:feat'])
+    const seen = head(repo)
+    const other = clone()
+    git(other, ['checkout', '-q', 'feat'])
+    const now = commitFile(other, 'late.txt', 'x\n', 'Someone else')
+    git(other, ['push', '-q'])
+    await expectCode(ops.deleteRemoteBranch(repo, 'origin', 'feat', { expect: seen }), 'HEAD_MOVED')
+    expect(remoteHead(origin, 'refs/heads/feat')).toBe(now)
+    await ops.deleteRemoteBranch(repo, 'origin', 'feat', { expect: now })
+    expect(git(origin, ['branch', '--list', 'feat'])).toBe('')
+    git(origin, ['branch', 'feat', seen])
+    git(repo, ['fetch', '-q'])
+    git(origin, ['branch', '-D', 'feat'])
+    await ops.deleteRemoteBranch(repo, 'origin', 'feat', { expect: seen })
+    expect(git(repo, ['branch', '-r', '--list', 'origin/feat'])).toBe('')
+  })
+
+  it('says that the branch pulled is no longer on the remote', async () => {
+    const ops = createRemoteOps(testContext())
+    const { origin, repo } = cloneSetup()
+    git(repo, ['checkout', '-q', '-b', 'feat'])
+    git(repo, ['push', '-q', '-u', 'origin', 'feat'])
+    git(origin, ['branch', '-D', 'feat'])
+    for (const mode of ['ff-only', 'merge', 'rebase'] as const) await expect(ops.pull(repo, { mode })).rejects.toThrow(/no longer|does not exist|deleted|not on/i)
+  })
+
+  it.each(['merge', 'rebase', 'ff-only'] as const)('makes the first pull into an empty clone with %s', async (mode) => {
+    const ops = createRemoteOps(testContext())
+    const { origin, repo } = cloneSetup()
+    const empty = path.join(tmpDir(), 'empty')
+    git(repo, ['init', '-q', '-b', 'main', empty])
+    git(empty, ['remote', 'add', 'origin', origin])
+    git(empty, ['config', 'branch.main.remote', 'origin'])
+    git(empty, ['config', 'branch.main.merge', 'refs/heads/main'])
+    await expect(ops.pull(empty, { mode })).resolves.toMatchObject({ ok: true })
+    expect(head(empty)).toBe(head(repo))
+  })
+
+  it('brings submodules along with a rebase where the repository asks for it', async () => {
+    const ctx = testContext()
+    const { repo } = cloneSetup()
+    const ran: string[][] = []
+    const ops = createRemoteOps({ ...ctx, gitNetwork: async (r, a, o) => (ran.push(a), ctx.gitNetwork(r, a, o)) })
+    git(repo, ['config', 'submodule.recurse', 'true'])
+    await ops.pull(repo, { mode: 'rebase' })
+    expect(ran.at(-1)).toEqual(['pull', '--progress', '--rebase', '--autostash'])
+  })
+
+  it('leaves the repository free while a pull waits for its remote', async () => {
+    const ctx = testContext()
+    const { repo } = cloneSetup()
+    let answer = () => {}
+    const waits = new Promise<void>((done) => (answer = done))
+    const asked = vi.fn()
+    const ops = createRemoteOps({ ...ctx, gitNetwork: async (...a) => (asked(), await waits, ctx.gitNetwork(...a)) })
+    const pull = ops.pull(repo, { mode: 'ff-only' })
+    await vi.waitFor(() => expect(asked).toHaveBeenCalled())
+    await expect(Promise.race([ctx.exclusive(repo, async () => 'free'), new Promise((r) => setTimeout(() => r('held'), 1500))])).resolves.toBe('free')
+    answer()
+    await expect(pull).resolves.toMatchObject({ ok: true })
+  })
+
+  it.each(['merge', 'rebase', 'ff-only'] as const)('brings the new commits in with %s', async (mode) => {
+    const ops = createRemoteOps(testContext())
+    const { repo, clone } = cloneSetup()
+    const other = clone()
+    const theirs = commitFile(other, 'theirs.txt', 'x\n', 'Theirs')
+    git(other, ['push', '-q'])
+    if (mode !== 'ff-only') commitFile(repo, 'mine.txt', 'x\n', 'Mine')
+    await expect(ops.pull(repo, { mode })).resolves.toMatchObject({ ok: true })
+    expect(git(repo, ['merge-base', 'HEAD', theirs]).trim()).toBe(theirs)
+    expect(git(repo, ['rev-list', '--merges', '--count', 'HEAD']).trim()).toBe(mode === 'merge' ? '1' : '0')
+  })
+
+  it('asks nobody for a password in a fetch of its own', async () => {
+    const ctx = testContext()
+    const { repo } = cloneSetup()
+    const envs: unknown[] = []
+    const ops = createRemoteOps({ ...ctx, gitNetwork: async (r, a, o) => (envs.push(o?.env), ctx.gitNetwork(r, a, o)) })
+    await ops.fetch(repo, { background: true })
+    await ops.fetch(repo, {})
+    expect(Object.entries(envs[0] as object)).toContainEqual(['ADAR_ASKPASS_PORT', undefined])
+    expect(envs[0]).not.toHaveProperty('SSH_ASKPASS_REQUIRE')
+    expect(envs[1]).toBeUndefined()
   })
 })

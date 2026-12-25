@@ -298,7 +298,8 @@ export interface AdarApi {
    */
   checkout(repo: string, ref: string, opts?: { force?: boolean }): Promise<void>
   createBranch(repo: string, name: string, startPoint?: string, opts?: { checkout?: boolean }): Promise<void>
-  deleteBranch(repo: string, name: string, opts?: { force?: boolean }): Promise<void>
+  /** `expect`: refuse (HEAD_MOVED) unless the branch is still at that commit. */
+  deleteBranch(repo: string, name: string, opts?: { force?: boolean; expect?: string }): Promise<void>
   /** Point a branch that is not checked out at `to`, if it still points at `from` (undo, recovering lost commits). */
   moveBranch(repo: string, branch: string, to: string, from: string): Promise<void>
   /**
@@ -368,15 +369,16 @@ export interface AdarApi {
   stashSave(
     repo: string,
     opts?: { message?: string; includeUntracked?: boolean; keepIndex?: boolean; paths?: string[]; staged?: boolean }
-  ): Promise<void>
-  /** Apply (or pop) stash@{index}. */
-  stashApply(repo: string, index: number, opts?: { pop?: boolean; restoreIndex?: boolean }): Promise<OperationResult>
-  stashDrop(repo: string, index: number): Promise<void>
+  ): Promise<string>
+  /** Apply (or pop) stash@{index}, or the one whose commit is `sha`, wherever it is by now. */
+  stashApply(repo: string, index: number, opts?: { pop?: boolean; restoreIndex?: boolean; sha?: string }): Promise<OperationResult>
+  stashDrop(repo: string, index: number, sha?: string): Promise<void>
   /** Files of a stash, including untracked files stored in its third parent. */
-  getStashDetails(repo: string, index: number): Promise<CommitDetails>
+  getStashDetails(repo: string, index: number, sha?: string): Promise<CommitDetails>
 
   // ── Remotes ─────────────────────────────────────────────────────────────
-  fetch(repo: string, opts?: { remote?: string; all?: boolean; prune?: boolean; opId?: string }): Promise<void>
+  /** `background`: nobody asked for it, so it fails instead of asking for a password. */
+  fetch(repo: string, opts?: { remote?: string; all?: boolean; prune?: boolean; opId?: string; background?: boolean }): Promise<void>
   /** Pull the current branch from its upstream. */
   pull(repo: string, opts?: { mode?: PullMode; opId?: string }): Promise<OperationResult>
   /**
@@ -395,7 +397,8 @@ export interface AdarApi {
       opId?: string
     }
   ): Promise<void>
-  deleteRemoteBranch(repo: string, remote: string, branch: string): Promise<void>
+  /** `expect`: refuse (HEAD_MOVED) unless the remote still has it at that commit. */
+  deleteRemoteBranch(repo: string, remote: string, branch: string, opts?: { expect?: string }): Promise<void>
   addRemote(repo: string, name: string, url: string): Promise<void>
   removeRemote(repo: string, name: string): Promise<void>
   renameRemote(repo: string, oldName: string, newName: string): Promise<void>

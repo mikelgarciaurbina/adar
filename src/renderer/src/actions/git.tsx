@@ -17,11 +17,11 @@ import { cleanMessage } from '@renderer/components/details/message'
 import { openFolderOfRepos, suggestGroup } from './groups'
 import { reachGraph } from './view'
 import { refDropActions } from '@renderer/lib/refDrop'
-import { currentBranch, defaultRemote, localForRemote, mainBranch, remoteBranchName } from '@renderer/lib/refs'
+import { currentBranch, defaultRemote, localForRemote, mainBranch, mainItTracks, remoteBranchName } from '@renderer/lib/refs'
 import { pullNounFor, pullRequestForDrop, shouldOfferPullRequest, usePulls } from '@renderer/components/pulls/pullStore'
 import { StaleHistoryError, useApp, type CenterView, type HistoryEntry, type RefreshScope, type RepoTab } from '@renderer/store/appStore'
 import { describeError, AdarError } from '@shared/errors'
-import type { DiffTarget, FileChange, HeadSnapshot, OperationResult, PullMode, Ref, ResetMode, RewordInfo } from '@shared/types'
+import type { DiffTarget, FileChange, HeadSnapshot, OperationResult, PullMode, Ref, ResetMode, RewordInfo, Stash } from '@shared/types'
 
 // ── Helpers ────────────────────────────────────────────────────────────────
 
@@ -51,7 +51,7 @@ function withdrawUndo(repo: string): void {
 export function record(repo: string, entry: HistoryEntry, note: Note = {}, detail?: string): void {
   store().pushHistory(repo, entry)
   withdrawUndo(repo)
-  if (note.id === undefined) return
+  if (note.id === undefined || !tabOf(repo)) return
   offers.set(repo, note.id)
   toast.update(note.id, { duration: UNDO_MS, ...(detail && { detail }), actions: [{ label: 'Undo', hint: isMac ? '⌘Z' : 'Ctrl+Z', onClick: () => void undo(repo, entry) }] })
 }
@@ -413,9 +413,15 @@ export async function checkout(repo: string, ref: string, opts: { silent?: boole
       })
       if (!choice) return false
       if (choice === 'stash') {
-        await api.stashSave(repo, { includeUntracked: true, message: `Auto-stash before checkout of ${ref}` })
-        await doCheckout()
-        toast.info('Changes were stashed', { actions: [{ label: 'Pop stash', onClick: () => void popStash(repo, 0) }] })
+        const sha = await api.stashSave(repo, { includeUntracked: true, message: `Auto-stash before checkout of ${ref}` })
+        const pop = { actions: [{ label: 'Pop stash', onClick: () => void popStash(repo, { index: 0, sha }) }] }
+        try {
+          await doCheckout()
+        } catch (err) {
+          toast.info('Your changes are in a stash', pop)
+          throw err
+        }
+        toast.info('Changes were stashed', pop)
       } else await doCheckout(true)
     }
     const note: Note = opts.silent ? {} : { id: toast.success(`Checked out ${ref}`) }
@@ -458,6 +464,21 @@ export async function checkoutRemote(repo: string, remoteRef: Ref): Promise<bool
   }
   // The backend creates a local tracking branch named like the remote branch.
   const localName = remoteBranchName(remoteRef)
+  const same = tabOf(repo)?.refs?.branches.find((b) => b.name === localName)
+  if (same?.sha === remoteRef.sha) return checkout(repo, localName)
+  if (same) {
+    const which = await choose<'mine' | 'new'>({
+      title: `You already have a branch called ${localName}`,
+      message: `${same.upstream ? `It tracks ${same.upstream}` : 'It tracks nothing'}, and is not at the same commit as ${remoteRef.name}.`,
+      options: [
+        { value: 'mine', label: `Check out your ${localName}`, description: 'The branch you have here, as it is.' },
+        { value: 'new', label: `Create a branch at ${remoteRef.name}…`, description: 'With another name.' }
+      ]
+    })
+    if (which === 'mine') return checkout(repo, localName)
+    if (which === 'new') await createBranch(repo, remoteRef.name, { name: remoteRef.name.replace(/\//g, '-') })
+    return false
+  }
   const ok = await checkout(repo, remoteRef.name, { silent: true })
   if (ok) toast.success(`Created ${localName} tracking ${remoteRef.name}`)
   return ok
@@ -489,7 +510,7 @@ export async function createBranch(repo: string, startPoint?: string, opts: { ch
   const ok = await run(repo, { note, success: `Created branch ${branch}` }, () =>
     api.createBranch(repo, branch, startPoint, { checkout: checkoutNew }).then(() => true)
   )
-  const createdTip = ok ? tabOf(repo)?.refs?.branches.find((b) => b.name === branch)?.sha : undefined
+  const createdTip = ok ? (await api.getRefs(repo).catch(() => null))?.branches.find((b) => b.name === branch)?.sha : undefined
   if (ok) {
     record(repo, {
       label: `Create branch ${branch}`,
@@ -498,9 +519,8 @@ export async function createBranch(repo: string, startPoint?: string, opts: { ch
         // to delete unmerged work.
         const refs = await api.getRefs(repo)
         const tip = refs.branches.find((b) => b.name === branch)?.sha
-        const createdAt = createdTip ?? tip
         if (checkoutNew && previous) await api.checkout(repo, previous)
-        await api.deleteBranch(repo, branch, { force: !!tip && tip === createdAt })
+        await api.deleteBranch(repo, branch, tip && tip === createdTip ? { force: true, expect: tip } : {})
         await refresh(repo)
       },
       redo: async () => {
@@ -526,7 +546,7 @@ function keptNote(repo: string, name: string): ReactNode {
   )
 }
 
-export async function deleteBranch(repo: string, branch: Ref): Promise<void> {
+export async function deleteBranch(repo: string, branch: Ref): Promise<boolean> {
   const note = keptNote(repo, branch.name)
   const remoteNote = branch.upstream && !branch.upstreamGone ? `The remote branch ${branch.upstream} is not deleted.` : undefined
   if (branch.isHead) {
@@ -535,7 +555,7 @@ export async function deleteBranch(repo: string, branch: Ref): Promise<void> {
     const others = refs?.branches.filter((b) => b.name !== branch.name) ?? []
     if (!others.length) {
       toast.warning(`${branch.name} is the only local branch. Create another branch to delete it.`)
-      return
+      return false
     }
     const checkedOut = `${branch.name} is checked out, so Adar checks out another branch before deleting it.${remoteNote ? ` ${remoteNote}` : ''}`
     const res = await form({
@@ -560,7 +580,7 @@ export async function deleteBranch(repo: string, branch: Ref): Promise<void> {
       confirmLabel: 'Check out and delete',
       danger: true
     })
-    if (!res || !(await checkout(repo, String(res.target), { silent: true }))) return
+    if (!res || !(await checkout(repo, String(res.target), { silent: true }))) return false
   } else {
     const ok = await confirm({
       title: `Delete branch ${branch.name}?`,
@@ -575,12 +595,12 @@ export async function deleteBranch(repo: string, branch: Ref): Promise<void> {
       confirmLabel: 'Delete',
       danger: true
     })
-    if (!ok) return
+    if (!ok) return false
   }
   const sha = branch.sha
   const upstream = branch.upstream
   const doDelete = async (force: boolean) => {
-    await api.deleteBranch(repo, branch.name, { force })
+    await api.deleteBranch(repo, branch.name, { force, expect: sha })
   }
   try {
     let why: string | undefined
@@ -603,7 +623,7 @@ export async function deleteBranch(repo: string, branch: Ref): Promise<void> {
           confirmLabel: 'Force delete',
           danger: true
         })
-        if (!force) return
+        if (!force) return false
       }
       await doDelete(true)
     }
@@ -616,12 +636,14 @@ export async function deleteBranch(repo: string, branch: Ref): Promise<void> {
         await refresh(repo)
       },
       redo: async () => {
-        await api.deleteBranch(repo, branch.name, { force: true })
+        await api.deleteBranch(repo, branch.name, { force: true, expect: sha })
         await refresh(repo)
       }
     }, note, why || `It was at ${sha.slice(0, 7)}`)
+    return true
   } catch (err) {
     toast.error(err)
+    return false
   } finally {
     void refresh(repo)
   }
@@ -659,7 +681,12 @@ export async function renameBranch(repo: string, branch: Ref): Promise<void> {
   if (!name || name.trim() === branch.name) return
   const next = name.trim()
   const note: Note = {}
-  const ok = await run(repo, { note, success: `Renamed to ${next}` }, () => api.renameBranch(repo, branch.name, next).then(() => true))
+  const ok = await run(repo, { note, success: `Renamed to ${next}` }, () =>
+    api.renameBranch(repo, branch.name, next).then(() => {
+      moveGraphFilters(repo, (r) => (r === branch.fullName ? `refs/heads/${next}` : r))
+      return true
+    })
+  )
   if (ok)
     record(repo, {
       label: `Rename ${branch.name}`,
@@ -672,6 +699,12 @@ export async function renameBranch(repo: string, branch: Ref): Promise<void> {
         await refresh(repo)
       }
     }, note)
+}
+
+function moveGraphFilters(repo: string, to: (ref: string) => string): void {
+  useApp.setState((s) => ({
+    tabs: s.tabs.map((t) => (t.path === repo ? { ...t, hiddenRefs: t.hiddenRefs.map(to), soloRef: t.soloRef && to(t.soloRef) } : t))
+  }))
 }
 
 export async function setUpstreamDialog(repo: string, branch: Ref): Promise<void> {
@@ -769,6 +802,7 @@ export async function revert(repo: string, sha: string, isMerge = false): Promis
 }
 
 export async function reset(repo: string, target: string, mode?: ResetMode): Promise<void> {
+  const seen = headSeen(repo)
   const label = headLabel(repo) ?? 'HEAD'
   let chosen = mode
   if (!chosen) {
@@ -792,7 +826,6 @@ export async function reset(repo: string, target: string, mode?: ResetMode): Pro
     })
     if (!ok) return
   }
-  const seen = headSeen(repo)
   const before = seen?.sha
   const m = chosen
   const note: Note = {}
@@ -956,45 +989,44 @@ export async function stash(repo: string, opts: { message?: string; askMessage?:
   }
   const what = opts.staged ? { message, staged: true } : { message, includeUntracked: true, paths: opts.paths }
   const note: Note = {}
-  const ok = await run(repo, { busy: 'stash', busyLabel: 'Stashing…', note, success: opts.staged ? 'Staged changes stashed' : 'Changes stashed' }, () =>
-    api.stashSave(repo, what).then(() => true)
+  let stashSha = await run(repo, { busy: 'stash', busyLabel: 'Stashing…', note, success: opts.staged ? 'Staged changes stashed' : 'Changes stashed' }, () =>
+    api.stashSave(repo, what)
   )
-  // Remember which stash entry this created, so undo pops that one even if others were added since.
-  let stashSha = ok ? tabOf(repo)?.refs?.stashes[0]?.sha : undefined
-  if (ok)
-    record(repo, {
-      label: 'Stash',
-      undo: async () => {
-        const stashes = (await api.getRefs(repo)).stashes
-        const entry = stashSha ? stashes.find((s) => s.sha === stashSha) : stashes[0]
-        if (!entry) throw new StaleHistoryError('Stash')
-        await api.stashApply(repo, entry.index, { pop: true, restoreIndex: true })
-        await refresh(repo)
-      },
-      redo: async () => {
-        await api.stashSave(repo, what)
-        stashSha = (await api.getRefs(repo)).stashes[0]?.sha
-        await refresh(repo)
-      }
-    }, note)
-  return !!ok
+  if (!stashSha) return false
+  record(repo, {
+    label: 'Stash',
+    undo: async () => {
+      const entry = (await api.getRefs(repo)).stashes.find((s) => s.sha === stashSha)
+      if (!entry) throw new StaleHistoryError('Stash')
+      await api.stashApply(repo, entry.index, { pop: true, restoreIndex: true, sha: entry.sha })
+      await refresh(repo)
+    },
+    redo: async () => {
+      stashSha = await api.stashSave(repo, what)
+      await refresh(repo)
+    }
+  }, note)
+  return true
 }
 
-export async function popStash(repo: string, index = 0): Promise<void> {
-  if (!tabOf(repo)?.refs?.stashes.length) {
+type ChosenStash = Pick<Stash, 'index' | 'sha'>
+
+export async function popStash(repo: string, stash: ChosenStash | undefined = tabOf(repo)?.refs?.stashes[0]): Promise<void> {
+  if (!stash) {
     toast.info('No stashes to pop')
     return
   }
-  const res = await run(repo, { busy: 'stash', busyLabel: 'Popping stash…' }, () => api.stashApply(repo, index, { pop: true, restoreIndex: true }))
+  const { index, sha } = stash
+  const res = await run(repo, { busy: 'stash', busyLabel: 'Popping stash…' }, () => api.stashApply(repo, index, { pop: true, restoreIndex: true, sha }))
   handleOperationResult(repo, res, `Popped stash@{${index}}`)
 }
 
-export async function applyStash(repo: string, index: number): Promise<void> {
-  const res = await run(repo, { busy: 'stash', busyLabel: 'Applying stash…' }, () => api.stashApply(repo, index, { restoreIndex: true }))
+export async function applyStash(repo: string, { index, sha }: ChosenStash): Promise<void> {
+  const res = await run(repo, { busy: 'stash', busyLabel: 'Applying stash…' }, () => api.stashApply(repo, index, { restoreIndex: true, sha }))
   handleOperationResult(repo, res, `Applied stash@{${index}}`)
 }
 
-export async function dropStash(repo: string, index: number): Promise<void> {
+export async function dropStash(repo: string, { index, sha }: ChosenStash): Promise<void> {
   const ok = await confirm({
     title: `Delete stash@{${index}}?`,
     message: 'The stashed changes will be lost.',
@@ -1002,7 +1034,7 @@ export async function dropStash(repo: string, index: number): Promise<void> {
     danger: true
   })
   if (!ok) return
-  await run(repo, { success: `Deleted stash@{${index}}` }, () => api.stashDrop(repo, index))
+  await run(repo, { success: `Deleted stash@{${index}}` }, () => api.stashDrop(repo, index, sha))
 }
 
 // ── Remotes ───────────────────────────────────────────────────────────────
@@ -1024,7 +1056,7 @@ export async function silentFetch(repo: string): Promise<void> {
   if (store().busy[`fetch:${repo}`] || !(tabOf(repo)?.info?.remotes.length)) return
   store().setBusy(`fetch:${repo}`, 'Fetching…')
   try {
-    await api.fetch(repo, { all: true, prune: true })
+    await api.fetch(repo, { all: true, prune: true, background: true })
     store().markFetched(repo)
   } catch {
     /* offline / auth — ignore for background fetches */
@@ -1109,6 +1141,24 @@ export async function push(
     remote = String(res.remote)
     remoteBranch = String(res.remoteBranch).trim()
     setUpstream = true
+  }
+
+  const trunk = !remote && branch ? mainItTracks(branch) : null
+  if (trunk) {
+    const to = await choose<'own' | 'main'>({
+      title: `Push ${branchName} to ${trunk.remote}/${trunk.branch}?`,
+      message: `${branchName} tracks ${trunk.remote}/${trunk.branch}, so its commits would go straight there.`,
+      options: [
+        { value: 'own', label: `Push to ${trunk.remote}/${branchName}`, description: 'A branch of its own, which it tracks from now on.' },
+        { value: 'main', label: `Push to ${trunk.remote}/${trunk.branch}`, description: `These commits go into ${trunk.branch} for everyone.`, danger: true }
+      ]
+    })
+    if (!to) return
+    if (to === 'own') {
+      remote = trunk.remote
+      remoteBranch = branchName
+      setUpstream = true
+    }
   }
 
   const dest = remote ? `${remote}/${remoteBranch ?? branchName}` : branch?.upstream ?? `the remote ${branchName}`
@@ -1213,29 +1263,13 @@ export async function addRemote(repo: string, name: string, url: string): Promis
 }
 
 export async function renameRemote(repo: string, oldName: string, newName: string): Promise<boolean> {
-  const ok = !!(await run(repo, { success: `Renamed ${oldName} to ${newName}`, refresh: ['info', 'refs', 'log'] }, () =>
-    api.renameRemote(repo, oldName, newName).then(() => true)
+  return !!(await run(repo, { success: `Renamed ${oldName} to ${newName}`, refresh: ['info', 'refs', 'log'] }, () =>
+    api.renameRemote(repo, oldName, newName).then(() => {
+      const from = `refs/remotes/${oldName}/`
+      moveGraphFilters(repo, (r) => (r.startsWith(from) ? `refs/remotes/${newName}/${r.slice(from.length)}` : r))
+      return true
+    })
   ))
-  if (ok) {
-    // Keep graph filters pointing at the renamed refs.
-    const tab = tabOf(repo)
-    const from = `refs/remotes/${oldName}/`
-    const to = `refs/remotes/${newName}/`
-    if (tab && (tab.hiddenRefs.some((r) => r.startsWith(from)) || tab.soloRef?.startsWith(from))) {
-      useApp.setState((s) => ({
-        tabs: s.tabs.map((t) =>
-          t.path === repo
-            ? {
-                ...t,
-                hiddenRefs: t.hiddenRefs.map((r) => (r.startsWith(from) ? to + r.slice(from.length) : r)),
-                soloRef: t.soloRef?.startsWith(from) ? to + t.soloRef.slice(from.length) : t.soloRef
-              }
-            : t
-        )
-      }))
-    }
-  }
-  return ok
 }
 
 export async function removeRemote(repo: string, name: string): Promise<boolean> {
@@ -1323,8 +1357,6 @@ export async function commit(repo: string, message: string, opts: { amend?: bool
   }
   const seen = headSeen(repo)
   const before = seen?.sha
-  const tab = tabOf(repo)
-  const hadParent = !!tab?.commits.find((c) => c.sha === before)?.parents.length
   const note: Note = {}
   const sha = await run(
     repo,
@@ -1332,14 +1364,15 @@ export async function commit(repo: string, message: string, opts: { amend?: bool
     () => api.commit(repo, { message: msg, amend: opts.amend, noVerify: opts.noVerify, paths: opts.paths, ...(opts.amend && { expect: seen }) })
   )
   if (!sha) return null
-  if (before && (opts.amend || hadParent)) {
+  if (before) {
     record(repo, {
       label: `${opts.amend ? 'Amend' : 'Commit'} "${msg.split('\n')[0].slice(0, 40)}${msg.split('\n')[0].length > 40 ? '…' : ''}"`,
       head: { sha, branch: seen!.branch },
       undo: async (at) => {
         // Soft reset keeps the committed changes staged.
         await api.reset(repo, opts.amend ? before : `${sha}~1`, 'soft', at)
-        if (!opts.paths) useApp.getState().updateDraft(repo, { summary: msg.split('\n')[0], description: msg.split('\n').slice(2).join('\n') })
+        const draft = tabOf(repo)?.draft
+        if (!opts.paths && !draft?.summary && !draft?.description) useApp.getState().updateDraft(repo, { summary: msg.split('\n')[0], description: msg.split('\n').slice(2).join('\n') })
         await refresh(repo)
       },
       redo: async (at) => {

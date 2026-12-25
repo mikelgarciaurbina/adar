@@ -123,12 +123,15 @@ function shaItem(sha: string): MenuItem {
   return { label: 'Copy commit SHA', icon: icon(Copy), onClick: () => git.copyText(sha, 'Copied commit SHA') }
 }
 
-function mergeRebaseItems(ctx: SidebarMenuCtx, name: string): MenuItem[] {
+function mergeRebaseItems(ctx: SidebarMenuCtx, ref: Ref): MenuItem[] {
+  const { name } = ref
   const cur = currentLabel(ctx.refs)
-  if (!cur || cur === name) return []
+  if (!cur || ref.isHead || (ref.type !== 'tag' && cur === name)) return []
+  const { branches, remotes, tags } = ctx.refs
+  const rev = [...branches, ...remotes, ...tags].filter((r) => r.name === name).length > 1 ? ref.fullName : name
   return [
-    { label: `Merge ${name} into ${cur}`, icon: icon(GitMerge), onClick: () => git.merge(ctx.repo, name) },
-    { label: `Rebase ${cur} onto ${name}`, icon: icon(GitPullRequestArrow), onClick: () => git.rebase(ctx.repo, name) }
+    { label: `Merge ${name} into ${cur}`, icon: icon(GitMerge), onClick: () => git.merge(ctx.repo, rev) },
+    { label: `Rebase ${cur} onto ${name}`, icon: icon(GitPullRequestArrow), onClick: () => git.rebase(ctx.repo, rev) }
   ]
 }
 
@@ -152,7 +155,7 @@ export function localBranchMenu(ctx: SidebarMenuCtx, b: Ref): MenuItem[] {
   else if (canFastForward(b))
     items.push({ label: `Fast-forward to ${b.upstream}`, icon: icon(FastForward), onClick: () => git.fastForward(repo, b.name, b.upstream!) })
   if (ctx.remotes.length) items.push({ label: `Push ${b.name}`, icon: icon(Upload), onClick: () => git.push(repo, { branch: b.name }) })
-  items.push(SEP, ...mergeRebaseItems(ctx, b.name))
+  items.push(SEP, ...mergeRebaseItems(ctx, b))
   items.push(
     SEP,
     { label: 'Create branch here…', icon: icon(GitBranchPlus), onClick: () => git.createBranch(repo, b.name) },
@@ -192,7 +195,7 @@ export function remoteBranchMenu(ctx: SidebarMenuCtx, r: Ref): MenuItem[] {
   ]
   if (local && !local.isHead && canFastForward(local))
     items.push({ label: `Fast-forward ${local.name} to ${r.name}`, icon: icon(FastForward), onClick: () => git.fastForward(repo, local.name, r.name) })
-  items.push(SEP, ...mergeRebaseItems(ctx, r.name))
+  items.push(SEP, ...mergeRebaseItems(ctx, r))
   items.push(
     SEP,
     { label: 'Create branch here…', icon: icon(GitBranchPlus), onClick: () => git.createBranch(repo, r.name) },
@@ -216,7 +219,7 @@ export function tagMenu(ctx: SidebarMenuCtx, t: Ref): MenuItem[] {
     { label: 'Checkout (detached HEAD)', icon: icon(Check), onClick: () => void git.checkoutRef(repo, t) },
     { label: 'Create branch here…', icon: icon(GitBranchPlus), onClick: () => git.createBranch(repo, t.name) },
     SEP,
-    ...mergeRebaseItems(ctx, t.name).slice(0, 1),
+    ...mergeRebaseItems(ctx, t).slice(0, 1),
     SEP,
     { label: 'Push tag', icon: icon(Upload), disabled: !hasRemotes, onClick: () => git.pushTag(repo, t.name) },
     { label: 'Delete…', icon: icon(Trash2), danger: true, onClick: () => git.deleteTag(repo, t) },
@@ -280,9 +283,9 @@ export function stashMenu(ctx: SidebarMenuCtx, s: Stash): MenuItem[] {
   const { repo } = ctx
   return [
     { type: 'header', label: s.ref },
-    { label: 'Apply stash', icon: icon(ArchiveRestore), onClick: () => git.applyStash(repo, s.index) },
-    { label: 'Pop stash', icon: icon(Archive), onClick: () => git.popStash(repo, s.index) },
-    { label: 'Delete stash…', icon: icon(Trash2), danger: true, onClick: () => git.dropStash(repo, s.index) },
+    { label: 'Apply stash', icon: icon(ArchiveRestore), onClick: () => git.applyStash(repo, s) },
+    { label: 'Pop stash', icon: icon(Archive), onClick: () => git.popStash(repo, s) },
+    { label: 'Delete stash…', icon: icon(Trash2), danger: true, onClick: () => git.dropStash(repo, s) },
     SEP,
     { label: 'Copy stash message', icon: icon(Copy), onClick: () => git.copyText(s.message, 'Copied stash message') }
   ]

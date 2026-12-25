@@ -21,7 +21,8 @@ const apiMock = vi.hoisted(() => ({
   merge: vi.fn(async () => ({ ok: true, state: 'none', conflicts: [], message: '', moved: { from: 'b'.repeat(40), to: 'c'.repeat(40), branch: 'next' } })),
   reset: vi.fn(async (): Promise<void> => undefined),
   commit: vi.fn(async (): Promise<string> => 'd'.repeat(40)),
-  stashSave: vi.fn(async (_repo: string, _opts: unknown): Promise<void> => undefined),
+  stashSave: vi.fn(async (_repo: string, _opts: unknown): Promise<string> => 'new'),
+  stashDrop: vi.fn(async (): Promise<void> => undefined),
   stashApply: vi.fn(async () => ({ ok: true, state: 'none', conflicts: [], message: '' })),
   getRefs: vi.fn(async () => ({ stashes: [{ sha: 'older', index: 0 }, { sha: 'new', index: 1 }] })),
   getBranchOwnCommits: vi.fn(async (_repo: string, _name: string): Promise<number> => 0)
@@ -43,7 +44,7 @@ import { usePulls } from '@renderer/components/pulls/pullStore'
 import { useApp } from '@renderer/store/appStore'
 import { AdarError } from '@shared/errors'
 import type { PullRequest, RepoPullRequests } from '@shared/hosting'
-import { commit, deleteBranch, merge, push, reset, stash } from './git'
+import { checkoutRemote, commit, deleteBranch, dropStash, merge, push, reset, stash } from './git'
 
 const REPO = '/repo'
 
@@ -146,7 +147,7 @@ describe('delete of the checked-out branch', () => {
     expect(opts.fields[0].options.map((o) => o.value)).toEqual(['main', 'develop', 'feature/x'])
     expect(opts.fields[0].defaultValue).toBe('develop')
     expect(apiMock.checkout).toHaveBeenCalledWith(REPO, 'main', { force: undefined })
-    expect(apiMock.deleteBranch).toHaveBeenCalledWith(REPO, 'pre', { force: false })
+    expect(apiMock.deleteBranch).toHaveBeenCalledWith(REPO, 'pre', { force: false, expect: 'a'.repeat(40) })
     expect(apiMock.checkout.mock.invocationCallOrder[0]).toBeLessThan(apiMock.deleteBranch.mock.invocationCallOrder[0])
     expect(dialogs.confirm).not.toHaveBeenCalled()
     expect(toasts.success).toHaveBeenCalledWith('Deleted branch pre')
@@ -180,7 +181,7 @@ describe('delete of the checked-out branch', () => {
     expect(dialogs.form).not.toHaveBeenCalled()
     expect(dialogs.confirm.mock.calls[0][0]).toMatchObject({ title: 'Delete branch pre?', confirmLabel: 'Delete' })
     expect(apiMock.checkout).not.toHaveBeenCalled()
-    expect(apiMock.deleteBranch).toHaveBeenCalledWith(REPO, 'pre', { force: false })
+    expect(apiMock.deleteBranch).toHaveBeenCalledWith(REPO, 'pre', { force: false, expect: 'a'.repeat(40) })
   })
 })
 
@@ -281,7 +282,7 @@ describe('stashing only what is staged', () => {
     expect(apiMock.stashSave).toHaveBeenLastCalledWith(REPO, { message: undefined, staged: true })
     const entry = vi.mocked(useApp.getState().pushHistory).mock.calls[0][1] as HistoryEntry
     await entry.undo()
-    expect(apiMock.stashApply).toHaveBeenLastCalledWith(REPO, 1, { pop: true, restoreIndex: true })
+    expect(apiMock.stashApply).toHaveBeenLastCalledWith(REPO, 1, { pop: true, restoreIndex: true, sha: 'new' })
   })
 })
 
@@ -348,5 +349,65 @@ describe('undo in the toast', () => {
     await entry.redo(at)
     expect(apiMock.commit).not.toHaveBeenCalled()
     expect(apiMock.reset).toHaveBeenLastCalledWith(REPO, 'd'.repeat(40), 'soft', at)
+  })
+})
+
+describe('what changed since it was on screen', () => {
+  const recorded = () => vi.mocked(useApp.getState().pushHistory).mock.calls.at(-1)?.[1] as HistoryEntry | undefined
+
+  it('asks where a branch that tracks main is to be pushed', async () => {
+    setBranches([branch('next', { isHead: true, ahead: 1, behind: 0, upstream: 'origin/main' })])
+    dialogs.choose.mockResolvedValueOnce(null)
+    await push(REPO)
+    expect(dialogs.choose.mock.calls[0][0]).toMatchObject({ title: 'Push next to origin/main?' })
+    expect(apiMock.push).not.toHaveBeenCalled()
+    dialogs.choose.mockResolvedValueOnce('own')
+    await push(REPO)
+    expect(apiMock.push).toHaveBeenLastCalledWith(REPO, expect.objectContaining({ remote: 'origin', branch: 'next', remoteBranch: 'next', setUpstream: true }))
+    dialogs.choose.mockResolvedValueOnce('main')
+    await push(REPO)
+    expect(apiMock.push.mock.calls.at(-1)![1]).not.toMatchObject({ setUpstream: true })
+  })
+
+  it('deletes the stash that was chosen', async () => {
+    setBranches([branch('next')])
+    await dropStash(REPO, { index: 0, sha: 'older' })
+    expect(apiMock.stashDrop).toHaveBeenCalledWith(REPO, 0, 'older')
+  })
+
+  it('resets the branch the question named, or none', async () => {
+    setBranches([branch('next', { isHead: true })])
+    dialogs.choose.mockImplementationOnce(async () => {
+      const now = useApp.getState().tabs[0]
+      const head = { sha: 'e'.repeat(40), branch: 'other', detached: false, unborn: false }
+      useApp.setState({ tabs: [{ ...now, info: { ...now.info!, head }, refs: { ...now.refs!, head } }] })
+      return 'hard'
+    })
+    await reset(REPO, 'c'.repeat(40))
+    expect(apiMock.reset).toHaveBeenCalledWith(REPO, 'c'.repeat(40), 'hard', expect.objectContaining({ sha: 'a'.repeat(40), branch: 'next' }))
+  })
+
+  it('does not check out a branch of the same name that is somewhere else without saying so', async () => {
+    setBranches([branch('main', { upstream: 'origin/main' })])
+    const theirs = { ...branch('upstream/main'), type: 'remote', remote: 'upstream', sha: 'f'.repeat(40) } as Ref
+    dialogs.choose.mockResolvedValueOnce(null)
+    await checkoutRemote(REPO, theirs)
+    expect(dialogs.choose.mock.calls[0][0]).toMatchObject({ title: 'You already have a branch called main' })
+    expect(apiMock.checkout).not.toHaveBeenCalled()
+  })
+
+  it('can undo a commit whose parent the graph does not show, and keeps the draft typed since', async () => {
+    setBranches([branch('next', { isHead: true })])
+    const updateDraft = vi.fn()
+    useApp.setState({ updateDraft })
+    await commit(REPO, 'one')
+    const entry = recorded()!
+    const now = useApp.getState().tabs[0]
+    useApp.setState({ tabs: [{ ...now, draft: { summary: 'typed for the next one', description: '', amend: false } }] })
+    await entry.undo()
+    expect(updateDraft).not.toHaveBeenCalled()
+    useApp.setState({ tabs: [{ ...now, draft: { summary: '', description: '', amend: false } }] })
+    await entry.undo()
+    expect(updateDraft).toHaveBeenCalledWith(REPO, { summary: 'one', description: '' })
   })
 })

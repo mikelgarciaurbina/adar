@@ -7,6 +7,17 @@ export function remoteBranchName(ref: Ref): string {
   return i >= 0 ? ref.name.slice(i + 1) : ref.name
 }
 
+/** Branches nobody means to clean up, wherever they are. */
+export const LONG_LIVED: readonly string[] = ['main', 'master', 'develop', 'development', 'dev', 'trunk', 'staging', 'production', 'stable']
+
+/** The main branch that a branch of another name tracks (`git checkout -b x origin/main` makes it so): a push would go there. */
+export function mainItTracks(branch: Pick<Ref, 'name' | 'upstream' | 'upstreamGone'>): { remote: string; branch: string } | null {
+  const at = branch.upstreamGone ? -1 : (branch.upstream?.indexOf('/') ?? -1)
+  if (at < 0) return null
+  const name = branch.upstream!.slice(at + 1)
+  return name !== branch.name && LONG_LIVED.includes(name) ? { remote: branch.upstream!.slice(0, at), branch: name } : null
+}
+
 /** Find the local branch tracking a remote branch, if any. */
 export function localForRemote(refs: RefsResult | null, remote: Ref): Ref | undefined {
   return refs?.branches.find((b) => b.upstream === remote.name)

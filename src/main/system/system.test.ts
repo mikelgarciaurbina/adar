@@ -685,3 +685,20 @@ describe('watcher fallback helpers', () => {
     expect(await worktreeSignature(path.join(repo, 'missing'))).toBeNull()
   })
 })
+
+describe('what is not answered, or cannot be read', () => {
+  it('takes back a question for a password nobody answered', async () => {
+    vi.useFakeTimers()
+    try {
+      const events: AdarEvent[] = []
+      const service = new AskpassService(path.join(tmp(), 'askpass'), (e) => events.push(e))
+      const asked = service.request('Password for x:', 'op')
+      await vi.advanceTimersByTimeAsync(5 * 60_000)
+      await expect(asked).resolves.toBeNull()
+      const id = events[0].type === 'credential-request' ? events[0].id : ''
+      expect(events[1]).toEqual({ type: 'credential-expired', id })
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+})

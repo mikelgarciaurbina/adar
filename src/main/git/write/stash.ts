@@ -50,6 +50,16 @@ function stashRef(index: unknown): string {
 }
 
 export function createStashOps(ctx: GitContext): StashOps {
+  /** A stash's place changes with every other one made or popped, here or in a terminal: `sha` says which one was chosen. */
+  const find = async (repo: string, index: unknown, sha?: string) => {
+    const ref = stashRef(index)
+    if (!sha) return ref
+    const all = (await ctx.git(repo, ['rev-list', '--walk-reflogs', 'refs/stash', '--'], { allowFailure: true })).stdout.split('\n')
+    const at = all.indexOf(sha)
+    if (at < 0) throw notFound('That stash is no longer there')
+    return stashRef(at)
+  }
+
   const assertExists = async (repo: string, ref: string) => {
     const res = await ctx.git(repo, ['rev-parse', '--verify', '--quiet', ref], { allowFailure: true })
     if (res.code !== 0) throw notFound(`${ref} does not exist`)
@@ -101,8 +111,11 @@ export function createStashOps(ctx: GitContext): StashOps {
     async stashSave(repo, opts = {}) {
       const paths = Array.isArray(opts.paths) && opts.paths.length ? repoPaths(repo, opts.paths) : []
       const message = typeof opts.message === 'string' ? opts.message.trim() : ''
-      await ctx.exclusive(repo, async () => {
-        if (opts.staged) return saveStaged(repo, message)
+      return ctx.exclusive(repo, async () => {
+        if (opts.staged) {
+          await saveStaged(repo, message)
+          return revision(repo, 'refs/stash')
+        }
         const args = ['stash', 'push']
         if (opts.includeUntracked) args.push('--include-untracked')
         if (opts.keepIndex) args.push('--keep-index')
@@ -118,12 +131,13 @@ export function createStashOps(ctx: GitContext): StashOps {
         if (/no local changes to save/i.test(out)) throw invalid('No local changes to stash')
         if (/do not have the initial commit/i.test(out)) throw invalid('Cannot stash before the first commit')
         if (res.code !== 0) throw failure(args, res)
+        return revision(repo, 'refs/stash')
       })
     },
 
     async stashApply(repo, index, opts = {}) {
-      const ref = stashRef(index)
       return ctx.exclusive(repo, async () => {
+        const ref = await find(repo, index, opts.sha)
         await assertExists(repo, ref)
         const verb = opts.pop ? 'pop' : 'apply'
         const plain = ['stash', verb, ref]
@@ -154,9 +168,9 @@ export function createStashOps(ctx: GitContext): StashOps {
       })
     },
 
-    async stashDrop(repo, index) {
-      const ref = stashRef(index)
+    async stashDrop(repo, index, sha) {
       await ctx.exclusive(repo, async () => {
+        const ref = await find(repo, index, sha)
         await assertExists(repo, ref)
         await ctx.git(repo, ['stash', 'drop', '-q', ref])
       })

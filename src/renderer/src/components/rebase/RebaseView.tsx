@@ -20,6 +20,9 @@ import {
   dropTargetTodoIndex,
   groupMessage,
   initialEntries,
+  keepPlan,
+  keptPlan,
+  planKey,
   isMeld,
   isModified,
   moveEntry,
@@ -160,7 +163,8 @@ export interface RebaseEditorProps {
 /** The editable todo list (exported for tests; mounted by RebaseView once commits are loaded). */
 export function RebaseEditor({ tab, base, commits, mergeCount = 0, closeRef }: RebaseEditorProps) {
   const repo = tab.path
-  const [entries, setEntries] = useState<RebaseEntry[]>(() => initialEntries(commits))
+  const plan = planKey(repo, base, commits)
+  const [entries, setEntries] = useState<RebaseEntry[]>(() => keptPlan(plan) ?? initialEntries(commits))
   const [selectedSha, setSelectedSha] = useState<string>(() => commits[commits.length - 1]?.sha ?? '')
   const [running, setRunning] = useState(false)
   const [armed, setArmed] = useState<number | null>(null)
@@ -192,6 +196,9 @@ export function RebaseEditor({ tab, base, commits, mergeCount = 0, closeRef }: R
   }, [issues])
   const globalIssues = issues.filter((i) => i.index === null)
   const modified = isModified(entries, commits)
+  useEffect(() => {
+    keepPlan(plan, modified ? entries : null)
+  }, [plan, entries, modified])
   const opState = tab.info?.state ?? 'none'
   const dirty = isDirty(tab)
 
@@ -414,6 +421,7 @@ export function RebaseEditor({ tab, base, commits, mergeCount = 0, closeRef }: R
       })
       if (!ok) return
     }
+    keepPlan(plan, null)
     showGraph(repo)
   }
   useEffect(() => {
@@ -451,6 +459,7 @@ export function RebaseEditor({ tab, base, commits, mergeCount = 0, closeRef }: R
     const note: Note = {}
     const ok = handleOperationResult(repo, res, 'Rebase completed', note)
     await useApp.getState().refresh(repo)
+    if (ok || (res && res.state !== 'none')) keepPlan(plan, null)
     if (ok) {
       pushUndo(repo, res?.moved, note)
       showGraph(repo)

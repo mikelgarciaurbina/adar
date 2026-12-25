@@ -10,13 +10,15 @@ it('offers only the projects with something to push or pull, and leaves a choice
     '/w/ahead': status({ ahead: 2 }),
     '/w/behind': status({ behind: 3 }),
     '/w/both': status({ ahead: 1, behind: 1 }),
+    '/w/fix': status({ branch: 'my-fix', ahead: 1 }),
     '/w/local': status({ upstream: null, ahead: 4 }),
     '/w/detached': status({ branch: null, behind: 1 })
   }
   expect(toSync([...Object.keys(statuses), '/w/unread'], statuses).map((r) => [r.name, r.action, r.count])).toEqual([
     ['ahead', 'push', 2],
     ['behind', 'pull', 3],
-    ['both', 'open', 1]
+    ['both', 'open', 1],
+    ['fix', 'open', 1]
   ])
 })
 

@@ -263,10 +263,13 @@ export async function refExists(ctx: GitContext, repo: string, fullRef: string):
   return res.code === 0
 }
 
+/** From HEAD's full ref: git's --short says heads/v1 when a tag has the branch's name. */
+export const branchOfHead = (symbolicRef: string): string | null => symbolicRef.trim().replace(/^refs\/heads\//, '') || null
+
 /** Checked-out branch short name, or null when detached. */
 export async function currentBranch(ctx: GitContext, repo: string): Promise<string | null> {
-  const res = await ctx.git(repo, ['symbolic-ref', '--quiet', '--short', 'HEAD'], { allowFailure: true })
-  return res.code === 0 ? res.stdout.trim() || null : null
+  const res = await ctx.git(repo, ['symbolic-ref', '--quiet', 'HEAD'], { allowFailure: true })
+  return res.code === 0 ? branchOfHead(res.stdout) : null
 }
 
 /** True when HEAD has no commit yet. */

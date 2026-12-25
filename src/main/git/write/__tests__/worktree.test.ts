@@ -438,3 +438,17 @@ describe('addToGitignore', () => {
     await expectCode(ops.addToGitignore(other, '*.tmp'), 'INVALID_ARGUMENT')
   })
 })
+
+describe('discarding a file added with git add -N', () => {
+  it.each(['files', 'folder', 'all'])('takes it away whole instead of leaving it empty (%s)', async (how) => {
+    const ops = createWorktreeOps(testContext())
+    const dir = initRepo()
+    commitFile(dir, 'a.txt', 'a\n', 'a')
+    write(dir, 'notes/new.txt', 'text\n')
+    git(dir, ['add', '-N', 'notes/new.txt'])
+    if (how === 'all') await ops.discardAll(dir)
+    else await ops.discardFiles(dir, [how === 'files' ? 'notes/new.txt' : 'notes'])
+    expect(exists(dir, 'notes/new.txt')).toBe(false)
+    expect(status(dir)).toBe('')
+  })
+})

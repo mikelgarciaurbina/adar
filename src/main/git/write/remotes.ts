@@ -1,5 +1,7 @@
 // Network operations (fetch / pull / push) and remote configuration.
 
+import { readFile } from 'node:fs/promises'
+import path from 'node:path'
 import { AdarError } from '@shared/errors'
 import type { ForcePushMode, OperationResult, PullMode } from '@shared/types'
 import type { GitContext } from '../context'
@@ -13,6 +15,7 @@ import {
   FAMILY,
   finishOperation,
   invalid,
+  isUnborn,
   listRemotes,
   mapInvalid,
   nameArg,
@@ -40,6 +43,9 @@ function leaseRefused(remote: string, remoteBranch: string, branch: string, err?
   return err ? withCode(err, err.code, message) : new AdarError({ code: 'GIT_FAILED', message })
 }
 
+// Without its port Adar's helper refuses at once; with no helper at all ssh would ask in the terminal Adar was started from.
+const NOBODY_TO_ASK = { ADAR_ASKPASS_PORT: undefined, GCM_INTERACTIVE: 'never' }
+
 export function createRemoteOps(ctx: GitContext): RemoteOps {
   return {
     async fetch(repo, opts = {}) {
@@ -50,24 +56,39 @@ export function createRemoteOps(ctx: GitContext): RemoteOps {
       // A local-only repository has nothing to fetch (auto-fetch must not report an error).
       if (!opts.remote && !(await listRemotes(ctx, repo)).length) return
       // Not exclusive: fetching only touches remote-tracking refs and must not block local work.
-      await ctx.gitNetwork(repo, args, { opId: opts.opId })
+      await ctx.gitNetwork(repo, args, { opId: opts.opId, ...(opts.background && { env: NOBODY_TO_ASK }) })
     },
 
     async pull(repo, opts = {}) {
       const mode = opts.mode ?? 'ff-only'
       if (!PULL_MODES.includes(mode)) throw invalid(`Invalid pull mode: ${String(mode)}`)
-      return ctx.exclusive(repo, () => withMove(ctx, repo, async (): Promise<OperationResult> => {
+      const target = async () => {
         const branch = await currentBranch(ctx, repo)
         if (!branch) throw invalid('Cannot pull: HEAD is detached')
-        if (!(await branchUpstream(ctx, repo, branch))) throw invalid(`${branch} has no upstream`)
-        const args = ['pull', '--progress']
+        const upstream = await branchUpstream(ctx, repo, branch)
+        if (!upstream) throw invalid(`${branch} has no upstream`)
+        return { branch, upstream }
+      }
+      const { branch, upstream } = await target()
+      // Fetched before taking the lock: a remote that does not answer must not hold up commits and staging here.
+      if (upstream.remote !== '.') await ctx.gitNetwork(repo, ['fetch', '--progress', arg(upstream.remote, 'remote')], { opId: opts.opId })
+      const heads = await readFile(path.join(await ctx.gitDir(repo), 'FETCH_HEAD'), 'utf8').catch(() => '')
+      const arrived = heads.split('\n').some((line) => line && !line.includes('\tnot-for-merge\t'))
+      return ctx.exclusive(repo, () => withMove(ctx, repo, async (): Promise<OperationResult> => {
+        if ((await target()).branch !== branch) throw invalid(`${branch} is no longer checked out, so nothing was pulled`)
+        const tracked = (await ctx.git(repo, ['rev-parse', '--symbolic-full-name', `${branch}@{upstream}`], { allowFailure: true })).stdout.trim()
+        const recurses = async () => (await ctx.git(repo, ['config', '--type=bool', '--get', 'submodule.recurse'], { allowFailure: true })).stdout.trim() === 'true'
+        // `git pull` itself, which asks the remote again, for what a plain rebase does not do and to say why nothing arrived.
+        const fetched = arrived && tracked.startsWith('refs/remotes/') && !(mode === 'rebase' && ((await isUnborn(ctx, repo)) || (await recurses())))
+        const args = fetched && mode === 'rebase' ? ['rebase', '--fork-point'] : ['pull', '--progress']
         if (mode === 'ff-only') args.push('--ff-only')
         else if (mode === 'merge') args.push('--no-rebase', '--ff', '--no-edit')
         else {
-          args.push('--rebase', '--autostash')
+          args.push(...(fetched ? ['--autostash'] : ['--rebase', '--autostash']))
           await clearInteractiveRebaseMarker(ctx, repo)
         }
-        const res = await ctx.gitNetwork(repo, args, { opId: opts.opId, allowFailure: true })
+        if (fetched) args.push(...(mode === 'rebase' ? [tracked] : ['.', tracked]))
+        const res = await (fetched ? ctx.git(repo, args, { allowFailure: true }) : ctx.gitNetwork(repo, args, { opId: opts.opId, allowFailure: true }))
         if (res.code !== 0 && mode === 'ff-only' && /not possible to fast-forward|diverg/i.test(res.stderr)) {
           return {
             ok: false,
@@ -138,10 +159,20 @@ export function createRemoteOps(ctx: GitContext): RemoteOps {
       }
     },
 
-    async deleteRemoteBranch(repo, remote, branch) {
+    async deleteRemoteBranch(repo, remote, branch, opts = {}) {
       const r = arg(remote, 'remote')
       const b = nameArg(branch, 'branch name').replace(/^refs\/heads\//, '')
-      await ctx.gitNetwork(repo, ['push', r, '--delete', `refs/heads/${b}`])
+      const remove = (...lease: string[]) => ctx.gitNetwork(repo, ['push', ...lease, r, '--delete', `refs/heads/${b}`])
+      if (!opts.expect) return void (await remove())
+      try {
+        await remove(`--force-with-lease=refs/heads/${b}:${arg(opts.expect, 'commit')}`)
+      } catch (err) {
+        if (!(err instanceof AdarError && /stale info/i.test(err.stderr ?? ''))) throw err
+        const there = await ctx.gitNetwork(repo, ['ls-remote', r, `refs/heads/${b}`])
+        if (there.stdout.trim()) throw withCode(err, 'HEAD_MOVED', `${r}/${b} has new commits, so it was not deleted.`)
+        // Somebody else deleted it: only its remote-tracking branch is left to go.
+        await remove()
+      }
     },
 
     async addRemote(repo, name, url) {

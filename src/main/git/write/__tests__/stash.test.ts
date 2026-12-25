@@ -273,3 +273,33 @@ describe('stash', () => {
     expect(read(dir, 'a.txt')).toBe('stashed\n')
   })
 })
+
+describe('a stash chosen before others were made', () => {
+  const setup = async () => {
+    const ops = createStashOps(testContext())
+    const dir = initRepo()
+    commitFile(dir, 'a.txt', 'a\n', 'a')
+    write(dir, 'a.txt', 'mine\n')
+    const mine = await ops.stashSave(dir, { message: 'mine' })
+    write(dir, 'a.txt', 'agent\n')
+    git(dir, ['stash', 'push', '-q', '-m', 'agent'])
+    return { ops, dir, mine }
+  }
+
+  it('is the one popped, whatever its place is now', async () => {
+    const { ops, dir, mine } = await setup()
+    expect(mine).toBe(git(dir, ['rev-parse', 'stash@{1}']).trim())
+    await ops.stashApply(dir, 0, { pop: true, sha: mine })
+    expect(read(dir, 'a.txt')).toBe('mine\n')
+    expect(stashList(dir)).toEqual([expect.stringMatching(/agent$/)])
+  })
+
+  it('is the one deleted, or none once it is gone', async () => {
+    const { ops, dir, mine } = await setup()
+    await ops.stashDrop(dir, 0, mine)
+    expect(stashList(dir)).toEqual([expect.stringMatching(/agent$/)])
+    await expectCode(ops.stashDrop(dir, 0, mine), 'NOT_FOUND')
+    await expectCode(ops.stashApply(dir, 0, { pop: true, sha: mine }), 'NOT_FOUND')
+    expect(stashList(dir)).toHaveLength(1)
+  })
+})

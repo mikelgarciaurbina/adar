@@ -198,7 +198,7 @@ export async function cleanUpBranches(repo: string, plan: CleanupPlan, chosen: C
   try {
     for (const i of local) {
       try {
-        await api.deleteBranch(repo, i.name, { force: true })
+        await api.deleteBranch(repo, i.name, { force: true, expect: i.sha })
         deleted.push({ ...i, upstream: upstreams.get(i.name) })
       } catch (err) {
         failed.push(`${i.label}: ${describeError(err)}`)
@@ -206,7 +206,7 @@ export async function cleanUpBranches(repo: string, plan: CleanupPlan, chosen: C
     }
     for (const i of remote) {
       try {
-        await api.deleteRemoteBranch(repo, plan.remoteName!, i.name)
+        await api.deleteRemoteBranch(repo, plan.remoteName!, i.name, { expect: i.sha })
         deletedRemote.push(i)
       } catch (err) {
         failed.push(`${i.label}: ${describeError(err)}`)
@@ -233,7 +233,7 @@ export async function cleanUpBranches(repo: string, plan: CleanupPlan, chosen: C
         await git.refresh(repo)
       },
       redo: async () => {
-        for (const b of deleted) await api.deleteBranch(repo, b.name, { force: true })
+        for (const b of deleted) await api.deleteBranch(repo, b.name, { force: true, expect: b.sha })
         await git.refresh(repo)
       }
     }, note)

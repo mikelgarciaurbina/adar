@@ -26,4 +26,9 @@ describe('parseFollowLog', () => {
     expect(map[sha3]).toEqual({ status: 'added', path: 'src/old.ts' })
     expect(sha4 in map).toBe(false) // merge commit without name-status
   })
+
+  it('reads a path git quotes', () => {
+    const sha = 'a'.repeat(40)
+    expect(parseFollowLog(`\x01${sha}\n\nR090\t"a\\tb.ts"\t"say \\"hi\\".ts"\n`)[sha]).toEqual({ status: 'renamed', oldPath: 'a\tb.ts', path: 'say "hi".ts' })
+  })
 })

@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
-import { classifyGitError, commandDisplay, dedupeSentences, friendlyMessage, gitError, runGit, stripGitPrefix, summarizeGitOutput } from './runner'
+import { classifyGitError, commandDisplay, dedupeSentences, defaultTimeout, friendlyMessage, gitError, runGit, stripGitPrefix, summarizeGitOutput } from './runner'
 
 const res = (stderr: string, stdout = '', code = 1) => ({ stderr, stdout, code })
 
@@ -164,5 +164,12 @@ describe('runGit', () => {
     } finally {
       rmSync(dir, { recursive: true, force: true })
     }
+  })
+})
+
+describe('how long git may take', () => {
+  it('never stops what writes files or runs hooks half way', () => {
+    for (const args of [['commit', '-F', '-'], ['-c', 'core.x=1', 'checkout', 'main'], ['--literal-pathspecs', 'reset', '--hard'], ['rebase', '--continue'], ['pull', '.', 'refs/remotes/origin/main'], ['bisect', 'reset']]) expect(defaultTimeout(args)).toBe(0)
+    for (const args of [['status'], ['-c', 'commit', 'log'], ['diff', 'checkout']]) expect(defaultTimeout(args)).toBe(120_000)
   })
 })

@@ -205,7 +205,10 @@ export class AskpassService {
     const id = randomUUID()
     const { kind, secret } = classifyPrompt(prompt)
     return new Promise<string | null>((resolve) => {
-      const timer = setTimeout(() => this.answer(id, null), REQUEST_TIMEOUT_MS)
+      const timer = setTimeout(() => {
+        this.answer(id, null)
+        this.emit({ type: 'credential-expired', id })
+      }, REQUEST_TIMEOUT_MS)
       timer.unref?.()
       this.pending.set(id, { resolve, timer, op })
       this.emit({ type: 'credential-request', id, prompt, kind, secret })

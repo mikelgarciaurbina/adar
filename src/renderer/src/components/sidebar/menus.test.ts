@@ -275,7 +275,7 @@ describe('tag, stash, submodule and section menus', () => {
     expect(find(tagMenu(ctx({ remotes: [] }), v1), 'Push tag')?.disabled).toBe(true)
   })
 
-  it('stash menu passes the stash index', () => {
+  it('stash menu passes the stash itself', () => {
     const s: Stash = { index: 2, ref: 'stash@{2}', sha: sha('e'), baseSha: sha('a'), message: 'WIP on main: x', date: 0 }
     const m = stashMenu(ctx(), s)
     expect(labels(m)).toEqual(['Apply stash', 'Pop stash', 'Delete stash…', 'Copy stash message'])
@@ -283,9 +283,9 @@ describe('tag, stash, submodule and section menus', () => {
     void find(m, 'Pop stash')!.onClick!()
     void find(m, 'Delete stash…')!.onClick!()
     void find(m, 'Copy stash message')!.onClick!()
-    expect(git.applyStash).toHaveBeenCalledWith('/repo', 2)
-    expect(git.popStash).toHaveBeenCalledWith('/repo', 2)
-    expect(git.dropStash).toHaveBeenCalledWith('/repo', 2)
+    expect(git.applyStash).toHaveBeenCalledWith('/repo', s)
+    expect(git.popStash).toHaveBeenCalledWith('/repo', s)
+    expect(git.dropStash).toHaveBeenCalledWith('/repo', s)
     expect(git.copyText).toHaveBeenCalledWith('WIP on main: x', 'Copied stash message')
   })
 

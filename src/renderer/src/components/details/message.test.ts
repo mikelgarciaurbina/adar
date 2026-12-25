@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { cleanMessage, composeEditedMessage, isSummaryTooLong, joinMessage, splitMessage, stashTitle, summaryLength, SUMMARY_SOFT_LIMIT } from './message'
+import { cleanMessage, composeEditedMessage, draftAfter, isSummaryTooLong, joinMessage, splitMessage, stashTitle, summaryLength, SUMMARY_SOFT_LIMIT } from './message'
 
 describe('splitMessage', () => {
   it('splits subject and body separated by a blank line', () => {
@@ -92,4 +92,10 @@ describe('composeEditedMessage', () => {
     expect(composeEditedMessage('Subject\n\nBody', 'Subject', 'Body edited')).toBe('Subject\n\nBody edited')
     expect(composeEditedMessage('Subject', 'Subject', 'New body')).toBe('Subject\n\nNew body')
   })
+})
+
+it('keeps what was typed while the hooks of a commit ran', () => {
+  const used = { summary: 'one', description: '' }
+  expect(draftAfter({ ...used }, used)).toEqual({ summary: '', description: '', amend: false })
+  expect(draftAfter({ summary: 'the next one', description: '' }, used)).toEqual({ amend: false })
 })

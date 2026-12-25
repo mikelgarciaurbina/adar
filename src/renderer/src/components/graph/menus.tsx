@@ -213,13 +213,13 @@ export function multiCommitMenu(repo: string, shas: readonly string[]): MenuItem
 export function stashMenu(repo: string, stash: Stash): MenuItem[] {
   return [
     { type: 'header', label: stash.ref },
-    { label: 'Apply stash', icon: <ArchiveRestore size={I} />, onClick: () => git.applyStash(repo, stash.index) },
-    { label: 'Pop stash', icon: <Archive size={I} />, onClick: () => git.popStash(repo, stash.index) },
+    { label: 'Apply stash', icon: <ArchiveRestore size={I} />, onClick: () => git.applyStash(repo, stash) },
+    { label: 'Pop stash', icon: <Archive size={I} />, onClick: () => git.popStash(repo, stash) },
     { type: 'separator' },
     { label: 'Create branch here…', icon: <GitBranch size={I} />, onClick: () => git.createBranch(repo, stash.baseSha) },
     { label: 'Copy stash message', icon: <Copy size={I} />, onClick: () => git.copyText(stash.message, 'Copied stash message') },
     { type: 'separator' },
-    { label: 'Delete stash…', icon: <Trash size={I} />, danger: true, onClick: () => git.dropStash(repo, stash.index) }
+    { label: 'Delete stash…', icon: <Trash size={I} />, danger: true, onClick: () => git.dropStash(repo, stash) }
   ]
 }
 

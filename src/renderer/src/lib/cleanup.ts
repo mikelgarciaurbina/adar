@@ -6,9 +6,9 @@
 import { sameCommit, type PullRequest, type RepoPullRequests } from '@shared/hosting'
 import type { BranchCleanupInfo, Ref, RefsResult } from '@shared/types'
 import { forkBranch, pullRef } from './pulls'
+import { LONG_LIVED } from './refs'
 
-/** Branches nobody means to clean up, wherever they are. */
-export const LONG_LIVED: readonly string[] = ['main', 'master', 'develop', 'development', 'dev', 'trunk', 'staging', 'production', 'stable']
+export { LONG_LIVED }
 const longLived = new Set(LONG_LIVED)
 /** Release branches: listed, never ticked for you. */
 const isRelease = (name: string) => /^(release|releases|hotfix|support)[/-]/.test(name)

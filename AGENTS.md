@@ -225,7 +225,10 @@ private hosts). Clean-room implementation: never copy GitKraken code, assets or 
     of its own in a file's history, a blame and the reflog (`asidePanel`), and another one in the Files view (`settings.filesPanel`).
     The left panel folds of its own in a window narrower than `NARROW_PX` until the user opens it (`leftHidden`); the tree of Files stays.
   - `actions/git.tsx` — user-level git actions (confirmations, toasts, busy state, refresh, undo entries). UI code calls
-    these instead of `api` for anything that mutates a repository. Deleting one branch (`deleteBranch`) lets git say
+    these instead of `api` for anything that mutates a repository. What was on screen may have moved: a stash is named by its
+    `sha`, never by its place alone, and deleting a branch, here or on a remote, says at which commit the user saw it
+    (`expect`, `HEAD_MOVED` otherwise). A branch that tracks a main branch of another name (`mainItTracks` in `lib/refs.ts`)
+    is asked about before it is pushed there. Deleting one branch (`deleteBranch`) lets git say
     first; "not fully merged" from git only means the branch is not in its upstream or, with none left, in HEAD, so
     Adar then asks only about commits that would be lost: none of its own (`getBranchOwnCommits`: in no other local
     branch and no remote branch, the count Clean up branches uses — `ownCommits` in `git/read/refs.ts`) or a pull
