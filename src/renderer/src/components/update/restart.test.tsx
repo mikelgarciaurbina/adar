@@ -35,6 +35,7 @@ vi.mock('@renderer/components/common/toast', () => ({ toast: toasts }))
 import { cacheKeyOf, editorCache } from '@renderer/components/conflicts/editorCache'
 import { useApp } from '@renderer/store/appStore'
 import { confirmCloseWindow, confirmQuit, confirmRestartForUpdate, installUpdate, manualInstallText, pageFailed, startUpdate, stoppedByQuitting, workLostOnRestart } from './restart'
+import { handleStatus } from './UpdateNotice'
 import { useUpdates } from './updateStore'
 
 const status = (canInstall: boolean): UpdateStatus =>
@@ -246,5 +247,14 @@ describe('closing the window while Adar goes on', () => {
     terminals.terminalList.mockResolvedValue([])
     expect(dialogs.confirm).not.toHaveBeenCalled()
     expect(asks.mock.calls[0][0]).toMatch(/^Quit Adar\?\n[^]*claude/)
+  })
+
+  it('shows an update again when it is asked for', async () => {
+    useUpdates.setState({ dismissed: '0.2.0' })
+    await startUpdate()
+    expect(useUpdates.getState().dismissed).toBeNull()
+    useUpdates.setState({ dismissed: '0.2.0' })
+    handleStatus({ ...status(true), manual: true })
+    expect(useUpdates.getState().dismissed).toBeNull()
   })
 })

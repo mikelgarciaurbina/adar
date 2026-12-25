@@ -23,12 +23,12 @@ function formatBytes(n: number): string {
   return mb >= 1 ? `${mb.toFixed(0)} MB` : `${Math.ceil(n / 1024)} KB`
 }
 
-function handleStatus(status: UpdateStatus) {
+export function handleStatus(status: UpdateStatus) {
   useUpdates.getState().setStatus(status)
   if (!status.manual) return
   if (status.state === 'not-available') toast.success(`You're up to date — Adar ${status.currentVersion} is the latest version.`)
   else if (status.state === 'error') toast.error(`Couldn't check for updates: ${status.error ?? 'unknown error'}`)
-  else if (status.state === 'available' && status.info) {
+  else if ((status.state === 'available' || status.state === 'downloaded') && status.info) {
     useUpdates.setState({ dismissed: null })
   }
 }
@@ -67,7 +67,7 @@ export function UpdateNotice() {
   const info = status?.info
   if (!status || !info) return null
   const visible = ['available', 'downloading', 'downloaded'].includes(status.state) || (status.state === 'error' && !!info)
-  const hidden = dismissed === info.latestVersion && status.state === 'available'
+  const hidden = dismissed === info.latestVersion && status.state !== 'downloading'
   // Windows / Linux: "Update" opens the release page instead of downloading.
   const fromPage = updatesFromReleasePage(info)
 

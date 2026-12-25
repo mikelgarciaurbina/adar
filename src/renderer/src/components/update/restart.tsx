@@ -145,6 +145,7 @@ async function offerManualInstall(manual: ManualInstall): Promise<void> {
 
 /** "Update": download only. The card, release notes and Settings then offer "Restart to update". */
 export async function startUpdate(): Promise<void> {
+  useUpdates.setState({ dismissed: null })
   try {
     await updates.updateDownload()
   } catch (err) {

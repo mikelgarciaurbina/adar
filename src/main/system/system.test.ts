@@ -701,4 +701,15 @@ describe('what is not answered, or cannot be read', () => {
       vi.useRealTimers()
     }
   })
+
+  it('keeps settings it could not read beside the new ones', async () => {
+    const dir = tmp()
+    const file = path.join(dir, 'settings.json')
+    await fs.writeFile(file, '{"openTabs":["/a"],')
+    await new SettingsStore(dir).updateSettings({ theme: 'light' })
+    expect(await fs.readFile(`${file}.bad`, 'utf8')).toBe('{"openTabs":["/a"],')
+    const fresh = tmp()
+    await new SettingsStore(fresh).updateSettings({ theme: 'light' })
+    expect(readdirSync(fresh)).not.toContain('settings.json.bad')
+  })
 })

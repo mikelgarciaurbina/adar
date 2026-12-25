@@ -4,7 +4,7 @@
 // is Node's fetch; the "GitHub" feed and assets are served from 127.0.0.1.
 import { execFileSync, spawn, spawnSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
+import { chmodSync, createWriteStream, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import http from 'node:http'
 import type { AddressInfo } from 'node:net'
 import os from 'node:os'
@@ -32,7 +32,7 @@ vi.mock('./admin', () => ({ runAsAdmin }))
 
 import { AdarError } from '@shared/errors'
 import { withoutInstallSection, type UpdateStatus } from '@shared/update'
-import { ADMIN_SWAP_SCRIPT, mainProcessPattern, Updater } from './updater'
+import { ADMIN_SWAP_SCRIPT, mainProcessPattern, Updater, writeTo } from './updater'
 
 let payload = Buffer.from('PK\u0003\u0004 pretend this is Adar.app zipped\n'.repeat(1000))
 let sha256 = createHash('sha256').update(payload).digest('hex')
@@ -132,6 +132,12 @@ describe('update download verification', () => {
     expect((await download()).error).toMatch(/larger/)
     feed({ digest: null })
     expect((await download()).status?.state).toBe('downloaded')
+  })
+
+  it('fails instead of waiting for ever when the disk refuses what arrives', async () => {
+    const out = createWriteStream(path.join(tmp, 'no', 'such', 'folder', 'x.zip'))
+    out.on('error', () => undefined)
+    await expect(writeTo(out, payload)).rejects.toThrow(/ENOENT/)
   })
 
   it('never downloads from hosts other than GitHub release storage (or the loopback test feed)', async () => {
