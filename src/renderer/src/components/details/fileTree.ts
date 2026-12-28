@@ -1,7 +1,7 @@
 // Pure helpers that turn a flat list of changed files into the rows shown by
 // the right panel's file lists: a sorted flat "Path" view, or a collapsible
 // "Tree" view of folders (single-child folder chains are compacted, like
-// "src/renderer/src", to keep the list dense).
+// "src/renderer/src", and a folder of one file is that file, to keep the list dense).
 
 import type { FileChange } from '@shared/types'
 
@@ -13,6 +13,7 @@ export interface TreeDir {
   /** Full repo-relative directory path without trailing slash ('' for the root). */
   path: string
   dirs: TreeDir[]
+  /** Its own files, and those that are alone in a folder below it. */
   files: FileChange[]
   /** Number of files below this directory (recursive). */
   count: number
@@ -20,7 +21,7 @@ export interface TreeDir {
 
 export type FileRow =
   | { kind: 'dir'; key: string; path: string; name: string; depth: number; collapsed: boolean; count: number }
-  | { kind: 'file'; key: string; file: FileChange; depth: number }
+  | { kind: 'file'; key: string; file: FileChange; depth: number; folder: string }
 
 const collator = new Intl.Collator(undefined, { numeric: true, sensitivity: 'base' })
 
@@ -57,7 +58,7 @@ interface MutableDir {
   files: FileChange[]
 }
 
-/** Build a directory tree. With `compact`, chains of folders holding a single folder and no files are merged. */
+/** Build a directory tree. With `compact`, chains of folders holding a single folder and no files are merged, and a folder of one file gives it to the folder above. */
 export function buildTree(files: readonly FileChange[], compact = true): TreeDir {
   const root: MutableDir = { name: '', path: '', dirs: new Map(), files: [] }
   for (const f of files) {
@@ -79,8 +80,10 @@ export function buildTree(files: readonly FileChange[], compact = true): TreeDir
   }
 
   const finish = (d: MutableDir): TreeDir => {
-    const dirs = [...d.dirs.values()].map(finish).sort((a, b) => comparePaths(a.name, b.name))
-    const own = [...d.files].sort((a, b) => comparePaths(fileBaseName(a.path), fileBaseName(b.path)))
+    const below = [...d.dirs.values()].map(finish)
+    const alone = (c: TreeDir) => compact && c.count === 1
+    const dirs = below.filter((c) => !alone(c)).sort((a, b) => comparePaths(a.name, b.name))
+    const own = [...d.files, ...below.filter(alone).flatMap((c) => c.files)].sort((a, b) => comparePaths(fileBaseName(a.path), fileBaseName(b.path)) || comparePaths(a.path, b.path))
     const count = own.length + dirs.reduce((n, c) => n + c.count, 0)
     let out: TreeDir = { name: d.name, path: d.path, dirs, files: own, count }
     if (compact && d.path !== '') {
@@ -103,7 +106,7 @@ export function flattenTree(root: TreeDir, collapsed: ReadonlySet<string>): File
       rows.push({ kind: 'dir', key: `d:${d.path}`, path: d.path, name: d.name, depth, collapsed: isCollapsed, count: d.count })
       if (!isCollapsed) walk(d, depth + 1)
     }
-    for (const f of dir.files) rows.push({ kind: 'file', key: `f:${f.path}`, file: f, depth })
+    for (const f of dir.files) rows.push({ kind: 'file', key: `f:${f.path}`, file: f, depth, folder: fileDirName(f.path).slice(dir.path ? dir.path.length + 1 : 0) })
   }
   walk(root, 0)
   return rows
@@ -120,10 +123,37 @@ export function treeFileOrder(root: TreeDir): FileChange[] {
   return out
 }
 
+/** "a/b/c.ts" → ["a/b", "a"]. */
+export function foldersOver(path: string): string[] {
+  const out: string[] = []
+  for (let dir = fileDirName(path); dir; dir = fileDirName(dir)) out.push(dir)
+  return out
+}
+
+export const BIG_FOLDER = 10
+
+/** The folders to fold for their size: the innermost, and none at the top. One stays folded as its files leave, unless one inside it folds. */
+export function bigFolders(root: TreeDir, was: ReadonlySet<string>): Set<string> {
+  const out = new Set<string>()
+  const foldsInside = (dir: TreeDir): boolean => {
+    let any = false
+    for (const d of dir.dirs) {
+      const inside = foldsInside(d)
+      const top = dir === root
+      const folds = (!top && d.files.length > BIG_FOLDER) || (!inside && ((!top && d.count > BIG_FOLDER) || was.has(d.path)))
+      if (folds) out.add(d.path)
+      any ||= inside || folds
+    }
+    return any
+  }
+  foldsInside(root)
+  return out
+}
+
 /** Rows to render for a list in the given mode. */
-export function buildRows(files: readonly FileChange[], mode: FileViewMode, collapsed: ReadonlySet<string>): FileRow[] {
+export function buildRows(files: readonly FileChange[], mode: FileViewMode, collapsed: ReadonlySet<string>, asGiven = false): FileRow[] {
   if (mode === 'tree') return flattenTree(buildTree(files), collapsed)
-  return sortByPath(files).map((file) => ({ kind: 'file' as const, key: `f:${file.path}`, file, depth: 0 }))
+  return (asGiven ? files : sortByPath(files)).map((file) => ({ kind: 'file' as const, key: `f:${file.path}`, file, depth: 0, folder: fileDirName(file.path) }))
 }
 
 /** Files in the order they are displayed (used for diff prev/next siblings and range selection). */

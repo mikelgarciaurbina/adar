@@ -13,6 +13,7 @@ const { useApp } = await import('@renderer/store/appStore')
 const { EMPTY_ENTRY, entryKey, useReview } = await import('./reviewStore')
 const { ReviewView } = await import('./ReviewView')
 const { WorkReviewPanel } = await import('./WorkReviewPanel')
+const { fileGroups, fileOrder } = await import('./model')
 
 const REPO = '/p/widgets'
 const tab = { path: REPO, name: 'widgets', center: { kind: 'graph' }, selection: { kind: 'none' }, commits: [] } as unknown as RepoTab
@@ -38,6 +39,15 @@ describe('reviewing work', () => {
   it('counts viewed files and offers a filter only with more than ten', () => {
     expect(show(files(10))).not.toContain('rv-progress')
     expect(text(show(files(11)))).toContain('0 of 11 viewed')
+  })
+
+  it('lists many files by folder, and goes through them in the order they show', () => {
+    const many = [...files(9), { path: 'src/lib/a.ts', status: 'modified' as const }, { path: 'src/lib/b.ts', status: 'modified' as const }]
+    const names = (html: string) => [...html.matchAll(/det-row-name[^>]*>([^<]*)</g)].map((m) => m[1])
+    expect(names(show(many)).slice(0, 4)).toEqual(['src', 'lib', 'a.ts', 'b.ts'])
+    expect(fileOrder(fileGroups(many, null), false, 'tree').slice(0, 3).map((f) => f.path)).toEqual(['src/lib/a.ts', 'src/lib/b.ts', 'src/f0.ts'])
+    expect(show(many)).toMatch(/det-row-active"[^>]*data-path="src\/lib\/a\.ts"/)
+    expect(names(show(files(10)))[0]).toBe('f0.ts')
   })
 
   it('offers what changed since the review only after one', () => {

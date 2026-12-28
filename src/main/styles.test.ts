@@ -128,7 +128,6 @@ describe('selection', () => {
     'editor.css .ed-row-current',
     'reflog.css .rl-row.rl-row-sel',
     'rebase.css .rb-selected .rb-row',
-    'review.css .rv-f-sel',
     'review.css .rv-vo-on',
     'diff.css .diff-hl-item.diff-hl-active',
     'pulls.css .pr-option-on',

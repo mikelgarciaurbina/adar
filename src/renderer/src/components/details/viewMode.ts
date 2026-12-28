@@ -1,7 +1,9 @@
 import { create } from 'zustand'
 import type { FileViewMode } from './fileTree'
 
-const STORAGE_KEY = 'adar.details.fileView'
+const STORAGE_KEY = 'adar.files.view'
+/** Until 0.39 its button wrote Paths here for whoever tried Folders and went back: only Folders is read from it. */
+const OLD_KEY = 'adar.details.fileView'
 export const FOLDERS_FROM = 11
 export const FOLDERS_UNTIL = 5
 
@@ -14,7 +16,8 @@ export function viewModeFor(choice: FileViewChoice, files: number): FileViewMode
 function readStored(): FileViewChoice {
   try {
     const v = globalThis.localStorage?.getItem(STORAGE_KEY)
-    return v === 'tree' || v === 'path' ? v : 'auto'
+    if (v === 'tree' || v === 'path' || v === 'auto') return v
+    return globalThis.localStorage?.getItem(OLD_KEY) === 'tree' ? 'tree' : 'auto'
   } catch {
     return 'auto'
   }
@@ -23,11 +26,13 @@ function readStored(): FileViewChoice {
 const inFolders = new Set<string>()
 
 /** For a list that changes on screen: staging a rename or an agent at work moves the count by one, and that must not reorder it. */
-export function steadyViewMode(choice: FileViewChoice, repo: string, files: number): FileViewMode {
-  if (files >= FOLDERS_FROM) inFolders.add(repo)
-  else if (files <= FOLDERS_UNTIL) inFolders.delete(repo)
-  return choice === 'auto' ? (inFolders.has(repo) ? 'tree' : 'path') : choice
+export function steadyViewMode(choice: FileViewChoice, list: string, files: number): FileViewMode {
+  if (files >= FOLDERS_FROM) inFolders.add(list)
+  else if (files <= FOLDERS_UNTIL) inFolders.delete(list)
+  return choice === 'auto' ? (inFolders.has(list) ? 'tree' : 'path') : choice
 }
+
+export const forgetView = (list: string): boolean => inFolders.delete(list)
 
 interface ViewModeState {
   mode: FileViewChoice

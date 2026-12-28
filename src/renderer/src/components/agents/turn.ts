@@ -55,6 +55,8 @@ export type Item =
   | { kind: 'commit'; sha: string; subject: string; at: number }
   | { kind: 'push'; to: string; at: number }
 
+export type FileItem = Extract<Item, { kind: 'file' }>
+
 const MAX_COMMITS = 50
 
 const left = (files: readonly Touched[]): Touched[] => files.filter((f) => !f.committed)
@@ -170,6 +172,13 @@ export function itemsOf(turn: Turn): Item[] {
     ...files.sort((a, b) => b.first - a.first || b.at - a.at).map(({ path, status, first, at, away }) => ({ kind: 'file' as const, path, status, first, at, away })),
     ...rest.sort((a, b) => b.at - a.at)
   ]
+}
+
+/** The files by the path the card lists each under: with some here and some in another worktree, those say which. */
+export function pathsOf(turn: Turn, items: readonly Item[]): Map<string, FileItem> {
+  const files = items.filter((i) => i.kind === 'file')
+  const both = files.some((f) => f.away) && files.some((f) => !f.away)
+  return new Map(files.map((f) => [both && f.away ? `../${turn.away!.name}/${f.path}` : f.path, f]))
 }
 
 /** The folder where the work of a turn is, with its commits there; null when there is nothing to review. */

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { GITHUB_FEATURES, type PullReviewData, type ReviewRange, type ReviewThread, type WorkReviewRange } from '@shared/review'
 import type { FileChange } from '@shared/types'
-import { agentPrompt, coAuthorAgents, conversation, fileGroups, isGenerated, noteQuote, settleReview, sinceBanner, threadCounts, threadsOf, workSinceBanner, workSinceFiles } from './model'
+import { agentPrompt, coAuthorAgents, conversation, fileGroups, fileOrder, filterGroups, isGenerated, noteQuote, settleReview, sinceBanner, threadCounts, threadsOf, workSinceBanner, workSinceFiles } from './model'
 
 const sha = (c: string) => c.repeat(40)
 
@@ -32,6 +32,15 @@ describe('Review view helpers', () => {
     expect(fileGroups(all, null)).toEqual({ changed: [all[3], all[1], all[0]], reviewed: [], generated: [all[2]] })
     const since = [{ path: 'src/b.ts', status: 'modified' as const, additions: 2 }]
     expect(fileGroups(all, since)).toEqual({ changed: since, reviewed: [all[3], all[1]], generated: [all[2]] })
+  })
+
+  it('goes from file to file in the order on screen, also with a filter', () => {
+    const files = ['0a.ts', 'lib/a.ts', 'lib/b.ts'].map((name) => ({ path: `src/${name}`, status: 'modified' as const }))
+    const groups = fileGroups([...files, { path: 'package-lock.json', status: 'modified' }], null)
+    const order = (text: string) => fileOrder(filterGroups(groups, text), false, 'tree').map((f) => f.path)
+    expect(order('')).toEqual(['src/lib/a.ts', 'src/lib/b.ts', 'src/0a.ts'])
+    expect(order(' A.ts')).toEqual(['src/0a.ts', 'src/lib/a.ts'])
+    expect(filterGroups(groups, ' ')).toBe(groups)
   })
 
   const thread = (over: Partial<ReviewThread>): ReviewThread => ({
