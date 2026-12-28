@@ -50,6 +50,8 @@ export interface MenuAnchor {
 
 export interface FileListProps {
   files: readonly FileChange[]
+  /** What `files` is a part of, when they go from one list to another: see `buildTree`. */
+  among?: readonly FileChange[]
   mode: FileViewMode
   ariaLabel: string
   /** File whose diff is currently open (highlighted). */
@@ -99,24 +101,27 @@ interface RowCallbacks {
   contextMenu(row: FileRow, e: React.MouseEvent): void
 }
 
-/** Where focus goes when its row leaves the list: from a file to a file, so that Enter goes on staging. */
-export function nextFocus(rows: readonly Pick<FileRow, 'kind'>[], at: number, wasFile: boolean): number {
-  const from = Math.min(at, rows.length - 1)
-  if (!wasFile) return from
-  for (let i = from; i < rows.length; i++) if (rows[i].kind === 'file') return i
-  for (let i = from; i >= 0; i--) if (rows[i].kind === 'file') return i
-  return from
+type Place = Pick<FileRow, 'kind' | 'key'>
+
+/** Where focus goes when its row leaves the list: to what came after it, from a file to a file, so that Enter goes on staging. */
+export function nextFocus(was: readonly Place[], rows: readonly Place[], key: string): string {
+  const at = Math.max(0, was.findIndex((r) => r.key === key))
+  const here = new Set(rows.map((r) => r.key))
+  const stays = (r: Place) => here.has(r.key) && (r.kind === 'file' || was[at].kind === 'dir')
+  const next = was.slice(at + 1).find(stays) ?? was.slice(0, at).findLast(stays) ?? rows[Math.min(at, rows.length - 1)]
+  return next.key
 }
 
 export function FileList(props: FileListProps) {
-  const { files, mode, activePath, selected, pending, ariaLabel, multiselectable, className, dense, asGiven, foldBig, expanded = NONE, scroller } = props
+  const { files, among, mode, activePath, selected, pending, ariaLabel, multiselectable, className, dense, asGiven, foldBig, expanded = NONE, scroller } = props
   const [chosen, setChosen] = useState<ReadonlyMap<string, boolean>>(() => new Map())
   const big = useRef(NONE)
   const [focusKey, setFocusKey] = useState<string | null>(null)
   const [hasFocus, setHasFocus] = useState(false)
   /** Keyboard focus ring only after keyboard interaction (like :focus-visible). */
   const [keyboardMode, setKeyboardMode] = useState(false)
-  const lastIndex = useRef(-1)
+  /** The rows when the focused one was last among them. */
+  const lastRows = useRef<readonly FileRow[]>([])
   /** Time of the last keyboard move that may have opened a diff (see onBlur). */
   const keyNavAt = useRef(0)
   const scrollRef = useRef<HTMLDivElement | null>(null)
@@ -136,7 +141,7 @@ export function FileList(props: FileListProps) {
     big.current = foldBig && mode === 'tree' ? bigFolders(buildTree(files), big.current) : NONE
     return new Set([...[...big.current].filter((dir) => !chosen.has(dir)), ...[...chosen].flatMap(([dir, folded]) => (folded ? [dir] : []))])
   }, [files, mode, chosen, foldBig])
-  const rows = useMemo(() => buildRows(files, mode, collapsed, asGiven), [files, mode, collapsed, asGiven])
+  const rows = useMemo(() => buildRows(files, mode, collapsed, asGiven, among), [files, mode, collapsed, asGiven, among])
 
   // A click anywhere ends the "keep focus after arrowing" window (the user chose a new target).
   useEffect(() => {
@@ -150,13 +155,11 @@ export function FileList(props: FileListProps) {
   const virtual = rows.length > VIRTUALIZE_THRESHOLD && !flows
 
   const focusIndex = useMemo(() => (focusKey ? rows.findIndex((r) => r.key === focusKey) : -1), [rows, focusKey])
-  if (focusIndex >= 0) lastIndex.current = focusIndex
+  if (focusIndex >= 0) lastRows.current = rows
 
-  // When the focused row disappears (e.g. the file was staged), keep focus at the same position.
+  // When the focused row disappears (e.g. the file was staged), go on from where it was.
   useEffect(() => {
-    if (focusKey && focusIndex < 0 && rows.length && lastIndex.current >= 0) {
-      setFocusKey(rows[nextFocus(rows, lastIndex.current, focusKey.startsWith('f:'))].key)
-    }
+    if (focusKey && focusIndex < 0 && rows.length && lastRows.current.length) setFocusKey(nextFocus(lastRows.current, rows, focusKey))
   }, [focusKey, focusIndex, rows])
 
   const scrollToIndex = useCallback((index: number) => {

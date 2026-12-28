@@ -103,6 +103,7 @@ export function WipPanel({ tab }: { tab: RepoTab }) {
   }, [status])
 
   const merged = useMemo(() => (one ? oneList(unstaged, staged) : null), [one, unstaged, staged])
+  const both = useMemo(() => [...unstaged, ...staged], [unstaged, staged])
 
   const conflictFiles = useMemo<FileChange[]>(() => conflicted.map((c) => ({ path: c.path, status: 'conflicted' })), [conflicted])
   const conflictKinds = useMemo(() => new Map(conflicted.map((c) => [c.path, c.kind])), [conflicted])
@@ -260,6 +261,7 @@ export function WipPanel({ tab }: { tab: RepoTab }) {
             repo={repo}
             kind="unstaged"
             files={unstaged}
+            among={both}
             mode={mode}
             activePath={center.kind === 'diff' && center.target.kind === 'unstaged' ? center.target.path : editingUnstaged ? editing! : null}
             open={fileOpen}
@@ -281,6 +283,7 @@ export function WipPanel({ tab }: { tab: RepoTab }) {
             repo={repo}
             kind="staged"
             files={staged}
+            among={both}
             mode={mode}
             activePath={center.kind === 'diff' && center.target.kind === 'staged' ? center.target.path : (!editingUnstaged && editing) || null}
             open={fileOpen}
@@ -346,6 +349,8 @@ interface WipSectionProps {
   repo: string
   kind: WipKind | 'one'
   files: FileChange[]
+  /** Those of both lists, when there are two. */
+  among?: FileChange[]
   marks?: ReadonlyMap<string, Mark>
   mode: FileViewMode
   activePath: string | null
@@ -365,10 +370,10 @@ interface WipSectionProps {
 
 /** Memoised so typing in the commit composer does not re-render the file lists. */
 const WipSection = memo(function WipSection(props: WipSectionProps) {
-  const { repo, kind, files, mode, activePath, open, selection, onSelection, pending, stage, unstage, total, unstagedCount, stagedCount, more, marks = NO_MARKS } = props
+  const { repo, kind, files, among, mode, activePath, open, selection, onSelection, pending, stage, unstage, total, unstagedCount, stagedCount, more, marks = NO_MARKS } = props
   const isUnstaged = kind === 'unstaged'
   const one = kind === 'one'
-  const order = useMemo(() => displayOrder(files, mode).map((f) => f.path), [files, mode])
+  const order = useMemo(() => displayOrder(files, mode, among).map((f) => f.path), [files, mode, among])
   const existing = useMemo(() => new Set(order), [order])
   const sel = useMemo(() => pruneSelection(selection, existing), [selection, existing])
   // Forget files that left the list so they are not re-selected when they come back.
@@ -450,6 +455,7 @@ const WipSection = memo(function WipSection(props: WipSectionProps) {
     >
       <FileList
         files={files}
+        among={among}
         mode={mode}
         ariaLabel={one ? 'Changed files' : isUnstaged ? 'Unstaged files' : 'Staged files'}
         markOf={one ? (path) => marks.get(path) ?? 'off' : undefined}

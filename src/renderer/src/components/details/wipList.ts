@@ -48,8 +48,9 @@ export function wipSiblings(repo: string, status: WorkingStatus, { kind, path: o
   const mode = steadyViewMode(useFileViewMode.getState().mode, repo, uniquePathCount(status.unstaged, status.staged, status.conflicted))
   const conflicted = new Set(status.conflicted.map((c) => c.path))
   const listed = (files: FileChange[]) => files.filter((f) => !conflicted.has(f.path))
-  if (useApp.getState().settings.changesLists === 'two') return displayOrder(listed(status[kind]), mode).map((f) => ({ kind, path: f.path }))
-  const { files, marks } = oneList(listed(status.unstaged), listed(status.staged))
+  const [unstaged, staged] = [listed(status.unstaged), listed(status.staged)]
+  if (useApp.getState().settings.changesLists === 'two') return displayOrder(kind === 'staged' ? staged : unstaged, mode, [...unstaged, ...staged]).map((f) => ({ kind, path: f.path }))
+  const { files, marks } = oneList(unstaged, staged)
   return displayOrder(files, mode).map((f) => ({ kind: f.path === open ? kind : kindOf(marks.get(f.path)), path: f.path }))
 }
 

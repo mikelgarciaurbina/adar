@@ -232,16 +232,17 @@ function Card({ id, turn }: { id: string; turn: Turn }) {
   const [opened, setOpened] = useState<ReadonlyMap<string, boolean>>(() => new Map())
   const [reads, setReads] = useState<ReadonlyMap<string, Read>>(() => new Map())
   const onRead = useCallback((key: string, read: Read) => setReads((s) => new Map(s).set(key, read)), [])
-  useEffect(() => {
-    const keys = new Set(files.map(keyOf))
-    setOpened((s) => kept(s, keys))
-    setReads((s) => kept(s, keys))
-  }, [files])
   const countsOf = (item: FileItem) => {
     const read = reads.get(keyOf(item))
     return typeof read === 'object' ? read : null
   }
   const counted = mode === 'path' || files.length <= COUNTED ? COUNTED : 0
+  /** The ones read again as they change: only these say their lines, since a count left from before would be wrong. */
+  const followed = useMemo(() => files.filter((f, n) => n < counted || opened.has(keyOf(f))), [files, counted, opened])
+  useEffect(() => {
+    setOpened((s) => kept(s, new Set(files.map(keyOf))))
+    setReads((s) => kept(s, new Set(followed.map(keyOf))))
+  }, [files, followed])
   const [list, setList] = useState<HTMLDivElement | null>(null)
   const listed = useMemo(
     () => [...byPath].map(([path, item]): FileChange => ({ path, status: item.status, additions: countsOf(item)?.additions, deletions: countsOf(item)?.deletions })),
@@ -297,7 +298,9 @@ function Card({ id, turn }: { id: string; turn: Turn }) {
           <ChevronUp size={14} />
         </button>
       </header>
-      {files.map((item, n) => (n < counted || opened.has(keyOf(item))) && <ReadDiff key={keyOf(item)} turn={turn} item={item} onRead={onRead} />)}
+      {followed.map((item) => (
+        <ReadDiff key={keyOf(item)} turn={turn} item={item} onRead={onRead} />
+      ))}
       <div className="ag-card-list" ref={setList}>
         <Others turn={turn} items={items.filter((i) => i.kind === 'away')} />
         <FileList

@@ -27,14 +27,20 @@ describe('what a row says', () => {
 })
 
 describe('the focus when its row leaves the list', () => {
-  const kinds = ['dir', 'file', 'dir', 'file'].map((kind) => ({ kind: kind as 'dir' | 'file' }))
-  it('goes from a file to the next file, past a folder, or back to the last one', () => {
-    expect(nextFocus(kinds, 2, true)).toBe(3)
-    expect(nextFocus(kinds, 9, true)).toBe(3)
-    expect(nextFocus(kinds.slice(0, 3), 2, true)).toBe(1)
+  const at = (...keys: string[]) => keys.map((key) => ({ key, kind: key.startsWith('d:') ? ('dir' as const) : ('file' as const) }))
+  const was = at('d:a', 'f:a/1', 'f:a/2', 'd:b', 'f:b/1', 'f:b/2')
+  it('goes from a file to the file that came after it, past a folder, or back to the last one', () => {
+    expect(nextFocus(was, at('d:a', 'f:a/2', 'd:b', 'f:b/1', 'f:b/2'), 'f:a/1')).toBe('f:a/2')
+    expect(nextFocus(was, at('d:a', 'f:a/1', 'd:b', 'f:b/1', 'f:b/2'), 'f:a/2')).toBe('f:b/1')
+    expect(nextFocus(was, at('d:a', 'f:a/1', 'd:b', 'f:b/1'), 'f:b/2')).toBe('f:b/1')
   })
-  it('stays where it was from a folder, or with no file in sight', () => {
-    expect(nextFocus(kinds, 2, false)).toBe(2)
-    expect(nextFocus(kinds.slice(0, 1), 5, true)).toBe(0)
+  it('finds it where it is now, also when its folder lost its row or it moved', () => {
+    expect(nextFocus(was, at('d:b', 'f:b/1', 'f:b/2'), 'f:a/2')).toBe('f:b/1')
+    expect(nextFocus(was, at('d:b', 'f:b/1', 'f:b/2', 'f:a/2'), 'f:a/1')).toBe('f:a/2')
+  })
+  it('goes from a folder to what came after it, and stays about where it was with nothing left of before', () => {
+    expect(nextFocus(was, at('d:a', 'f:a/1', 'f:a/2', 'f:b/1'), 'd:b')).toBe('f:b/1')
+    expect(nextFocus(was, at('f:x', 'f:y'), 'f:b/2')).toBe('f:y')
+    expect(nextFocus(was, at('d:c'), 'f:a/1')).toBe('d:c')
   })
 })

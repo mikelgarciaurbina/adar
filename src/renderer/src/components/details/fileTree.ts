@@ -58,8 +58,20 @@ interface MutableDir {
   files: FileChange[]
 }
 
-/** Build a directory tree. With `compact`, chains of folders holding a single folder and no files are merged, and a folder of one file gives it to the folder above. */
-export function buildTree(files: readonly FileChange[], compact = true): TreeDir {
+/** The folders with more than one of these files below them. */
+function shared(files: readonly FileChange[]): Set<string> {
+  const seen = new Set<string>()
+  const out = new Set<string>()
+  for (const path of new Set(files.map((f) => f.path))) for (const dir of foldersOver(path)) (seen.has(dir) ? out : seen).add(dir)
+  return out
+}
+
+/**
+ * Build a directory tree. With `compact`, chains of folders holding a single folder and no files are merged, and a folder of one file gives it to the folder above.
+ * `among`: what `files` is a part of. A folder of several of those keeps its row with one left here, so that staging moves no other file.
+ */
+export function buildTree(files: readonly FileChange[], compact = true, among?: readonly FileChange[]): TreeDir {
+  const several = among && shared(among)
   const root: MutableDir = { name: '', path: '', dirs: new Map(), files: [] }
   for (const f of files) {
     const dir = fileDirName(f.path)
@@ -81,7 +93,7 @@ export function buildTree(files: readonly FileChange[], compact = true): TreeDir
 
   const finish = (d: MutableDir): TreeDir => {
     const below = [...d.dirs.values()].map(finish)
-    const alone = (c: TreeDir) => compact && c.count === 1
+    const alone = (c: TreeDir) => compact && c.count === 1 && !several?.has(c.path)
     const dirs = below.filter((c) => !alone(c)).sort((a, b) => comparePaths(a.name, b.name))
     const own = [...d.files, ...below.filter(alone).flatMap((c) => c.files)].sort((a, b) => comparePaths(fileBaseName(a.path), fileBaseName(b.path)) || comparePaths(a.path, b.path))
     const count = own.length + dirs.reduce((n, c) => n + c.count, 0)
@@ -151,14 +163,14 @@ export function bigFolders(root: TreeDir, was: ReadonlySet<string>): Set<string>
 }
 
 /** Rows to render for a list in the given mode. */
-export function buildRows(files: readonly FileChange[], mode: FileViewMode, collapsed: ReadonlySet<string>, asGiven = false): FileRow[] {
-  if (mode === 'tree') return flattenTree(buildTree(files), collapsed)
+export function buildRows(files: readonly FileChange[], mode: FileViewMode, collapsed: ReadonlySet<string>, asGiven = false, among?: readonly FileChange[]): FileRow[] {
+  if (mode === 'tree') return flattenTree(buildTree(files, true, among), collapsed)
   return (asGiven ? files : sortByPath(files)).map((file) => ({ kind: 'file' as const, key: `f:${file.path}`, file, depth: 0, folder: fileDirName(file.path) }))
 }
 
 /** Files in the order they are displayed (used for diff prev/next siblings and range selection). */
-export function displayOrder(files: readonly FileChange[], mode: FileViewMode): FileChange[] {
-  return mode === 'tree' ? treeFileOrder(buildTree(files)) : sortByPath(files)
+export function displayOrder(files: readonly FileChange[], mode: FileViewMode, among?: readonly FileChange[]): FileChange[] {
+  return mode === 'tree' ? treeFileOrder(buildTree(files, true, among)) : sortByPath(files)
 }
 
 /** Files located inside `dir` (recursively). */

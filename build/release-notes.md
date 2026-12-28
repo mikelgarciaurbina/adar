@@ -5,6 +5,12 @@
   one changed file no longer takes a line of its own.
 - **The agent's card stays short.** A folder inside another one starts folded when it has more than ten files, and lights up
   when the agent changes something in it.
+- **A review goes with you.** The arrow keys go through the files, the open one stays in sight, and with a filter typed the
+  next file is the next one it finds.
+
+### Fixed
+- **Enter stages files in the order you see them.** With Changes and Staged in two lists by folder, it could skip one.
+- **The agent's card shows sooner** when it has hundreds of files. The window could stop for seconds while it listed them.
 
 If you had chosen **Paths** for your lists, choose it again in the **⋯** of Changes: it now counts for the review and the
 card too.

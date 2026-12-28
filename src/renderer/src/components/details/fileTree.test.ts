@@ -84,6 +84,26 @@ describe('buildTree', () => {
   })
 })
 
+describe('a list that is a part of another', () => {
+  const all = [f('docs/1.md'), f('docs/2.md'), f('docs/3.md'), f('src/a.ts'), f('src/lib/x.ts'), f('src/lib/y.ts'), f('alone/z.ts')]
+  const order = (files: FileChange[], among?: FileChange[]) => displayOrder(files, 'tree', among).map((x) => x.path)
+
+  it('moves no file while the others are staged one by one', () => {
+    const whole = order(all, all)
+    expect(whole).toEqual(order(all))
+    for (let n = 0; n < whole.length; n++) expect(order(all.filter((x) => whole.indexOf(x.path) >= n), all)).toEqual(whole.slice(n))
+  })
+
+  it('keeps the row of a folder of several with one left, and gives none to one that only had one', () => {
+    const rows = buildRows([f('docs/3.md'), f('alone/z.ts')], 'tree', new Set(), false, all)
+    expect(rows.map((r) => (r.kind === 'dir' ? `${r.name}/` : `${r.folder}|${fileBaseName(r.file.path)}`))).toEqual(['docs/', '|3.md', 'alone|z.ts'])
+  })
+
+  it('counts once a file that is staged in part', () => {
+    expect(buildRows([f('alone/z.ts')], 'tree', new Set(), false, [f('alone/z.ts'), f('alone/z.ts')])[0].kind).toBe('file')
+  })
+})
+
 describe('flattenTree / buildRows', () => {
   const files = [f('src/b.ts'), f('src/a.ts'), f('src/lib/x.ts'), f('top.md')]
 

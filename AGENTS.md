@@ -336,7 +336,8 @@ private hosts). Clean-room implementation: never copy GitKraken code, assets or 
     a card that floats in the pane's corner, in its project and in the agents view, and never changes the terminal's size:
     each file with its diff under it, Review, and Commit, whose message is written there. Only the user folds it, to a
     "3 files" button in the same corner, per terminal and kept in localStorage. A file keeps the place where it first came
-    in, the newest first, until there are enough to list by folder, those of more than ten files folded (`bigFolders`);
+    in, the newest first, until there are enough to list by folder, those of more than ten files folded (`bigFolders`); only a file
+    that is read again as it changes says its lines (`followed`);
     what is new since the card was last seen is lit for a moment (`shown.ts`, pure), or the folded folder it is in. The keyboard stays in the terminal,
     and Esc there is the agent's. It commits the card's own files and nothing else that is staged
     (`toCommit`, `paths` of `api.commit` → `git commit --only`); where a file is partly staged or a merge is under way the
@@ -495,7 +496,8 @@ private hosts). Clean-room implementation: never copy GitKraken code, assets or 
     branches and tags go before its message, in no column of their own; its author is their picture, named once that
     column is widened), `sidebar`, `details` (commit details, staging, composer; `FileList.tsx` is the one list of changed
     files, here, in a review and on an agent's card: a file's name with its folder in grey after it and, from eleven on and until five
-    are left, by folder, unless Paths or Folders was chosen: `viewMode.ts`; a folder of one file takes no row, `fileTree.ts`, pure;
+    are left, by folder, unless Paths or Folders was chosen: `viewMode.ts`; a folder of one changed file takes no row, staged or not (`among`), so that
+    staging a file moves no other, `fileTree.ts`, pure;
     what is not committed is one list with a box per file — ticked is staged, whoever staged it, and half ticked is staged in
     part — or two, Changes and Staged, as whoever used Adar before 0.39 keeps them: `settings.changesLists`, `wipList.ts`, pure),
     `diff` (diff, blame, history; changed images in `ImageDiff.tsx`: side by side, swipe, onion skin and difference, with
