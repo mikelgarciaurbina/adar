@@ -6,6 +6,7 @@
 
 import type { ConversationComment, DraftComment, FileViewed, PullReviewData, ReviewRange, ReviewSummary, ReviewThread, TimelineEvent, WorkReviewRange } from '@shared/review'
 import type { FileChange, FileDiff } from '@shared/types'
+import { displayOrder, type FileViewMode } from '@renderer/components/details/fileTree'
 import { pluralize } from '@renderer/lib/format'
 
 const LOCKFILES = new Set([
@@ -59,12 +60,15 @@ export function fileGroups(all: readonly FileChange[], since: readonly FileChang
   return { changed, reviewed: real.filter((f) => !touched.has(f.path)), generated }
 }
 
-/** The files in the order the list shows them (next / previous file). */
-export const fileOrder = (g: FileGroups, showGenerated: boolean) => [...g.changed, ...g.reviewed, ...(showGenerated ? g.generated : [])]
+export function filterGroups(g: FileGroups, text: string): FileGroups {
+  const q = text.trim().toLowerCase()
+  if (!q) return g
+  const found = (files: FileChange[]) => files.filter((f) => f.path.toLowerCase().includes(q))
+  return { changed: found(g.changed), reviewed: found(g.reviewed), generated: found(g.generated) }
+}
 
-/** "src/app/" for "src/app/main.ts"; '' at the root. */
-export const dirOf = (path: string) => (path.includes('/') ? path.slice(0, path.lastIndexOf('/') + 1) : '')
-export const baseName = (path: string) => path.slice(path.lastIndexOf('/') + 1)
+/** The files in the order the list shows them (next / previous file). */
+export const fileOrder = (g: FileGroups, showGenerated: boolean, view: FileViewMode) => [g.changed, g.reviewed, showGenerated ? g.generated : []].flatMap((files) => displayOrder(files, view))
 
 export interface FileThreads {
   /** "R:12" (new side, line 12) / "L:4" (old side) → its threads. */

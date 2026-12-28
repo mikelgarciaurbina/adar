@@ -1,19 +1,21 @@
-// Reusable file list of the right panel: Path view (flat, directory dimmed +
-// file name) or Tree view (collapsible folders). Keyboard friendly (arrows,
+// The one list of changed files (right panel, review, an agent's card): Path view (flat, file
+// name + directory dimmed) or Tree view (collapsible folders). Keyboard friendly (arrows,
 // Home/End, Left/Right to collapse/expand, Enter/Space to activate, Cmd+A,
 // context-menu key) and virtualised for long lists.
 
-import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { Fragment, memo, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useVirtualizer, type Virtualizer } from '@tanstack/react-virtual'
-import { ChevronDown, ChevronRight, Folder, FolderOpen } from 'lucide-react'
+import { ChevronDown, ChevronRight } from 'lucide-react'
 import { STATUS_LETTER, statusColor } from '@renderer/lib/format'
 import { isMod } from '@renderer/lib/keys'
 import type { FileChange, FileStatusCode } from '@shared/types'
 import { LineCounts } from '@renderer/components/common/LineCounts'
 import type { Mark } from './wipList'
-import { buildRows, fileBaseName, fileDirName, type FileRow, type FileViewMode } from './fileTree'
+import { bigFolders, buildRows, buildTree, fileBaseName, fileDirName, foldersOver, type FileRow, type FileViewMode } from './fileTree'
 
 export const ROW_HEIGHT = 28
+const DENSE_HEIGHT = 26
+const NONE: ReadonlySet<string> = new Set()
 export const VIRTUALIZE_THRESHOLD = 300
 /** How long after an arrow-key move the list takes its focus back from a diff view that grabbed it. */
 const KEY_NAV_FOCUS_MS = 2500
@@ -58,8 +60,19 @@ export interface FileListProps {
   pending?: ReadonlySet<string>
   multiselectable?: boolean
   className?: string
+  dense?: boolean
+  /** In Path view, the files in the order they come in. */
+  asGiven?: boolean
+  /** Folders of many files start folded, and one with a file the user opened stays open. */
+  foldBig?: boolean
+  /** Files with something under their row, from `renderBelow`. */
+  expanded?: ReadonlySet<string>
+  renderBelow?: (file: FileChange) => ReactNode
+  /** What scrolls, when it is not the list itself; null until it is on the page. */
+  scroller?: HTMLElement | null
   /** Extra text after the file name (e.g. conflict kind). */
   renderMeta?: (file: FileChange) => ReactNode
+  renderEnd?: (file: FileChange) => ReactNode
   /** Buttons revealed on hover / keyboard focus. */
   renderActions?: (file: FileChange) => ReactNode
   renderDirActions?: (dir: string) => ReactNode
@@ -96,8 +109,9 @@ export function nextFocus(rows: readonly Pick<FileRow, 'kind'>[], at: number, wa
 }
 
 export function FileList(props: FileListProps) {
-  const { files, mode, activePath, selected, pending, ariaLabel, multiselectable, className } = props
-  const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(() => new Set())
+  const { files, mode, activePath, selected, pending, ariaLabel, multiselectable, className, dense, asGiven, foldBig, expanded = NONE, scroller } = props
+  const [chosen, setChosen] = useState<ReadonlyMap<string, boolean>>(() => new Map())
+  const big = useRef(NONE)
   const [focusKey, setFocusKey] = useState<string | null>(null)
   const [hasFocus, setHasFocus] = useState(false)
   /** Keyboard focus ring only after keyboard interaction (like :focus-visible). */
@@ -114,10 +128,15 @@ export function FileList(props: FileListProps) {
     setScrollEl(el)
   }, [])
   const virtRef = useRef<Virtualizer<HTMLDivElement, Element> | null>(null)
+  const listId = useId()
   const propsRef = useRef(props)
   propsRef.current = props
 
-  const rows = useMemo(() => buildRows(files, mode, collapsed), [files, mode, collapsed])
+  const collapsed = useMemo(() => {
+    big.current = foldBig && mode === 'tree' ? bigFolders(buildTree(files), big.current) : NONE
+    return new Set([...[...big.current].filter((dir) => !chosen.has(dir)), ...[...chosen].flatMap(([dir, folded]) => (folded ? [dir] : []))])
+  }, [files, mode, chosen, foldBig])
+  const rows = useMemo(() => buildRows(files, mode, collapsed, asGiven), [files, mode, collapsed, asGiven])
 
   // A click anywhere ends the "keep focus after arrowing" window (the user chose a new target).
   useEffect(() => {
@@ -127,7 +146,8 @@ export function FileList(props: FileListProps) {
     document.addEventListener('pointerdown', reset, true)
     return () => document.removeEventListener('pointerdown', reset, true)
   }, [])
-  const virtual = rows.length > VIRTUALIZE_THRESHOLD
+  const flows = scroller !== undefined
+  const virtual = rows.length > VIRTUALIZE_THRESHOLD && !flows
 
   const focusIndex = useMemo(() => (focusKey ? rows.findIndex((r) => r.key === focusKey) : -1), [rows, focusKey])
   if (focusIndex >= 0) lastIndex.current = focusIndex
@@ -146,10 +166,11 @@ export function FileList(props: FileListProps) {
       return
     }
     // Scroll only the list itself (scrollIntoView would also move overflow:hidden ancestors).
-    const container = scrollRef.current
-    const el = container?.querySelector<HTMLElement>(`[data-row-index="${index}"]`)
+    const outer = propsRef.current.scroller
+    const container = outer ?? scrollRef.current
+    const el = scrollRef.current?.querySelector<HTMLElement>(`[data-row-index="${index}"]`)
     if (!container || !el) return
-    const top = el.offsetTop
+    const top = outer ? el.getBoundingClientRect().top - container.getBoundingClientRect().top + container.scrollTop : el.offsetTop
     const bottom = top + el.offsetHeight
     if (top < container.scrollTop) container.scrollTop = top
     else if (bottom > container.scrollTop + container.clientHeight) container.scrollTop = bottom - container.clientHeight
@@ -159,12 +180,12 @@ export function FileList(props: FileListProps) {
   const shown = useRef('')
   useLayoutEffect(() => {
     const now = activePath ? `${mode}:${activePath}` : ''
-    if (shown.current === now) return
+    if (shown.current === now || scroller === null) return
     const key = `f:${activePath}`
     const idx = rows.findIndex((r) => r.key === key)
     const folded = activePath ? [...collapsed].filter((dir) => activePath.startsWith(`${dir}/`)) : []
     if (idx < 0 && folded.length && files.some((f) => f.path === activePath)) {
-      setCollapsed((prev) => new Set([...prev].filter((dir) => !folded.includes(dir))))
+      setChosen((prev) => new Map([...prev, ...folded.map((dir) => [dir, false] as const)]))
       return
     }
     const reopened = shown.current.endsWith(`:${activePath}`)
@@ -172,24 +193,23 @@ export function FileList(props: FileListProps) {
     if (idx < 0) return
     if (!reopened) setFocusKey(key)
     scrollToIndex(idx)
-  }, [activePath, mode, rows])
+  }, [activePath, mode, rows, scroller])
 
   const toggleDir = useCallback((path: string, force?: boolean) => {
-    setCollapsed((prev) => {
-      const next = new Set(prev)
-      const shouldCollapse = force ?? !next.has(path)
-      if (shouldCollapse) next.add(path)
-      else next.delete(path)
-      return next
-    })
+    setChosen((prev) => new Map(prev).set(path, force ?? !(prev.get(path) ?? big.current.has(path))))
   }, [])
+
+  const keepShown = useCallback((path: string) => setChosen((prev) => new Map([...prev, ...foldersOver(path).map((dir) => [dir, false] as const)])), [])
 
   const callbacks = useMemo<RowCallbacks>(
     () => ({
       click(row, e) {
         setFocusKey(row.key)
         if (row.kind === 'dir') toggleDir(row.path)
-        else propsRef.current.onRowClick(row.file, e)
+        else {
+          if (propsRef.current.foldBig) keepShown(row.file.path)
+          propsRef.current.onRowClick(row.file, e)
+        }
       },
       doubleClick(row, e) {
         if (row.kind === 'file') propsRef.current.onRowDoubleClick?.(row.file, e)
@@ -201,8 +221,10 @@ export function FileList(props: FileListProps) {
         } else if (propsRef.current.onDirContextMenu) propsRef.current.onDirContextMenu(row.path, e)
       }
     }),
-    [toggleDir]
+    [toggleDir, keepShown]
   )
+
+  const rowHeight = dense ? DENSE_HEIGHT : ROW_HEIGHT
 
   const focusRow = (index: number, e: React.KeyboardEvent) => {
     const row = rows[index]
@@ -245,7 +267,7 @@ export function FileList(props: FileListProps) {
         return true
       case 'PageDown':
       case 'PageUp': {
-        const page = Math.max(1, Math.floor((scrollRef.current?.clientHeight ?? 240) / ROW_HEIGHT) - 1)
+        const page = Math.max(1, Math.floor(((scroller ?? scrollRef.current)?.clientHeight ?? 240) / rowHeight) - 1)
         const base = idx < 0 ? 0 : idx
         focusRow(e.key === 'PageDown' ? Math.min(rows.length - 1, base + page) : Math.max(0, base - page), e)
         return true
@@ -278,7 +300,10 @@ export function FileList(props: FileListProps) {
         if (row.kind === 'dir') {
           if (e.key === ' ' && props.onDirSpace) props.onDirSpace(row.path)
           else toggleDir(row.path)
-        } else props.onActivate?.(row.file, e)
+        } else {
+          if (foldBig) keepShown(row.file.path)
+          props.onActivate?.(row.file, e)
+        }
         return true
       }
       case 'ContextMenu':
@@ -300,35 +325,47 @@ export function FileList(props: FileListProps) {
     }
   }
 
-  const renderRow = (row: FileRow, index: number, style?: React.CSSProperties) => {
+  const role = props.renderBelow ? 'treeitem' : 'option'
+  const renderRow = (row: FileRow, index: number) => {
     const isFile = row.kind === 'file'
     const path = isFile ? row.file.path : row.path
-    return (
+    const line = (
       <Row
         key={row.key}
         row={row}
         index={index}
-        mode={mode}
-        style={style}
+        id={`${listId}${index}`}
+        role={role}
+        dense={dense}
+        open={isFile && props.renderBelow ? expanded.has(path) : undefined}
         active={isFile && activePath === path}
         selected={isFile && !!selected?.has(path)}
         focused={hasFocus && keyboardMode && index === focusIndex}
         pending={isFile && !!pending?.has(path)}
         callbacks={callbacks}
         meta={isFile ? props.renderMeta?.(row.file) : undefined}
+        end={isFile ? props.renderEnd?.(row.file) : undefined}
         check={isFile ? props.renderCheck?.(row.file) : props.renderDirCheck?.(row.path)}
         mark={isFile ? props.markOf?.(path) : undefined}
         actions={isFile ? props.renderActions?.(row.file) : props.renderDirActions?.(row.path)}
       />
+    )
+    if (!isFile || !expanded.has(path)) return line
+    return (
+      <Fragment key={row.key}>
+        {line}
+        {props.renderBelow?.(row.file)}
+      </Fragment>
     )
   }
 
   return (
     <div
       ref={attachScroll}
-      className={`det-list${className ? ' ' + className : ''}`}
-      role="listbox"
+      className={`det-list${dense ? ' det-list-dense' : ''}${flows ? ' det-list-flow' : ''}${className ? ' ' + className : ''}`}
+      role={props.renderBelow ? 'tree' : 'listbox'}
       aria-label={ariaLabel}
+      aria-activedescendant={focusIndex < 0 ? undefined : `${listId}${focusIndex}`}
       aria-multiselectable={multiselectable || undefined}
       tabIndex={0}
       onKeyDown={onKeyDown}
@@ -350,7 +387,7 @@ export function FileList(props: FileListProps) {
       }}
     >
       {virtual ? (
-        <VirtualRows scrollEl={scrollEl} virtRef={virtRef} rows={rows} renderRow={renderRow} />
+        <VirtualRows scrollEl={scrollEl} virtRef={virtRef} rows={rows} rowHeight={rowHeight} renderRow={renderRow} />
       ) : (
         rows.map((row, i) => renderRow(row, i))
       )}
@@ -362,17 +399,19 @@ function VirtualRows({
   scrollEl,
   virtRef,
   rows,
+  rowHeight,
   renderRow
 }: {
   scrollEl: HTMLDivElement | null
   virtRef: React.RefObject<Virtualizer<HTMLDivElement, Element> | null>
   rows: FileRow[]
-  renderRow: (row: FileRow, index: number, style?: React.CSSProperties) => ReactNode
+  rowHeight: number
+  renderRow: (row: FileRow, index: number) => ReactNode
 }) {
   const virtualizer = useVirtualizer({
     count: rows.length,
     getScrollElement: () => scrollEl,
-    estimateSize: () => ROW_HEIGHT,
+    estimateSize: () => rowHeight,
     getItemKey: (i) => rows[i]?.key ?? i,
     overscan: 16
   })
@@ -388,7 +427,11 @@ function VirtualRows({
       {virtualizer.getVirtualItems().map((vi) => {
         const row = rows[vi.index]
         if (!row) return null
-        return renderRow(row, vi.index, { position: 'absolute', top: 0, left: 0, right: 0, transform: `translateY(${vi.start}px)` })
+        return (
+          <div key={row.key} ref={virtualizer.measureElement} data-index={vi.index} role="presentation" style={{ position: 'absolute', top: 0, left: 0, right: 0, transform: `translateY(${vi.start}px)` }}>
+            {renderRow(row, vi.index)}
+          </div>
+        )
       })}
     </div>
   )
@@ -397,21 +440,25 @@ function VirtualRows({
 interface RowProps {
   row: FileRow
   index: number
-  mode: FileViewMode
-  style?: React.CSSProperties
+  id: string
+  role: 'option' | 'treeitem'
+  dense?: boolean
+  /** Whether what goes under it shows; undefined for a row that has nothing to show there. */
+  open?: boolean
   active: boolean
   selected: boolean
   focused: boolean
   pending: boolean
   callbacks: RowCallbacks
   meta?: ReactNode
+  end?: ReactNode
   actions?: ReactNode
   check?: ReactNode
   mark?: Mark
 }
 
-const Row = memo(function Row({ row, index, mode, style, active, selected, focused, pending, callbacks, meta, actions, check, mark }: RowProps) {
-  const indent = (check ? 38 : 14) + (mode === 'tree' ? row.depth * 14 : 0)
+const Row = memo(function Row({ row, index, id, role, dense, open, active, selected, focused, pending, callbacks, meta, end, actions, check, mark }: RowProps) {
+  const paddingLeft = (check ? 38 : dense ? 8 : 14) + row.depth * 16
   const cls =
     'det-row' +
     (row.kind === 'dir' ? ' det-row-dir-node' : '') +
@@ -423,10 +470,12 @@ const Row = memo(function Row({ row, index, mode, style, active, selected, focus
   if (row.kind === 'dir') {
     return (
       <div
+        id={id}
         className={cls}
-        style={{ ...style, paddingLeft: indent }}
+        style={{ paddingLeft }}
         data-row-index={index}
-        role="option"
+        data-path={row.path}
+        role={role}
         aria-selected={false}
         aria-expanded={!row.collapsed}
         data-tip={row.name}
@@ -435,7 +484,6 @@ const Row = memo(function Row({ row, index, mode, style, active, selected, focus
       >
         {check}
         <span className="det-row-chevron">{row.collapsed ? <ChevronRight size={12} /> : <ChevronDown size={12} />}</span>
-        <span className="det-row-folder">{row.collapsed ? <Folder size={13} /> : <FolderOpen size={13} />}</span>
         <span className="det-row-label">
           <span className="det-row-name det-row-dirname">{row.name}</span>
         </span>
@@ -449,62 +497,20 @@ const Row = memo(function Row({ row, index, mode, style, active, selected, focus
   const renamed = !!f.oldPath && f.oldPath !== f.path
   const name = fileBaseName(f.path)
   const dir = fileDirName(f.path)
-  const oldName = renamed ? fileBaseName(f.oldPath!) : ''
-  const oldDir = renamed ? fileDirName(f.oldPath!) : ''
-  const sameDir = renamed && oldDir === dir
-  const title = renamed ? `${f.oldPath} → ${f.path}` : mode === 'tree' ? name : f.path
-
-  let label: ReactNode
-  if (mode === 'tree') {
-    label = renamed ? (
-      <>
-        <span className="det-row-old">{sameDir ? oldName : f.oldPath}</span>
-        <span className="det-row-arrow">→</span>
-        <span className="det-row-name">{name}</span>
-      </>
-    ) : (
-      <span className="det-row-name">{name}</span>
-    )
-  } else if (renamed && !sameDir) {
-    label = (
-      <>
-        <span className="det-row-old">{f.oldPath}</span>
-        <span className="det-row-arrow">→</span>
-        {dir && (
-          <span className="det-row-dir">
-            <bdi>{dir}/</bdi>
-          </span>
-        )}
-        <span className="det-row-name">{name}</span>
-      </>
-    )
-  } else {
-    label = (
-      <>
-        {dir && (
-          <span className="det-row-dir">
-            <bdi>{dir}/</bdi>
-          </span>
-        )}
-        {renamed && (
-          <>
-            <span className="det-row-old">{oldName}</span>
-            <span className="det-row-arrow">→</span>
-          </>
-        )}
-        <span className="det-row-name">{name}</span>
-      </>
-    )
-  }
+  const old = renamed && (fileDirName(f.oldPath!) === dir ? fileBaseName(f.oldPath!) : f.oldPath)
+  const title = renamed ? `${f.oldPath} → ${f.path}` : row.folder ? `${row.folder}/${name}` : name
 
   const hasStats = f.binary || !!f.additions || !!f.deletions
   return (
     <div
+      id={id}
       className={cls}
-      style={{ ...style, paddingLeft: mode === 'tree' ? indent + 16 : indent }}
+      style={{ paddingLeft }}
       data-row-index={index}
-      role="option"
+      data-path={f.path}
+      role={role}
       aria-selected={selected || active}
+      aria-expanded={open}
       aria-checked={mark && (mark === 'part' ? 'mixed' : mark === 'on')}
       data-tip={title}
       onClick={(e) => callbacks.click(row, e)}
@@ -513,7 +519,23 @@ const Row = memo(function Row({ row, index, mode, style, active, selected, focus
     >
       {check}
       <StatusIcon status={f.status} />
-      <span className="det-row-label">{label}</span>
+      <span className="det-row-label">
+        {old && (
+          <>
+            <span className="det-row-old">{old}</span>
+            <span className="det-row-arrow">→</span>
+          </>
+        )}
+        {row.folder && (
+          <span className="det-row-dir">
+            <bdi>
+              {row.folder}
+              <span className="det-row-slash">/</span>
+            </bdi>
+          </span>
+        )}
+        <span className="det-row-name">{name}</span>
+      </span>
       {meta && <span className="det-row-meta">{meta}</span>}
       {hasStats && (
         <span className="det-row-stats">
@@ -524,6 +546,7 @@ const Row = memo(function Row({ row, index, mode, style, active, selected, focus
           )}
         </span>
       )}
+      {end}
       {actions && (
         <span className="det-row-actions" onClick={(e) => e.stopPropagation()} onDoubleClick={(e) => e.stopPropagation()}>
           {actions}

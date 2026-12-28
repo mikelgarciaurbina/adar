@@ -10,9 +10,12 @@ import { api, onAdarEvent } from '@renderer/api/client'
 import { Button, EmptyState, IconButton, Spinner } from '@renderer/components/common/Button'
 import { Avatar } from '@renderer/components/common/Avatar'
 import { goToCommit } from '@renderer/components/details/CommitPanel'
-import { showMenuBelow, type MenuItem } from '@renderer/components/common/ContextMenu'
-import { LineCounts } from '@renderer/components/common/LineCounts'
-import { DiffMoreButton, FileBar, StatusBadge } from '@renderer/components/diff/parts'
+import { showContextMenu, showMenuBelow, type MenuItem } from '@renderer/components/common/ContextMenu'
+import { FileList } from '@renderer/components/details/FileList'
+import type { FileViewMode } from '@renderer/components/details/fileTree'
+import { listViewItems } from '@renderer/components/details/parts'
+import { useFileViewMode, viewModeFor } from '@renderer/components/details/viewMode'
+import { DiffMoreButton, FileBar } from '@renderer/components/diff/parts'
 import { PullStateIcon } from '@renderer/components/pulls/PullChip'
 import { usePulls } from '@renderer/components/pulls/pullStore'
 import { absoluteTime, pluralize, relativeTime, shortSha } from '@renderer/lib/format'
@@ -23,7 +26,7 @@ import { describeError } from '@shared/errors'
 import type { PullRequest } from '@shared/hosting'
 import type { PullReviewData, TimelineEvent } from '@shared/review'
 import type { FileChange, FileDiff } from '@shared/types'
-import { baseName, coAuthorAgents, conversation, dirOf, fileGroups, fileOrder, sinceBanner, threadCounts, threadsOf, workSinceBanner } from './model'
+import { coAuthorAgents, conversation, fileGroups, fileOrder, filterGroups, sinceBanner, threadCounts, threadsOf, workSinceBanner } from './model'
 import { ago, CommentBody, Thread } from './parts'
 import { ReviewDiff } from './ReviewDiff'
 import { useDrafts, useReview, useReviewEntry, useReviewText, type ReviewEntry, type ReviewId } from './reviewStore'
@@ -204,15 +207,20 @@ function Files({
   const [filter, setFilter] = useState('')
   const [showGenerated, setShowGenerated] = useState(false)
   const counts = useMemo(() => threadCounts(data.threads), [data.threads])
-  const order = useMemo(() => fileOrder(groups, showGenerated), [groups, showGenerated])
-  const path = view.path && (order.some((f) => f.path === view.path) || groups.generated.some((f) => f.path === view.path)) ? view.path : order[0]?.path
-  const file = [...order, ...groups.generated].find((f) => f.path === path) ?? null
+  const total = entry.files?.length ?? 0
+  const listed = viewModeFor(useFileViewMode((s) => s.mode), total)
+  const [list, setList] = useState<HTMLDivElement | null>(null)
+  const all = useMemo(() => fileOrder(groups, showGenerated, listed), [groups, showGenerated, listed])
+  const found = useMemo(() => filterGroups(groups, filter), [groups, filter])
+  const order = useMemo(() => fileOrder(found, showGenerated, listed), [found, showGenerated, listed])
+  const path = view.path && (all.some((f) => f.path === view.path) || groups.generated.some((f) => f.path === view.path)) ? view.path : all[0]?.path
+  const file = [...all, ...groups.generated].find((f) => f.path === path) ?? null
   const at = order.findIndex((f) => f.path === path)
   const viewed = (p: string) => data.viewed[p] === 'viewed'
   const viewedCount = (entry.files ?? []).filter((f) => viewed(f.path)).length
-  const total = entry.files?.length ?? 0
   const select = (p: string) => useApp.getState().setCenter(repo, { ...view, path: p })
   const from = mode === 'since' ? range.since! : range.base
+  const shared = { current: path, counts, viewed: data.viewed, onSelect: select, view: listed, scroller: list }
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -235,8 +243,6 @@ function Files({
     return () => window.removeEventListener('keydown', onKey)
   })
 
-  const q = filter.trim().toLowerCase()
-  const match = (f: FileChange) => !q || f.path.toLowerCase().includes(q)
   const work = entry.work
   const banner =
     mode !== 'since' || !entry.since
@@ -260,13 +266,13 @@ function Files({
             </label>
           </div>
         )}
-        <div className="rv-files">
+        <div className="rv-files" ref={setList}>
           {mode === 'since' && <div className="rv-gl">Changed since</div>}
-          <FileList files={groups.changed.filter(match)} current={path} counts={counts} viewed={data.viewed} onSelect={select} fresh={mode === 'since'} />
+          <GroupFiles {...shared} files={found.changed} label={mode === 'since' ? 'Changed since' : 'Files'} fresh={mode === 'since'} />
           {mode === 'since' && groups.reviewed.length > 0 && (
             <>
               <div className="rv-gl">Already reviewed</div>
-              <FileList files={groups.reviewed.filter(match)} current={path} counts={counts} viewed={data.viewed} onSelect={select} dim />
+              <GroupFiles {...shared} files={found.reviewed} label="Already reviewed" dim />
             </>
           )}
           {groups.generated.length > 0 && (
@@ -275,10 +281,10 @@ function Files({
                 {showGenerated ? <ChevronDown size={13} /> : <ChevronRight size={13} />}
                 {pluralize(groups.generated.length, 'generated file')}
               </button>
-              {showGenerated && <FileList files={groups.generated.filter(match)} current={path} counts={counts} viewed={data.viewed} onSelect={select} dim />}
+              {showGenerated && <GroupFiles {...shared} files={found.generated} label="Generated files" dim />}
             </>
           )}
-                  </div>
+        </div>
       </div>
 
       <div className="rv-center">
@@ -307,7 +313,7 @@ function Files({
             viewed={viewed(file.path)}
             changedSinceViewed={data.viewed[file.path] === 'changed'}
             prev={order[at - 1]?.path ?? null}
-            next={at < 0 ? null : (order[at + 1]?.path ?? null)}
+            next={at < 0 && found === groups ? null : (order[at + 1]?.path ?? null)}
             onGo={select}
           />
         ) : (
@@ -320,50 +326,47 @@ function Files({
   )
 }
 
-function FileList(props: {
+function GroupFiles({ files, label, current, counts, viewed, onSelect, view, scroller, dim, fresh }: {
   files: FileChange[]
+  label: string
   current: string | undefined
   counts: Map<string, number>
   viewed: PullReviewData['viewed']
   onSelect(path: string): void
+  view: FileViewMode
+  scroller: HTMLElement | null
   dim?: boolean
   fresh?: boolean
 }) {
+  if (!files.length) return null
+  const select = (f: FileChange) => onSelect(f.path)
+  const menu = (e: Parameters<typeof showContextMenu>[0]) => showContextMenu(e, listViewItems())
   return (
-    <>
-      {props.files.map((f) => {
-        const dir = dirOf(f.path)
-        const v = props.viewed[f.path]
-        return (
-          <button
-            key={f.path}
-            type="button"
-            className={`rv-f${f.path === props.current ? ' rv-f-sel' : ''}${props.dim ? ' rv-f-dim' : ''}`}
-            data-tip={f.oldPath ? `${f.oldPath} → ${f.path}` : f.path}
-            onClick={() => props.onSelect(f.path)}
-          >
-            <StatusBadge status={f.status} />
-            <span className="rv-f-path">
-              {dir && <span className="rv-f-dir">{dir}</span>}
-              <span className="rv-f-name">{baseName(f.path)}</span>
-            </span>
-            {props.counts.get(f.path) ? (
-              <span className="rv-f-bub" data-tip="Open comment threads">
-                <MessageSquare size={11} /> {props.counts.get(f.path)}
-              </span>
-            ) : null}
-            {f.binary ? <span className="rv-muted">bin</span> : <LineCounts additions={f.additions} deletions={f.deletions} />}
-            {v === 'viewed' ? (
-              <Check size={13} className="rv-f-vw" aria-label="Viewed" />
-            ) : v === 'changed' ? (
-              <Circle size={7} className="rv-f-new" aria-label="Changed since you viewed it" />
-            ) : props.fresh ? (
-              <Circle size={7} className="rv-f-new" aria-label="Changed since your review" />
-            ) : null}
-          </button>
-        )
-      })}
-    </>
+    <FileList
+      files={files}
+      mode={view}
+      ariaLabel={label}
+      className={dim ? 'rv-dim' : undefined}
+      activePath={files.some((f) => f.path === current) ? current : null}
+      scroller={scroller}
+      onRowClick={select}
+      onActivate={select}
+      onFocusFile={select}
+      onRowContextMenu={(_, e) => menu(e)}
+      onDirContextMenu={(_, e) => menu(e)}
+      renderMeta={(f) =>
+        counts.get(f.path) ? (
+          <span className="rv-f-bub" data-tip="Open comment threads">
+            <MessageSquare size={11} /> {counts.get(f.path)}
+          </span>
+        ) : null
+      }
+      renderEnd={(f) => {
+        const v = viewed[f.path]
+        if (v === 'viewed') return <Check size={13} className="rv-f-vw" aria-label="Viewed" />
+        return v === 'changed' || fresh ? <Circle size={7} className="rv-f-new" aria-label={v === 'changed' ? 'Changed since you viewed it' : 'Changed since your review'} /> : null
+      }}
+    />
   )
 }
 

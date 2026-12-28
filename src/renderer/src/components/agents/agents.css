@@ -198,10 +198,6 @@
   white-space: nowrap;
   color: var(--text-0);
 }
-.ag-activity-words i {
-  font-style: normal;
-  color: var(--text-2);
-}
 .ag-activity-words b {
   font-weight: 400;
 }
@@ -231,9 +227,6 @@
 }
 .ag-view .ag-card {
   width: 290px;
-}
-:is(.tm-pane:has(> .tm-pane-head), .ag-view) .ag-activity-words i {
-  display: none;
 }
 :has(> .tm-find) :is(.ag-card, .ag-pill) {
   margin-top: 40px;
@@ -269,9 +262,17 @@
   overflow: hidden;
   border-radius: var(--radius-sm);
 }
-.ag-card > .ag-activity {
+.ag-card-list {
+  flex: 0 1 auto;
   min-height: 0;
   overflow-y: auto;
+}
+.ag-card .det-list {
+  padding: 0;
+}
+.ag-card .det-row {
+  overflow: hidden;
+  border-radius: var(--radius-sm);
 }
 .ag-card-end {
   flex: none;

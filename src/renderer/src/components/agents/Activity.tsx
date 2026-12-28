@@ -6,23 +6,24 @@ import { reviewTurn } from '@renderer/actions/workReview'
 import { api } from '@renderer/api/client'
 import { LineCounts } from '@renderer/components/common/LineCounts'
 import { toast } from '@renderer/components/common/toast'
-import { StatusIcon } from '@renderer/components/details/FileList'
-import { fileBaseName, fileDirName } from '@renderer/components/details/fileTree'
+import { FileList } from '@renderer/components/details/FileList'
+import { foldersOver } from '@renderer/components/details/fileTree'
+import { forgetView, steadyViewMode, useFileViewMode } from '@renderer/components/details/viewMode'
 import { nothingToShow } from '@renderer/components/diff/changesModel'
 import { focusTerminal, useTerminals } from '@renderer/components/terminal/terminalStore'
 import { useApp } from '@renderer/store/appStore'
 import { describeError } from '@shared/errors'
-import type { DiffTarget, FileDiff } from '@shared/types'
+import type { DiffTarget, FileChange, FileDiff } from '@shared/types'
 import { agentName, askAgent, forgetQuestion, MAX_QUESTION, takes, useAsk, whereOf, type Place } from './ask'
-import { fileCount, filesWords, itemsOf, reviewOf, toCommit, type Item, type Turn } from './turn'
-import { changesSince, type Shown } from './shown'
+import { fileCount, filesWords, itemsOf, pathsOf, reviewOf, toCommit, type FileItem, type Item, type Turn } from './turn'
+import { changesSince, kept, type Shown } from './shown'
 import { foldActivity, useActivity, writeMessage } from './activityStore'
 import './agents.css'
 
 const MAX_LINES = 400
 const COUNTED = 12
 
-type FileItem = Extract<Item, { kind: 'file' }>
+const repoOf = (turn: Turn, item: FileItem): string => (item.away ? (turn.away?.path ?? turn.repo) : turn.repo)
 
 function Words({ item }: { item: Exclude<Item, FileItem> }) {
   switch (item.kind) {
@@ -80,48 +81,27 @@ function Lines({ diff, repo, path, about, choose }: { diff: FileDiff; repo: stri
   )
 }
 
-type Counts = Pick<FileDiff, 'additions' | 'deletions'>
+type Read = FileDiff | string
 
-function FileRow({ turn, item, counted, about, choose, onCounts }: { turn: Turn; item: FileItem; counted: boolean; about: About | null; choose: Choose; onCounts: (key: string, counts: Counts) => void }) {
-  const [open, setOpen] = useState(false)
-  const [diff, setDiff] = useState<FileDiff | string | null>(null)
-  const repo = item.away ? (turn.away?.path ?? turn.repo) : turn.repo
+function ReadDiff({ turn, item, onRead }: { turn: Turn; item: FileItem; onRead: (key: string, read: Read) => void }) {
+  const repo = repoOf(turn, item)
   const status = useApp((s) => (item.away ? null : s.tabs.find((t) => t.path === repo)?.status))
   const staged = !!status?.staged.some((f) => f.path === item.path) && !status.unstaged.some((f) => f.path === item.path)
-  const wanted = counted || open
   // At work, the time it was written says it changed.
   const seen = turn.state === 'working' ? null : status
+  const key = keyOf(item)
   useEffect(() => {
-    if (!wanted) return
     let live = true
     const target: DiffTarget = { kind: staged ? 'staged' : 'unstaged', path: item.path }
     api.getDiff(repo, target).then(
-      (d) => live && setDiff(d),
-      (err: unknown) => live && setDiff(describeError(err))
+      (d) => live && onRead(key, d),
+      (err: unknown) => live && onRead(key, describeError(err))
     )
     return () => {
       live = false
     }
-  }, [repo, item.path, item.at, staged, seen, wanted])
-  const counts = typeof diff === 'object' && diff
-  const key = keyOf(item)
-  useEffect(() => {
-    if (counts) onCounts(key, counts)
-  }, [key, counts, onCounts])
-  const dir = fileDirName(item.path)
-  return (
-    <li data-file={key}>
-      <button aria-expanded={open} data-tip={item.path} onClick={() => setOpen(!open)}>
-        <StatusIcon status={item.status} />
-        <span className="ag-activity-words">
-          {fileBaseName(item.path)}
-          {dir && <i> {dir}/</i>}
-        </span>
-        {counts && <LineCounts additions={counts.additions} deletions={counts.deletions} />}
-      </button>
-      {open && (typeof diff === 'string' ? <p className="ag-diff-none">{diff}</p> : diff && <Lines diff={diff} repo={repo} path={item.path} about={about} choose={choose} />)}
-    </li>
-  )
+  }, [repo, item.path, item.at, staged, seen, key, onRead])
+  return null
 }
 
 export function useUncommitted(id: string): Turn | null {
@@ -132,8 +112,14 @@ export function useUncommitted(id: string): Turn | null {
 }
 
 const shown = new Map<string, Shown>()
-useActivity.subscribe(({ turns }) => {
-  for (const id of shown.keys()) if (!turns[id] || !fileCount(turns[id])) shown.delete(id)
+const viewOf = (id: string): string => `card:${id}`
+useActivity.subscribe(({ turns }, was) => {
+  if (turns === was.turns) return
+  for (const id of Object.keys(was.turns)) {
+    if (turns[id] && fileCount(turns[id])) continue
+    shown.delete(id)
+    forgetView(viewOf(id))
+  }
 })
 const EASE = 'cubic-bezier(0.2, 0.8, 0.2, 1)'
 const ROW_MS = 220
@@ -143,15 +129,24 @@ function mark(row: Element, delay: number): void {
   row.animate([{ background: lit }, { background: lit, offset: 0.3 }, { background: 'transparent' }], { duration: 1300, delay, fill: 'backwards' })
 }
 
-function useEntrance(id: string, card: React.RefObject<HTMLDivElement | null>, files: readonly FileItem[]): void {
+function useEntrance(id: string, card: React.RefObject<HTMLDivElement | null>, files: ReadonlyMap<string, FileItem>): void {
   useLayoutEffect(() => {
-    const now: Shown = new Map(files.map((f) => [keyOf(f), f.at]))
+    const now: Shown = new Map([...files.values()].map((f) => [keyOf(f), f.at]))
+    const pathOf = new Map([...files].map(([path, f]) => [keyOf(f), path]))
     const { first, added, touched } = changesSince(shown.get(id), now)
     shown.set(id, now)
     const el = card.current
     if (!el || matchMedia('(prefers-reduced-motion: reduce)').matches) return
     if (first) el.animate([{ opacity: 0, transform: 'translateY(-10px)' }, { opacity: 1, transform: 'none' }], { duration: 220, easing: EASE })
-    const rowOf = (key: string) => el.querySelector<HTMLElement>(`[data-file="${CSS.escape(key)}"]`)
+    const rowAt = (path: string) => el.querySelector<HTMLElement>(`[data-path="${CSS.escape(path)}"]`)
+    const folders = new Set<HTMLElement>()
+    const rowOf = (key: string) => {
+      const path = pathOf.get(key)!
+      const row = rowAt(path)
+      const folder = !row && foldersOver(path).map(rowAt).find((r) => r !== null)
+      if (folder) folders.add(folder)
+      return row
+    }
     added.reverse().forEach((key, n) => {
       const row = rowOf(key)
       if (!row) return
@@ -163,6 +158,7 @@ function useEntrance(id: string, card: React.RefObject<HTMLDivElement | null>, f
       const row = rowOf(key)
       if (row) mark(row, 0)
     }
+    for (const folder of folders) mark(folder, 0)
   }, [id, card, files])
 }
 
@@ -177,6 +173,25 @@ export function Activity({ id }: { id: string }) {
   const folded = useActivity((s) => !!s.folded[id])
   if (!turn) return null
   return folded ? <Pill id={id} turn={turn} /> : <Card id={id} turn={turn} />
+}
+
+function Others({ turn, items }: { turn: Turn; items: readonly Item[] }) {
+  const others = items.filter((i) => i.kind !== 'file')
+  if (!others.length) return null
+  return (
+    <ul className="ag-activity">
+      {others.map((item) => (
+        <li key={keyOf(item)}>
+          <button data-tip={item.kind === 'commit' ? item.subject : undefined} onClick={() => void showActivity(turn, item)}>
+            <Mark item={item} />
+            <span className="ag-activity-words">
+              <Words item={item} />
+            </span>
+          </button>
+        </li>
+      ))}
+    </ul>
+  )
 }
 
 function Card({ id, turn }: { id: string; turn: Turn }) {
@@ -206,11 +221,38 @@ function Card({ id, turn }: { id: string; turn: Turn }) {
   }
 
   const items = useMemo(() => itemsOf(turn), [turn])
-  const files = useMemo(() => items.filter((i) => i.kind === 'file'), [items])
-  useEntrance(id, at, files)
-  const [counts, setCounts] = useState<Record<string, Counts>>({})
-  const onCounts = useCallback((key: string, c: Counts) => setCounts((s) => ({ ...s, [key]: c })), [])
-  const known = files.flatMap((f) => counts[keyOf(f)] ?? [])
+  const byPath = useMemo(() => pathsOf(turn, items), [turn, items])
+  const files = useMemo(() => [...byPath.values()], [byPath])
+  const mode = steadyViewMode(
+    useFileViewMode((s) => s.mode),
+    viewOf(id),
+    files.length
+  )
+  /** The files whose diff was opened, and whether it still is. */
+  const [opened, setOpened] = useState<ReadonlyMap<string, boolean>>(() => new Map())
+  const [reads, setReads] = useState<ReadonlyMap<string, Read>>(() => new Map())
+  const onRead = useCallback((key: string, read: Read) => setReads((s) => new Map(s).set(key, read)), [])
+  useEffect(() => {
+    const keys = new Set(files.map(keyOf))
+    setOpened((s) => kept(s, keys))
+    setReads((s) => kept(s, keys))
+  }, [files])
+  const countsOf = (item: FileItem) => {
+    const read = reads.get(keyOf(item))
+    return typeof read === 'object' ? read : null
+  }
+  const counted = mode === 'path' || files.length <= COUNTED ? COUNTED : 0
+  const [list, setList] = useState<HTMLDivElement | null>(null)
+  const listed = useMemo(
+    () => [...byPath].map(([path, item]): FileChange => ({ path, status: item.status, additions: countsOf(item)?.additions, deletions: countsOf(item)?.deletions })),
+    [byPath, reads]
+  )
+  useEntrance(id, at, byPath)
+  const show = (path: string) => {
+    const key = keyOf(byPath.get(path)!)
+    setOpened(new Map(opened).set(key, !opened.get(key)))
+  }
+  const known = files.flatMap((f) => countsOf(f) ?? [])
   const total = files.length > 1 && known.length === files.length
 
   const onKeyDown = (e: React.KeyboardEvent) => {
@@ -255,22 +297,29 @@ function Card({ id, turn }: { id: string; turn: Turn }) {
           <ChevronUp size={14} />
         </button>
       </header>
-      <ul className="ag-activity">
-        {items.map((item, n) =>
-          item.kind === 'file' ? (
-            <FileRow key={keyOf(item)} turn={turn} item={item} counted={n < COUNTED} about={about} choose={choose} onCounts={onCounts} />
-          ) : (
-            <li key={keyOf(item)}>
-              <button data-tip={item.kind === 'commit' ? item.subject : undefined} onClick={() => void showActivity(turn, item)}>
-                <Mark item={item} />
-                <span className="ag-activity-words">
-                  <Words item={item} />
-                </span>
-              </button>
-            </li>
-          )
-        )}
-      </ul>
+      {files.map((item, n) => (n < counted || opened.has(keyOf(item))) && <ReadDiff key={keyOf(item)} turn={turn} item={item} onRead={onRead} />)}
+      <div className="ag-card-list" ref={setList}>
+        <Others turn={turn} items={items.filter((i) => i.kind === 'away')} />
+        <FileList
+          dense
+          asGiven
+          foldBig
+          scroller={list}
+          files={listed}
+          mode={mode}
+          ariaLabel="Files not committed"
+          expanded={new Set([...byPath].flatMap(([path, item]) => (opened.get(keyOf(item)) ? [path] : [])))}
+          onRowClick={(f) => show(f.path)}
+          onActivate={(f) => show(f.path)}
+          renderBelow={(f) => {
+            const item = byPath.get(f.path)!
+            const read = reads.get(keyOf(item))
+            if (!read) return null
+            return typeof read === 'string' ? <p className="ag-diff-none">{read}</p> : <Lines diff={read} repo={repoOf(turn, item)} path={item.path} about={about} choose={choose} />
+          }}
+        />
+        <Others turn={turn} items={items.filter((i) => i.kind !== 'away')} />
+      </div>
       {waiting?.map((q, i) => (
         <div key={i} className="ag-wait">
           <span data-tip={`${q}\nIt will be in the prompt when ${agentName(info)} stops`}>Waits: {q}</span>
