@@ -366,10 +366,11 @@
   overflow: hidden;
 }
 .det-row-dir {
-  /* After the name, though the path reads in order; it shrinks (ellipsis on the left) long before the name does. */
+  /* After the name, though the path reads in order; it shrinks (ellipsis on the left) before the name does. By this much
+     because the name's share must round to nothing: a twentieth of a pixel is enough to cut its last letters. */
   order: 1;
   margin-left: 6px;
-  flex: 0 1000 auto;
+  flex: 0 100000 auto;
   min-width: 14px;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -398,7 +399,7 @@
   font-weight: 500;
 }
 .det-row-old {
-  flex: 0 500 auto;
+  flex: 0 50000 auto;
   min-width: 14px;
   overflow: hidden;
   text-overflow: ellipsis;

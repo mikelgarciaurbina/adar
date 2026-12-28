@@ -242,6 +242,7 @@
 }
 .rv-scroll {
   font-size: var(--fs-sm);
+  container: rv-scroll / inline-size;
 }
 
 /* ── Diff ───────────────────────────────────────────────────────────────── */
@@ -338,6 +339,19 @@
   line-height: 1.5;
   white-space: normal;
   overflow: hidden;
+}
+/* Among the lines: as wide as what is in sight, not as the longest line, and there wherever they are scrolled to. */
+.rv-diff :is(.rv-thread, .rv-compose) {
+  position: sticky;
+  left: 96px;
+  max-width: min(760px, calc(100cqw - 110px));
+}
+@container rv-scroll (max-width: 480px) {
+  .rv-diff :is(.rv-thread, .rv-compose) {
+    left: 14px;
+    margin-left: 14px;
+    max-width: calc(100cqw - 28px);
+  }
 }
 .rv-thread-resolved {
   opacity: 0.85;
@@ -494,6 +508,10 @@
   display: flex;
   flex-direction: column;
   gap: 8px;
+}
+.rv-compose .rv-row {
+  flex-wrap: wrap;
+  justify-content: flex-end;
 }
 .rv-compose-label {
   display: flex;
@@ -707,6 +725,12 @@
 }
 .rv-finish {
   align-self: flex-end;
+}
+/* The file's name and its buttons come first: the dot in the list says it too. */
+@container diffbar (max-width: 540px) {
+  .rv-changed {
+    display: none;
+  }
 }
 .rv-viewed[aria-pressed='true'] {
   background: var(--bg-4);

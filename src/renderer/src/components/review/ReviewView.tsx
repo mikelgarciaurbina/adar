@@ -412,7 +412,7 @@ function FileBody(props: {
   return (
     <>
       <FileBar status={file.status} path={file.path} oldPath={file.oldPath} stats={file.binary ? null : file} loading={!diff && !error}>
-        {props.changedSinceViewed && <span className="rv-muted">Changed since you viewed it</span>}
+        {props.changedSinceViewed && <span className="rv-muted rv-changed">Changed since you viewed it</span>}
         {(props.prev || props.next) && (
           <div className="diff-nav" role="group" aria-label="Files">
             <IconButton size="sm" label="Previous file (P)" disabled={!props.prev} onClick={() => props.onGo(props.prev!)}>
