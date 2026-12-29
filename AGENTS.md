@@ -73,7 +73,8 @@ private hosts). Clean-room implementation: never copy GitKraken code, assets or 
     events); Open in Terminal opens a shell of the distribution. "Open Repository in WSL…" (Windows only) starts the
     picker in the default distribution's home (`wslHomeFolder`). Not testable on macOS beyond the pure helpers.
   - `system/` — settings/recents/trusted repos store, askpass bridge (credential prompts → UI), file watcher with
-    polling fallback, login-shell `PATH` fix. `activity.ts` is the commit tracker (`ActivityTracker`): for the
+    polling fallback (it looks at Git's files every second, and every five once fs.watch has told of them and they have been
+    quiet: `refPollDelay`), login-shell `PATH` fix. `activity.ts` is the commit tracker (`ActivityTracker`): for the
     folders and worktrees of the open tabs it keeps where HEAD and the upstream were (`git/read/activity.ts`, read-only
     with GIT_OPTIONAL_LOCKS=0), looks again whenever the tabs' watcher reports that refs changed (it has no watcher of
     its own) and sends the commits and pushes it finds as 'agents' events (`own` when they happen during or just after
@@ -711,6 +712,7 @@ private hosts). Clean-room implementation: never copy GitKraken code, assets or 
   (unset, it is cancelled). `window.__adarConfirmQuit()` is what quitting asks, drafts written first.
 - Fixtures: `scripts/make-fixture-repo.sh <dir> [--conflict]` (demo repo + bare origin),
   `node scripts/make-big-repo.mjs <dir> [commits] [branches]` (performance).
+- Speed of the graph's layout and of comparing file listings: `node --import tsx scripts/bench-graph.mjs`.
 - Website: `cd site && npm install && npm run dev` (http://localhost:4321/), or `npm run build && npm run preview`
   to check the static output. Add `?capture` to a URL to keep WebGL frames readable by screenshot tools.
 - The website's screenshots of the app (`site/src/assets`, at double resolution; `docs/screenshot.png` is the same file

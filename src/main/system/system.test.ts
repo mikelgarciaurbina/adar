@@ -1,9 +1,9 @@
 import { execFile } from 'node:child_process'
-import { mkdtempSync, promises as fs, readdirSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
+import nodeFs, { mkdtempSync, promises as fs, readdirSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import http from 'node:http'
 import os from 'node:os'
 import path from 'node:path'
-import { afterAll, describe, expect, it, vi } from 'vitest'
+import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { DEFAULT_SETTINGS, type AdarEvent } from '@shared/types'
 import { terminalViewOf } from '@shared/terminal'
 import { UNRECORDED_VERSION } from '@shared/update'
@@ -460,11 +460,144 @@ describe('settings', () => {
 })
 
 describe('watcher classification', () => {
-  it('backs off only with working Git events and recovers on degradation', () => {
-    expect(refPollDelay(1000, 'unknown', 0)).toBe(1000)
-    expect(refPollDelay(1000, 'healthy', 0)).toBe(1000)
-    expect(refPollDelay(1000, 'healthy', 123)).toBe(5000)
-    expect(refPollDelay(1000, 'degraded', 123)).toBe(1000)
+  it('backs off only once working Git events have been quiet, and not when degraded', () => {
+    const now = 100_000
+    expect(refPollDelay(1000, 'unknown', 0, now)).toBe(1000)
+    expect(refPollDelay(1000, 'healthy', 0, now)).toBe(1000)
+    expect(refPollDelay(1000, 'healthy', now - 4999, now)).toBe(1000)
+    expect(refPollDelay(1000, 'healthy', now - 5000, now)).toBe(5000)
+    expect(refPollDelay(1000, 'degraded', now - 5000, now)).toBe(1000)
+  })
+
+  describe('a slower poll', () => {
+    const events: AdarEvent[] = []
+    const common = path.join(path.sep, 'r', '.git')
+    let stamps: { refs: number; index: number }
+    let hold: Promise<void> | null
+    let w: WatcherManager
+    const target = (name: string) => ({ repoPath: path.join(path.sep, name), gitDir: path.join(common, 'worktrees', name), commonDir: common, isBare: false })
+    const [a, b] = [target('a'), target('b')]
+    const after = (ms: number) => vi.advanceTimersByTimeAsync(ms)
+    const rest = async () => {
+      w.notifyFsEvent(a.repoPath, 'index')
+      await after(12_000)
+      events.length = 0
+    }
+
+    beforeEach(() => {
+      vi.useFakeTimers()
+      events.length = 0
+      stamps = { refs: 1, index: 1 }
+      hold = null
+      vi.spyOn(fs, 'readdir').mockResolvedValue([])
+      vi.spyOn(fs, 'stat').mockImplementation(async (p) => {
+        const file = path.basename(String(p))
+        if (file !== 'refs' && file !== 'index') throw new Error('ENOENT')
+        const mtimeMs = stamps[file]
+        if (file === 'refs') await hold
+        return { mtimeMs, size: 0, ino: 0 } as never
+      })
+      w = new WatcherManager((e) => events.push(e), { fsWatch: false })
+      w.start(a)
+    })
+    afterEach(() => {
+      w.stopAll()
+      vi.restoreAllMocks()
+      vi.useRealTimers()
+    })
+
+    it('finds within five seconds what fs.watch missed while all was quiet', async () => {
+      await rest()
+      stamps.refs = 2
+      await after(5000 + 1500 + 150)
+      expect(scopesOf(events)).toEqual(new Set(['refs']))
+      expect(w.healthOf(a.repoPath)).toBe('degraded')
+      events.length = 0
+      stamps.refs = 3
+      await after(1000 + 150)
+      expect(scopesOf(events)).toEqual(new Set(['refs']))
+    })
+
+    it('tells once what fs.watch told', async () => {
+      await rest()
+      stamps.refs = 2
+      w.notifyFsEvent(a.repoPath, 'refs')
+      await after(12_000)
+      expect(events).toHaveLength(1)
+    })
+
+    it('tells a change fs.watch missed soon after one it told', async () => {
+      await rest()
+      stamps.refs = 2
+      w.notifyFsEvent(a.repoPath, 'refs')
+      await after(1500)
+      events.length = 0
+      stamps.refs = 3
+      await after(1000 + 1500 + 150)
+      expect(scopesOf(events)).toEqual(new Set(['refs']))
+    })
+
+    it('tells a change fs.watch missed just before one of something else', async () => {
+      await rest()
+      stamps.refs = 2
+      await after(300)
+      stamps.index = 2
+      w.notifyFsEvent(a.repoPath, 'index')
+      await after(1000 + 150)
+      expect(scopesOf(events)).toEqual(new Set(['index', 'refs']))
+      expect(w.healthOf(a.repoPath)).toBe('healthy')
+    })
+
+    it('tells it too when that other one comes after the poll saw it', async () => {
+      await rest()
+      stamps.refs = 2
+      vi.mocked(fs.stat).mockClear()
+      while (!vi.mocked(fs.stat).mock.calls.length) await after(100)
+      await after(500)
+      expect(events).toEqual([])
+      w.notifyFsEvent(a.repoPath, 'index')
+      await after(1500 + 150)
+      expect(scopesOf(events)).toEqual(new Set(['index', 'refs']))
+      expect(w.healthOf(a.repoPath)).toBe('healthy')
+    })
+
+    it.each(['FETCH_HEAD', 'refs/remotes/origin/HEAD.lock'])('says nothing of a fetch that brings nothing (%s)', async (rel) => {
+      w.stopAll()
+      const heard = new Map<unknown, (event: string, file: string) => void>()
+      vi.spyOn(nodeFs, 'watch').mockImplementation(((dir: string, _opts: unknown, listener: (event: string, file: string) => void) => {
+        heard.set(dir, listener)
+        return { on: () => undefined, close: () => undefined }
+      }) as never)
+      w = new WatcherManager((e) => events.push(e))
+      w.start(a)
+      const told = heard.get(common)!
+      told('rename', 'refs/heads/main')
+      await after(12_000)
+      events.length = 0
+      stamps.refs = 2
+      told('rename', rel)
+      await after(12_000)
+      expect(events).toEqual([])
+      expect(w.healthOf(a.repoPath)).toBe('healthy')
+    })
+
+    it('does not take a change for a missed one when another worktree was reading the refs', async () => {
+      await after(500)
+      w.start(b)
+      w.notifyFsEvent(b.repoPath, 'index')
+      await after(4400)
+      let release = () => undefined as void
+      hold = new Promise((resolve) => (release = resolve))
+      await after(200)
+      stamps.refs = 2
+      w.notifyFsEvent(b.repoPath, 'refs')
+      await after(600)
+      hold = null
+      release()
+      await after(9000)
+      expect(w.healthOf(b.repoPath)).toBe('healthy')
+      expect(events.filter((e) => e.type === 'repo-changed' && e.repoPath === b.repoPath && e.scopes.includes('refs'))).toHaveLength(1)
+    })
   })
 
   it('maps git-dir paths to scopes', () => {
