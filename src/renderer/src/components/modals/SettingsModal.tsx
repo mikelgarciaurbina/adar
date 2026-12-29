@@ -59,7 +59,7 @@ function update(patch: Partial<AppSettings>) {
 export function SettingsModal({ section }: { section?: string }) {
   const [active, setActive] = useState(() => SECTIONS.find((s) => s.id === section) ?? SECTIONS[0])
   return (
-    <Modal title="Settings" className="md-modal md-settings" width={active.id === 'mobile' ? 1104 : 760} onClose={() => closeIfTopmost('md-settings')}>
+    <Modal title="Settings" className="md-modal md-settings" width={1104} onClose={() => closeIfTopmost('md-settings')}>
       <div className="md-settings-layout">
         <nav className="md-settings-nav" aria-label="Settings sections">
           {SECTIONS.map((s) => (

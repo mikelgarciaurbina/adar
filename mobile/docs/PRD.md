@@ -101,7 +101,13 @@ El Mac decide qué puede consultar o cambiar cada dispositivo vinculado. La pert
 
 ### M04 · Autorización en el Mac
 
-La tabla agrupa los permisos por tarea. Para implementar los ocho controles independientes y la revocación, consultar la [matriz de la v4](../design/especificacion.html#permisos). Solo «Estado e historial» aparece activado inicialmente para las carpetas elegidas.
+En el Mac, empezar sin proyectos marcados y ofrecer tres vistas que conservan la misma selección.
+
+- **All projects** permite seleccionar todos los proyectos disponibles con una casilla y conceder **Read**, **Edit** y **Run & publish** con tres casillas más.
+- **By group** repite los controles por grupo y permite elegir los proyectos sin grupo.
+- **Custom** muestra las carpetas y sus ocho permisos independientes. Las terminales de grupo solo admiten cuatro.
+
+Seleccionar un proyecto le da inicialmente «Estado e historial». Mostrar la selección parcial y pedir una sola confirmación de riesgo al activar la ejecución en bloque. Permitir revisar las rutas y los permisos antes de aceptar. Conservar los permisos existentes al editar un vínculo y excluir los proyectos que se abran después. Consultar los [controles rápidos](DECISIONES.md#quién-autoriza-cada-acción) y la [matriz de la v4](../design/especificacion.html#permisos).
 
 | Permiso propuesto | Qué explicar antes de concederlo |
 | --- | --- |

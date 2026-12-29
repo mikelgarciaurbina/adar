@@ -1,116 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { QRCodeSVG } from 'qrcode.react'
-import { Folder, MonitorSmartphone, RefreshCw, ShieldAlert } from 'lucide-react'
+import { MonitorSmartphone, RefreshCw, ShieldAlert } from 'lucide-react'
 import { api, mobileAdmin } from '@renderer/api/client'
 import { Button, Spinner } from '@renderer/components/common/Button'
 import { confirm } from '@renderer/components/common/dialogs'
-import { desktopGrantNames, grants, groupGrants, PIN_PREFIX, type AdminRequest, type AdminState, type Device, type Grant, type Selection } from '@shared/mobile'
+import { PIN_PREFIX, type AdminState } from '@shared/mobile'
 import { SettingGroup, SettingRow, Switch } from './controls'
+import { MobilePermissions, formatCode, remaining, type Send } from './MobilePermissions'
 import './mobile.css'
-
-const descriptions: Record<Grant, string> = {
-  status: 'File names, commits and agent activity. Required for this folder.',
-  files: 'Full contents, including ignored files. May include secrets.',
-  output: 'Commands and output may include secrets or work outside the project.',
-  edit: 'Create, save and discard. Code changed here could run on this Mac.',
-  git: 'Stage, commit and manage branches. With terminal access, open and close desktop tabs. Git may run hooks.',
-  publish: 'Push, edit remotes, comment and merge using your accounts.',
-  agents: 'Start agents with their own tools and access to this Mac.',
-  terminal: 'High risk. Can access everything your account can on this Mac.'
-}
-const formatCode = (code: string) => code.slice(0, code.length / 2) + ' ' + code.slice(code.length / 2)
-const remaining = (expires: number) => Math.max(0, Math.ceil((expires - Date.now()) / 1000)) + ' s'
-
-type Send = (command: AdminRequest) => Promise<boolean>
-function Permissions({ state, device, busy, send, close }: {
-  state: AdminState; device?: Device; busy: boolean; send: Send; close: () => void
-}) {
-  const request = device ? undefined : state.pending
-  const [scope, setScope] = useState<Selection[]>(device?.access ?? [])
-  const [focus, setFocus] = useState(() =>
-    scope.find(row => state.projects.some(p => p.id === row.project))?.project ?? state.projects[0]?.id)
-  const [matched, setMatched] = useState(false)
-  const folder = state.projects.find(p => p.id === focus)
-  const selected = folder && scope.find(s => s.project === folder.id)
-  const toggle = (id: string, value: boolean) => {
-    setFocus(id)
-    setScope(old => value
-      ? [...old.filter(s => s.project !== id), { project: id, grants: ['status'] }]
-      : old.filter(s => s.project !== id))
-  }
-  const set = async (g: Grant, enabled: boolean) => {
-    if (g === 'agents' && enabled && !(await confirm({
-      title: 'Allow this device to direct agents?', startOnCancel: true, danger: true, confirmLabel: 'Allow',
-      message: 'Agents can use their own tools and permissions, including access outside the selected folder.'
-    }))) return
-    if (g === 'terminal' && enabled && !(await confirm({
-      title: 'Allow shell access on this Mac?', startOnCancel: true, danger: true, confirmLabel: 'Allow control',
-      message: 'A device controlling a terminal can run commands as you, read secrets and change files outside shared folders. Only allow a device you control.'
-    }))) return
-    setScope(old => old.map(s => s.project === focus
-      ? { ...s, grants: enabled ? [...s.grants, g] : s.grants.filter(key => key !== g) } : s))
-  }
-  const save = async () => {
-    const access = scope.filter(s => state.projects.some(p => p.id === s.project))
-    if (device && missing.length && !await confirm({
-      title: 'Stop sharing unavailable folders with ' + device.name + '?',
-      message: 'Saving will remove ' + missing.length + ' unavailable ' + (missing.length === 1 ? 'folder.' : 'folders.') +
-        ' To keep sharing them, open them on this Mac first.',
-      confirmLabel: 'Remove and save', danger: true, startOnCancel: true
-    })) return
-    if (device && await send({ action: 'change', device: device.id, access })) close()
-    else if (request && matched) await send({ action: 'approve', request: request.id, access })
-  }
-  const missing = scope.filter(s => !state.projects.some(p => p.id === s.project))
-  return (
-    <div className="md-mobile-grid">
-      {device && state.pending && <p role="status" className="md-mobile-warn">
-        {state.pending.name} is waiting to link. Save or cancel your changes to review the request. {remaining(state.pending.expires)} left.
-      </p>}
-      <SettingGroup title={request ? `Match the code on ${request.name}` : device?.name}>
-        {request && <>
-          <div className="md-mobile-code">{formatCode(request.compare)}</div>
-          <p className="md-row-desc">{request.kind === 'ios' ? 'iOS or iPadOS' : 'Android'} · {remaining(request.expires)} left. Reject if the codes differ.</p>
-          <label className="md-mobile-check"><input type="checkbox" disabled={busy} checked={matched} onChange={e => setMatched(e.target.checked)} /> The codes match</label>
-        </>}
-        <h3 className="md-group-title">You will share</h3>
-        {scope.length === missing.length && <p className="md-row-desc">No folders. You can share them later.</p>}
-        {scope.map(row => {
-          const p = state.projects.find(f => f.id === row.project)
-          return p && <div key={row.project} className="md-mobile-summary"><b>{p.group ? p.group + ' / ' : ''}{p.name}</b>
-            <div className="md-row-desc">{row.grants.map(g => desktopGrantNames[g]).join(' · ')}</div>
-          </div>
-        })}
-        {!!missing.length && <p className="md-mobile-warn">{missing.length} {missing.length === 1 ? 'folder is' : 'folders are'} unavailable. Open them in Adar to include them.</p>}
-      </SettingGroup>
-      <SettingGroup title="Shared folders" description="Closing a tab keeps sharing its folder while Adar runs.">
-        {!state.projects.length && <p className="md-row-desc">Open a folder in Adar to share it.</p>}
-        {state.projects.map(p => (
-          <div className="md-mobile-folder" key={p.id} data-selected={focus === p.id}>
-            <input type="checkbox" disabled={busy} aria-label={'Share ' + (p.groupSession?'group terminals for ':'') + p.path} checked={scope.some(s => s.project === p.id)} onChange={e => toggle(p.id, e.target.checked)} />
-            <button type="button" disabled={busy} onClick={() => setFocus(p.id)} data-tip={p.path}>
-              <Folder size={14} /> {p.name}
-              <span className="md-row-desc">{p.group && p.group + ' · '}{p.path}</span>
-            </button>
-          </div>
-        ))}
-      </SettingGroup>
-      <SettingGroup title={folder?.name ?? 'Permissions'}>
-        {folder?.groupSession && <p className="md-row-desc">Only terminals owned by this group. Its repositories and files must be shared separately.</p>}
-        {(folder?.groupSession ? groupGrants : grants).map(g => (
-          <SettingRow key={g} label={desktopGrantNames[g]} description={descriptions[g]}>
-            <Switch label={desktopGrantNames[g]} checked={!!selected?.grants.includes(g)} disabled={!selected || g === 'status' || busy} onChange={v => void set(g, v)} />
-          </SettingRow>
-        ))}
-        {selected?.grants.includes('terminal') && !selected.grants.includes('output') && <p className="md-mobile-warn">Allow terminal output too before this device can type.</p>}
-      </SettingGroup>
-      <div className="md-mobile-actions">
-        <Button variant="ghost" disabled={busy} onClick={() => request ? void send({ action: 'cancel' }) : close()}>{request ? 'Reject' : 'Cancel'}</Button>
-        <Button variant="primary" loading={busy} disabled={busy || !!request && !matched} onClick={() => void save()}>{request ? 'Link with this access' : 'Save access'}</Button>
-      </div>
-    </div>
-  )
-}
 
 export function MobileSection() {
   const [state, update] = useState<AdminState>()
@@ -162,7 +59,7 @@ export function MobileSettings({ state, busy, send, edit, setEdit }: {
   const expires = state.certificateExpires
   const renewing = expires != null && expires - Date.now() <= 30 * 86_400_000
   const refresh = () => { setConsent(true); void send({ action: 'probe' }) }
-  if (device || state.pending) return <Permissions key={device?.id ?? state.pending?.id} device={device}
+  if (device || state.pending) return <MobilePermissions key={device?.id ?? state.pending?.id} device={device}
     state={state} busy={busy} send={send} close={() => setEdit('')} />
   return (
     <>
