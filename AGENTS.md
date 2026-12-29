@@ -139,16 +139,20 @@ private hosts). Clean-room implementation: never copy GitKraken code, assets or 
     the window refuses) resumes them with the same page. Real notifications need a signed build: development ones
     are not delivered by macOS, so scripted runs log them and `{"clickNotice":true}` clicks the last.
   - `updater.ts` — in-app updates from GitHub Releases (check → download → verify → replace bundle → relaunch) on
-    macOS; Windows and Linux builds only check, and "Download" opens the release page. When only an administrator can
-    change Adar's folder (a standard account and /Applications) it asks for the password first and only the bundle swap
-    runs as root (`ADMIN_SWAP_SCRIPT`, inline); if that is cancelled, the renderer explains how to install by hand.
+    macOS: a release with no SHA-256 is not downloaded, and Adar puts an update in its place only once `verifyMacUpdate`
+    says it is Adar, notarized and signed by its team (`TEAM_ID`; signing with another one would leave installed apps with
+    no updates), the test app of `scripts/test-updater.sh` apart; what the user installs by hand is not checked so. Windows
+    and Linux builds only check, and "Download" opens the release page. When only an administrator can change Adar's folder
+    (a standard account and /Applications) it asks for the password first and only the bundle swap runs as root
+    (`ADMIN_SWAP_SCRIPT`, inline); if that is cancelled, the renderer explains how to install by hand.
     `admin.ts` is the macOS password dialog (osascript), shared with `cli.ts`.
   - `hosting/` — pull requests on GitHub (github.com and GitHub Enterprise servers, their API under `/api`), GitLab
     (merge requests, gitlab.com and self-managed), Bitbucket Cloud, Bitbucket Data Center and Azure DevOps, each opt-in
     (`settings.githubAuth`, `githubServers`, `gitlabServers`, `bitbucketAuth` + `bitbucketEmail`, `bitbucketServers`,
     `azureServers`; a server's `auth` says how Adar signs in to it). `provider.ts` is the interface each one implements
     (`githubProvider.ts`, `gitlabProvider.ts`, `bitbucketCloud.ts`, `bitbucketServer.ts`, `azureProvider.ts`); `http.ts`
-    the JSON client that only calls its own base address (and fetches pictures on its own host); `auth.ts` the GitHub
+    the JSON client that only calls its own base address (and fetches pictures on its own host), and reads no answer over
+    16 MB; `auth.ts` the GitHub
     and GitLab CLIs' sign-ins (`gh auth token`, `glab config get token` or `glab auth status --show-token`, asked each
     time, never stored) and the token files encrypted with Electron `safeStorage` (`PlatformAdapter.secrets`: GitHub,
     one per GitHub Enterprise server, one personal access token per GitLab instance, Bitbucket Cloud's API token, one
@@ -616,10 +620,12 @@ private hosts). Clean-room implementation: never copy GitKraken code, assets or 
   and absolute paths git prints through `nativePath(repo, p)`: inside WSL git only knows Linux paths.
 - Mutating operations per repo run inside `ctx.exclusive(repo, …)`.
 - Untrusted repositories: `openRepo` refuses (`UNTRUSTED_REPO`) repos whose local config runs commands until the user
-  trusts them; never execute files from a repository (see `openInEditor`), never write through symlinks, validate that
-  paths stay inside the repo.
+  trusts them (Settings → General lists them and takes the trust back: `revokeTrust`, for the next time it is opened; a
+  worktree has its main repository's); never execute files from a repository (see `openInEditor`), never write through
+  symlinks, validate that paths stay inside the repo.
 - Destructive actions confirm first (`confirm({ danger: true })`) and, where possible, push an undo entry. Undo/redo
   entries record HEAD and refuse to run when the repository changed since.
+- Only a page's main frame may call the main process (`ipcMain.handle` in `index.ts`), never one inside it.
 - Never log or persist credentials; redact `user:token@` in URLs.
 - Terminals are the user's own shell: only the main window may start or write to one (never the menu bar panel, never
   the HTTP bridge), a launcher's command comes from the settings and nowhere else, and nothing read from a repository

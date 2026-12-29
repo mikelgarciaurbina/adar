@@ -444,6 +444,17 @@ export class SettingsStore {
     return repoPaths.some((p) => this.trusted!.includes(p))
   }
 
+  async trustedRepos(): Promise<string[]> {
+    await this.load()
+    return [...this.trusted!]
+  }
+
+  async revokeTrust(repoPath: string): Promise<void> {
+    await this.load()
+    this.trusted = this.trusted!.filter((p) => p !== repoPath)
+    await this.persist(this.trustedFile, { version: 1, repos: this.trusted })
+  }
+
   /** Remember a repository as trusted: openRepo() then skips the repo-config check for it. */
   async trustRepo(repoPath: string): Promise<void> {
     await this.load()

@@ -118,6 +118,8 @@ const NON_REPO_METHODS: ReadonlySet<string> = new Set([
   'notifyTerminal',
   'openRepo',
   'openFolder',
+  'trustedRepos',
+  'revokeTrust',
   'trustRepo',
   'closeRepo',
   'initRepo',
