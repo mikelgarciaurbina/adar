@@ -1,6 +1,6 @@
 // In-app updater backed by GitHub Releases.
 //
-// Unsigned macOS apps cannot use Squirrel.Mac (electron-updater), so Adar does it itself:
+// macOS update flow:
 //  1. check:    GET /repos/<owner>/<repo>/releases/latest and compare versions;
 //  2. download: stream the .zip (or .dmg) asset for this CPU into the cache dir, with progress;
 //  3. install:  packaged macOS build + .zip → extract with ditto, then a small detached helper
@@ -13,11 +13,8 @@
 // Windows and Linux builds only check: the release has no asset for them to install in place, so
 // "Update" opens the release page (pickAssets gives them none).
 //
-// Integrity (releases are unsigned, so this catches corruption, truncation, replaced or mixed-up
-// assets — not a compromised GitHub account): downloads only from GitHub's release hosts over https;
-// the file must match the asset's SHA-256 "digest" from the release API (or its size when GitHub
-// gives no digest); the extracted bundle must be this app (CFBundleIdentifier) at exactly the
-// advertised version, newer than the running one. The previous bundle is kept as
+// Verify the release digest and the extracted app's identity, version and Developer ID
+// before either installation path. The previous bundle is kept as
 // "<Adar.app>.adar-old" until the new version has started, so a broken update can be rolled back.
 
 import { execFile, spawn } from 'node:child_process'
@@ -106,6 +103,12 @@ async function removeBundleTree(p: string): Promise<void> {
 class UpdateRejected extends Error {}
 
 /** Adar runs from a place it cannot change, even with an administrator's password. */
+export async function verifyMacUpdate(bundle: string): Promise<void> {
+  const requirement = 'anchor apple generic and identifier "' + APP_BUNDLE_ID + '" and certificate leaf[subject.OU] = "54RSVZ573J" and certificate leaf[field.1.2.840.113635.100.6.1.13] exists'
+  await execFileP('/usr/bin/codesign', ['--verify', '--deep', '--strict', '-R=' + requirement, bundle])
+  await execFileP('/usr/sbin/spctl', ['--assess', '--type', 'execute', bundle])
+}
+
 class ReadOnlyLocation extends Error {}
 
 /** Test feeds (scripts/test-updater.sh) are served over http from 127.0.0.1. */
@@ -358,7 +361,7 @@ export class Updater implements UpdateApi {
       if (!isAllowedDownloadUrl(asset.url, { allowLoopbackHttp: allowLoopbackHttp() })) {
         throw new Error(`Refusing to download the update from ${asset.url}`)
       }
-      if (!asset.sha256 && !asset.size) throw new Error('The release gives no checksum or size to verify the download')
+      if (!asset.sha256) throw new Error('The release gives no SHA-256 checksum to verify the download')
       const res = await net.fetch(asset.url, { headers: { 'User-Agent': `Adar/${this.deps.currentVersion}` }, signal: stalled.signal })
       // Redirects are followed (github.com → release-assets.githubusercontent.com): check where the body comes from.
       if (res.url && !isAllowedDownloadUrl(res.url, { allowLoopbackHttp: allowLoopbackHttp() })) {
@@ -393,7 +396,7 @@ export class Updater implements UpdateApi {
       }
       await new Promise<void>((resolve, reject) => out.end((err?: Error | null) => (err ? reject(err) : resolve())))
       if (asset.size && received !== asset.size) throw new Error('Downloaded file is incomplete')
-      if (asset.sha256 && hash.digest('hex') !== asset.sha256) {
+      if (hash.digest('hex') !== asset.sha256) {
         throw new Error('The downloaded file does not match the release checksum (SHA-256)')
       }
       await fs.rename(partial, target)
@@ -476,13 +479,23 @@ export class Updater implements UpdateApi {
     }
     const fresh = path.join(work, entries[0])
     // Same app (the running bundle's identifier; test builds use their own), advertised version, newer.
+    const runningId = await plistValue(bundle, 'CFBundleIdentifier')
     const mismatch = bundleMismatch(
       { id: await plistValue(fresh, 'CFBundleIdentifier'), version: await plistValue(fresh, 'CFBundleShortVersionString') },
-      { id: (await plistValue(bundle, 'CFBundleIdentifier')) ?? APP_BUNDLE_ID, version, currentVersion: this.deps.currentVersion }
+      { id: runningId ?? APP_BUNDLE_ID, version, currentVersion: this.deps.currentVersion }
     )
     if (mismatch) {
       await removeBundleTree(work)
       throw new UpdateRejected(mismatch)
+    }
+    // Only the dedicated test app may install an unsigned local fixture.
+    if (!(runningId === APP_BUNDLE_ID + '.updatertest' && allowLoopbackHttp())) {
+      try {
+        await verifyMacUpdate(fresh)
+      } catch {
+        await removeBundleTree(work)
+        throw new UpdateRejected('macOS could not verify the update and its publisher')
+      }
     }
     if (access === 'admin') return this.installAsAdmin(work, fresh, bundle, version)
     // Helper runs after we quit: wait for our pid, swap bundles (rolling back on failure), relaunch.

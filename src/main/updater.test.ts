@@ -125,13 +125,13 @@ describe('update download verification', () => {
     expect(existsSync(`${res.file}.part`)).toBe(false)
   })
 
-  it('falls back to the size when the API gives no digest', async () => {
-    feed({ size: payload.length + 1 })
+  it('checks the size and requires a digest', async () => {
+    feed({ digest: 'sha256:' + sha256, size: payload.length + 1 })
     expect((await download()).error).toMatch(/incomplete/)
-    feed({ size: payload.length - 1 })
+    feed({ digest: 'sha256:' + sha256, size: payload.length - 1 })
     expect((await download()).error).toMatch(/larger/)
     feed({ digest: null })
-    expect((await download()).status?.state).toBe('downloaded')
+    expect((await download()).error).toMatch(/SHA-256/)
   })
 
   it('fails instead of waiting for ever when the disk refuses what arrives', async () => {
@@ -179,7 +179,7 @@ function fakeBundle(dir: string, version: string): string {
     path.join(bundle, 'Contents', 'Info.plist'),
     `<?xml version="1.0" encoding="UTF-8"?>
 <plist version="1.0"><dict>
-<key>CFBundleIdentifier</key><string>dev.adar.gitclient.test</string>
+<key>CFBundleIdentifier</key><string>dev.adar.gitclient.updatertest</string>
 <key>CFBundleShortVersionString</key><string>${version}</string>
 </dict></plist>
 `
@@ -222,6 +222,11 @@ describe.skipIf(realPlatform !== 'darwin' || process.getuid?.() === 0)('installi
   afterEach(() => {
     chmodSync(apps, 0o755)
     running.packaged = false
+  })
+
+  it('rejects an unsigned bundle before installation', async () => {
+    const { verifyMacUpdate } = await import('./updater')
+    await expect(verifyMacUpdate(bundle)).rejects.toThrow()
   })
 
   async function downloaded(): Promise<Updater> {

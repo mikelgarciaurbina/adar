@@ -85,7 +85,9 @@ export class ApiClient {
     } catch {
       throw new AdarError({ message: `Could not reach ${this.opts.service}. Check your connection and try again.`, code: 'NETWORK' })
     }
-    const text = await res.text().catch(() => '')
+    const bytes = await readLimited(res, 16 * 1024 * 1024)
+    if (!bytes) throw new AdarError({ message: 'Response exceeds 16 MB', code: 'NETWORK' })
+    const text = bytes.toString('utf8')
     let json: unknown = null
     try {
       json = text ? JSON.parse(text) : null
@@ -113,6 +115,28 @@ export class ApiClient {
 }
 
 /** Pictures an avatar may be: small raster images (never SVG). */
+async function readLimited(res: Response, limit: number): Promise<Buffer | null> {
+  const reader = res.body?.getReader()
+  if (!reader) return Buffer.alloc(0)
+  const chunks: Uint8Array[] = []
+  let size = 0
+  try {
+    if (Number(res.headers.get('content-length')) <= limit) {
+      for (;;) {
+        const { done, value } = await reader.read()
+        if (done) return Buffer.concat(chunks, size)
+        size += value.byteLength
+        if (size > limit) break
+        chunks.push(value)
+      }
+    }
+    await reader.cancel().catch(() => undefined)
+    return null
+  } finally {
+    reader.releaseLock()
+  }
+}
+
 const IMAGE_TYPES = /^image\/(png|jpeg|gif|webp)$/
 const MAX_IMAGE_BYTES = 256 * 1024
 
@@ -121,10 +145,8 @@ export async function imageData(res: Response): Promise<string | null> {
   if (!res.ok) return null
   const type = (res.headers.get('content-type') ?? '').split(';')[0].trim().toLowerCase()
   if (!IMAGE_TYPES.test(type)) return null
-  const declared = Number(res.headers.get('content-length') ?? 0)
-  if (declared > MAX_IMAGE_BYTES) return null
-  const bytes = Buffer.from(await res.arrayBuffer())
-  if (!bytes.length || bytes.length > MAX_IMAGE_BYTES) return null
+  const bytes = await readLimited(res, MAX_IMAGE_BYTES)
+  if (!bytes?.length) return null
   return `data:${type};base64,${bytes.toString('base64')}`
 }
 

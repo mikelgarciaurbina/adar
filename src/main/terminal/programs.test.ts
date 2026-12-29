@@ -40,7 +40,7 @@ describe('the programs of the launchers', () => {
     process.env.SHELL = '/bin/zsh'
     process.env.ZDOTDIR = dir
     process.env.PATH = '/usr/bin:/bin'
-    fs.writeFileSync(path.join(dir, '.zshrc'), 'echo hello\nclaude() { :; }\n')
+    fs.writeFileSync(path.join(dir, '.zshrc'), 'export PATH=/usr/bin:/bin\necho hello\nclaude() { :; }\n')
     expect(await missingLaunchers([launcher('claude', 'claude --resume'), launcher('codex', 'codex'), launcher('mine', 'not-there-at-all')])).toEqual(['codex'])
   })
 
