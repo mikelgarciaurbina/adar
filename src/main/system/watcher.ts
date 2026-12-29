@@ -101,9 +101,6 @@ const POLL_COMMON_DIR: ReadonlyArray<[string, ChangeScope]> = [
   ['config', 'refs']
 ]
 
-/** What the poller sees change though nobody is to hear of it, as after a fetch that brings nothing. */
-const POLLED_ONLY = /^(?:FETCH_HEAD|logs\/HEAD|(?:refs|reftable|rebase-merge|rebase-apply|sequencer)\/.*\.lock)$/
-
 /** Directories visited under refs/ per poll; beyond that the remaining ones are not polled. */
 export const MAX_REF_DIRS = 1000
 
@@ -207,6 +204,8 @@ interface RepoWatch {
   resting: boolean
   /** When fs.watch last told of each scope in the git dir. */
   toldAt: Map<ChangeScope, number>
+  /** A fetch or reflog event explains only that file's own stamp, never a change under refs/. */
+  observedAt: Map<string, number>
   stamps: Map<string, string> | null
   statusTimer: ReturnType<typeof setTimeout> | null
   statusSig: string | null
@@ -255,6 +254,7 @@ export class WatcherManager {
       pollAt: 0,
       resting: false,
       toldAt: new Map(),
+      observedAt: new Map(),
       stamps: null,
       statusTimer: null,
       statusSig: null,
@@ -323,7 +323,9 @@ export class WatcherManager {
         if (filename === null || filename === undefined) return
         const rel = norm(filename.toString())
         const inGitDir = kind === 'git' || rel === '.git' || rel.startsWith('.git/')
-        if (kind === 'git' && POLLED_ONLY.test(rel)) entry.toldAt.set('refs', Date.now())
+        if (kind === 'git' && (rel === 'FETCH_HEAD' || rel === 'logs/HEAD')) {
+          entry.observedAt.set(path.join(dir, rel), Date.now())
+        }
         this.onFsEvent(entry, classify(rel), kind === 'worktree' ? rel : undefined, inGitDir)
       })
       w.on('error', () => {
@@ -454,7 +456,10 @@ export class WatcherManager {
       const scopes = new Set<ChangeScope>()
       for (const [key, sig] of next) {
         const before = prev.get(key)
-        if (before !== undefined && before !== sig) scopes.add(key.slice(0, key.indexOf('\0')) as ChangeScope)
+        if (before === undefined || before === sig) continue
+        const split = key.indexOf('\0')
+        if ((entry.observedAt.get(key.slice(split + 1)) ?? -Infinity) >= since) continue
+        scopes.add(key.slice(0, split) as ChangeScope)
       }
       if (!scopes.size) return
       const queueMissed = () => {

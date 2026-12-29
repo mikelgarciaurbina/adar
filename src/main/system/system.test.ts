@@ -475,7 +475,7 @@ describe('watcher classification', () => {
   describe('a slower poll', () => {
     const events: AdarEvent[] = []
     const common = path.join(path.sep, 'r', '.git')
-    let stamps: { refs: number; index: number }
+    let stamps: Record<string, number>
     let hold: Promise<void> | null
     let w: WatcherManager
     const target = (name: string) => ({ repoPath: path.join(path.sep, name), gitDir: path.join(common, 'worktrees', name), commonDir: common, isBare: false })
@@ -490,12 +490,12 @@ describe('watcher classification', () => {
     beforeEach(() => {
       vi.useFakeTimers()
       events.length = 0
-      stamps = { refs: 1, index: 1 }
+      stamps = { refs: 1, index: 1, FETCH_HEAD: 1, 'logs/HEAD': 1 }
       hold = null
       vi.spyOn(fs, 'readdir').mockResolvedValue([])
       vi.spyOn(fs, 'stat').mockImplementation(async (p) => {
-        const file = path.basename(String(p))
-        if (file !== 'refs' && file !== 'index') throw new Error('ENOENT')
+        const file = String(p).endsWith(path.join('logs', 'HEAD')) ? 'logs/HEAD' : path.basename(String(p))
+        if (!(file in stamps)) throw new Error('ENOENT')
         const mtimeMs = stamps[file]
         if (file === 'refs') await hold
         return { mtimeMs, size: 0, ino: 0 } as never
@@ -564,7 +564,7 @@ describe('watcher classification', () => {
       expect(w.healthOf(a.repoPath)).toBe('healthy')
     })
 
-    it.each(['FETCH_HEAD', 'refs/remotes/origin/HEAD.lock'])('says nothing of a fetch that brings nothing (%s)', async (rel) => {
+    const watchGit = async (rel: string) => {
       w.stopAll()
       const heard = new Map<unknown, (event: string, file: string) => void>()
       vi.spyOn(nodeFs, 'watch').mockImplementation(((dir: string, _opts: unknown, listener: (event: string, file: string) => void) => {
@@ -573,15 +573,32 @@ describe('watcher classification', () => {
       }) as never)
       w = new WatcherManager((e) => events.push(e))
       w.start(a)
-      const told = heard.get(common)!
+      const told = heard.get(rel === 'logs/HEAD' ? a.gitDir : common)!
       told('rename', 'refs/heads/main')
-      await after(12_000)
+      await after(10_250)
       events.length = 0
-      stamps.refs = 2
-      told('rename', rel)
+      return () => {
+        if (rel in stamps) stamps[rel]++
+        told('rename', rel)
+      }
+    }
+
+    const quiet = ['FETCH_HEAD', 'logs/HEAD', 'refs/remotes/origin/HEAD.lock']
+    it.each(quiet)('says nothing of a fetch that brings nothing (%s)', async (rel) => {
+      const tell = await watchGit(rel)
+      tell()
       await after(12_000)
       expect(events).toEqual([])
       expect(w.healthOf(a.repoPath)).toBe('healthy')
+    })
+
+    it.each(quiet)('reports a missed branch change even when %s arrives during the slow poll', async (rel) => {
+      const tell = await watchGit(rel)
+      stamps.refs++
+      await after(3300)
+      tell()
+      await after(6000)
+      expect(scopesOf(events)).toEqual(new Set(['refs']))
     })
 
     it('does not take a change for a missed one when another worktree was reading the refs', async () => {
