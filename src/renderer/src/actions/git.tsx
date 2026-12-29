@@ -1399,7 +1399,7 @@ export async function commit(repo: string, message: string, opts: { amend?: bool
   const sha = await run(
     repo,
     { busy: 'commit', busyLabel: 'Committing…', note, success: (s: string) => `${opts.amend ? 'Amended' : 'Committed'} ${s.slice(0, 7)}` },
-    () => stoppable(repo, () => api.commit(repo, { message: msg, amend: opts.amend, noVerify: opts.noVerify, paths: opts.paths, ...(opts.amend && { expect: seen }) }))
+    () => stoppable(repo, () => api.commit(repo, { message: msg, amend: opts.amend, noVerify: opts.noVerify, paths: opts.paths, ...((opts.amend || opts.paths) && { expect: seen }) }))
   )
   if (!sha) return null
   if (before) {

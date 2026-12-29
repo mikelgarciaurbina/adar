@@ -18,6 +18,7 @@ import { agentName, askAgent, forgetQuestion, MAX_QUESTION, takes, useAsk, where
 import { fileCount, filesWords, itemsOf, pathsOf, reviewOf, toCommit, type FileItem, type Item, type Turn } from './turn'
 import { changesSince, kept, type Shown } from './shown'
 import { foldActivity, useActivity, writeMessage } from './activityStore'
+import { possibleSecret, protectedBranch, sharedChanges } from './reviewChecks'
 import './agents.css'
 
 const MAX_LINES = 400
@@ -81,7 +82,7 @@ function Lines({ diff, repo, path, about, choose }: { diff: FileDiff; repo: stri
   )
 }
 
-type Read = FileDiff | string
+type Read = (FileDiff & { sensitive: boolean }) | string
 
 function ReadDiff({ turn, item, onRead }: { turn: Turn; item: FileItem; onRead: (key: string, read: Read) => void }) {
   const repo = repoOf(turn, item)
@@ -94,7 +95,7 @@ function ReadDiff({ turn, item, onRead }: { turn: Turn; item: FileItem; onRead: 
     let live = true
     const target: DiffTarget = { kind: staged ? 'staged' : 'unstaged', path: item.path }
     api.getDiff(repo, target).then(
-      (d) => live && onRead(key, d),
+      (d) => live && onRead(key, { ...d, sensitive: possibleSecret(d) }),
       (err: unknown) => live && onRead(key, describeError(err))
     )
     return () => {
@@ -200,7 +201,13 @@ function Card({ id, turn }: { id: string; turn: Turn }) {
   const [writing, setWriting] = useState(false)
   const [busy, setBusy] = useState(false)
   const at = useRef<HTMLDivElement>(null)
-  const paths = toCommit(turn, tab?.status, tab?.info?.state ?? 'none')
+  const turns = useActivity((s) => s.turns)
+  const shared = useMemo(() => sharedChanges(id, turns), [id, turns])
+  const reviewBranches = useApp((s) => s.settings.terminalReviewBranches)
+  const branch = tab?.refs?.head.branch ?? tab?.status?.branch ?? null
+  const guarded = reviewBranches && protectedBranch(branch, tab?.info?.keptBranches ?? [])
+  const selection = toCommit(turn, tab?.status, tab?.info?.state ?? 'none')
+  const paths = selection && (guarded || shared.size) ? 'choose' : selection
   const writes = writing && Array.isArray(paths)
   const stopped = writing && !writes
   // Its field takes the keyboard when it shows: only a click may bring it back.
@@ -254,6 +261,12 @@ function Card({ id, turn }: { id: string; turn: Turn }) {
     setOpened(new Map(opened).set(key, !opened.get(key)))
   }
   const known = files.flatMap((f) => countsOf(f) ?? [])
+  const sensitive = useMemo(() => files.filter((f) => {
+    const diff = reads.get(keyOf(f))
+    return typeof diff === 'object' && diff.sensitive
+  }), [files, reads])
+  const incomplete = known.length !== files.length || known.some((d) => d.binary || d.tooLarge || d.encodingLossy)
+  const reviewFirst = paths === 'choose' || sensitive.length > 0 || incomplete
   const total = files.length > 1 && known.length === files.length
 
   const onKeyDown = (e: React.KeyboardEvent) => {
@@ -267,6 +280,7 @@ function Card({ id, turn }: { id: string; turn: Turn }) {
 
   const save = async () => {
     if (busy || !message.trim() || !Array.isArray(paths)) return
+    if (reviewFirst) return void showWorktree(turn.repo, turn.repo, 'changes')
     setBusy(true)
     focusTerminal(id)
     const sha = await commit(turn.repo, message, { paths })
@@ -292,7 +306,7 @@ function Card({ id, turn }: { id: string; turn: Turn }) {
       onContextMenu={(e) => e.stopPropagation()}
     >
       <header className="ag-card-head">
-        <b>{filesWords(files.length)}</b>
+        <b data-tip={[agentName(info) || info?.name, info?.process, info?.state, branch, info?.resumes && 'Resumes on restart'].filter(Boolean).join(' · ')}>{filesWords(files.length)}</b>
         {total && <LineCounts additions={known.reduce((n, c) => n + c.additions, 0)} deletions={known.reduce((n, c) => n + c.deletions, 0)} />}
         <button aria-label="Fold the changes" aria-expanded data-tip="Fold" onClick={() => foldCard(id)}>
           <ChevronUp size={14} />
@@ -302,6 +316,16 @@ function Card({ id, turn }: { id: string; turn: Turn }) {
         <ReadDiff key={keyOf(item)} turn={turn} item={item} onRead={onRead} />
       ))}
       <div className="ag-card-list" ref={setList}>
+        {shared.size > 0 && (
+          <details className="ag-review-note">
+            <summary>{filesWords(shared.size)} seen in multiple sessions</summary>
+            {Array.from(shared, ([path, ids]) => (
+              <div key={path}>{path} · {ids.map((key) => agentName(useTerminals.getState().infos[key]) || 'Another session').join(', ')}</div>
+            ))}
+          </details>
+        )}
+        {sensitive.map((f) => <div key={keyOf(f)} className="ag-review-note">Possible credential in {f.path}</div>)}
+        {guarded && paths && <div className="ag-review-note">Review changes before committing to {branch}</div>}
         <Others turn={turn} items={items.filter((i) => i.kind === 'away')} />
         <FileList
           dense
@@ -362,7 +386,7 @@ function Card({ id, turn }: { id: string; turn: Turn }) {
         >
           <input autoFocus value={message} readOnly={busy} placeholder="What changed?" aria-label="Commit message" onChange={(e) => writeMessage(id, e.target.value)} />
           <button className="ag-card-main" disabled={busy || !message.trim()}>
-            Commit
+            {reviewFirst ? 'Open Changes' : 'Commit'}
           </button>
         </form>
       ) : (
@@ -370,8 +394,8 @@ function Card({ id, turn }: { id: string; turn: Turn }) {
           <div className="ag-card-end">
             {reviewOf(turn) && <button onClick={() => void reviewTurn(turn)}>Review</button>}
             {paths && (
-              <button className="ag-card-main" onClick={() => (paths === 'choose' ? void showWorktree(turn.repo, turn.repo, 'changes') : setWriting(true))}>
-                Commit
+              <button className="ag-card-main" onClick={() => (reviewFirst ? void showWorktree(turn.repo, turn.repo, 'changes') : setWriting(true))}>
+                {reviewFirst ? 'Open Changes' : 'Commit'}
               </button>
             )}
           </div>

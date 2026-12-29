@@ -225,6 +225,7 @@ function TerminalSection() {
       <SettingGroup title="Agents">
         <LauncherEditor value={s.terminalLaunchers} />
         <SwitchRow label="Show what changes while an agent works" of="terminalActivity" />
+        <SwitchRow label="Review before committing from an agent card" description="Open Changes on long-lived branches and those marked Never clean up. Agents running Git themselves are unaffected." of="terminalReviewBranches" />
       </SettingGroup>
       <SettingGroup title="Look">
         <FontRow family="terminalFontFamily" size="terminalFontSize" />

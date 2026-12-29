@@ -418,3 +418,16 @@
   background: var(--bg-4);
   color: var(--text-0);
 }
+
+.ag-review-note {
+  padding: 4px 8px;
+  overflow-wrap: anywhere;
+  color: var(--state-needs-you-ink);
+  font-size: var(--fs-sm);
+}
+.ag-review-note summary {
+  cursor: pointer;
+}
+.ag-review-note div {
+  color: var(--text-1);
+}
