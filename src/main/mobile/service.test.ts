@@ -2502,10 +2502,13 @@ describe('Mobile worktrees',()=>{
     const f=await linked()
     f.grant()
     const parent=dirname(f.target)
-    // Windows refuses to move a directory with a recursively watched child.
-    // Close the watcher but keep the remembered worktree and its grants.
+    // Move the child separately. Windows can keep the watched child open
+    // briefly after closeRepo, preventing a rename of its parent.
     await f.backend.closeRepo(f.target)
-    renameSync(parent,join(tempDir(),'backup'))
+    const backup=tempDir()
+    await vi.waitFor(()=>renameSync(f.target,join(backup,'child')),{timeout:5000})
+    await vi.waitFor(()=>renameSync(parent,join(backup,'parent')),{timeout:5000})
+    expect(existsSync(parent)).toBe(false)
     const {project,sha,review,prunable}=await f.row()
     expect(prunable).toBe(false)
     const prune=()=>f.apply({kind:'pruneWorktrees',entries:[{project,sha,review}]})
