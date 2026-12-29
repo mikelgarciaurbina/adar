@@ -1,7 +1,6 @@
 import AVFoundation
 import ExpoModulesCore
 import UIKit
-import VisionKit
 
 // Only QR metadata leaves the capture session. No audio, photos or files.
 // Serialize start/stop across retries so two sessions never contend for the lens.
@@ -156,145 +155,11 @@ private final class AdarScannerView: ExpoView, AVCaptureMetadataOutputObjectsDel
   }
 }
 
-// On supported devices UIKit owns the camera presentation, guidance and zoom.
-// A device in a Device Hub screen session can still receive blank video.
-@MainActor
-private final class SystemReader: NSObject, DataScannerViewControllerDelegate {
-  let id: String
-  private let controller: DataScannerViewController
-  private let navigation: UINavigationController
-  private var result: (([String: String]) -> Void)?
-  private var presenting = false
-  private var pendingDismissal: (() -> Void)?
-
-  init(id: String, result: @escaping ([String: String]) -> Void) {
-    self.id = id
-    self.result = result
-    controller = DataScannerViewController(
-      recognizedDataTypes: [.barcode(symbologies: [.qr])], qualityLevel: .balanced,
-      recognizesMultipleItems: false, isPinchToZoomEnabled: true,
-      isGuidanceEnabled: true, isHighlightingEnabled: true)
-    navigation = UINavigationController(rootViewController: controller)
-    super.init()
-    navigation.modalPresentationStyle = .fullScreen
-    let bar = UINavigationBarAppearance()
-    bar.configureWithOpaqueBackground()
-    navigation.navigationBar.standardAppearance = bar
-    navigation.navigationBar.scrollEdgeAppearance = bar
-    controller.delegate = self
-    controller.navigationItem.leftBarButtonItem = UIBarButtonItem(
-      title: "Cancelar", style: .plain, target: self, action: #selector(cancel))
-    controller.navigationItem.rightBarButtonItem = UIBarButtonItem(
-      title: "Usar código", style: .plain, target: self, action: #selector(manual))
-    controller.navigationItem.title = "Escanear QR"
-    controller.navigationItem.largeTitleDisplayMode = .never
-  }
-
-  func show(from presenter: UIViewController) {
-    NotificationCenter.default.addObserver(self, selector: #selector(cancel),
-      name: UIApplication.willResignActiveNotification, object: nil)
-    presenting = true
-    presenter.present(navigation, animated: false) { [weak self] in
-      guard let self else { return }
-      presenting = false
-      guard result != nil else { dismiss(); return }
-      guard navigation.view.window?.windowScene?.activationState == .foregroundActive else {
-        cancel()
-        return
-      }
-      do { try controller.startScanning() }
-      catch { finish("failed") }
-    }
-    // UIKit can decline a presentation during another transition.
-    DispatchQueue.main.asyncAfter(deadline: .now() + 4) { [weak self] in
-      guard let self, !self.controller.isScanning else { return }
-      self.presenting = false
-      if self.result == nil { self.dismiss() }
-      else { self.finish("failed") }
-    }
-  }
-
-  @objc func cancel() { finish("cancel") }
-  @objc private func manual() { finish("manual") }
-
-  private func finish(_ kind: String, data: String = "") {
-    guard let send = result else { return }
-    result = nil
-    NotificationCenter.default.removeObserver(self, name: UIApplication.willResignActiveNotification, object: nil)
-    controller.delegate = nil
-    controller.stopScanning()
-    pendingDismissal = { send(["kind": kind, "data": data]) }
-    // UIKit ignores a dismiss that races its own presentation. Do not lose
-    // the completion or allow another reader until this one is off screen.
-    if !presenting { dismiss() }
-  }
-
-  private func dismiss() {
-    guard let complete = pendingDismissal else { return }
-    pendingDismissal = nil
-    if navigation.presentingViewController != nil {
-      navigation.dismiss(animated: false, completion: complete)
-    } else { complete() }
-  }
-
-  private func read(_ items: [RecognizedItem]) {
-    guard items.count == 1, case .barcode(let code) = items[0], let value = code.payloadStringValue,
-          navigation.view.window?.windowScene?.activationState == .foregroundActive else { return }
-    finish("code", data: value.utf8.count < 1024 ? value : "")
-  }
-
-  func dataScanner(_ scanner: DataScannerViewController, didAdd addedItems: [RecognizedItem], allItems: [RecognizedItem]) {
-    read(allItems)
-  }
-  func dataScanner(_ scanner: DataScannerViewController, didUpdate updatedItems: [RecognizedItem], allItems: [RecognizedItem]) {
-    read(allItems)
-  }
-  func dataScanner(_ scanner: DataScannerViewController, didTapOn item: RecognizedItem) {
-    read([item])
-  }
-  func dataScanner(_ scanner: DataScannerViewController, becameUnavailableWithError error: DataScannerViewController.ScanningUnavailable) {
-    finish("failed")
-  }
-}
-
 public final class AdarScannerModule: Module {
-  @MainActor private var reader: SystemReader?
-
   public func definition() -> ModuleDefinition {
     Name("AdarScanner")
     View(AdarScannerView.self) {
       Events("onScannerSignal")
-    }
-    AsyncFunction("scan") { [weak self] (id: String, promise: Promise) in
-      Task { @MainActor [weak self] in
-        guard let self else { promise.resolve(["kind": "cancel"]); return }
-        guard DataScannerViewController.isSupported else { promise.resolve(["kind": "inline"]); return }
-        guard AVCaptureDevice.authorizationStatus(for: .video) == .authorized else {
-          promise.resolve(["kind": "denied"])
-          return
-        }
-        guard self.reader == nil, DataScannerViewController.isAvailable,
-              let presenter = self.appContext?.utilities?.currentViewController(),
-              presenter.viewIfLoaded?.window?.windowScene?.activationState == .foregroundActive,
-              presenter.presentedViewController == nil else {
-          promise.resolve(["kind": "failed"])
-          return
-        }
-        let reader = SystemReader(id: id) { [weak self] result in
-          if self?.reader?.id == id { self?.reader = nil }
-          promise.resolve(result)
-        }
-        self.reader = reader
-        reader.show(from: presenter)
-      }
-    }.runOnQueue(.main)
-    AsyncFunction("close") { [weak self] (id: String) in
-      Task { @MainActor [weak self] in
-        if self?.reader?.id == id { self?.reader?.cancel() }
-      }
-    }.runOnQueue(.main)
-    OnDestroy {
-      Task { @MainActor in self.reader?.cancel() }
     }
   }
 }

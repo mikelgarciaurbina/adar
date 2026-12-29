@@ -19,7 +19,7 @@ Aplica las [instrucciones del repositorio](../AGENTS.md) y esta guía al trabaja
 
 ## Comunicación con el Mac
 
-- Prueba el primer permiso, retorno a primer plano, denegación y reintento del lector. [AdarScanner](modules/adar-scanner/) usa VisionKit a pantalla completa y reserva AVFoundation para equipos sin ese lector. Android usa Expo Camera. Al salir suelta la cámara y descarta lecturas tardías. En el enlace manual conserva la IP, huella y código en campos independientes.
+- Prueba el primer permiso, retorno a primer plano, denegación y reintento del lector. Mantén la [pantalla M02](design/movil/M02-escanear.html) de Adar y el acceso al código manual siempre visibles. Integra la vista previa de [AdarScanner](modules/adar-scanner/) con AVFoundation en iOS y la de Expo Camera en Android. Al salir suelta la cámara y descarta lecturas tardías. En el enlace manual conserva la IP, huella y código en campos independientes.
 - Prueba el QR en la pantalla física del iPhone sin una sesión de **View Screen** de Device Hub, que bloquea la cámara. Sigue la [guía de dispositivos](docs/DESARROLLO.md#prueba-en-un-iphone-o-ipad) y evita capturar contenido personal.
 - Para una prueba desechable usa `npm --prefix mobile run demo` desde la raíz del Mac. Arranca Desktop sin activar el acceso. Comprueba el arranque con `npm --prefix mobile run test:demo`. Evita compartir proyectos reales o usar credenciales personales con el perfil temporal.
 - El servicio de `src/main/mobile/` vive en el proceso principal de Electron. Debe seguir disponible con la ventana cerrada y terminar con ⌘Q. Prescindimos de un daemon independiente y de cuentas o servidores de Adar. En el móvil los avisos se muestran dentro de la app.

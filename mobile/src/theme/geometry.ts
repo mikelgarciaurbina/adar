@@ -5,6 +5,17 @@ export interface Halves {
   gap: number
   after: number
 }
+// The M02 viewfinder is 248 pt plus a 14 pt gap and 3 pt outline on each
+// side. AdarWindow already confines pairing to one side of a hinge.
+export function scannerFrame(w: number, h: number, scale: number, fold?: Halves) {
+  const width = fold?.axis === 'vertical' ? Math.max(fold.before, fold.after) : w
+  const height = fold?.axis === 'horizontal' ? fold.before : h
+  const sideBySide = height < 480 && width >= 480
+  const available = height - 160 - (sideBySide ? 0 : 62 + 80 * scale)
+  const size = Math.min(282, Math.max(0, width - 48), Math.max(152, available))
+  return { size, sideBySide }
+}
+
 interface Insets { left: number; top: number; right: number; bottom: number }
 
 // On Android the keyboard metric is the IME inset minus the bottom

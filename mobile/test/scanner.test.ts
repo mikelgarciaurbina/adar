@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { cameraAccess, openReader, PREVIEW_TIMEOUT, scanAttempt, type ScanSignal, type SystemReader } from '../src/connection/scanner'
+import { cameraAccess, PREVIEW_TIMEOUT, scanAttempt, type ScanSignal } from '../src/connection/scanner'
+import { scannerFrame } from '../src/theme/geometry'
 
 test('the first camera grant can complete before the app comes back into focus', async () => {
   let prompted = 0
@@ -72,41 +73,31 @@ test('switching to manual entry cancels both the timeout and the scanner', t => 
   t.mock.timers.tick(PREVIEW_TIMEOUT)
 })
 
-test('closing a system scanner does not dismiss a new attempt or consume its result', async () => {
-  const pending = new Map<string, (code: { kind: 'code'; data: string }) => void>()
-  const closed: string[] = []
-  const results: string[] = []
-  const reader: SystemReader = {
-    scan: id => new Promise(resolve => pending.set(id, resolve)),
-    close: async id => { closed.push(id) }
-  }
-  const first = openReader(reader, () => assert.fail('stale code'))
-  first()
-  const second = openReader(reader, value => results.push(value.kind === 'code' ? value.data : value.kind))
-  const [a, b] = Array.from(pending.keys())
-  assert.notEqual(a, b)
-  pending.get(a)!({ kind: 'code', data: 'old' })
-  pending.get(b)!({ kind: 'code', data: 'current' })
-  await Promise.resolve()
-  first()
-  second()
-  assert.deepEqual(results, ['current'])
-  assert.deepEqual(closed, [a])
+test('retrying a failed preview ignores stale frames and reads a single new code', () => {
+  const events: ScanSignal[] = []
+  const start = () => scanAttempt(() => true, event => events.push(event))
+  const first = start()
+  first.signal({ kind: 'failed' })
+  const retry = start()
+  first.signal({ kind: 'code', data: 'old' })
+  retry.signal({ kind: 'ready' })
+  retry.signal({ kind: 'code', data: 'new' })
+  retry.signal({ kind: 'failed' })
+  assert.deepEqual(events, [{ kind: 'failed' }, { kind: 'ready' }, { kind: 'code', data: 'new' }])
 })
 
-test('manual entry, cancellation, unavailable hardware and native failures have independent exits', async () => {
-  const kinds = ['manual', 'cancel', 'inline', 'denied', 'failed'] as const
-  const seen: string[] = []
-  for (const kind of kinds) {
-    const close = openReader({
-      scan: async () => {
-        if (kind === 'failed') throw new Error('test interruption')
-        return { kind }
-      },
-      close: async () => { assert.fail('the system reader already finished') }
-    }, event => seen.push(event.kind))
-    await Promise.resolve()
-    close()
-  }
-  assert.deepEqual(seen, kinds)
+test('the M02 frame is centred at design size on phones and tablets and adapts to short windows', () => {
+  const original = { size: 282, sideBySide: false }
+  assert.deepEqual(scannerFrame(402, 782, 1), original)
+  assert.deepEqual(scannerFrame(820, 1128, 1), original)
+  assert.equal(scannerFrame(320, 540, 1).size, 238)
+  assert.ok(scannerFrame(320, 540, 1.8).size < 238)
+  assert.deepEqual(scannerFrame(780, 360, 1), { size: 200, sideBySide: true })
+})
+
+test('the scanner fits the usable side of a foldable instead of crossing the hinge', () => {
+  const vertical = { axis: 'vertical' as const, before: 240, gap: 40, after: 312 }
+  const horizontal = { axis: 'horizontal' as const, before: 390, gap: 40, after: 410 }
+  assert.deepEqual(scannerFrame(592, 750, 1, vertical), scannerFrame(312, 750, 1))
+  assert.deepEqual(scannerFrame(700, 840, 1, horizontal), scannerFrame(700, 390, 1))
 })

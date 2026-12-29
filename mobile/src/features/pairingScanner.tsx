@@ -1,17 +1,25 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ComponentType } from 'react'
-import { AppState, Linking, Platform, ScrollView, View, type NativeSyntheticEvent, type ViewProps } from 'react-native'
-import { requireNativeModule, requireNativeView } from 'expo'
+import { ActivityIndicator, AppState, Linking, Platform, ScrollView, View, type NativeSyntheticEvent, type ViewProps } from 'react-native'
+import { requireNativeView } from 'expo'
+import { StatusBar } from 'expo-status-bar'
 import { Camera, CameraView } from 'expo-camera'
-import { CameraOff, KeyRound } from 'lucide-react-native'
-import { cameraAccess, openReader, scanAttempt, type ScanSignal, type SystemReader } from '../connection/scanner'
-import { Busy, Button, Empty, Hint, Label, center } from '../components/ui'
-import { useSize, useTheme } from '../theme'
+import { CameraOff, X } from 'lucide-react-native'
+import { cameraAccess, scanAttempt, type ScanSignal } from '../connection/scanner'
+import { Busy, Button, Empty, IconButton, Label, Tap, center, fill, inset } from '../components/ui'
+import { touch, useSize } from '../theme'
+import { night } from '../theme/palette'
+import { scannerFrame } from '../theme/geometry'
 
 const NativeScanner: ComponentType<ViewProps & { onScannerSignal: (e: NativeSyntheticEvent<ScanSignal>) => void }> | null =
   Platform.OS === 'ios' ? requireNativeView('AdarScanner') : null
-const systemReader = Platform.OS === 'ios' ? requireNativeModule<SystemReader>('AdarScanner') : null
 const cameraStyle = { width: '100%', height: '100%' } as const
 type Failure = 'failed' | 'denied'
+
+function Opening() {
+  return <View pointerEvents="none" style={[center, { position: 'absolute', inset: 0, backgroundColor: night.panel }]}>
+    <ActivityIndicator color={night.accent} accessibilityLabel="Abriendo la cámara" />
+  </View>
+}
 
 function Preview({ read, fail }: { read: (data: string) => void; fail: (kind: Failure) => void }) {
   const [ready, setReady] = useState(false)
@@ -36,7 +44,7 @@ function Preview({ read, fail }: { read: (data: string) => void; fail: (kind: Fa
         onCameraReady={() => scanner.current?.signal({ kind: 'ready' })}
         onMountError={() => scanner.current?.signal({ kind: 'failed' })}
         onBarcodeScanned={e => scanner.current?.signal({ kind: 'code', data: e.data })} />}
-    {!ready && <View pointerEvents="none" style={{ position: 'absolute', inset: 0 }}><Busy label="Abriendo la cámara…" /></View>}
+    {!ready && <Opening />}
   </>
 }
 
@@ -48,14 +56,10 @@ interface ScannerProps {
 }
 
 export function PairingScanner({ read, manual, busy, cancel }: ScannerProps) {
-  const t = useTheme()
-  const { h, scale } = useSize()
+  const { w, h, scale, fold, insets, controls } = useSize()
   const [access, setAccess] = useState<'asking' | 'allowed' | Failure>('asking')
   const [active, setActive] = useState(AppState.currentState === 'active')
   const [session, renew] = useState(0)
-  const [inline, setInline] = useState(!systemReader)
-  const actions = useRef({ read, manual, cancel })
-  useLayoutEffect(() => { actions.current = { read, manual, cancel } }, [read, manual, cancel])
   // An iOS permission sheet can resolve before the scene is active again.
   // Never start the camera behind the sheet, or leave it running off screen.
   useEffect(() => {
@@ -72,46 +76,49 @@ export function PairingScanner({ read, manual, busy, cancel }: ScannerProps) {
     void cameraAccess(Camera).then(value => { if (current) setAccess(value) })
     return () => { current = false }
   }, [access])
-  useEffect(() => {
-    if (busy || inline || !active || access !== 'allowed' || !systemReader) return
-    let close: (() => void) | undefined
-    const frame = requestAnimationFrame(() => {
-      if (AppState.currentState !== 'active') return
-      close = openReader(systemReader, result => {
-        if (AppState.currentState !== 'active') return
-        switch (result.kind) {
-          case 'code': actions.current.read(result.data); break
-          case 'cancel': actions.current.cancel(); break
-          case 'manual': actions.current.manual(); break
-          case 'inline': setInline(true); break
-          default: setAccess(result.kind)
-        }
-      })
-    })
-    return () => { cancelAnimationFrame(frame); close?.() }
-  }, [access, active, busy, inline, session])
-  if (busy) return <Busy label="Conectando con el Mac…" />
-  if (access === 'failed' || access === 'denied') {
-    const denied = access === 'denied'
-    return <Empty icon={CameraOff} title={denied ? 'No hay acceso a la cámara' : 'No se pudo iniciar la cámara'}
-      note={denied ? 'Permite el acceso en Ajustes o escribe el código del Mac.' : 'Comprueba que la cámara trasera esté disponible. También puedes vincular el Mac con el código.'}>
-      {denied && <Button onPress={() => Linking.openSettings()}>Abrir Ajustes</Button>}
-      <Button onPress={() => setAccess('asking')}>{denied ? 'Volver a comprobar' : 'Reintentar'}</Button>
-      <Button variant="main" onPress={manual}>Usar el código</Button>
-    </Empty>
-  }
-  if (!inline) return <View style={{ flex: 1, padding: 18 }}>
-    <Busy label="Abriendo el lector de QR…" />
-    <Button onPress={manual} icon={KeyRound}>Escribir el código</Button>
+  const failed = access === 'failed' || access === 'denied'
+  const denied = access === 'denied'
+  const { size, sideBySide } = scannerFrame(w, h, scale, fold)
+  const safe = { paddingTop: insets.top, paddingBottom: insets.bottom }
+  const close = <View style={{ minHeight: 56, paddingLeft: controls + 4, justifyContent: 'center' }}>
+    <IconButton label="Cancelar" icon={X} onPress={cancel} color={busy || failed ? undefined : night.mid} />
   </View>
-  const size = Math.min(420, Math.max(164, h - 230 * scale))
-  return <ScrollView contentContainerStyle={[center, { flexGrow: 1, padding: 18, gap: 16 }]}>
-    <View style={[center, { width: size, maxWidth: '100%', aspectRatio: 1, borderRadius: 22, overflow: 'hidden',
-      borderWidth: 3, borderColor: t.accent, backgroundColor: t.panel }]}>
-      {access === 'allowed' && active ? <Preview key={session} read={read} fail={setAccess} /> : <Busy label="Preparando la cámara…" />}
+  if (busy || failed) return <View style={[fill, safe]}>
+    {close}
+    {busy ? <Busy label="Conectando con el Mac…" /> :
+      <Empty icon={CameraOff} title={denied ? 'Adar no puede usar la cámara' : 'No se pudo iniciar la cámara'}
+        note={denied ? 'Solo la necesita para leer el QR. Puedes permitirla en Ajustes o escribir el código.' : 'Comprueba que la cámara trasera esté disponible. También puedes vincular el Mac con el código.'}>
+        {denied && <Button onPress={() => Linking.openSettings()}>Abrir Ajustes</Button>}
+        <Button onPress={() => setAccess('asking')}>{denied ? 'Volver a comprobar' : 'Reintentar'}</Button>
+        <Button variant="main" onPress={manual}>Escribir el código a mano</Button>
+      </Empty>}
+  </View>
+
+  // The camera has a dark surround in both themes. Keep the two exits
+  // outside the scroll area so they stay visible at large text sizes.
+  return <View style={[fill, safe, { backgroundColor: '#050505' }]}>
+    <StatusBar style="light" />
+    {close}
+    <ScrollView style={fill} contentContainerStyle={[center, {
+      flexGrow: 1, flexDirection: sideBySide ? 'row' : 'column', gap: sideBySide ? 24 : 40,
+      paddingHorizontal: 24, paddingBottom: sideBySide ? 0 : 24
+    }]}>
+      <View style={{ width: size, height: size, overflow: 'hidden', borderRadius: 37,
+        borderWidth: 3, borderColor: night.accent, backgroundColor: night.panel }}>
+        {access === 'allowed' && active ? <Preview key={session} read={read} fail={setAccess} /> : <Opening />}
+      </View>
+      <View style={[center, { gap: 22, maxWidth: 380, flexShrink: sideBySide ? 1 : 0 }]}>
+        <Label strong size={20} color={night.text} accessibilityRole="header" style={{ textAlign: 'center' }}>Apunta al QR de tu Mac</Label>
+        <Label size={15} color={night.mid} style={{ textAlign: 'center' }}>Está en Adar, en Ajustes → Móvil. Caduca a los 2 minutos.</Label>
+      </View>
+    </ScrollView>
+    <View style={[inset, { paddingTop: 14, paddingBottom: 18, width: '100%', maxWidth: 500, alignSelf: 'center' }]}>
+      <Tap onPress={manual} label="Escribir el código a mano" style={[center, {
+        minHeight: touch, paddingVertical: 6, paddingHorizontal: 15, backgroundColor: night.hover,
+        borderColor: '#444', borderWidth: 1, borderRadius: 12
+      }]}>
+        <Label medium color={night.text} size={15} style={{ textAlign: 'center' }}>Escribir el código a mano</Label>
+      </Tap>
     </View>
-    <Label strong size={20} style={{ textAlign: 'center' }}>Apunta al QR de tu Mac</Label>
-    <Hint style={{ textAlign: 'center', maxWidth: 360 }}>En Adar, abre Settings → Mobile. El QR caduca a los dos minutos.</Hint>
-    <Button style={{ width: '100%', maxWidth: 420 }} onPress={manual} icon={KeyRound}>Escribir el código</Button>
-  </ScrollView>
+  </View>
 }

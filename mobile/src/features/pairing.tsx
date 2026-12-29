@@ -229,10 +229,10 @@ export function Pairing() {
     {!!error && <Hint color={t.warn}>{error}</Hint>}
     <Button style={{ width: '100%', maxWidth: 460 }} onPress={back}>No coincide</Button>
   </View>
+  if (step === 'camera') return <PairingScanner manual={manual} cancel={back} busy={busy} read={begin} />
   return <View style={[fill, safe]}>
     <View style={{paddingLeft:controls}}><Title title="Vincular" back={back} /></View>
-    {step === 'camera' ? <PairingScanner manual={manual} cancel={back} busy={busy} read={begin} />
-      : step === 'error' ?
+    {step === 'error' ?
       <Empty title="No se pudo vincular" note={error}>
         <Button variant="main" onPress={back}>Generar otro código en el Mac</Button>
         <Button variant="quiet" onPress={() => setStep('help')}>Revisar la conexión</Button></Empty> :

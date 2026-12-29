@@ -18,6 +18,12 @@
 
 La tabla recoge ejecuciones del proceso de desarrollo. Algunos casos se probaron en compilaciones de depuración y otros con JavaScript empaquetado. Cada fila resume lo observado en uno o más entornos. Queda por repetir la matriz completa en teléfonos, tabletas y plegables físicos.
 
+### Lector integrado de Adar (M02)
+
+La vinculación en el iPhone físico de la tabla anterior se hizo con el lector de Apple a pantalla completa. Tras recuperar el [visor de Adar](../design/movil/M02-escanear.html), se verificaron en un simulador de iPhone Duo el permiso denegado, la cámara no disponible, el reintento, la X y la entrada manual. Queda por repetir la lectura con la cámara trasera de un iPhone físico.
+
+En Android se comprobó la vista previa con cámara virtual en vertical, en horizontal, con texto ampliado y en tamaño de tableta. La sesión de cámara se cerró al pasar a segundo plano y al abrir el formulario manual. Al volver al primer plano desde el lector se inició una sesión nueva. El lector detectó un QR de prueba ajeno a Adar, cerró la cámara y mostró «Este QR no pertenece a Adar».
+
 ## Recorridos
 
 | Recorrido | Evidencia observada |
@@ -55,7 +61,7 @@ En Android se reunieron los dos proyectos en un mismo grupo local. La lista y la
 | Comprobación | Resultado |
 | --- | --- |
 | Escritorio y servicio móvil | 2.236 pruebas en 212 archivos con `npm test -- --maxWorkers=2`. |
-| Cliente móvil | 233 pruebas con `npm test`, incluidas las colisiones de nombres después de agrupar o asignar alias. Se comprobó TypeScript en ambos proyectos. |
+| Cliente móvil | 234 pruebas con `npm test`, incluidos los reintentos de cámara y el tamaño del visor en M02. Se comprobó TypeScript con `npm run typecheck`. |
 | Terminal y editor locales | Las pruebas de ambas vistas pasaron con `npm run test:views`. |
 | Transporte en Swift | Seis pruebas de direcciones, huellas y lectura de respuestas. |
 | Transporte en Kotlin | Cinco pruebas con `:adar-transport:testDebugUnitTest`. |
