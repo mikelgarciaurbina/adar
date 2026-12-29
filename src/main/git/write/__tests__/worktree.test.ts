@@ -294,6 +294,17 @@ describe('commit', () => {
     await expectCode(ops.commit(dir, { message: 'out', paths: ['../x'] }), 'INVALID_ARGUMENT')
   })
 
+  it('commits no file on a branch that was not the one asked for', async () => {
+    const ops = createWorktreeOps(testContext())
+    const dir = initRepo()
+    commitFile(dir, 'a.txt', 'a\n', 'a')
+    write(dir, 'a.txt', 'b\n')
+    git(dir, ['checkout', '-q', '-b', 'other'])
+    await expectCode(ops.commit(dir, { message: 'x', paths: ['a.txt'], expect: { sha: head(dir), branch: 'main' } }), 'HEAD_MOVED')
+    await expectCode(ops.commit(dir, { message: 'x', paths: ['a.txt'], expect: { sha: 'f'.repeat(40), branch: 'other' } }), 'HEAD_MOVED')
+    expect(git(dir, ['status', '--porcelain']).trim()).toBe('M a.txt')
+  })
+
   it('commits a rename and a deletion already staged', async () => {
     const ops = createWorktreeOps(testContext())
     const dir = initRepo()

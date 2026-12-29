@@ -662,8 +662,6 @@ export interface AppSettings {
   terminalConfirmClose: boolean
   /** What changes in the repository while an agent works, over its terminal. */
   terminalActivity: boolean
-  /** Review changes on long-lived and kept branches before committing from an agent card. */
-  terminalReviewBranches: boolean
   /** Open the terminals there were when Adar starts, with Claude Code and Codex back in their conversations; see src/main/terminal/reopen.ts. */
   terminalReopen: boolean
   /** Height of the terminal docked under the graph (the "Both" view). */
@@ -783,7 +781,6 @@ export const DEFAULT_SETTINGS: AppSettings = {
   terminalShellIntegration: true,
   terminalConfirmClose: true,
   terminalActivity: true,
-  terminalReviewBranches: true,
   terminalReopen: true,
   terminalDockHeight: 340,
   terminalViews: {},

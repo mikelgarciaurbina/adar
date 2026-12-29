@@ -9,15 +9,19 @@ import type { Turn } from './turn'
 const REPO = '/p/web'
 let terminal = 0
 
-/** Each list as its rows: folders as "name count", files as "folder/|name". */
-function card(files: string[], more: Partial<Turn> = {}, id = `t${terminal++}`): string[] {
+function html(files: string[], more: Partial<Turn> = {}, id = `t${terminal++}`, others: Record<string, Turn> = {}, tab: Partial<RepoTab> = {}): string {
   const touched = files.map((path, i) => ({ path, status: 'modified' as const, first: i, at: i, committed: null }))
   const turn = { repo: REPO, start: 0, state: 'finished', files: touched, moves: [], commits: [], push: null, away: null, ...more } as unknown as Turn
-  Object.assign(useApp.getInitialState(), { settings: DEFAULT_SETTINGS, tabs: [{ path: REPO, name: 'web' } as unknown as RepoTab] })
-  Object.assign(useActivity.getInitialState(), { turns: { [id]: turn } })
-  useActivity.setState({ turns: { [id]: turn } })
-  const html = renderToStaticMarkup(<Activity id={id} />)
-  return html.split('data-row-index=').slice(1).map((row) => {
+  Object.assign(useApp.getInitialState(), { settings: DEFAULT_SETTINGS, tabs: [{ path: REPO, name: 'web', ...tab } as unknown as RepoTab] })
+  const turns = { [id]: turn, ...others }
+  Object.assign(useActivity.getInitialState(), { turns })
+  useActivity.setState({ turns })
+  return renderToStaticMarkup(<Activity id={id} />)
+}
+
+/** Each list as its rows: folders as "name count", files as "folder/|name". */
+function card(...args: Parameters<typeof html>): string[] {
+  return html(...args).split('data-row-index=').slice(1).map((row) => {
     const [, name] = /det-row-name[^>]*>([^<]*)/.exec(row)!
     const [, folder = ''] = /<bdi>([^<]*)/.exec(row) ?? []
     const [, count] = /det-row-count">(\d+)/.exec(row) ?? []
@@ -46,4 +50,15 @@ it('tells the files of another worktree from the ones here', () => {
   const away = { path: '/p/web-fix', name: 'web-fix', branch: 'fix', files: [{ path: 'src/a.ts', status: 'modified' as const, first: 9, at: 9, committed: null }] }
   expect(card(['src/a.ts'], { away })).toEqual(['../web-fix/src|a.ts', 'src|a.ts'])
   expect(card([], { away })).toEqual(['src|a.ts'])
+})
+
+it('says in one line that another agent worked on the same files, and commits them all the same', () => {
+  const on = (branch: string) => ({ status: { unstaged: [{ path: 'a.ts', status: 'modified' }], staged: [], conflicted: [] }, refs: { head: { sha: 'a', branch } }, info: { state: 'none' } }) as unknown as Partial<RepoTab>
+  const other = { repo: REPO, files: [{ path: 'a.ts', status: 'modified', first: 1, at: 1, committed: null }], away: null } as unknown as Turn
+  expect(html(['a.ts'], {}, undefined, {}, on('main'))).not.toContain('ag-note')
+  const shared = html(['a.ts'], {}, undefined, { other }, on('main'))
+  expect(shared.match(/class="ag-note"/g)).toHaveLength(1)
+  expect(shared).toContain('May include another agent’s changes')
+  expect(shared).toContain('1 file also on the card of another agent')
+  expect(shared).toMatch(/<button class="ag-card-main">\s*Commit/)
 })
