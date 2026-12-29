@@ -4,7 +4,8 @@ import { makeBackend } from './backend'
 
 const globalConfig = isolateGitConfig()
 
-import { mkdirSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, realpathSync, writeFileSync } from 'node:fs'
+import { rm } from 'node:fs/promises'
 import path from 'node:path'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { API_METHODS } from '@shared/api'
@@ -156,7 +157,9 @@ describe('openRepo / getRepoInfo', () => {
     commitAll(repo, 'a')
     await backend.openRepo(repo)
     await backend.getStatus(repo)
-    rmSync(repo, { recursive: true, force: true })
+    // Let background Git processes release their working directory on Windows.
+    // The repository must stay open in Adar throughout this test.
+    await rm(repo, { recursive: true, force: true, maxRetries: 8, retryDelay: 100 })
     const calls: Array<[string, () => Promise<unknown>]> = [
       ['openRepo', () => backend.openRepo(repo)],
       ['getRepoInfo', () => backend.getRepoInfo(repo)],

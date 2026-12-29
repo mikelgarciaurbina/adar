@@ -1,5 +1,5 @@
 import { existsSync, lstatSync, readFileSync, realpathSync } from 'node:fs'
-import { basename, dirname, join, relative } from 'node:path'
+import { basename, dirname, join, relative, sep } from 'node:path'
 import { randomUUID } from 'node:crypto'
 import { reminderTime } from '@shared/reminders'
 import { groupFolder } from '@shared/groupFolder'
@@ -150,7 +150,7 @@ export class Catalog {
   }
   containsProject(f:Folder) {
     for (const other of this.folders.values()) {
-      if (other.path.startsWith(f.path+'/') && existsSync(other.path)) return true
+      if (other.path.startsWith(f.path+sep) && existsSync(other.path)) return true
     }
     return false
   }
@@ -249,7 +249,7 @@ export class Catalog {
     for (const row of projects) {
       const f=shared.find(f=>f.id===row.id)
       if (!f) continue
-      const root=shared.filter(parent=>parent.plain && f.path.startsWith(parent.path+'/')).sort((a,b)=>b.path.length-a.path.length)[0]
+      const root=shared.filter(parent=>parent.plain && f.path.startsWith(parent.path+sep)).sort((a,b)=>b.path.length-a.path.length)[0]
       if (root) {
         row.parent=root.id
         row.location=join(root.name,relative(root.path,f.path))

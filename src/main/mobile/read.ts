@@ -1,7 +1,7 @@
 import { conflictingRemoteNames, splitRemoteRef } from '../../../packages/core/references'
 import { marksOf, pullKey } from '../../../packages/core/following'
 import { promises as fs } from 'node:fs'
-import { join } from 'node:path'
+import { join, sep } from 'node:path'
 import { AdarError } from '@shared/errors'
 import { checkNewPath, isGitInternal } from '@shared/files'
 import { responses, type Grant, type Query, type Workspace } from '@shared/mobile'
@@ -51,7 +51,7 @@ export async function inside(f: Folder, relative: string, nested = false): Promi
       throw new RemoteError('LINK', 'Es un enlace o un archivo especial. Revísalo en el Mac.', 403)
     }
     const real = await fs.realpath(prefix)
-    if (!real.startsWith(f.path + '/') || isGitInternal(real)) throw forbidden()
+    if (!real.startsWith(f.path + sep) || isGitInternal(real)) throw forbidden()
     if (stat.isDirectory() && !nested && await fs.lstat(join(real, '.git')).then(() => true, () => false)) {
       throw new RemoteError('NESTED', 'Abre y comparte este repositorio por separado en el Mac.', 403)
     }

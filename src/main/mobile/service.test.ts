@@ -5,11 +5,11 @@ import { execFile, execFileSync } from 'node:child_process'
 import { request } from 'node:https'
 import { createIdentity, IdentityError } from './identity'
 import { existsSync, readdirSync, renameSync, mkdirSync, readFileSync, symlinkSync, unlinkSync, writeFileSync } from 'node:fs'
-import { dirname, join } from 'node:path'
+import { dirname, join, sep } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { WebSocket } from 'ws'
 import { afterAll, afterEach, describe, expect, it, vi } from 'vitest'
-import { hosting } from '../../../mobile/test/hosting'
+import { hosting } from '../../../packages/mobile-protocol/test/hosting'
 import { AdarError } from '@shared/errors'
 import type { TerminalInfo } from '@shared/terminal'
 import { createBackend } from '../backend'
@@ -2329,6 +2329,9 @@ describe('Mobile reviews through the Mac', () => {
 })
 
 describe('Mobile worktrees',()=>{
+  // Git prints worktree paths with / on every OS, including Git for Windows.
+  const porcelainPath = (path: string) => path.split(sep).join('/')
+
   async function linked(detached=false) {
     const f=await fixture()
     const target=join(tempDir(),'otra')
@@ -2488,25 +2491,31 @@ describe('Mobile worktrees',()=>{
     expect(missing).toBe(true)
     const prune=()=>f.apply({kind:'pruneWorktrees',entries:[{project,sha,review}]})
     expect(await prune()).toMatchObject({status:'failed',code:'PRUNE_BLOCKED'})
-    expect(git(f.repo,['worktree','list','--porcelain'])).toContain(hidden)
+    expect(git(f.repo,['worktree','list','--porcelain'])).toContain(porcelainPath(hidden))
     renameSync(moved,hidden)
     expect(await prune()).toMatchObject({status:'done'})
     expect(await f.row()).toBeUndefined()
-    expect(git(f.repo,['worktree','list','--porcelain'])).toContain(hidden)
+    expect(git(f.repo,['worktree','list','--porcelain'])).toContain(porcelainPath(hidden))
   })
 
   it('does not prune records when the parent goes away or is replaced',async()=>{
     const f=await linked()
     f.grant()
     const parent=dirname(f.target)
-    renameSync(parent,join(tempDir(),'backup'))
+    // Move the child separately. Windows can keep the watched child open
+    // briefly after closeRepo, preventing a rename of its parent.
+    await f.backend.closeRepo(f.target)
+    const backup=tempDir()
+    await vi.waitFor(()=>renameSync(f.target,join(backup,'child')),{timeout:5000})
+    await vi.waitFor(()=>renameSync(parent,join(backup,'parent')),{timeout:5000})
+    expect(existsSync(parent)).toBe(false)
     const {project,sha,review,prunable}=await f.row()
     expect(prunable).toBe(false)
     const prune=()=>f.apply({kind:'pruneWorktrees',entries:[{project,sha,review}]})
     expect(await prune()).toMatchObject({status:'failed',code:'PRUNE_BLOCKED'})
     mkdirSync(parent)
     expect(await prune()).toMatchObject({status:'failed',code:'PRUNE_BLOCKED'})
-    expect(git(f.repo,['worktree','list','--porcelain'])).toContain(f.target)
+    expect(git(f.repo,['worktree','list','--porcelain'])).toContain(porcelainPath(f.target))
   })
 
   it('never counts another record being pruned as a surviving backup of a detached commit',async()=>{
