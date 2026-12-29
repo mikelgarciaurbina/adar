@@ -9,7 +9,7 @@ import { cleanupTmp, commitFile, git, initRepo, isolateGitConfig, testContext, t
 import { createWorktreeWriteOps } from '../../write/worktrees'
 import { createRefsOps } from '../refs'
 import { createRepoOps } from '../repo'
-import { createWorktreeReadOps, parseWorktreeList } from '../worktrees'
+import { createWorktreeReadOps, parseWorktreeList, worktreeDetails } from '../worktrees'
 
 beforeAll(() => isolateGitConfig())
 afterAll(() => cleanupTmp())
@@ -23,6 +23,10 @@ describe('worktrees', () => {
       { path: '/r-x', sha: 'bbb', branch: null, bare: false, locked: true, prunable: false },
       { path: '/gone', sha: 'ccc', branch: 'old', bare: false, locked: false, prunable: true }
     ])
+  })
+
+  it('never passes a zero hash from an unborn branch to rev-list',()=>{
+    expect(parseWorktreeList('worktree /a\nHEAD '+'0'.repeat(40)+'\nbranch refs/heads/pending\n')[0].sha).toBeNull()
   })
 
   it('adds, lists, marks, locks, removes and forgets worktrees', async () => {
@@ -48,6 +52,14 @@ describe('worktrees', () => {
       ['repo-x', 'feat/x', false, false, 1, ['b.txt']],
       ['repo-y', 'feat/y', false, false, 0, []]
     ])
+    const inspected:string[]=[]
+    const scoped=await worktreeDetails({...ctx,git:(dir,args,options)=>{
+      if (args[0]==='status') inspected.push(dir)
+      return ctx.git(dir,args,options)
+    }},repo,dir=>dir===y)
+    expect(inspected).toEqual([y])
+    expect(scoped.find(t=>t.path===x)).toMatchObject({changes:null,changedFiles:[]})
+    expect(scoped.find(t=>t.path===y)).toMatchObject({changes:0,ignored:[]})
     // From the worktree, the main one is not "current".
     expect((await read.getWorktrees(x)).find((w) => w.isCurrent)?.name).toBe('repo-x')
 

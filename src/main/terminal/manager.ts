@@ -4,6 +4,7 @@
 // title, bell, what an agent says about itself) and tells the UI what each one is doing with 'terminal-info'
 // events. Terminals outlive Adar's window: they end when closed, when their shell exits or when Adar quits.
 
+import { randomUUID } from 'node:crypto'
 import { mkdirSync, promises as fs, renameSync, watch, writeFileSync, type FSWatcher } from 'node:fs'
 import { createRequire } from 'node:module'
 import os from 'node:os'
@@ -44,6 +45,7 @@ import { wslExecutable, wslTarget } from '../git/wsl'
 import { writeJsonAtomic } from '../system/settings'
 import { codexConversation, isConversationId, parseKept, resumeCommand, type Conversation, type KeptTerminal } from './reopen'
 import { integrates, shellIntegration } from './shell'
+import { TerminalReplay } from './replay'
 
 type Pty = typeof import('node-pty')
 
@@ -66,9 +68,6 @@ export interface TerminalDeps {
   codexLookMs?: number
 }
 
-/** Output kept per terminal for a UI that starts drawing it later (characters). */
-const REPLAY_MAX = 400_000
-const REPLAY_KEEP = 300_000
 /** A bell this soon after a key is the shell answering it (nothing to complete), not a call for attention. */
 const TYPING_BELL_MS = 1500
 /** The signals file is also looked at this often (file events are not reliable everywhere), and emptied past this size. */
@@ -92,9 +91,22 @@ const MAX_WRITE = 2_000_000
 
 const invalid = (message: string) => new AdarError({ message, code: 'INVALID_ARGUMENT' })
 
+/** A second display must not attach as the main window, reset its acknowledgement
+ * count, or ever block a running shell. Only the mobile service installs this tap. */
+export interface TerminalObserver {
+  data(id: string, from: number, data: string): void
+  local(id: string): void
+  input?(id: string): void
+  claudeSettings?(id:string,owner:string):string|undefined
+  resize(id: string, cols: number, rows: number, temporary?: boolean): void
+  exit(id: string): void
+}
+
 interface Session {
   info: TerminalInfo
   pty: IPty
+  /** Dimensions to restore when a mobile width override ends. */
+  desktopGrid?: { cols:number; rows:number }
   scan: ScanState
   run: RunState
   /** The shell's own name ("zsh"): anything else in front is a program running. */
@@ -121,7 +133,8 @@ interface Session {
   /** The conversation its agent is in, to go back to. */
   conversation: Conversation | null
   looking: NodeJS.Timeout | null
-  replay: string
+  replay: TerminalReplay
+  outputOffset: number
   pending: string
   timer: NodeJS.Timeout | null
   /** When the user last typed into it. */
@@ -132,6 +145,7 @@ interface Session {
   unacked: number
   paused: boolean
   ended: boolean
+  stopped?: () => void
 }
 
 /** Variables of Adar's own process that mean nothing, or the wrong thing, to a shell started from it. */
@@ -233,14 +247,17 @@ function sayStop(): string {
  * permission or a question, when a tool is done and when its turn ends (and what it has then set for later). Loaded
  * with `claude --settings <file>`, on top of the user's own settings; they do nothing outside Adar's terminals.
  */
-export function claudeHooks(): unknown {
+export function claudeHooks(request?:string): unknown {
   const hook = (command: string, matcher?: string) => [{ ...(matcher ? { matcher } : {}), hooks: [{ type: 'command', command }] }]
   return {
     hooks: {
       SessionStart: hook(sayStart()),
       UserPromptSubmit: hook(sayPrompt()),
       // It needs the user: a permission to give, a question, a plan to approve.
-      PermissionRequest: hook(sayWith('asks', 'tool_name', 'Permission to use ')),
+      PermissionRequest: [
+        ...hook(sayWith('asks', 'tool_name', 'Permission to use ')),
+        ...(request ? [{matcher:'Bash|Read|Edit|Write|AskUserQuestion',hooks:[{type:'command',command:request,timeout:55}]}] : [])
+      ],
       PreToolUse: hook(sayLine('asks'), 'AskUserQuestion|ExitPlanMode'),
       Notification: hook(sayWith('notify', 'message'), 'permission_prompt|elicitation_dialog'),
       // A tool ran: whatever it was waiting for was answered.
@@ -340,8 +357,23 @@ export class TerminalManager {
   private keepTimer: NodeJS.Timeout | null = null
   /** Adar is quitting: nothing starts any more, and the window is not told that each terminal ends (it would forget where they were). */
   private disposed = false
+  private closing?: Promise<void>
+  private observer?: TerminalObserver
 
   constructor(private readonly deps: TerminalDeps) {}
+
+  observe(observer?: TerminalObserver): void {
+    this.observer = observer
+  }
+
+  snapshot(id: string) {
+    const s = this.get(id)
+    if (s.ended) throw invalid('Terminal ended')
+    return {
+      owner: s.info.owner, startedAt: s.info.startedAt, replay: s.replay.text, initial: s.replay.initial, offset: s.outputOffset,
+      cols: s.pty.cols || 80, rows: s.pty.rows || 24, temporary: !!s.desktopGrid
+    }
+  }
 
   private load(): Promise<Pty> {
     if (!this.pty) {
@@ -442,7 +474,7 @@ export class TerminalManager {
     if (file) await this.readSignals(file)
   }
 
-  async open(raw: unknown): Promise<TerminalInfo> {
+  async open(raw: unknown, beforeSpawn?:(launcher:TerminalLauncher|null)=>void): Promise<TerminalInfo> {
     const o = (raw && typeof raw === 'object' ? raw : {}) as Partial<TerminalOpen>
     if (typeof o.owner !== 'string' || !o.owner || o.owner.length > 4096) throw invalid('A terminal needs an owner')
     if (typeof o.cwd !== 'string' || !path.isAbsolute(o.cwd)) throw invalid('A terminal needs a folder')
@@ -458,7 +490,7 @@ export class TerminalManager {
       launcher = settings.terminalLaunchers.find((l) => l.id === o.launcher) ?? null
       if (!launcher) throw invalid('Unknown launcher')
     }
-    return this.start(`t${++this.seq}-${Date.now().toString(36)}`, { owner: o.owner, cwd: o.cwd, cols, rows }, launcher, settings)
+    return this.start(`t${++this.seq}-${Date.now().toString(36)}`, { owner: o.owner, cwd: o.cwd, cols, rows }, launcher, settings, null, beforeSpawn)
   }
 
   /** Start a terminal: a shell, or one that runs `launcher`'s command first (going back to `conversation`, when it has one). */
@@ -467,7 +499,9 @@ export class TerminalManager {
     o: Pick<TerminalOpen, 'owner' | 'cwd' | 'cols' | 'rows'>,
     launcher: TerminalLauncher | null,
     settings: Awaited<ReturnType<TerminalDeps['settings']>>,
-    conversation: Conversation | null = null
+    conversation: Conversation | null = null,
+    beforeSpawn?:(launcher:TerminalLauncher|null)=>void,
+    reopened = false
   ): Promise<TerminalInfo> {
     const { cols, rows } = o
     const extra: Record<string, string> = { ADAR_TERMINAL: id }
@@ -493,6 +527,13 @@ export class TerminalManager {
     const plan = spawnPlan(o.cwd, command, process.env, process.platform, integrated)
     const pty = await this.load()
     if (this.disposed) throw invalid('Adar is quitting')
+    beforeSpawn?.(launcher)
+    // Only the explicit Claude launcher is eligible, never a title, an OSC
+    // notification or text typed at a shell prompt. Preserve custom settings.
+    if (extra.ADAR_CLAUDE_SETTINGS && launcher && agentOfCommand(launcher.command)==='claude' &&
+      !/(^|\s)--settings(=|\s|$)/.test(launcher.command)) {
+      extra.ADAR_CLAUDE_SETTINGS=this.observer?.claudeSettings?.(id,o.owner) ?? extra.ADAR_CLAUDE_SETTINGS
+    }
     // Terminals may be opened while this one loads: the limit is checked again by the time it exists.
     let proc: IPty
     try {
@@ -504,6 +545,7 @@ export class TerminalManager {
         env: terminalEnv(process.env, extra, this.deps.appVersion, Intl.DateTimeFormat().resolvedOptions().locale)
       })
     } catch (err) {
+      this.observer?.exit(id)
       throw new AdarError({ message: `Could not start ${plan.shell}: ${err instanceof Error ? err.message : String(err)}`, code: 'UNKNOWN' })
     }
     const s: Session = {
@@ -521,6 +563,7 @@ export class TerminalManager {
         message: '',
         reminders: [],
         resumes: !!conversation,
+        reopened: reopened ? (conversation ? 'resume' : 'shell') : undefined,
         startedAt: Date.now()
       },
       pty: proc,
@@ -539,7 +582,8 @@ export class TerminalManager {
       by: launcher && launcher.id !== SHELL_LAUNCHER ? launcher.id : '',
       conversation,
       looking: null,
-      replay: '',
+      replay: new TerminalReplay(),
+      outputOffset: 0,
       pending: '',
       timer: null,
       lastInput: 0,
@@ -549,6 +593,7 @@ export class TerminalManager {
       paused: false,
       ended: false
     }
+    if (agentIn(s.info)) s.info.agentRun = randomUUID()
     this.sessions.set(id, s)
     proc.onData((data) => this.onData(s, data))
     proc.onExit(({ exitCode, signal }) => this.onExit(s, exitCode, signal ?? 0))
@@ -586,7 +631,7 @@ export class TerminalManager {
           name: by?.name ?? AGENT_NAMES[k.conversation.agent],
           command: resumeCommand(k.conversation, by?.command)
         }
-        await this.start(k.id, { owner: k.owner, cwd: k.cwd, cols: 80, rows: 24 }, agent, settings, k.conversation).catch(() => undefined)
+        await this.start(k.id, { owner: k.owner, cwd: k.cwd, cols: 80, rows: 24 }, agent, settings, k.conversation, undefined, true).catch(() => undefined)
       }
     } catch {
       // Not readable: they start anew.
@@ -628,8 +673,9 @@ export class TerminalManager {
 
   private setConversation(s: Session, conversation: Conversation | null): void {
     if (s.conversation?.id === conversation?.id) return
+    const switched = !!s.conversation
     s.conversation = conversation
-    this.change(s, { resumes: !!conversation })
+    this.change(s, { resumes: !!conversation }, switched)
     this.keep()
   }
 
@@ -662,7 +708,8 @@ export class TerminalManager {
     const again = s.drawn
     s.attached = s.drawn = true
     s.unacked = 0
-    return { info: { ...s.info }, replay: s.replay, again }
+    return { info: { ...s.info }, replay: s.replay.initial + s.replay.text, again,
+      ...(s.desktopGrid ? { mobileGrid: {cols:s.pty.cols,rows:s.pty.rows} } : {}) }
   }
 
   /** The window went away or reloads: nothing draws the terminals now, so nothing may hold them back. */
@@ -675,9 +722,28 @@ export class TerminalManager {
   }
 
   write(id: unknown, data: unknown): void {
+    if (typeof id === 'string' && typeof data === 'string' && typedOf(data)) this.observer?.local(id)
+    this.writeInput(id, data)
+  }
+
+  /** Called synchronously after the mobile service checks ownership and its keyboard lease. */
+  writeRemote(id: string, data: string): void {
+    const s = this.get(id)
+    const expected = s.info.agentRun
+    if (expected) {
+      // The agent may have quit between the last poll and an incoming key.
+      // In particular, never put the agent's pending Enter in a shell.
+      this.readProcess(s)
+      if (s.info.agentRun !== expected) throw invalid('Agent ended')
+    }
+    this.writeInput(id, data)
+  }
+
+  private writeInput(id: unknown, data: unknown): void {
     const s = this.get(id)
     if (typeof data !== 'string' || data.length > MAX_WRITE) throw invalid('Invalid input')
     if (s.ended) return
+    if (typedOf(data)) this.observer?.input?.(s.info.id)
     s.pty.write(data)
     // Focus and mouse reports go to the program, but nobody typed them.
     if (!typedOf(data)) return
@@ -689,12 +755,24 @@ export class TerminalManager {
 
   /** On Windows the system does not say what runs in a terminal, so nothing is put there. */
   put(id: unknown, text: unknown, paste: boolean): TerminalPut {
+    return this.insert(id, text, paste)
+  }
+
+  /** The mobile service has already checked the keyboard lease, session and agent grant. */
+  putRemote(id: string, text: string, agentRun: string): TerminalPut {
+    if (!agentRun) return 'gone'
+    return this.insert(id, text, true, agentRun)
+  }
+
+  private insert(id: unknown, text: unknown, paste: boolean, remoteRun?: string): TerminalPut {
     const s = this.get(id)
     if (typeof text !== 'string' || text.length > MAX_WRITE || /\p{Cc}/u.test(text)) throw invalid('Invalid input')
     this.readProcess(s)
     if (process.platform === 'win32' || s.ended || !agentIn(s.info)) return 'gone'
+    if (remoteRun && remoteRun !== s.info.agentRun) return 'gone'
     if (s.starting || s.run.state === 'working' || s.run.state === 'needs-you') return 'busy'
-    this.write(id, paste ? `\x1b[200~${text}\x1b[201~` : text)
+    if (!remoteRun) this.observer?.local(s.info.id)
+    this.writeInput(id, paste ? `\x1b[200~${text}\x1b[201~` : text)
     return 'put'
   }
 
@@ -716,6 +794,7 @@ export class TerminalManager {
     s.launcherName = ''
     s.lastInput = Date.now()
     // Ctrl-U first: what was typed ahead while the last program ran would otherwise be part of the command.
+    this.observer?.local(s.info.id)
     s.pty.write(`\x15${launcher.command}\r`)
     return 'runs'
   }
@@ -736,11 +815,48 @@ export class TerminalManager {
   resize(id: unknown, cols: unknown, rows: unknown): void {
     const s = this.get(id)
     if (s.ended) return
+    const grid = {cols:clamp(cols, 2, 500, 80),rows:clamp(rows, 1, 300, 24)}
+    if (s.desktopGrid) {
+      s.desktopGrid=grid
+      return
+    }
     try {
-      s.pty.resize(clamp(cols, 2, 500, 80), clamp(rows, 1, 300, 24))
+      s.pty.resize(grid.cols,grid.rows)
+      this.observer?.resize(s.info.id, s.pty.cols, s.pty.rows)
     } catch {
       // The process ended between the check and the call.
     }
+  }
+
+  /** Only the holder of a current keyboard lease may request this. Reads,
+   * font changes and window rotation never resize a shared terminal. */
+  narrowForMobile(id: string, expected: number, cols: number): void {
+    const s = this.get(id)
+    if (s.ended || s.desktopGrid || !Number.isInteger(cols) || cols<20 || cols>=expected || s.pty.cols!==expected)
+      throw invalid('Terminal size has changed')
+    this.flush(s)
+    const original = {cols:s.pty.cols,rows:s.pty.rows}
+    s.pty.resize(cols,original.rows)
+    s.desktopGrid=original
+    this.gridChanged(s)
+  }
+
+  restoreDesktopGrid(id: string): void {
+    const s = this.sessions.get(id)
+    if (!s?.desktopGrid || s.ended) return
+    const {cols,rows}=s.desktopGrid
+    this.flush(s)
+    s.desktopGrid=undefined
+    try { s.pty.resize(cols,rows) }
+    catch { /* The process can exit while the phone disconnects. */ }
+    this.gridChanged(s)
+  }
+
+  private gridChanged(s: Session) {
+    const {cols,rows}=s.pty
+    const temporary=!!s.desktopGrid
+    this.observer?.resize(s.info.id,cols,rows,temporary)
+    this.deps.emit({type:'mobile-terminal-grid',id:s.info.id,cols,rows,temporary})
   }
 
   /** The UI drew this much output. */
@@ -773,7 +889,8 @@ export class TerminalManager {
     return this.list().filter((t) => t.busy).length
   }
 
-  dispose(): void {
+  dispose(): Promise<void> {
+    if (this.closing) return this.closing
     this.keepNow()
     this.disposed = true
     if (this.poll) clearInterval(this.poll)
@@ -782,8 +899,13 @@ export class TerminalManager {
     this.signalsPoll = null
     this.signalsWatch?.close()
     this.signalsWatch = null
-    for (const s of [...this.sessions.values()]) this.kill(s)
+    // Let node-pty run its native exit callbacks while Electron can still
+    // service them. Killing the shells alone races teardown of the JS runtime.
+    const sessions = [...this.sessions.values()].filter(s => !s.ended)
+    this.closing = Promise.all(sessions.map(s => new Promise<void>(resolve => { s.stopped = resolve }))).then(() => undefined)
+    for (const s of sessions) this.kill(s)
     this.sessions.clear()
+    return this.closing
   }
 
   private kill(s: Session): void {
@@ -807,8 +929,9 @@ export class TerminalManager {
 
   private onData(s: Session, data: string): void {
     for (const sig of scanOutput(s.scan, data)) this.onSignal(s, sig)
-    s.replay += data
-    if (s.replay.length > REPLAY_MAX) s.replay = s.replay.slice(-REPLAY_KEEP)
+    s.replay.append(data)
+    s.outputOffset += data.length
+    this.observer?.data(s.info.id, s.outputOffset - data.length, data)
     if (!s.attached) return
     s.pending += data
     if (s.pending.length >= FLUSH_AT) this.flush(s)
@@ -897,7 +1020,7 @@ export class TerminalManager {
     if (!s.running) s.by = ''
     const name = s.running || (s.agent ? AGENT_NAMES[s.agent] : '')
     s.running = ''
-    this.change(s, { command, title: '', name })
+    this.change(s, { command, title: '', name }, true)
     setTimeout(() => this.readProcess(s), COMMAND_LOOK_MS).unref?.()
   }
 
@@ -916,14 +1039,24 @@ export class TerminalManager {
     this.change(s, { state: run.state, message: run.message })
   }
 
-  private change(s: Session, patch: Partial<TerminalInfo>): void {
+  private change(s: Session, patch: Partial<TerminalInfo>, newRun = false): void {
     if (patch.state && patch.state !== s.info.state) patch = { ...patch, since: Date.now() }
+    const previous = agentIn(s.info)
+    const run = s.info.agentRun
     Object.assign(s.info, patch)
+    // The PTY and its startedAt survive a return to the shell. A second
+    // invocation of the very same agent is a new destination for drafts.
+    const agent = agentIn(s.info)
+    if (!agent) delete s.info.agentRun
+    else if (newRun || previous !== agent || !s.info.agentRun) s.info.agentRun = randomUUID()
+    if (run && s.info.agentRun !== run) this.observer?.local(s.info.id)
     this.deps.emit({ type: 'terminal-info', info: { ...s.info } })
   }
 
   private onExit(s: Session, code: number, signal: number): void {
     s.ended = true
+    s.stopped?.()
+    this.observer?.exit(s.info.id)
     this.flush(s)
     if (s.looking) clearTimeout(s.looking)
     this.sessions.delete(s.info.id)
@@ -946,12 +1079,16 @@ export class TerminalManager {
     }
     if (!name) return
     // The login shell a launcher's program starts in: the tab keeps the program's name until it is there.
+    // macOS /bin/sh re-execs the interpreter selected by /var/select/sh.
+    // node-pty reports that interpreter's name, including after a launcher
+    // returns. Treating bash here as an agent would type its draft in a shell.
+    const shell = name === s.shell || (s.shell === 'sh' && ['bash','dash','zsh'].includes(name))
     const started = s.starting
     if (s.starting) {
-      if (name === s.shell) return
+      if (shell) return
       s.starting = false
     }
-    const busy = name !== s.shell
+    const busy = !shell
     if (started || name !== s.info.process || busy !== s.info.busy) {
       // Back at the shell: whatever ran there said its last word, and what it had set for later went with it.
       if (!busy && s.run !== IDLE_RUN && s.run.by === 'agent') s.run = IDLE_RUN

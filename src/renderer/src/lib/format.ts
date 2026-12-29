@@ -83,9 +83,7 @@ export function dirname(p: string): string {
   return i >= 0 ? p.slice(0, i) : ''
 }
 
-export function pluralize(n: number, word: string, plural = word + 's'): string {
-  return `${n} ${n === 1 ? word : plural}`
-}
+export { pluralize } from '../../../../packages/core/plural'
 
 /** "a, b and c" / "a, b, c and 4 more" — a readable list that stays short. */
 export function summarizeList(items: readonly string[], max = 3): string {

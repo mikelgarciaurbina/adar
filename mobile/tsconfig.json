@@ -1,0 +1,26 @@
+{
+  "extends": "expo/tsconfig.base",
+  "compilerOptions": {
+    "strict": true,
+    "types": ["node"],
+    "rootDir": "..",
+    "noFallthroughCasesInSwitch": true,
+    "paths": {
+      "@adar/*": [
+        "../packages/*"
+      ],
+      "@mobile/*": [
+        "./src/*"
+      ],
+      "@shared/*": [
+        "../src/shared/*"
+      ]
+    }
+  },
+  "include": [
+    "app/**/*.tsx",
+    "src/**/*.ts",
+    "src/**/*.tsx",
+    "test/**/*.ts"
+  ]
+}

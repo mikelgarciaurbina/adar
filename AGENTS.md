@@ -11,6 +11,19 @@ binary, so it works with every repository the user's git can access (SSH keys, K
 private hosts). Clean-room implementation: never copy GitKraken code, assets or branding. MIT licensed.
 
 ## Layout
+- `mobile/` — Adar Mobile for iOS, iPadOS and Android (React Native, Expo development builds). Follow
+  [mobile/AGENTS.md](mobile/AGENTS.md) and [the build guide](mobile/docs/DESARROLLO.md) as well.
+  `mobile/design/` is the static reference. The working app is in `mobile/app/`, `mobile/src/` and
+  `mobile/modules/`. Run `npm run typecheck` and `npm test` in both the root and `mobile/` when touching both.
+- `packages/mobile-protocol/` — the versioned, validated mobile requests, grants, responses, events and
+  terminal framing. Both endpoints import the same schemas. `packages/git-graph/` holds lane and row layout.
+  `packages/core/` contains the pure helpers shared with the desktop.
+- `src/main/mobile/` — opt-in, macOS only. Settings → Mobile in the main window manages consent, pairing,
+  permissions per device and folder, revocation and idle sleep. Closing a window leaves Adar running on macOS.
+  Quitting stops the server. No separate daemon or public service. The listener binds only to the verified
+  Tailscale IPv4 on port 43871, authenticates the peer and device, and serves pinned HTTPS and WSS. Never
+  publish a machine name, change Tailscale settings, expose `AdarApi` or route requests through the web bridge.
+  Keep the service off until explicitly enabled. Tests use disposable profiles, fixtures and credentials.
 - `src/shared/` — the contract: `types.ts` (domain types, settings), `api.ts` (`AdarApi`, the ONLY renderer↔backend
   API, plus `API_METHODS`), `errors.ts` (`AdarError`, `describeError`, `errorDetail`), `update.ts` (updater types and
   pure helpers), `patch.ts` (partial-staging patch builder), `menubar.ts` (the menu bar panel's calls and limits),
@@ -63,7 +76,8 @@ private hosts). Clean-room implementation: never copy GitKraken code, assets or 
     has no time limit (`defaultTimeout`). Only a commit, or a merge's, can be stopped (`cancelCommit`; `ctx.cancellable` and
     `ctx.cancel`), since it is made or not, while the others move files as they go: `stopTree` does as Ctrl-C does to git and
     all its hooks started, then harder, and the repository is free once nothing of it is left. The window offers it after
-    some seconds (`stoppable` in `actions/git.tsx`).
+    some seconds (`stoppable` in `actions/git.tsx`). A mobile clone into a **new** directory also accepts a stop
+    request. Its abort signal belongs to that job alone. Never cancel writes in an existing tree this way.
   - `git/wsl.ts` — Windows: repositories inside WSL (`\\wsl.localhost\<distro>\…` or `\\wsl$\…`) run the distribution's own
     git, `wsl.exe -d <distro> --cd <linux dir> --exec [env PATH=…] git …` (no shell; System32's wsl.exe). Only the
     variables Adar sets cross over (WSLENV), plus PATH and SSH_AUTH_SOCK from the user's login shell there (read once per
@@ -621,8 +635,11 @@ private hosts). Clean-room implementation: never copy GitKraken code, assets or 
 - Destructive actions confirm first (`confirm({ danger: true })`) and, where possible, push an undo entry. Undo/redo
   entries record HEAD and refuse to run when the repository changed since.
 - Never log or persist credentials; redact `user:token@` in URLs.
-- Terminals are the user's own shell: only the main window may start or write to one (never the menu bar panel, never
-  the HTTP bridge), a launcher's command comes from the settings and nowhere else, and nothing read from a repository
+- Terminals are the user's own shell. Of the renderer windows, only the main window may start or write to one
+  (never the menu bar panel or the HTTP bridge). The separate mobile service may delegate terminal actions only
+  to a linked device with the required grants on that folder. Observe without attaching to the renderer's
+  stream. Require an exclusive current lease for typing. Local input takes priority. Never replay a keystroke.
+  A launcher's command comes from the settings and nowhere else, and nothing read from a repository
   or from a terminal's output is ever run or typed (signals only change a dot or a tab's words; their text is cleaned
   before it is shown, and a command line is never logged or saved, not even to open a terminal again: only the settings'
   launcher is). The one thing of an agent's that reaches a command line is the id of its conversation, to resume it when
@@ -644,8 +661,9 @@ private hosts). Clean-room implementation: never copy GitKraken code, assets or 
   is refused and names the file it leads to; the folders above it may be links, and with a repository given the real
   file must still be inside it); Git's own files — anything inside a `.git` folder, hooks and config included — are
   never opened; a save is refused when the file is no longer the version the editor started from, and nothing is
-  written over without the editor having seen it; reading and saving are the desktop app's, never the HTTP bridge or
-  the menu bar panel. A file's text is never logged, and text that was not saved is never written anywhere
+  written over without the editor having seen it. The HTTP bridge and menu bar cannot read or save files.
+  The opt-in mobile service must also verify the authorized root, device permissions and file version.
+  Never accept an arbitrary path on the Mac from a mobile device. A file's text is never logged, and text that was not saved is never written anywhere
   (localStorage included): a .env is a file like another. The editor shows and writes text: it never runs a file.
   The one text written without being saved is a draft's, which is what a draft is for: a file the user started
   with no place yet, kept in Adar's own folder (`<userData>/drafts/…`), never inside a repository and never in

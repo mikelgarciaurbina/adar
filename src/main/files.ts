@@ -14,7 +14,7 @@
 // Nothing here runs a file, and a file's text is never logged.
 
 import { createHash, randomBytes } from 'node:crypto'
-import { constants as fsConstants, promises as fs, type Stats } from 'node:fs'
+import { constants as fsConstants, lstatSync, promises as fs, type Stats } from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import type { AdarApi } from '@shared/api'
@@ -203,41 +203,81 @@ function parseSave(save: unknown): { text: string; expected: string | null; root
   return { text: s.text, expected: s.expected, ...(s.root !== undefined ? { root: s.root } : {}) }
 }
 
+/** Supplied by main only. A device can lose access during an asynchronous file operation. */
+export interface FileGuard {
+  check: () => void
+  draftVersion?: string
+}
+
+function conflict(name: string, missing = false) {
+  return new AdarError({
+    message: missing ? `${name} is no longer there` : `${name} changed on disk since it was opened`,
+    code: 'CONFLICT'
+  })
+}
+
+function sameFile(a: Stats, b: Stats | null): b is Stats {
+  return !!b && a.dev === b.dev && a.ino === b.ino
+}
+
+function unchanged(a: Stats, b: Stats | null) {
+  return sameFile(a, b) && a.size === b.size && a.mtimeMs === b.mtimeMs && a.ctimeMs === b.ctimeMs
+}
+
 /**
- * Write a file's text back, in place: its permissions stay, and nothing is written through a link. Refused with
- * CONFLICT when the file is no longer the version the editor started from.
+ * Write in place to preserve permissions. Inspect and update the very same descriptor. Never open a path
+ * with O_TRUNC after checking it: an editor on the Mac may have replaced it in the meantime.
  */
-export async function saveTextFile(p: unknown, save: unknown, exclusive?: <T>(repo: string, fn: () => Promise<T>) => Promise<T>): Promise<SavedFile> {
+export async function saveTextFile(
+  p: unknown, save: unknown, exclusive?: <T>(repo: string, fn: () => Promise<T>) => Promise<T>, guard?: FileGuard
+): Promise<SavedFile> {
   const { text, expected, root } = parseSave(save)
-  const real = await locate(p, root)
-  const name = path.basename(real)
+  if (!absolute(p)) throw invalid('A file to edit needs its full path')
+  if (root !== undefined && !absolute(root)) throw invalid('The repository of a file to edit needs its full path')
+  const name = path.basename(p)
   if (text.includes('\0')) throw invalid(`${name} would no longer be a text file`)
   const data = Buffer.from(text, 'utf8')
   if (data.length > MAX_EDIT_BYTES * 2) throw invalid(`${name} would be too large (${megabytes(data.length)})`)
   const write = async (): Promise<SavedFile> => {
+    if (guard && !root) checkDraftFolder(path.dirname(p))
+    const real = await locate(p, root)
     const there = await fileAt(real)
-    const current = there ? versionOf((await readBytes(real)).data, there) : null
-    const same = expected === null ? current === null : current !== null && contentOf(current) === contentOf(expected)
-    if (!same) {
-      throw new AdarError({
-        message: current === null ? `${name} is no longer there` : `${name} changed on disk since it was opened`,
-        code: 'CONFLICT'
-      })
-    }
+    if ((expected === null) !== (there === null)) throw conflict(name, !there)
     let handle
+    const flags = expected === null ? fsConstants.O_WRONLY | fsConstants.O_CREAT | fsConstants.O_EXCL : fsConstants.O_RDWR
+    guard?.check()
     try {
-      handle = await fs.open(real, fsConstants.O_WRONLY | fsConstants.O_CREAT | fsConstants.O_TRUNC | O_NOFOLLOW, 0o666)
+      handle = await fs.open(real, flags | O_NOFOLLOW | O_NONBLOCK, 0o666)
     } catch (err) {
       const code = (err as NodeJS.ErrnoException).code
+      if (code === 'EEXIST') throw conflict(name)
       if (code === 'ELOOP' || code === 'EMLINK') throw invalid(`${name} is a link: Adar does not write through one`)
       if (code === 'EACCES' || code === 'EPERM' || code === 'EROFS') throw invalid(`${name} cannot be written: you do not have permission to change it`)
-      if (gone(err)) throw notFound(`The folder of ${name} is no longer there`)
+      if (gone(err)) throw there ? conflict(name, true) : notFound(`The folder of ${name} is no longer there`)
       throw err
     }
     try {
-      if (!(await handle.stat()).isFile()) throw invalid(`${name} is not a file Adar can edit`)
-      await handle.writeFile(data)
-      return { version: versionOf(data, await handle.stat()), size: data.length }
+      const opened = await handle.stat()
+      if (!opened.isFile()) throw invalid(`${name} is not a file Adar can edit`)
+      if (guard && opened.nlink !== 1) throw conflict(name)
+      if (expected !== null) {
+        if (!sameFile(opened, there) || opened.size > MAX_EDIT_BYTES * 2) throw conflict(name)
+        const current = versionOf(await handle.readFile(), opened)
+        if (contentOf(current) !== contentOf(expected)) throw conflict(name)
+      } else if (opened.size) throw conflict(name)
+      if (!unchanged(opened, await fileAt(real))) throw conflict(name)
+      if (guard && !root) checkDraftFolder(path.dirname(p))
+      guard?.check()
+      // readFile advances the descriptor's cursor. Use explicit offsets and only then remove the old tail.
+      for (let offset = 0; offset < data.length;) {
+        const { bytesWritten } = await handle.write(data, offset, data.length - offset, offset)
+        if (!bytesWritten) throw invalid(`${name} could not be written`)
+        offset += bytesWritten
+      }
+      if (opened.size > data.length) await handle.truncate(data.length)
+      const saved = await handle.stat()
+      if (saved.size !== data.length || !unchanged(saved, await fileAt(real))) throw conflict(name)
+      return { version: versionOf(data, saved), size: data.length }
     } finally {
       await handle.close()
     }
@@ -409,7 +449,7 @@ const cannotMake = (err: unknown, name: string): AdarError | null => {
  * The folder something new goes in, and what it is to be called. The folders on the way that are not there are made
  * (plain folders); the ones that are must be folders, and one that is a link must still lead inside the repository.
  */
-async function placeFor(ctx: GitContext, repo: unknown, p: unknown, what: 'file' | 'folder'): Promise<{ folder: string; name: string; shown: string }> {
+async function placeFor(ctx: GitContext, repo: unknown, p: unknown, what: 'file' | 'folder', guard?: FileGuard): Promise<{ folder: string; name: string; shown: string }> {
   await hasGit(ctx, repo)
   const root = repo as string
   const why = typeof p === 'string' ? checkNewPath(p) : 'Type a name'
@@ -427,6 +467,7 @@ async function placeFor(ctx: GitContext, repo: unknown, p: unknown, what: 'file'
       throw err
     })
     if (!stat) {
+      guard?.check()
       try {
         await fs.mkdir(next)
       } catch (err) {
@@ -435,6 +476,7 @@ async function placeFor(ctx: GitContext, repo: unknown, p: unknown, what: 'file'
       stat = await fs.lstat(next)
     }
     if (stat.isSymbolicLink()) {
+      if (guard) throw invalid('A mobile device cannot create a file through a link')
       const target = await fs.realpath(next).catch(() => null)
       if (!target || !isInside(realRoot, target)) throw invalid(`${part} is a link that leads out of the repository`)
       if (!(await fs.stat(target)).isDirectory()) throw invalid(`${part} is not a folder`)
@@ -450,9 +492,9 @@ async function placeFor(ctx: GitContext, repo: unknown, p: unknown, what: 'file'
 }
 
 /** Make an empty file in a repository, with the folders on the way. Refused when something has that name already. */
-export async function createFile(ctx: GitContext, repo: unknown, p: unknown): Promise<void> {
+export async function createFile(ctx: GitContext, repo: unknown, p: unknown, guard?: FileGuard): Promise<void> {
   const make = async (): Promise<void> => {
-    const { folder, name, shown } = await placeFor(ctx, repo, p, 'file')
+    const { folder, name, shown } = await placeFor(ctx, repo, p, 'file', guard)
     const taken = invalid(`${name} is already in ${shown}`)
     // Whatever is there (a file, a folder, a link) is something that is there.
     const there = await fs.lstat(path.join(folder, name)).catch((err: unknown) => {
@@ -460,6 +502,7 @@ export async function createFile(ctx: GitContext, repo: unknown, p: unknown): Pr
       throw err
     })
     if (there) throw taken
+    guard?.check()
     try {
       // Made only where nothing is, should something have come to be there since.
       const handle = await fs.open(path.join(folder, name), fsConstants.O_WRONLY | fsConstants.O_CREAT | fsConstants.O_EXCL | O_NOFOLLOW, 0o666)
@@ -475,9 +518,10 @@ export async function createFile(ctx: GitContext, repo: unknown, p: unknown): Pr
 }
 
 /** Make a folder in a repository, with the folders on the way. Refused when something has that name already. */
-export async function createFolder(ctx: GitContext, repo: unknown, p: unknown): Promise<void> {
+export async function createFolder(ctx: GitContext, repo: unknown, p: unknown, guard?: FileGuard): Promise<void> {
   const make = async (): Promise<void> => {
-    const { folder, name, shown } = await placeFor(ctx, repo, p, 'folder')
+    const { folder, name, shown } = await placeFor(ctx, repo, p, 'folder', guard)
+    guard?.check()
     try {
       await fs.mkdir(path.join(folder, name))
     } catch (err) {
@@ -509,6 +553,14 @@ export function draftsFolder(userData: string, repo: string): string {
   return path.join(userData, 'drafts', `${label}-${createHash('sha256').update(real).digest('hex').slice(0, 16)}`)
 }
 
+// Adar owns these two directories. Never list or mutate a replacement link as a collection of drafts.
+function checkDraftFolder(folder: string) {
+  for (const dir of [path.dirname(folder), folder]) {
+    const stat = lstatSync(dir, { throwIfNoEntry: false })
+    if (stat && !stat.isDirectory()) throw invalid('That is not a draft folder')
+  }
+}
+
 /** What a draft's file says of it; null when what is there is not a plain file. */
 async function draftAt(file: string): Promise<DraftInfo | null> {
   let handle
@@ -519,7 +571,7 @@ async function draftAt(file: string): Promise<DraftInfo | null> {
   }
   try {
     const stat = await handle.stat()
-    if (!stat.isFile()) return null
+    if (!stat.isFile() || stat.nlink !== 1) return null
     const start = Buffer.alloc(Math.min(stat.size, DRAFT_TITLE_BYTES))
     const { bytesRead } = await handle.read(start, 0, start.length, 0)
     return { path: file, title: draftTitle(new TextDecoder('utf-8').decode(start.subarray(0, bytesRead))), size: stat.size }
@@ -529,6 +581,7 @@ async function draftAt(file: string): Promise<DraftInfo | null> {
 }
 
 async function draftNames(folder: string): Promise<string[]> {
+  checkDraftFolder(folder)
   try {
     return (await fs.readdir(folder)).filter((name) => DRAFT_NAME.test(name)).sort()
   } catch (err) {
@@ -550,32 +603,48 @@ export async function listDrafts(ctx: GitContext, repo: unknown): Promise<DraftI
 }
 
 /** Start a draft: an empty file of the user's own in Adar's folder. */
-export async function createDraft(ctx: GitContext, repo: unknown): Promise<DraftInfo> {
+export async function createDraft(ctx: GitContext, repo: unknown, guard?: FileGuard): Promise<DraftInfo> {
   await hasGit(ctx, repo)
   const folder = draftsFolder(ctx.platform.userDataDir, repo as string)
+  checkDraftFolder(folder)
+  guard?.check()
   await fs.mkdir(folder, { recursive: true, mode: 0o700 })
   if ((await draftNames(folder)).length >= MAX_DRAFTS) throw invalid(`There are ${MAX_DRAFTS} drafts here already: save or discard some first`)
   // Its name starts with when it was made, so the list is in that order (two made at once still differ).
   lastDraftAt = Math.max(Date.now(), lastDraftAt + 1)
   const file = path.join(folder, `${lastDraftAt.toString(36)}-${randomBytes(4).toString('hex')}.txt`)
+  checkDraftFolder(folder)
+  guard?.check()
   const handle = await fs.open(file, fsConstants.O_WRONLY | fsConstants.O_CREAT | fsConstants.O_EXCL | O_NOFOLLOW, 0o600)
   await handle.close()
   return { path: file, title: '', size: 0 }
 }
 
 /** Delete a draft. Only a draft of that repository, named as Adar names them: nothing else is deleted this way. */
-export async function deleteDraft(ctx: GitContext, repo: unknown, p: unknown): Promise<void> {
+export async function deleteDraft(ctx: GitContext, repo: unknown, p: unknown, guard?: FileGuard): Promise<void> {
   await hasGit(ctx, repo)
   if (!absolute(p)) throw invalid('A draft is named by its full path')
   const folder = draftsFolder(ctx.platform.userDataDir, repo as string)
   const file = path.resolve(p)
   if (path.dirname(file) !== folder || !DRAFT_NAME.test(path.basename(file))) throw invalid('That is not a draft of this repository')
+  checkDraftFolder(folder)
   const stat = await fs.lstat(file).catch((err: unknown) => {
     if (gone(err)) return null
     throw err
   })
-  if (!stat) return
+  if (!stat) {
+    if (guard) throw conflict('Draft', true)
+    return
+  }
   if (!stat.isFile()) throw invalid('That is not a draft')
+  if (guard) {
+    if (stat.nlink !== 1 || stat.size > MAX_EDIT_BYTES * 2 || !guard.draftVersion) throw conflict('Draft')
+    const opened = await readBytes(file)
+    if (!unchanged(stat, opened.stat) || versionOf(opened.data, opened.stat) !== guard.draftVersion ||
+        !unchanged(stat, await fileAt(file))) throw conflict('Draft')
+    checkDraftFolder(folder)
+    guard.check()
+  }
   await fs.unlink(file)
 }
 
@@ -609,7 +678,7 @@ type FileOps = Pick<
   'listFiles' | 'listFolder' | 'readTextFile' | 'readImageFile' | 'saveTextFile' | 'pathKind' | 'pickFile' | 'pickSaveFile' | 'createFile' | 'createFolder' | 'listDrafts' | 'createDraft' | 'deleteDraft'
 >
 
-export function createFileOps(ctx: GitContext): FileOps {
+export function createFileOps(ctx: GitContext, guard?: FileGuard): FileOps {
   const desktop = (what: string): void => {
     if (!ctx.platform.isElectron) throw invalid(`${what} is only done in the desktop app`)
   }
@@ -626,7 +695,7 @@ export function createFileOps(ctx: GitContext): FileOps {
     },
     async saveTextFile(p, save) {
       desktop('Saving a file')
-      return saveTextFile(p, save, ctx.exclusive)
+      return saveTextFile(p, save, ctx.exclusive, guard)
     },
     async pathKind(p) {
       desktop('Opening a file')
@@ -644,11 +713,11 @@ export function createFileOps(ctx: GitContext): FileOps {
     },
     async createFile(repo, p) {
       desktop('Making a file')
-      return createFile(ctx, repo, p)
+      return createFile(ctx, repo, p, guard)
     },
     async createFolder(repo, p) {
       desktop('Making a folder')
-      return createFolder(ctx, repo, p)
+      return createFolder(ctx, repo, p, guard)
     },
     async listDrafts(repo) {
       desktop('Keeping drafts')
@@ -656,11 +725,11 @@ export function createFileOps(ctx: GitContext): FileOps {
     },
     async createDraft(repo) {
       desktop('Keeping drafts')
-      return createDraft(ctx, repo)
+      return createDraft(ctx, repo, guard)
     },
     async deleteDraft(repo, p) {
       desktop('Keeping drafts')
-      return deleteDraft(ctx, repo, p)
+      return deleteDraft(ctx, repo, p, guard)
     }
   }
 }

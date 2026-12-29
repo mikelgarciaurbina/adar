@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest'
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
-import { classifyGitError, commandDisplay, dedupeSentences, defaultTimeout, friendlyMessage, gitError, runGit, stripGitPrefix, summarizeGitOutput } from './runner'
+import { baseGitEnv, withoutGitPrompts, classifyGitError, commandDisplay, dedupeSentences, defaultTimeout, friendlyMessage, gitError, runGit, stripGitPrefix, summarizeGitOutput } from './runner'
 
 const res = (stderr: string, stdout = '', code = 1) => ({ stderr, stdout, code })
 
@@ -172,4 +172,23 @@ describe('how long git may take', () => {
     for (const args of [['commit', '-F', '-'], ['-c', 'core.x=1', 'checkout', 'main'], ['--literal-pathspecs', 'reset', '--hard'], ['rebase', '--continue'], ['pull', '.', 'refs/remotes/origin/main'], ['bisect', 'reset']]) expect(defaultTimeout(args)).toBe(0)
     for (const args of [['status'], ['-c', 'commit', 'log'], ['diff', 'checkout']]) expect(defaultTimeout(args)).toBe(120_000)
   })
+})
+
+it('keeps Mobile non-interactive across awaits without changing simultaneous desktop prompts', async () => {
+  const local = {
+    GIT_ASKPASS: 'desktop', SSH_ASKPASS: 'desktop', ADAR_ASKPASS_TOKEN: 'test',
+    ADAR_ASKPASS_PORT: '8888', ADAR_ASKPASS_OP: 'desktop', SSH_AUTH_SOCK: '/test/agent'
+  }
+  const task = withoutGitPrompts(async () => {
+    await Promise.resolve()
+    return baseGitEnv(local)
+  })
+  expect(baseGitEnv(local)).toMatchObject(local)
+  const remote = await task
+  expect(remote).toMatchObject({
+    GIT_TERMINAL_PROMPT:'0', GIT_ASKPASS:'/usr/bin/false', SSH_ASKPASS:'/usr/bin/false',
+    SSH_ASKPASS_REQUIRE:'force', GCM_INTERACTIVE:'never', SSH_AUTH_SOCK:'/test/agent'
+  })
+  expect(Object.keys(remote).some(k=>k.startsWith('ADAR_ASKPASS_'))).toBe(false)
+  expect(baseGitEnv(local)).toMatchObject(local)
 })

@@ -3,7 +3,7 @@
 import { isKeepPattern } from '@shared/hosting'
 import type { GitContext } from '../context'
 import type { WriteOps } from '../ops'
-import { invalid, lineArg } from './util'
+import { invalid, lineArg, LITERAL_ENV } from './util'
 
 type ConfigOps = Pick<WriteOps, 'setIdentity' | 'keepBranch' | 'updateSubmodules'>
 
@@ -19,6 +19,21 @@ export async function keptBranches(ctx: GitContext, repo: string): Promise<strin
 
 /** A value pattern for git config that matches exactly `value`. */
 const exactly = (value: string) => `^${value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`
+
+/** A Mobile request names one exact top-level gitlink. A .gitmodules
+ * entry by itself (for example after a failed status) isn't sufficient.
+ * Leave ordinary Desktop updates and its configured strategies alone. */
+export async function updateSubmodule(ctx:GitContext,repo:string,dir:string,recursive:boolean,opId:string,check:()=>void) {
+  const index=await ctx.git(repo,['ls-files','--stage','-z','--',dir],{env:LITERAL_ENV})
+  const entries=index.stdout.split('\0').filter(Boolean)
+  const link=entries.length===1 && /^160000 [a-f0-9]{40,64} 0\t(.+)$/.exec(entries[0])
+  if (!link || link[1]!==dir) throw invalid('Expected an indexed submodule')
+  const args=['submodule','update','--init','--checkout','--progress',...(recursive?['--recursive']:[]),'--',dir]
+  await ctx.exclusive(repo,()=>{
+    check()
+    return ctx.gitNetwork(repo,args,{opId,env:LITERAL_ENV})
+  })
+}
 
 export function createConfigOps(ctx: GitContext): ConfigOps {
   return {

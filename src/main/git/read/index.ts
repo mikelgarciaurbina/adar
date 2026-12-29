@@ -15,7 +15,7 @@ import { createTerminalOps } from '../../terminal/ops'
 import { createMarkdownOps } from '../../markdown'
 import { createFileOps } from '../../files'
 import { createProjectIconOps } from '../../projectIcons'
-import { createRepoOps } from './repo'
+import { createRepoOps, type FolderRepoOps } from './repo'
 import { createStatusOps } from './status'
 import { createWorkReviewOps } from './workReview'
 
@@ -31,9 +31,9 @@ function readOnlyContext(ctx: GitContext): GitContext {
   }
 }
 
-export function createReadOps(ctx: GitContext, services: SystemServices): ReadOps {
+export function createReadOps(ctx: GitContext, services: SystemServices): ReadOps & FolderRepoOps {
   const rctx = readOnlyContext(ctx)
-  const ops: ReadOps = {
+  const ops: ReadOps & FolderRepoOps = {
     ...createAppOps(ctx, services),
     ...createRepoOps(rctx, services),
     ...createHistoryOps(rctx),

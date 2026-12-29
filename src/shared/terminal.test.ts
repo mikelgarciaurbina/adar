@@ -169,6 +169,7 @@ describe('the state of a terminal', () => {
     expect(afterInput(asks, '\x1b[I1')).toEqual({ state: 'working', message: '', by: 'agent' })
     expect(afterInput(bell, '\x1b[O\r')).toBe(IDLE_RUN)
     expect(typedOf('\x1b[Ihello\x1b[O')).toBe('hello')
+    expect(typedOf('\x1b[4;280;300t\x1b[?0u\x1b[12;1R')).toBe('')
     // Keys stay: an arrow, Esc, Shift-Tab.
     expect(typedOf('\x1b[A\x1b\x1b[Z')).toBe('\x1b[A\x1b\x1b[Z')
   })

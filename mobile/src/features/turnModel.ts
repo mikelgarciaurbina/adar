@@ -1,0 +1,45 @@
+import type { MobileTerminal, Target, Turn, Workspace } from '@adar/mobile-protocol'
+
+export type AgentState = NonNullable<MobileTerminal['state']> | 'idle' | 'unknown'
+export const state = (s: MobileTerminal): AgentState => s.state ?? (s.known ? 'idle' : 'unknown')
+
+// Use elapsed time since the snapshot request started, including time
+// spent looking at a diff. Opening the sheet twice cannot reset the clock.
+export function promptLimit(expires:number, sample:{data?:{at:number};sampledAt?:number}) {
+  if (!sample.data || sample.sampledAt==null) return 0
+  return sample.sampledAt+Math.max(0,expires-sample.data.at)
+}
+
+// The Mac withdrawing a hook could mean local input, another device,
+// cancellation or expiry. It does not establish a permission decision.
+export function retiredRequest(expires:number, at:number) {
+  if (!expires || !at || at>expires+120_000) return
+  return at>=expires ? 'La solicitud caducó. Comprueba el estado en la terminal.' :
+    'La solicitud ya no está disponible en el Mac. No se envió tu respuesta.'
+}
+
+type Change = Workspace['status']['staged'][number]
+export type Observed = { path:string; file?: Change; target?:Target; conflict:boolean; partial:boolean }
+type Current = {
+  head:Pick<Workspace['head'],'branch'>
+  state:Workspace['state']
+  status:Pick<Workspace['status'],'staged'|'unstaged'|'conflicted'>
+}
+export function observedFiles(turn:Turn | undefined, workspace:Current | undefined) {
+  const {staged,unstaged,conflicted}=workspace?.status ?? {staged:[],unstaged:[],conflicted:[]}
+  const index=new Map(staged.map(f=>[f.path,f]))
+  const dirty=new Map(unstaged.map(f=>[f.path,f]))
+  const conflicts=new Set(conflicted.map(f=>f.path))
+  const rows:Observed[]=(turn?.paths ?? []).map(path=>{
+    const file=dirty.get(path) ?? index.get(path)
+    const conflict=conflicts.has(path)
+    const target:Target|undefined= file && !conflict ? {kind:dirty.has(path)?'unstaged':'staged',path}:undefined
+    return {path,conflict,file,target,partial:index.has(path) && dirty.has(path)}
+  })
+  // A partial index anywhere, an operation in progress or a different
+  // branch requires a fresh selection in Changes.
+  const interrupted=!!workspace && (workspace.state!=='none' || conflicts.size>0 ||
+    staged.some(f=>dirty.has(f.path)) || !!turn?.moved || (!!turn && workspace.head.branch!==turn.branch))
+  const entries=rows.flatMap(r=>r.target?[r.target]:[])
+  return {rows,entries,interrupted,others:new Set([...index.keys(),...dirty.keys(),...conflicts].filter(path=>!turn?.paths.includes(path))).size}
+}

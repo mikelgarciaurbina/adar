@@ -195,6 +195,8 @@ or on its tab bar; on a tab group there, it joins the group.
 
 ## Development
 
+[Adar Mobile](mobile/README.md) connects iOS, iPadOS and Android to Adar running on macOS. The optional service in Settings → Mobile listens on the Mac's private Tailscale address. Follow the [mobile build and test guide](mobile/docs/DESARROLLO.md) to run both ends locally.
+
 ```bash
 git clone https://github.com/mikelgarciaurbina/adar.git
 cd adar

@@ -1,0 +1,28 @@
+# Copia local de las entregas de diseño anteriores a la v4.
+/.archive/
+/.expo/
+/android/
+/ios/
+/build/
+/modules/*/android/build/
+/modules/*/android/.gradle/
+/modules/*/android/.cxx/
+/modules/*/.build/
+/modules/*/.swiftpm/
+/src/generated/
+# Firmas locales y artefactos de distribución
+*.jks
+*.keystore
+*.p8
+*.p12
+*.cer
+*.provisionprofile
+*.mobileprovision
+*.xcent
+*.ipa
+*.apk
+*.aab
+*.xcarchive/
+.env*.local
+expo-env.d.ts
+*.tsbuildinfo

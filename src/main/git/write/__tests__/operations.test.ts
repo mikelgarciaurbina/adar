@@ -257,9 +257,10 @@ describe('rebase', () => {
     expect(git(dir, ['symbolic-ref', '--short', 'HEAD']).trim()).toBe('other')
   })
 
-  it('continues with a new message, keeping the original author', async () => {
+  it.each(['merge', 'apply'])('continues using %s with a new message, keeping the original author', async backend => {
     const ops = operationAndConflictOps()
     const { dir } = conflictRepo()
+    git(dir, ['config', 'rebase.backend', backend])
     git(dir, ['checkout', '-q', 'other'])
     await ops.rebase(dir, 'main')
     await ops.resolveConflict(dir, 'f.txt', { kind: 'content', content: 'merged\n' })

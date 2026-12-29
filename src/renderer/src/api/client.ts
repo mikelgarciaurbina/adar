@@ -9,12 +9,23 @@ import type { UpdateApi } from '@shared/update'
 import type { CliApi } from '@shared/cli'
 import type { MenuBarApi } from '@shared/menubar'
 import type { TerminalWindowApi } from '@shared/terminal'
+import type { AdminRequest, AdminState } from '@shared/mobile'
 
 type Transport = (method: string, args: unknown[]) => Promise<InvokeResponse>
 
 const bridge = typeof window !== 'undefined' ? window.adarBridge : undefined
 
 export const isElectron = !!bridge
+
+export async function mobileTabReply(reply: import('@shared/mobileTab').TabReply): Promise<boolean> {
+  if (!bridge) return false
+  return invoke('mobileTabReply',[reply]) as Promise<boolean>
+}
+
+export async function mobileAdmin(request: AdminRequest): Promise<AdminState> {
+  if (!bridge) throw new Error('Open Adar on your Mac to manage mobile access.')
+  return invoke('mobileAdmin', [request]) as Promise<AdminState>
+}
 
 const DEV_TOKEN_KEY = 'adar-dev-token'
 

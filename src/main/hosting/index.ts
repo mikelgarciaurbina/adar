@@ -2,6 +2,7 @@
 // then each repository's pull requests through the provider its remote lives on (provider.ts),
 // and the local branch for checking one out. Nothing talks to a provider the user has not turned on.
 
+import { AsyncLocalStorage } from 'node:async_hooks'
 import { createHash } from 'node:crypto'
 import { AdarError } from '@shared/errors'
 import { azureErrorMessage, azureUser, type AzureUser } from '@shared/azure'
@@ -75,7 +76,12 @@ const AVATAR_MISS_MS = 30 * 60_000
 const EMAIL = /^[^\s@]{1,100}@[^\s@]{1,200}$/
 const HOST = /^[a-z0-9.-]{1,200}(:\d{1,5})?$/
 
-export function createHostingOps(ctx: GitContext, services: Pick<SystemServices, 'ready' | 'settings'>, options: HostingOptions = {}): HostingOps {
+// Main-only. The account verified by a remote approval must be the same
+// client that sends the mutation, even when settings change during a fetch.
+export interface HostingSession {
+  withProvider<T>(repo: string, run: () => Promise<T>): Promise<T>
+}
+export function createHostingOps(ctx: GitContext, services: Pick<SystemServices, 'ready' | 'settings'>, options: HostingOptions = {}): HostingOps & HostingSession {
   const { platform } = ctx
   const gh = options.gh ?? new GhCli(services.ready)
   const glab = options.glab ?? new GlabCli(services.ready)
@@ -232,11 +238,11 @@ export function createHostingOps(ctx: GitContext, services: Pick<SystemServices,
     throw new AdarError({ message: `No token for ${new URL(url).host} is stored on this computer. Sign in again.`, code: 'AUTH_FAILED' })
   }
 
-  const cloudWho = async (api: ApiClient, email: string): Promise<CloudViewer> => {
-    if (cloudKnown?.email === email) return cloudKnown
+  const cloudWho = async (api: ApiClient, email: string, fresh=false): Promise<CloudViewer> => {
+    if (!fresh && cloudKnown?.email === email) return cloudKnown
     const viewer = cloudViewer(await api.json('GET', '/user'))
     if (!viewer) throw new AdarError({ message: 'Bitbucket did not say who is signed in', code: 'AUTH_FAILED' })
-    cloudKnown = { ...viewer, email }
+    if (!fresh) cloudKnown = { ...viewer, email }
     return viewer
   }
 
@@ -321,12 +327,12 @@ export function createHostingOps(ctx: GitContext, services: Pick<SystemServices,
     })
   }
 
-  const gitlabWho = async (api: ApiClient, url: string): Promise<GitlabUser> => {
+  const gitlabWho = async (api: ApiClient, url: string, fresh=false): Promise<GitlabUser> => {
     const cached = gitlabKnown.get(url)
-    if (cached) return cached
+    if (!fresh && cached) return cached
     const user = gitlabUser(await api.json('GET', '/user'))
     if (!user) throw new AdarError({ message: 'GitLab did not say who is signed in', code: 'AUTH_FAILED' })
-    gitlabKnown.set(url, user)
+    if (!fresh) gitlabKnown.set(url, user)
     return user
   }
 
@@ -376,13 +382,13 @@ export function createHostingOps(ctx: GitContext, services: Pick<SystemServices,
     throw new AdarError({ message: `No token for ${url.replace('https://', '')} is stored on this computer. Sign in again.`, code: 'AUTH_FAILED' })
   }
 
-  const azureWho = async (api: ApiClient, url: string): Promise<AzureUser> => {
+  const azureWho = async (api: ApiClient, url: string, fresh=false): Promise<AzureUser> => {
     const cached = azureKnown.get(url)
-    if (cached) return cached
+    if (!fresh && cached) return cached
     // A wrong token gets a sign-in page instead of an answer: no account in it.
     const user = azureUser(await api.json('GET', '/_apis/connectionData'))
     if (!user) throw new AdarError({ message: 'Azure DevOps did not accept the token: it is wrong, expired, or not for this organization', code: 'AUTH_FAILED' })
-    azureKnown.set(url, user)
+    if (!fresh) azureKnown.set(url, user)
     return user
   }
 
@@ -416,7 +422,7 @@ export function createHostingOps(ctx: GitContext, services: Pick<SystemServices,
   }
 
   /** The provider for a repository's remote, when the user turned it on; null otherwise. */
-  const providerFor = async (repo: string): Promise<{ at: HostingRemote | null; provider: PullProvider | null }> => {
+  const resolveProvider = async (repo: string, pinned=false): Promise<{ at: HostingRemote | null; provider: PullProvider | null }> => {
     const s = await settings()
     const at = await remoteOf(repo, s)
     if (!at) return { at, provider: null }
@@ -430,27 +436,55 @@ export function createHostingOps(ctx: GitContext, services: Pick<SystemServices,
       const m = s.githubAuth || null
       return { at, provider: m ? githubProvider(githubClient(await githubTokenFor(m)), at, () => githubKnown?.login ?? '') : null }
     }
+    // GitHub reports the viewer in its list and review queries. The other
+    // providers need a separate lookup. A CLI or credential helper can
+    // change users without a 401. For a pinned operation, resolve the user
+    // with its own client and keep account-specific data in that session.
     if (at.provider === 'gitlab') {
       const server = s.gitlabServers.find((x) => x.url === at.server)
       if (!server) return { at, provider: null }
       const api = gitlabClient(server.url, await gitlabToken(server.url, server.auth))
+      if (pinned) {
+        const user=await gitlabWho(api,server.url,true)
+        return { at, provider: gitlabProvider(api, at, server.url, async()=>user, newGitlabCaches()) }
+      }
       return { at, provider: gitlabProvider(api, at, server.url, () => gitlabWho(api, server.url).catch(() => null), caches.gitlab) }
     }
     if (at.provider === 'bitbucket-cloud') {
       if (!s.bitbucketAuth) return { at, provider: null }
       const api = cloudClient(s.bitbucketEmail, await cloudToken())
+      if (pinned) {
+        const user=await cloudWho(api,s.bitbucketEmail,true)
+        return { at, provider: bitbucketCloudProvider(api, at, async()=>user, newCloudCaches()) }
+      }
       return { at, provider: bitbucketCloudProvider(api, at, () => cloudWho(api, s.bitbucketEmail).catch(() => null), caches.cloud) }
     }
     if (at.provider === 'azure') {
       const org = s.azureServers.find((x) => x.url === at.server)
       if (!org) return { at, provider: null }
       const api = azureClient(org.url, await azureToken(org.url))
+      if (pinned) {
+        const user=await azureWho(api,org.url,true)
+        return { at, provider: azureProvider(api, at, org.url, async()=>user, newAzureCaches()) }
+      }
       return { at, provider: azureProvider(api, at, org.url, () => azureWho(api, org.url).catch(() => null), caches.azure) }
     }
     const server = s.bitbucketServers.find((x) => x.url === at.server)
     if (!server) return { at, provider: null }
     const api = serverClient(server.url, await serverToken(server.url))
+    if (pinned) {
+      const user=await serverWhoAmI(api)
+      return { at, provider: bitbucketServerProvider(api, at, server.url, async()=>user, newServerCaches()) }
+    }
     return { at, provider: bitbucketServerProvider(api, at, server.url, () => serverWho(api, server.url).catch(() => ''), caches.server) }
+  }
+
+  type Session = { repo:string; active:boolean; client?:ReturnType<typeof resolveProvider> }
+  const inFlight = new AsyncLocalStorage<Session>()
+  const providerFor = (repo:string) => {
+    const current=inFlight.getStore()
+    if (!current?.active || current.repo!==repo) return resolveProvider(repo)
+    return current.client ??= resolveProvider(repo,true)
   }
 
   const requireProvider = async (repo: string): Promise<{ at: HostingRemote; provider: PullProvider }> => {
@@ -520,6 +554,12 @@ export function createHostingOps(ctx: GitContext, services: Pick<SystemServices,
   }
 
   return {
+    withProvider: (repo, run) => {
+      const session:Session={repo,active:true}
+      return inFlight.run(session, async () => {
+        try { return await run() } finally { session.active=false;session.client=undefined }
+      })
+    },
     getGithubConnection,
 
     async connectGithub(m, token, server) {

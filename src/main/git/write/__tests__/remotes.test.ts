@@ -32,6 +32,23 @@ afterAll(cleanupTmp)
 const remoteHead = (origin: string, ref: string) => git(origin, ['rev-parse', ref]).trim()
 
 describe('tags', () => {
+  it('preserves a moved local tag, pushes the reviewed object and excludes automatic extra tags',async()=>{
+    const {repo,origin}=cloneSetup()
+    const ops=createTagOps(testContext())
+    const first=head(repo)
+    await ops.createTag(repo,'v1',first,{message:'Approved v1'})
+    const approved=git(repo,['rev-parse','refs/tags/v1']).trim()
+    const now=commitFile(repo,'new','a','including changes')
+    git(repo,['tag','-f','v1',now])
+    git(repo,['config','push.followTags','true'])
+    await ops.createTag(repo,'v2',first,{message:'Not approved'})
+    await expectCode(ops.deleteTag(repo,'v1',approved),'HEAD_MOVED')
+    expect(git(repo,['rev-parse','refs/tags/v1']).trim()).toBe(now)
+    await ops.pushTag(repo,'origin','v1',approved)
+    expect(git(origin,['rev-parse','refs/tags/v1']).trim()).toBe(approved)
+    expect(git(origin,['tag','--list','v2'])).toBe('')
+  })
+
   it('brings a deleted annotated tag back whole, also where every tag is signed', async () => {
     const ops = createTagOps(testContext())
     const { repo } = cloneSetup()
@@ -426,6 +443,26 @@ describe('remotes that changed, or do not answer', () => {
     git(origin, ['branch', '-D', 'feat'])
     await ops.deleteRemoteBranch(repo, 'origin', 'feat', { expect: seen })
     expect(git(repo, ['branch', '-r', '--list', 'origin/feat'])).toBe('')
+  })
+
+  it('does not send a second delete if a missing remote branch was just recreated',async()=>{
+    const {origin,repo}=cloneSetup()
+    const seen=head(repo)
+    git(repo,['push','-q','origin','main:old'])
+    git(origin,['branch','-D','old'])
+    const ctx=testContext()
+    const run=ctx.gitNetwork
+    const pushes:string[][]=[]
+    ctx.gitNetwork=async(path,args,options)=>{
+      if (args[0]==='push') pushes.push(args)
+      const result=await run(path,args,options)
+      if (args[0]==='ls-remote') git(origin,['branch','old',seen])
+      return result
+    }
+    await createRemoteOps(ctx).deleteRemoteBranch(repo,'origin','old',{expect:seen})
+    expect(pushes).toHaveLength(1)
+    expect(git(origin,['rev-parse','refs/heads/old']).trim()).toBe(seen)
+    expect(git(repo,['branch','-r','--list','origin/old'])).toBe('')
   })
 
   it('says that the branch pulled is no longer on the remote', async () => {

@@ -1,0 +1,59 @@
+{
+  "expo": {
+    "name": "Adar",
+    "slug": "adar-mobile",
+    "scheme": "adar-mobile",
+    "version": "0.1.0",
+    "icon": "./assets/icon.png",
+    "orientation": "default",
+    "userInterfaceStyle": "automatic",
+    "ios": {
+      "icon": "./assets/Adar.icon",
+      "bundleIdentifier": "com.overlayon.adar",
+      "supportsTablet": true,
+      "infoPlist": {
+        "CFBundleDevelopmentRegion": "es",
+        "NSLocalNetworkUsageDescription": "Adar usa tu red privada para conectar con el Mac que vincules."
+      }
+    },
+    "android": {
+      "package": "com.overlayon.adar",
+      "allowBackup": false,
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/icon.png",
+        "backgroundColor": "#C5F56A"
+      },
+      "blockedPermissions": [
+        "android.permission.SYSTEM_ALERT_WINDOW",
+        "android.permission.READ_MEDIA_IMAGES",
+        "android.permission.DETECT_SCREEN_CAPTURE",
+        "android.permission.RECORD_AUDIO",
+        "android.permission.READ_EXTERNAL_STORAGE",
+        "android.permission.WRITE_EXTERNAL_STORAGE"
+      ]
+    },
+    "plugins": [
+      "expo-router",
+      ["expo-dev-client", { "toolsButton": false }],
+      ["expo-splash-screen", {
+        "image": "./assets/icon.png",
+        "imageWidth": 104,
+        "backgroundColor": "#FBFAF8",
+        "dark": { "image": "./assets/icon.png", "backgroundColor": "#0C0C0C" }
+      }],
+      "expo-font",
+      ["expo-secure-store", { "faceIDPermission": "Desbloquea Adar para acceder a tu Mac." }],
+      ["expo-local-authentication", { "faceIDPermission": "Desbloquea Adar para acceder a tu Mac." }],
+      ["expo-image-picker", {
+        "photosPermission": "Selecciona la imagen que quieres adjuntar al agente.",
+        "cameraPermission": "Escanea el código QR que aparece en Adar en tu Mac.",
+        "microphonePermission": false
+      }],
+      ["expo-camera", {
+        "cameraPermission": "Escanea el código QR que aparece en Adar en tu Mac.",
+        "microphonePermission": false,
+        "recordAudioAndroid": false
+      }]
+    ]
+  }
+}

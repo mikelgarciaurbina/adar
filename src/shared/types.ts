@@ -452,6 +452,10 @@ export interface BlameLine {
 /** For binary conflicts (binary: true) base/ours/theirs/merged are '' when that version exists and null when absent. */
 export interface ConflictVersions {
   path: string
+  /** A non-default conflict-marker-size attribute for this path. */
+  markerSize?: number
+  /** Distinguish binary revisions even though no bytes are sent to the editor. */
+  binaryVersion?: string
   kind: ConflictKind
   /** Stage 1 (common ancestor); null when absent. */
   base: string | null
@@ -481,6 +485,8 @@ export type ConflictResolution =
 /** Result of operations that may stop on conflicts instead of failing. */
 export interface OperationResult {
   ok: boolean
+  /** A direct commit or amend failed while the sequencer was paused. */
+  commitRefused?: boolean
   /** Paths left in conflict (empty when ok). */
   conflicts: string[]
   /** Combined git output, useful for toasts. */
@@ -878,6 +884,10 @@ export type AdarErrorCode =
 
 /** Events pushed from the backend to the renderer. */
 export type AdarEvent =
+  | { type:'mobile-tab'; id:string; path:string; mode:'inspect'|'open'|'close'; plain:boolean; expires:number; sessions:string[]; device?:string }
+  | { type: 'mobile-status'; online: number; controlling: number }
+  | { type: 'mobile-terminal-opened'; info: TerminalInfo }
+  | { type: 'mobile-terminal-grid'; id: string; cols: number; rows: number; temporary: boolean }
   | {
       type: 'repo-changed'
       repoPath: string

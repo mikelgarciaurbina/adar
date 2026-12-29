@@ -105,10 +105,10 @@ const isRemoteName = (name: unknown): name is string => typeof name === 'string'
  * How many commits only the local branch `name` has: reachable from it and from no other local branch and no
  * remote branch, so deleting it loses them. Null when git could not say.
  */
-export async function ownCommits(ctx: GitContext, repo: string, name: string): Promise<number | null> {
-  if (!isSafeBranchName(name)) return null
+export async function ownCommits(ctx: GitContext, repo: string, name: string, after?:string): Promise<number | null> {
+  if (!isSafeBranchName(name) || after!==undefined && !OBJECT_ID.test(after)) return null
   // --exclude only applies to the --branches that follows it: every remote branch counts, the branch's own upstream included.
-  const res = await ctx.git(repo, ['rev-list', '--count', `refs/heads/${name}`, '--not', `--exclude=${name}`, '--branches', '--remotes'], { allowFailure: true })
+  const res = await ctx.git(repo, ['rev-list', '--count', `refs/heads/${name}`, '--not', ...(after?[after]:[]), `--exclude=${name}`, '--branches', '--remotes'], { allowFailure: true })
   const count = res.code === 0 ? Number(res.stdout.trim()) : NaN
   return Number.isInteger(count) && count >= 0 ? count : null
 }
@@ -174,7 +174,9 @@ export function createRefsOps(ctx: GitContext): Pick<ReadOps, 'getRefs' | 'getBr
         const upstreamGone = !!r.upstream && /^refs\/(heads|remotes)\//.test(r.upstream) && !known.has(r.upstream)
         const isMerged = merged.has(r.ref)
         // Commits only this branch has: everything else (other branches, remote branches) excluded.
-        const unique = upstreamGone && !isMerged ? ((await ownCommits(ctx, repo, name)) ?? 0) : 0
+        const unique = upstreamGone && !isMerged ? await ownCommits(ctx, repo, name) : 0
+        // An unknown count must never become a preselected zero-loss deletion.
+        if (unique === null) throw notFound(`Could not count the commits of ${name}`)
         local.push({
           name,
           sha: r.sha,

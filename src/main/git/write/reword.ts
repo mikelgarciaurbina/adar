@@ -306,7 +306,7 @@ async function recreate(ctx: GitContext, repo: string, chain: ChainLink[], messa
   return rewritten
 }
 
-export function createRewordOps(ctx: GitContext): RewordOps {
+export function createRewordOps(ctx: GitContext, beforeMove?:()=>Promise<void>): RewordOps {
   return {
     async getRewordInfo(repo, shaArg) {
       const sha = await resolveCommit(ctx, repo, arg(shaArg, 'commit'))
@@ -342,6 +342,8 @@ export function createRewordOps(ctx: GitContext): RewordOps {
         const newHead = rewritten.get(previousHead)
         const newSha = rewritten.get(sha)
         if (!newHead || !newSha) throw invalid('This commit cannot be edited from here')
+        // A message hook may have switched branches without changing HEAD's SHA.
+        await beforeMove?.()
         // Compare-and-swap: refuses if anything outside Adar moved HEAD meanwhile (nothing has changed then).
         const moved = await ctx.git(repo, ['update-ref', '-m', `adar: edit message of ${sha.slice(0, 7)}`, 'HEAD', newHead, previousHead], {
           allowFailure: true

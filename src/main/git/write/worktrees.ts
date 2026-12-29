@@ -6,7 +6,7 @@ import { promises as fs } from 'node:fs'
 import path from 'node:path'
 import type { GitContext } from '../context'
 import type { WriteOps } from '../ops'
-import { listWorktrees } from '../read/worktrees'
+import { listWorktrees, type ListedWorktree } from '../read/worktrees'
 import { gitPath } from '../runner'
 import { arg, invalid, nameArg, optionalArg, withCode } from './util'
 import { AdarError } from '@shared/errors'
@@ -30,15 +30,26 @@ async function newFolder(value: unknown): Promise<string> {
   return abs
 }
 
-export function createWorktreeWriteOps(ctx: GitContext): WorktreeOps {
+/** A scoped caller rechecks its grants and reviewed metadata at the last
+ * possible point, after list/realpath calls and after the repository lock. */
+export function createWorktreeWriteOps(ctx: GitContext, check?: (entries: ListedWorktree[])=>void): WorktreeOps {
   /** A listed worktree other than the main one and `repo` itself. */
-  const linked = async (repo: string, value: unknown) => {
+  const linked = async (repo: string, value: unknown, remove = false) => {
     const target = path.resolve(arg(value, 'worktree'))
     const list = await listWorktrees(ctx, repo)
     const here = await real(repo)
     const i = list.findIndex((w) => w.path === target)
     if (i < 0) throw invalid(`${target} is not a worktree of this repository`)
-    if (i === 0) throw invalid('The main worktree cannot be removed')
+    if (i === 0) throw invalid(remove ? 'The main worktree cannot be removed' : 'The main worktree cannot be locked')
+    if (remove) {
+      // Removing an ignored directory can also remove an entire second
+      // checkout, even one whose working tree is dirty.
+      const nested = list.some(other => {
+        const name = path.relative(target, other.path)
+        return name && name !== '..' && !name.startsWith('..' + path.sep) && !path.isAbsolute(name)
+      })
+      if (nested) throw invalid('This worktree contains another worktree. Move the nested worktree before removing it.')
+    }
     if ((await real(target)) === here) throw invalid('Open another tab of this repository to remove this worktree')
     return list[i]
   }
@@ -54,6 +65,7 @@ export function createWorktreeWriteOps(ctx: GitContext): WorktreeOps {
         : ['worktree', 'add', where, branch]
       await ctx.exclusive(repo, async () => {
         try {
+          check?.([])
           await ctx.git(repo, args)
         } catch (err) {
           if (err instanceof AdarError && /already (checked out|used by worktree) at/i.test(`${err.stderr ?? ''} ${err.message}`)) {
@@ -66,9 +78,10 @@ export function createWorktreeWriteOps(ctx: GitContext): WorktreeOps {
     },
 
     async removeWorktree(repo, worktree, opts) {
-      const w = await linked(repo, worktree)
-      if (w.locked) throw invalid(`${path.basename(w.path)} is locked. Unlock it first.`)
       await ctx.exclusive(repo, async () => {
+        const w = await linked(repo, worktree, true)
+        if (w.locked) throw invalid(`${path.basename(w.path)} is locked. Unlock it first.`)
+        check?.([w])
         try {
           await ctx.git(repo, ['worktree', 'remove', ...(opts?.force ? ['--force'] : []), gitPath(repo, w.path)])
         } catch (err) {
@@ -81,12 +94,25 @@ export function createWorktreeWriteOps(ctx: GitContext): WorktreeOps {
     },
 
     async setWorktreeLocked(repo, worktree, locked) {
-      const w = await linked(repo, worktree)
-      await ctx.exclusive(repo, () => ctx.git(repo, ['worktree', locked ? 'lock' : 'unlock', gitPath(repo, w.path)]))
+      await ctx.exclusive(repo, async () => {
+        const w = await linked(repo, worktree)
+        check?.([w])
+        await ctx.git(repo, ['worktree', locked ? 'lock' : 'unlock', gitPath(repo, w.path)])
+      })
     },
 
     async pruneWorktrees(repo) {
-      await ctx.exclusive(repo, () => ctx.git(repo, ['worktree', 'prune']))
+      await ctx.exclusive(repo, async () => {
+        const list = await listWorktrees(ctx, repo)
+        if (!list.length) throw invalid('Could not inspect the worktrees')
+        for (const w of list) {
+          if (!w.prunable || w.locked) continue
+          const parent = await fs.lstat(path.dirname(w.path)).catch(() => undefined)
+          if (!parent?.isDirectory()) throw invalid('A worktree parent folder is unavailable. Reconnect its disk before pruning.')
+        }
+        check?.(list)
+        await ctx.git(repo, ['worktree', 'prune'])
+      })
     }
   }
 }

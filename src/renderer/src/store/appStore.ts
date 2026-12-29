@@ -171,7 +171,12 @@ export interface ProgressState {
 }
 
 /** Asked before a tab closes: false keeps it open. A function is what goes with the tab, run once every guard agreed. */
-type CloseGuard = (path: string) => Promise<false | (() => void)>
+interface ConfirmedClose {
+  sessions: readonly string[]
+  valid(): boolean
+  authorize(): Promise<boolean>
+}
+type CloseGuard = (path: string, remote?: ConfirmedClose) => Promise<false | (() => void)>
 const closeGuards: CloseGuard[] = []
 export function addCloseGuard(guard: CloseGuard): void {
   closeGuards.push(guard)
@@ -212,8 +217,8 @@ export interface AppState {
   init(): Promise<void>
   /** Open (or switch to) a repository; resolves to its tab's path (git's real path of the worktree root). */
   /** `folder`: one with no repository opens as well. */
-  openRepo(path: string, opts?: { folder?: boolean; at?: number }): Promise<string>
-  closeTab(path: string): Promise<void>
+  openRepo(path: string, opts?: { folder?: boolean; at?: number; background?: boolean }): Promise<string>
+  closeTab(path: string, remote?: ConfirmedClose): Promise<void>
   setActive(path: string | null): void
   /** Show a tab group's view (`group:<id>`), or go back to the active tab (null). */
   setGroupView(owner: string | null): void
@@ -548,21 +553,22 @@ export const useApp = create<AppState>()((set, get) => {
     async openRepo(path, opts) {
       const existing = get().tabs.find((t) => t.path === path)
       if (existing && (opts?.folder || !existing.info?.plain)) {
-        get().setActive(existing.path)
+        if (!opts?.background) get().setActive(existing.path)
         return existing.path
       }
       const info = await (opts?.folder ? openAny : api.openRepo)(path)
       const already = get().tabs.find((t) => t.path === info.path)
       if (already) {
         if (already.info?.plain && !info.plain) void becomeRepo(info)
-        get().setActive(already.path)
+        if (!opts?.background) get().setActive(already.path)
         return already.path
       }
       // A repository of a group joins its group's tabs.
       // In front, also when a tab group's own view was.
       set((s) => {
         const at = opts?.at ?? s.tabs.length
-        return { tabs: arrangeTabs([...s.tabs.slice(0, at), newTab(info.path, info.name, info), ...s.tabs.slice(at)], s.settings.tabGroups), activePath: info.path, groupView: null }
+        const background = !!opts?.background && !!(s.activePath || s.groupView)
+        return { tabs: arrangeTabs([...s.tabs.slice(0, at), newTab(info.path, info.name, info), ...s.tabs.slice(at)], s.settings.tabGroups), activePath: background ? s.activePath : info.path, groupView: background ? s.groupView : null }
       })
       notRestored = notRestored.filter((p) => p !== path && p !== info.path)
       persistTabs()
@@ -571,16 +577,18 @@ export const useApp = create<AppState>()((set, get) => {
       return info.path
     },
 
-    async closeTab(path) {
+    async closeTab(path, remote) {
       if (!get().tabs.some((t) => t.path === path)) return
       const view = get().settings.terminalViews[path]
       // What lives with the tab (its terminals) may ask first, and goes with it.
       const goWithIt: (() => void)[] = []
       for (const guard of closeGuards) {
-        const go = await guard(path)
+        if (remote && !remote.valid()) return
+        const go = await guard(path,remote)
         if (!go) return
         goWithIt.push(go)
       }
+      if (remote && (!remote.valid() || !(await remote.authorize()) || !remote.valid())) return
       const { tabs, activePath } = get()
       const idx = tabs.findIndex((t) => t.path === path)
       if (idx < 0) return

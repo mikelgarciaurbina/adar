@@ -29,14 +29,17 @@ import { closeIfTopmost, Segmented, Select, SettingGroup, SettingRow, Switch } f
 import { identityProblem, validateIdentity } from './identity'
 import { describeUpdateStatus, type UpdateAction } from './updates'
 
-type SectionId = 'general' | 'terminal' | 'graph' | 'files' | 'accounts'
+import { MobileSection } from './MobileSection'
+
+type SectionId = 'general' | 'terminal' | 'graph' | 'files' | 'accounts' | 'mobile'
 
 const SECTIONS: Array<{ id: SectionId; label: string; page: () => React.ReactNode }> = [
   { id: 'general', label: 'General', page: () => <GeneralSection /> },
   { id: 'terminal', label: 'Terminal', page: () => <TerminalSection /> },
   { id: 'graph', label: 'Graph', page: () => <GraphSection /> },
   { id: 'files', label: 'Files', page: () => <FilesSection /> },
-  { id: 'accounts', label: 'Accounts', page: () => <AccountsSection /> }
+  { id: 'accounts', label: 'Accounts', page: () => <AccountsSection /> },
+  ...(isMac && isElectron ? [{ id: 'mobile' as const, label: 'Mobile', page: () => <MobileSection /> }] : [])
 ]
 
 const EDITORS = [
@@ -56,7 +59,7 @@ function update(patch: Partial<AppSettings>) {
 export function SettingsModal({ section }: { section?: string }) {
   const [active, setActive] = useState(() => SECTIONS.find((s) => s.id === section) ?? SECTIONS[0])
   return (
-    <Modal title="Settings" className="md-modal md-settings" width={760} onClose={() => closeIfTopmost('md-settings')}>
+    <Modal title="Settings" className="md-modal md-settings" width={active.id === 'mobile' ? 1104 : 760} onClose={() => closeIfTopmost('md-settings')}>
       <div className="md-settings-layout">
         <nav className="md-settings-nav" aria-label="Settings sections">
           {SECTIONS.map((s) => (

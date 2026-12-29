@@ -1,6 +1,7 @@
 // Low-level git process runner. Always spawns `git` with an argument array
 // (never a shell), with a deterministic environment suitable for parsing.
 
+import { AsyncLocalStorage } from 'node:async_hooks'
 import { spawn } from 'node:child_process'
 import { statSync } from 'node:fs'
 import os from 'node:os'
@@ -55,6 +56,15 @@ const GIT_ENV: Readonly<Record<string, string>> = {
   GIT_TERMINAL_PROMPT: '0'
 }
 
+// A remote request cannot answer a prompt in a Mac window which might be
+// closed. Keep Git's configured credential helpers, the Keychain and ssh-agent.
+// Scope this to the current operation, including its async follow-up commands.
+// A local fetch running at the same time still uses the normal askpass bridge.
+const unattended = new AsyncLocalStorage<true>()
+export function withoutGitPrompts<T>(run: () => T): T {
+  return unattended.run(true, run)
+}
+
 /** Environment applied to every git invocation. */
 export function baseGitEnv(extra?: Record<string, string | undefined>): NodeJS.ProcessEnv {
   const env: NodeJS.ProcessEnv = {
@@ -68,6 +78,17 @@ export function baseGitEnv(extra?: Record<string, string | undefined>): NodeJS.P
       if (v === undefined) delete env[k]
       else env[k] = v
     }
+  }
+  if (unattended.getStore()) {
+    // The Mobile service runs only on macOS. A failing helper also prevents a
+    // configured core.askPass from trying to open an unattended dialog.
+    env.GIT_TERMINAL_PROMPT = '0'
+    env.GCM_INTERACTIVE = 'never'
+    env.GIT_ASKPASS = env.SSH_ASKPASS = '/usr/bin/false'
+    env.SSH_ASKPASS_REQUIRE = 'force'
+    delete env.ADAR_ASKPASS_TOKEN
+    delete env.ADAR_ASKPASS_PORT
+    delete env.ADAR_ASKPASS_OP
   }
   // Remove undefined keys (spawn rejects them on some platforms).
   for (const k of Object.keys(env)) if (env[k] === undefined) delete env[k]

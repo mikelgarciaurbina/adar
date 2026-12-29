@@ -57,6 +57,25 @@ export function failure(args: string[], res: GitResult): AdarError {
   return gitError(displayCommand(args), res)
 }
 
+/** Push one reviewed ref only. An explicit porcelain rejection of that
+ * destination differs from e.g. losing the connection during publication. */
+export async function publishRef(ctx:GitContext,repo:string,remote:string,ref:string,object:string,remove:boolean) {
+  if (!/^[a-f0-9]{40}(?:[a-f0-9]{24})?$/.test(object)) throw invalid('Invalid expected object')
+  const args=['push','--porcelain','--no-follow-tags']
+  if (remove) args.push('--force-with-lease='+ref+':'+object)
+  args.push(remote,(remove?'':object)+':'+ref)
+  const result=await ctx.gitNetwork(repo,args,{allowFailure:true})
+  if (!result.code) return
+  const error=failure(args,result)
+  for (const line of result.stdout.split('\n')) {
+    const [flag,pair,reason]=line.split('\t')
+    if (flag!=='!' || pair!==((remove?'':object)+':'+ref) && !(remove && pair==='(delete):'+ref)) continue
+    if (reason?.startsWith('[remote rejected]')) throw withCode(error,'INVALID_ARGUMENT')
+    if (reason?.startsWith('[rejected]')) throw withCode(error,'HEAD_MOVED')
+  }
+  throw error
+}
+
 /** stdout + stderr, trimmed, for toasts. */
 export function combinedOutput(res: GitResult): string {
   return [res.stdout.trim(), res.stderr.trim()].filter(Boolean).join('\n')
@@ -305,14 +324,7 @@ export async function listRemotes(ctx: GitContext, repo: string): Promise<string
     .filter(Boolean)
 }
 
-/** Split "origin/feature/x" into remote + branch using the longest matching remote name. */
-export function splitRemoteRef(ref: string, remotes: string[]): { remote: string; branch: string } | null {
-  let best: string | null = null
-  for (const r of remotes) {
-    if (ref.startsWith(`${r}/`) && ref.length > r.length + 1 && (!best || r.length > best.length)) best = r
-  }
-  return best ? { remote: best, branch: ref.slice(best.length + 1) } : null
-}
+export { splitRemoteRef } from '../../../../packages/core/references'
 
 export async function getConfig(ctx: GitContext, repo: string, key: string): Promise<string | null> {
   const res = await ctx.git(repo, ['config', '--get', key], { allowFailure: true })

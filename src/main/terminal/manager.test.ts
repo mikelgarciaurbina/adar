@@ -601,10 +601,14 @@ describe.skipIf(process.platform === 'win32')('TerminalManager, with a stand-in 
     let output: (data: string) => void = () => undefined
     const events: AdarEvent[] = []
     const written: string[] = []
+    let exited = () => {}
     const proc = {
       process: 'sh',
       onData: (listener: (data: string) => void) => ((output = listener), { dispose: () => undefined }),
-      onExit: () => ({ dispose: () => undefined }),
+      onExit: (emit: (event: { exitCode: number }) => void) => {
+        exited = () => emit({ exitCode: 0 })
+        return { dispose: () => undefined }
+      },
       write: (data: string) => void written.push(data),
       resize: () => undefined,
       kill: () => undefined,
@@ -629,8 +633,24 @@ describe.skipIf(process.platform === 'win32')('TerminalManager, with a stand-in 
     manager = m
     const info = await m.open({ owner: dir, cwd: dir, cols: 80, rows: 24, launcher })
     const now = () => m.list().find((t) => t.id === info.id)!
-    return { m, proc, info, now, prints: (data: string) => output(data), written, events }
+    return { m, proc, info, now, prints: (data: string) => output(data), written, events, exit: () => exited() }
   }
+
+  it('keeps the runtime alive until the native exit callback and preserves the layout at quit', async () => {
+    const { m, proc, exit, events } = await open()
+    const kill = vi.spyOn(proc, 'kill')
+    const stopped = m.dispose()
+    const done = vi.fn()
+    void stopped.then(done)
+    expect(m.dispose()).toBe(stopped)
+    expect(kill).toHaveBeenCalledOnce()
+    await new Promise(resolve => setImmediate(resolve))
+    expect(done).not.toHaveBeenCalled()
+    exit()
+    await stopped
+    expect(done).toHaveBeenCalledOnce()
+    expect(events.some(e => e.type === 'terminal-exit')).toBe(false)
+  })
 
   it('keeps a launcher’s name while its login shell starts it, and follows what Codex says', async () => {
     const { proc, info, now, prints } = await open('codex')
@@ -649,6 +669,48 @@ describe.skipIf(process.platform === 'win32')('TerminalManager, with a stand-in 
     prints('\x1b]7717;adar;idle\x07')
     proc.process = 'sh'
     expect(now()).toMatchObject({ process: 'sh', busy: false, state: null })
+  })
+
+  it.each(['bash','dash','zsh'])('recognizes /bin/sh running as %s after the launcher ends',async shell=>{
+    const { m, proc, info, now, prints, written } = await open('codex')
+    proc.process = shell
+    expect(m.putRemote(info.id,'Too early',info.agentRun!)).toBe('busy')
+    proc.process = 'node'
+    expect(now().agentRun).toBe(info.agentRun)
+    prints('\x1b]7717;adar;idle\x07')
+    proc.process = shell
+    expect(m.putRemote(info.id,'Too late',info.agentRun!)).toBe('gone')
+    expect(now()).toMatchObject({busy:false,state:null})
+    expect(now().agentRun).toBeUndefined()
+    expect(written).toHaveLength(0)
+  })
+
+  it('pins remote drafts to one invocation even when the next program is the same agent in the same PTY', async () => {
+    const { m, proc, info, now, prints, written } = await open('codex')
+    const run = info.agentRun!
+    expect(run).toBeTruthy()
+    proc.process = 'node'
+    prints('\x1b]7501;state=working:app=codex\x07')
+    expect(m.putRemote(info.id,'Later',run)).toBe('busy')
+    prints('\x1b]7501;state=done:app=codex\x07')
+    expect(now().agentRun).toBe(run)
+    expect(m.putRemote(info.id,'Draft',run)).toBe('put')
+    expect(written).toEqual(['\x1b[200~Draft\x1b[201~'])
+    const local=vi.fn()
+    m.observe({local,resize:vi.fn(),data:vi.fn(),exit:vi.fn()})
+    prints('\x1b]7717;adar;idle\x07')
+    proc.process = 'sh'
+    expect(()=>m.writeRemote(info.id,'\r')).toThrow()
+    expect(local).toHaveBeenCalledWith(info.id)
+    expect(now().agentRun).toBeUndefined()
+    proc.process = 'codex'
+    expect(m.putRemote(info.id,'Wrong agent',run)).toBe('gone')
+    const again = now()
+    expect(again.startedAt).toBe(info.startedAt)
+    expect(again.agentRun).toBeTruthy()
+    expect(again.agentRun).not.toBe(run)
+    expect(m.putRemote(info.id,'Fresh',again.agentRun!)).toBe('put')
+    expect(written).toEqual(['\x1b[200~Draft\x1b[201~','\x1b[200~Fresh\x1b[201~'])
   })
 
   it.skipIf(process.platform === 'win32')('puts a text in the prompt of an agent only, and never sends it', async () => {
@@ -752,6 +814,7 @@ describe.skipIf(process.platform === 'win32')('TerminalManager, with a stand-in 
     await first.m.readSignalsNow()
     first.procs[2].prints('\x1b]7501;state=working:app=codex\x07')
     await vi.waitFor(() => expect(first.m.list().map((t) => !!t.resumes)).toEqual([true, true, true, false, false, false, false]))
+    expect(first.m.list().every(t=>!t.reopened)).toBe(true)
     first.m.dispose()
     // The window, still there for a moment, is not told they end: it would forget how they were laid out.
     expect(events).not.toContain('terminal-exit')
@@ -768,6 +831,7 @@ describe.skipIf(process.platform === 'win32')('TerminalManager, with a stand-in 
     expect(line(1)).toContain(`claude --model opus --resume ${B} --settings`)
     expect(line(2)).toContain(`codex resume ${C} -c tui.notifications=true`)
     for (const i of [3, 4, 5]) expect(next.procs[i].args).toEqual(['-l', '-i'])
+    expect(next.m.list().map(t => t.reopened)).toEqual(['resume','resume','resume','shell','shell','shell'])
     expect(next.m.list()[0]).toMatchObject({ launcher: 'claude', name: 'Claude Code', busy: true, resumes: true })
     // Quitting again before anything is said keeps them; one whose agent has ended has none to go back to.
     next.procs[1].process = 'node'

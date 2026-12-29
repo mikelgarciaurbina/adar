@@ -1,6 +1,7 @@
 // Merge, rebase, cherry-pick, revert and the continue / abort / skip controls
 // of in-progress operations.
 
+import { randomUUID } from 'node:crypto'
 import { existsSync, promises as fs } from 'node:fs'
 import path from 'node:path'
 import type { AdarError } from '@shared/errors'
@@ -51,6 +52,24 @@ function suggestSkip(result: OperationResult, output: string): OperationResult {
   }
 }
 
+// Ask Git to resume its own sequencer. An ordinary commit during an
+// apply-backend rebase would lose the patch author's identity and leave
+// the sequencer waiting. Replace only the named message, never a link.
+async function rebaseMessage(dir: string, name: 'final-commit' | 'message', message: string) {
+  if (!(await fs.lstat(dir)).isDirectory()) throw invalid('Invalid rebase directory')
+  const target = path.join(dir, name)
+  const temp = path.join(dir, 'adar-message-' + randomUUID())
+  const file = await fs.open(temp, 'wx', 0o600)
+  try {
+    try { await file.writeFile(message.endsWith('\n') ? message : message + '\n', 'utf8') }
+    finally { await file.close() }
+    await fs.rename(temp, target)
+  } catch (error) {
+    await fs.rm(temp, { force: true }).catch(() => undefined)
+    throw error
+  }
+}
+
 export function createOperationOps(ctx: GitContext): OperationOps {
   /**
    * Full shas of `revs`, oldest first whatever order the selection came in.
@@ -88,20 +107,22 @@ export function createOperationOps(ctx: GitContext): OperationOps {
       if (existsSync(mergeDir)) {
         if (existsSync(path.join(mergeDir, 'amend'))) {
           // Stopped at an `edit`: amend HEAD with the staged changes and the new message.
+          // A successful amend followed by a failed --continue cannot be
+          // repeated at the same edit: Git compares HEAD with the old stop.
+          const dirty = await ctx.git(repo, ['diff', '--quiet', '--no-ext-diff', '--'], { okCodes: [0, 1] })
+          if (dirty.code) throw invalid('Stage the remaining tracked changes before amending this rebase step.')
           const args = ['commit', '--amend', '-F', '-', '--cleanup=whitespace', '--allow-empty']
           const res = await ctx.git(repo, args, { input: message, allowFailure: true })
-          if (res.code !== 0) return finishOperation(ctx, repo, args, res, FAMILY.rebase)
+          if (res.code !== 0) return { ...await finishOperation(ctx, repo, args, res, FAMILY.rebase), commitRefused: true }
         } else {
           // Stopped on conflicts: git commits the resolution with rebase-merge/message and the
           // original author when continuing. Scissors cleanup keeps lines starting with '#'
           // while dropping the template git appends below the scissors line.
-          await fs.writeFile(path.join(mergeDir, 'message'), message.endsWith('\n') ? message : `${message}\n`, 'utf8')
+          await rebaseMessage(mergeDir, 'message', message)
           pre.push('-c', 'commit.cleanup=scissors')
         }
       } else if (await hasStagedChanges(ctx, repo)) {
-        const args = ['commit', '-F', '-', '--cleanup=whitespace']
-        const res = await ctx.git(repo, args, { input: message, allowFailure: true })
-        if (res.code !== 0) return finishOperation(ctx, repo, args, res, FAMILY.rebase)
+        await rebaseMessage(path.join(gitDir, 'rebase-apply'), 'final-commit', message)
       }
     }
     const args = [...pre, 'rebase', '--continue']
@@ -118,7 +139,7 @@ export function createOperationOps(ctx: GitContext): OperationOps {
     if (message) {
       const res = await commitWithMessage(repo, message)
       if (res.code !== 0) {
-        return suggestSkip(await finishOperation(ctx, repo, ['commit', '-F', '-'], res, family), combinedOutput(res))
+        return suggestSkip({ ...await finishOperation(ctx, repo, ['commit', '-F', '-'], res, family), commitRefused: true }, combinedOutput(res))
       }
       // A single pick is complete once committed; a sequence continues with the next commit.
       if (!family.includes(await ctx.operationState(repo))) {
@@ -156,14 +177,21 @@ export function createOperationOps(ctx: GitContext): OperationOps {
       if (!Array.isArray(shas) || shas.length === 0) throw invalid('No commits to cherry-pick')
       const list = shas.map((s) => arg(s, 'commit'))
       return ctx.exclusive(repo, () => withMove(ctx, repo, async () => {
-        const ordered = await oldestFirst(repo, list)
+        // Mobile explicitly previews an ordered list of immutable commit IDs.
+        // Desktop keeps its original topological sort for multi-selection.
+        const ordered = opts.selectionOrder === true && list.every(s => /^[0-9a-f]{40}(?:[0-9a-f]{24})?$/.test(s))
+          ? [...new Set(list)] : await oldestFirst(repo, list)
         if (!ordered.length) throw invalid('No commits to cherry-pick')
         const parents = await ctx.git(repo, ['rev-list', '--no-walk', '--parents', ...ordered, '--'])
         const hasMerge = parents.stdout.split('\n').some((l) => l.trim().split(' ').length > 2)
 
         const args = ['cherry-pick']
         if (opts.noCommit) args.push('--no-commit')
-        if (hasMerge) args.push('-m', '1')
+        if (hasMerge) {
+          const parent = opts.mainline ?? 1
+          if (!Number.isInteger(parent) || parent < 1 || parent > 64) throw invalid('Invalid merge parent')
+          args.push('-m', String(parent))
+        }
         args.push(...ordered)
         let res = await ctx.git(repo, args, { allowFailure: true })
 

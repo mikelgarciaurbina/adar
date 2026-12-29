@@ -11,6 +11,7 @@ import { useEffect } from 'react'
 import { create } from 'zustand'
 import { Terminal, type IBufferLine, type ILink, type ILinkProvider, type ITheme } from '@xterm/xterm'
 import { FitAddon } from '@xterm/addon-fit'
+import { DesktopGrid, type SharedSize } from './grid'
 import { SearchAddon } from '@xterm/addon-search'
 import { Unicode11Addon } from '@xterm/addon-unicode11'
 import { WebLinksAddon } from '@xterm/addon-web-links'
@@ -191,7 +192,7 @@ function stepWithin(tree: PaneTree, id: string): string {
 
 interface Entry {
   term: Terminal
-  fit: FitAddon
+  grid: DesktopGrid
   search: SearchAddon
   webgl: WebglAddon | null
   /** The element xterm draws in; it moves between the page and nowhere. */
@@ -200,7 +201,7 @@ interface Entry {
   mounted: boolean
   /** Its output so far was painted: what arrives goes straight in. */
   ready: boolean
-  queue: string[]
+  queue: (string | SharedSize)[]
   /** Output drawn and not yet reported to the main process. */
   drawn: number
   marks: CommandMarks
@@ -419,7 +420,10 @@ function createEntry(id: string): Entry {
 
   const host = document.createElement('div')
   host.className = 'tm-host'
-  const entry: Entry = { term, fit, search, webgl: null, host, opened: false, mounted: false, ready: false, queue: [], drawn: 0, marks: new CommandMarks(term) }
+  const grid = new DesktopGrid(term, fit, (cols, rows) => {
+    void api.terminalResize(id, cols, rows).catch(() => undefined)
+  }, () => fitTerminal(id))
+  const entry: Entry = { term, grid, search, webgl: null, host, opened: false, mounted: false, ready: false, queue: [], drawn: 0, marks: new CommandMarks(term) }
   claimLinkClicks(id, host)
   host.addEventListener('mousedown', () => leaveCommand(id), true)
   entries.set(id, entry)
@@ -432,7 +436,6 @@ function createEntry(id: string): Entry {
     send(id, data)
   })
   term.onBinary((data) => send(id, data))
-  term.onResize(({ cols, rows }) => void api.terminalResize(id, cols, rows).catch(() => undefined))
   term.onSelectionChange(() => {
     if (!useApp.getState().settings.terminalCopyOnSelect || !term.hasSelection()) return
     void navigator.clipboard.writeText(term.getSelection()).catch(() => undefined)
@@ -441,7 +444,8 @@ function createEntry(id: string): Entry {
 
   // What it printed before this window drew it, then what follows.
   void api.terminalAttach(id).then(
-    ({ info, replay, again }) => {
+    ({ info, replay, again, mobileGrid }) => {
+      if (mobileGrid) entry.grid.apply({ ...mobileGrid, temporary: true })
       useTerminals.setState((st) => ({ infos: { ...st.infos, [id]: info } }))
       replaying = again
       term.write(replay, () => {
@@ -449,7 +453,10 @@ function createEntry(id: string): Entry {
         entry.marks.live = true
       })
       entry.ready = true
-      for (const data of entry.queue.splice(0)) write(id, entry, data)
+      for (const data of entry.queue.splice(0)) {
+        if (typeof data === 'string') write(id, entry, data)
+        else entry.grid.apply(data)
+      }
     },
     () => {
       // It ended before it was drawn.
@@ -518,7 +525,7 @@ export function fitTerminal(id: string): void {
   if (!entry?.opened || !entry.mounted) return
   if (entry.host.clientWidth < 20 || entry.host.clientHeight < 20) return
   try {
-    entry.fit.fit()
+    entry.grid.fit()
   } catch {
     // Not laid out yet.
   }
@@ -854,7 +861,14 @@ export async function mayCloseOwner(owner: string, title = 'Close this tab and i
 }
 
 // A repository's terminals go with its tab.
-addCloseGuard((path) => mayCloseOwner(path))
+addCloseGuard(async (path,remote) => {
+  if (!remote) return mayCloseOwner(path)
+  // Mobile confirmed an exact set. Never include a new terminal that
+  // appeared in this owner's pane while the close guards were running.
+  return () => {
+    for (const id of remote.sessions) void closeTerminal(id, { ask: false })
+  }
+})
 
 // A group that no longer exists takes its terminals, and its view, with it (forgetGroup in actions/groups asks first).
 useApp.subscribe((state, prev) => {
@@ -1172,6 +1186,19 @@ function onInfo(info: TerminalInfo): void {
   if (notice) void api.notifyTerminal(notice).catch(() => undefined)
 }
 
+/** Place a session opened on mobile without stealing focus on the Mac. */
+function onRemoteOpen(info: TerminalInfo): void {
+  const { workspaces } = useTerminals.getState()
+  const ws = workspaces[info.owner] ?? { tabs: [], active: '' }
+  if (ws.tabs.some(t => panesOf(t.tree).includes(info.id))) return
+  const tab: TermTab = { id: newTabId(), tree: pane(info.id), focused: info.id, zoomed: false, name: '' }
+  useTerminals.setState({
+    workspaces: { ...workspaces, [info.owner]: { tabs: [...ws.tabs, tab], active: ws.active || tab.id } }
+  })
+  onInfo(info)
+  save()
+}
+
 function applyToAll(): void {
   const s = useApp.getState().settings
   const theme = terminalTheme()
@@ -1208,7 +1235,13 @@ export function useTerminalSync(onOpen: (owner: string, id: string) => void): vo
           if (!entry) return
           if (entry.ready) write(ev.id, entry, ev.data)
           else entry.queue.push(ev.data)
+        } else if (ev.type === 'mobile-terminal-grid') {
+          const entry = entries.get(ev.id)
+          if (!entry) return
+          if (entry.ready) entry.grid.apply(ev)
+          else entry.queue.push(ev)
         } else if (ev.type === 'terminal-info') onInfo(ev.info)
+        else if (ev.type === 'mobile-terminal-opened') onRemoteOpen(ev.info)
         else if (ev.type === 'terminal-exit') forget(ev.id)
         else if (ev.type === 'open-terminal') onOpen(ev.owner, ev.id)
       }),

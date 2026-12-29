@@ -1,3 +1,4 @@
+import { LONG_LIVED } from '../../../../packages/core/references'
 import type { Ref, RefsResult } from '@shared/types'
 
 /** Remote branch name without the remote prefix: "origin/feature/x" → "feature/x". */
@@ -7,8 +8,7 @@ export function remoteBranchName(ref: Ref): string {
   return i >= 0 ? ref.name.slice(i + 1) : ref.name
 }
 
-/** Branches nobody means to clean up, wherever they are. */
-export const LONG_LIVED: readonly string[] = ['main', 'master', 'develop', 'development', 'dev', 'trunk', 'staging', 'production', 'stable']
+export { LONG_LIVED }
 
 /**
  * The main branch that a branch of another name tracks (`git checkout -b x origin/main` makes it so): a push would go

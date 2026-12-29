@@ -1,0 +1,25 @@
+{
+  "fill": {
+    "solid": "srgb:0.77255,0.96078,0.41569,1.00000"
+  },
+  "groups": [
+    {
+      "blur-material": null,
+      "layers": [
+        {
+          "glass": false,
+          "image-name": "adar-mark-mono.svg",
+          "name": "Adar",
+          "position": {
+            "scale": 11.2,
+            "translation-in-points": [0, 0]
+          }
+        }
+      ],
+      "shadow": { "kind": "neutral", "opacity": 0 },
+      "specular": false,
+      "translucency": { "enabled": false, "value": 0.5 }
+    }
+  ],
+  "supported-platforms": { "squares": ["iOS"] }
+}

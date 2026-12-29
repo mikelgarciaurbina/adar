@@ -4,7 +4,8 @@ import { createRoot } from 'react-dom/client'
 import { App } from './App'
 import { ErrorBoundary } from './components/common/ErrorBoundary'
 import { WindowFailed } from './components/layout/WindowFailed'
-import { api } from './api/client'
+import { api, isElectron, isMac, onAdarEvent } from './api/client'
+import { mobileTab } from './actions/mobileTab'
 import { useApp } from './store/appStore'
 import { useUpdates } from './components/update/updateStore'
 import { confirmCloseWindow, confirmQuit, pageFailed } from './components/update/restart'
@@ -15,6 +16,9 @@ import './styles/base.css'
 import './components/common/common.css'
 
 forgetConsole()
+if (isElectron && isMac) onAdarEvent(event => {
+  if (event.type === 'mobile-tab') void mobileTab(event).catch(() => undefined)
+})
 
 // Debug/e2e handle (renderer-only; exposes nothing the UI cannot already do).
 ;(window as unknown as { __adar: unknown }).__adar = { store: useApp, api, updates: useUpdates, terminals: useTerminals, term: termOf, editor: useEditor, editorText: textOf, editorView: viewOf }

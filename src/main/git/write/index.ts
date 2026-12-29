@@ -3,6 +3,7 @@
 // Split by area; see the individual files.
 
 import type { GitContext } from '../context'
+import type { FetchHistory } from '../fetchHistory'
 import type { WriteOps } from '../ops'
 import { createBranchOps } from './branches'
 import { createConfigOps } from './config'
@@ -16,7 +17,7 @@ import { createTagOps } from './tags'
 import { createWorktreeOps } from './worktree'
 import { createWorktreeWriteOps } from './worktrees'
 
-export function createWriteOps(ctx: GitContext): WriteOps {
+export function createWriteOps(ctx: GitContext, fetches?: FetchHistory): WriteOps {
   return {
     ...createWorktreeOps(ctx),
     ...createWorktreeWriteOps(ctx),
@@ -27,7 +28,7 @@ export function createWriteOps(ctx: GitContext): WriteOps {
     ...createConflictOps(ctx),
     ...createTagOps(ctx),
     ...createStashOps(ctx),
-    ...createRemoteOps(ctx),
+    ...createRemoteOps(ctx, fetches),
     ...createConfigOps(ctx)
   }
 }

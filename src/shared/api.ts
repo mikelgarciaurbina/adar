@@ -327,7 +327,7 @@ export interface AdarApi {
     opts?: { noFf?: boolean; ffOnly?: boolean; squash?: boolean; message?: string }
   ): Promise<OperationResult>
   rebase(repo: string, onto: string): Promise<OperationResult>
-  cherryPick(repo: string, shas: string[], opts?: { noCommit?: boolean }): Promise<OperationResult>
+  cherryPick(repo: string, shas: string[], opts?: { noCommit?: boolean; selectionOrder?: boolean; mainline?: number }): Promise<OperationResult>
   revert(repo: string, sha: string, opts?: { noCommit?: boolean; mainline?: number }): Promise<OperationResult>
   /** `expect`: refuse (HEAD_MOVED) unless HEAD is there when the reset runs, after whatever was waiting before it. */
   reset(repo: string, target: string, mode: ResetMode, expect?: HeadSnapshot): Promise<void>
@@ -365,9 +365,9 @@ export interface AdarApi {
   // ── Tags ────────────────────────────────────────────────────────────────
   /** Lightweight tag unless message is given (annotated). */
   createTag(repo: string, name: string, sha: string, opts?: { message?: string }): Promise<void>
-  deleteTag(repo: string, name: string): Promise<void>
-  pushTag(repo: string, remote: string, name: string): Promise<void>
-  deleteRemoteTag(repo: string, remote: string, name: string): Promise<void>
+  deleteTag(repo: string, name: string, expected?: string): Promise<void>
+  pushTag(repo: string, remote: string, name: string, expected?: string): Promise<void>
+  deleteRemoteTag(repo: string, remote: string, name: string, expected?: string): Promise<void>
 
   // ── Stash ───────────────────────────────────────────────────────────────
   stashSave(
@@ -397,6 +397,10 @@ export interface AdarApi {
       remoteBranch?: string
       setUpstream?: boolean
       force?: ForcePushMode
+      /** An explicit force-with-lease from a reviewed remote-tracking ref. */
+      expectedRemote?: string
+      /** Push this object exactly, even if another tool moves the branch during the network operation. */
+      expectedSource?: string
       tags?: boolean
       opId?: string
     }

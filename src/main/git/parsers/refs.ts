@@ -1,6 +1,7 @@
 // Parsers for refs, stashes, remotes and submodules.
 
 import type { Ref, RemoteInfo, Stash, Submodule } from '@shared/types'
+import { splitRemoteRef } from '../../../../packages/core/references'
 import { toInt, trimTrailingNewlines } from './util'
 
 const REF_FIELDS = [
@@ -87,11 +88,8 @@ export function shortRefName(fullName: string): string {
 
 /** "origin/feature/x" → remote "origin" (longest configured remote name wins, so "team/a" remotes work). */
 export function remoteOf(shortName: string, remoteNames: readonly string[]): string {
-  let best = ''
-  for (const r of remoteNames) {
-    if (r.length > best.length && shortName.startsWith(r + '/')) best = r
-  }
-  if (best) return best
+  const split = splitRemoteRef(shortName, remoteNames)
+  if (split) return split.remote
   const slash = shortName.indexOf('/')
   return slash < 0 ? shortName : shortName.slice(0, slash)
 }
@@ -262,7 +260,7 @@ export function parseSubmoduleStatus(out: string): SubmoduleStatusEntry[] {
  * Parse `git config -z -f .gitmodules --get-regexp ^submodule\..*\.(path|url)$`
  * ("key\nvalue\0" records) into path → url.
  */
-export function parseGitmodulesConfig(out: string): Map<string, string> {
+export function parseGitmodulesConfig(out: string, configured = ''): Map<string, string> {
   const byName = new Map<string, { path?: string; url?: string }>()
   for (const rec of out.split('\0')) {
     if (!rec) continue
@@ -275,6 +273,13 @@ export function parseGitmodulesConfig(out: string): Map<string, string> {
     if (m[2].toLowerCase() === 'path') entry.path = value
     else entry.url = value
     byName.set(m[1], entry)
+  }
+  // A local URL overrides .gitmodules, but it does not add a new
+  // submodule and must not change its path.
+  for (const rec of configured.split('\0')) {
+    const m = /^submodule\.(.+)\.url\n([\s\S]*)$/i.exec(rec)
+    const entry = m && byName.get(m[1])
+    if (entry) entry.url = m[2]
   }
   const urls = new Map<string, string>()
   for (const [name, e] of byName) urls.set(e.path ?? name, e.url ?? '')

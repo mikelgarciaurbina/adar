@@ -182,7 +182,23 @@ function mainRootOf(loc: RepoLocation): string {
 
 type RepoOps = Pick<ReadOps, 'openRepo' | 'openFolder' | 'trustRepo' | 'closeRepo' | 'initRepo' | 'cloneRepo' | 'getRepoInfo'>
 
-export function createRepoOps(ctx: GitContext, services: SystemServices): RepoOps {
+interface CloneControl {
+  dirName: string
+  opId: string
+  branch?: string
+  signal?: AbortSignal
+  check(): void
+}
+
+/** Main only. A shared folder can authorize making a new project, never
+ * trusting it, discovering a repository above it or inheriting a grant. */
+export interface FolderRepoOps {
+  openExactRepo(path: string, check: () => void): Promise<RepoInfo>
+  initNewRepo(path: string, branch: string, check: () => void): Promise<void>
+  cloneNewRepo(url: string, parent: string, options: CloneControl): Promise<void>
+}
+
+export function createRepoOps(ctx: GitContext, services: SystemServices): RepoOps & FolderRepoOps {
   const { operationNames } = createOperationNames(ctx)
   /** `git version` inside each WSL distribution (asked once; again after a failure). */
   const wslVersions = new Map<string, Promise<string>>()
@@ -263,11 +279,20 @@ export function createRepoOps(ctx: GitContext, services: SystemServices): RepoOp
    * openRepo(); `createdRoot` = real path of a repository Adar itself just cloned / initialised there,
    * trusted when git reports exactly that root (never a parent repository found by discovery).
    */
-  const openRepoAt = async (p: string, createdRoot?: string): Promise<RepoInfo> => {
+  const openRepoAt = async (p: string, createdRoot?: string, exact?: () => void): Promise<RepoInfo> => {
+    exact?.()
     const loc = await locate(p, 'Choose a folder to open')
+    if (exact) {
+      if (loc.root !== p || loc.isBare) throw invalidArgument('Choose the exact root of a working tree')
+      const marker = await fs.lstat(path.join(p, '.git')).catch(() => undefined)
+      if (!marker || !(marker.isFile() || marker.isDirectory())) throw invalidArgument('Missing Git directory')
+      exact()
+    }
     if (createdRoot && loc.root === createdRoot) await services.settings.trustRepo(loc.root)
     await assertTrusted(loc)
+    exact?.()
     const info = await getRepoInfo(loc.root)
+    exact?.()
     ctx.plainFolders.delete(info.path)
     services.watcher.start({ repoPath: info.path, gitDir: loc.gitDir, commonDir: loc.commonDir, isBare: loc.isBare })
     await services.settings.addRecentRepo(info.path, info.name).catch(() => undefined)
@@ -279,6 +304,68 @@ export function createRepoOps(ctx: GitContext, services: SystemServices): RepoOp
   const assertBranchName = async (branch: string): Promise<void> => {
     const check = branch.startsWith('-') ? null : await ctx.gitGlobal(['check-ref-format', '--branch', branch], { allowFailure: true })
     if (check?.code !== 0) throw invalidArgument(`Invalid branch name: "${branch}"`)
+  }
+
+  const initOnDisk = async (p: string, opts: Parameters<RepoOps['initRepo']>[1] = {}, check?: () => void) => {
+    if (typeof p !== 'string' || !p.trim()) throw invalidArgument('Choose a folder for the new repository')
+    const asked = opts.initialBranch?.trim() ?? ''
+    if (asked) await assertBranchName(asked)
+    const dir = path.resolve(expandHome(p.trim()))
+    assertNoDotGitComponent(dir)
+    // Re-running init in an existing repository keeps its config: only a new repository is trusted.
+    const existed = await exists(path.join(dir, '.git'))
+    if (check) {
+      check()
+      if (existed || dir !== p) throw invalidArgument('Choose an existing plain folder')
+    } else await fs.mkdir(dir, { recursive: true })
+    const usual = asked ? '' : (await ctx.gitGlobal(['config', '--get', 'init.defaultBranch'], { cwd: dir, allowFailure: true })).stdout.trim()
+    const branch = asked || (usual && (await assertBranchName(usual).then(() => usual, () => ''))) || 'main'
+    // (A folder inside WSL is a Linux path for the git that runs there.)
+    const where = gitPath(dir, dir)
+    check?.()
+    const res = await ctx.gitGlobal(['init', '-b', branch, where], { cwd: dir, allowFailure: true })
+    if (res.code !== 0) {
+      // git < 2.28 has no -b: init, then point HEAD at the branch.
+      if (/unknown switch|unknown option|usage:/i.test(res.stderr)) {
+        check?.()
+        await ctx.gitGlobal(['init', where], { cwd: dir })
+        await ctx.gitGlobal(['symbolic-ref', 'HEAD', `refs/heads/${branch}`], { cwd: dir })
+      } else {
+        failed(['init', '-b', branch, where], res)
+      }
+    }
+    return { dir, existed }
+  }
+
+  const cloneOnDisk = async (url: string, parentDir: string, opts: Parameters<RepoOps['cloneRepo']>[2] = {}, control?: CloneControl) => {
+    const u = validateCloneUrl(url)
+    if (typeof parentDir !== 'string' || !parentDir.trim()) throw invalidArgument('Choose where to clone the repository')
+    const parent = path.resolve(expandHome(parentDir.trim()))
+    const name = opts.dirName && opts.dirName.trim() ? validateDirName(opts.dirName) : deriveCloneDirName(u)
+    const target = path.join(parent, name)
+    assertNoDotGitComponent(target)
+    const existing = await isNonEmptyDir(target)
+    if (existing === 'file' || existing === 'non-empty') {
+      throw invalidArgument(`"${target}" already exists and is not an empty folder. Choose another name or location.`)
+    }
+    if (control) {
+      if (parent !== parentDir || existing !== 'missing') throw invalidArgument('Choose a new folder')
+      if (control.branch) await assertBranchName(control.branch)
+    } else await fs.mkdir(parent, { recursive: true })
+    const args = ['clone', '--progress']
+    if (opts.depth !== undefined && opts.depth !== null) {
+      const depth = clampInt(opts.depth, 0, 0, 1_000_000_000)
+      if (depth > 0) args.push('--depth', String(depth))
+    }
+    if (control?.branch) args.push('--branch', control.branch)
+    args.push('--', u, gitPath(parent, target))
+    if (control) {
+      const fresh = await fs.lstat(target).then(() => false, err => err.code === 'ENOENT')
+      if (!fresh) throw invalidArgument('Choose a new folder')
+      control.check()
+    }
+    await ctx.gitNetwork(null, args, { opId: opts.opId, cwd: parent, signal: control?.signal })
+    return target
   }
 
   return {
@@ -314,52 +401,22 @@ export function createRepoOps(ctx: GitContext, services: SystemServices): RepoOp
       ctx.forgetRepo(repo)
     },
 
-    async initRepo(p, opts = {}) {
-      if (typeof p !== 'string' || !p.trim()) throw invalidArgument('Choose a folder for the new repository')
-      const asked = opts.initialBranch?.trim() ?? ''
-      if (asked) await assertBranchName(asked)
-      const dir = path.resolve(expandHome(p.trim()))
-      assertNoDotGitComponent(dir)
-      // Re-running init in an existing repository keeps its config: only a new repository is trusted.
-      const existed = await exists(path.join(dir, '.git'))
-      await fs.mkdir(dir, { recursive: true })
-      const usual = asked ? '' : (await ctx.gitGlobal(['config', '--get', 'init.defaultBranch'], { cwd: dir, allowFailure: true })).stdout.trim()
-      const branch = asked || (usual && (await assertBranchName(usual).then(() => usual, () => ''))) || 'main'
-      // (A folder inside WSL is a Linux path for the git that runs there.)
-      const where = gitPath(dir, dir)
-      const res = await ctx.gitGlobal(['init', '-b', branch, where], { cwd: dir, allowFailure: true })
-      if (res.code !== 0) {
-        // git < 2.28 has no -b: init, then point HEAD at the branch.
-        if (/unknown switch|unknown option|usage:/i.test(res.stderr)) {
-          await ctx.gitGlobal(['init', where], { cwd: dir })
-          await ctx.gitGlobal(['symbolic-ref', 'HEAD', `refs/heads/${branch}`], { cwd: dir })
-        } else {
-          failed(['init', '-b', branch, where], res)
-        }
-      }
+    async initRepo(p, opts) {
+      const { dir, existed } = await initOnDisk(p, opts)
       return openRepoAt(dir, existed ? undefined : await realpathIfExists(dir))
     },
 
-    async cloneRepo(url, parentDir, opts = {}) {
-      const u = validateCloneUrl(url)
-      if (typeof parentDir !== 'string' || !parentDir.trim()) throw invalidArgument('Choose where to clone the repository')
-      const parent = path.resolve(expandHome(parentDir.trim()))
-      const name = opts.dirName && opts.dirName.trim() ? validateDirName(opts.dirName) : deriveCloneDirName(u)
-      const target = path.join(parent, name)
-      assertNoDotGitComponent(target)
-      const existing = await isNonEmptyDir(target)
-      if (existing === 'file' || existing === 'non-empty') {
-        throw invalidArgument(`"${target}" already exists and is not an empty folder. Choose another name or location.`)
-      }
-      await fs.mkdir(parent, { recursive: true })
-      const args = ['clone', '--progress']
-      if (opts.depth !== undefined && opts.depth !== null) {
-        const depth = clampInt(opts.depth, 0, 0, 1_000_000_000)
-        if (depth > 0) args.push('--depth', String(depth))
-      }
-      args.push('--', u, gitPath(parent, target))
-      await ctx.gitNetwork(null, args, { opId: opts.opId, cwd: parent })
+    async cloneRepo(url, parentDir, opts) {
+      const target = await cloneOnDisk(url, parentDir, opts)
       return openRepoAt(target, await realpathIfExists(target))
+    },
+
+    openExactRepo: (p, check) => openRepoAt(p, undefined, check),
+    async initNewRepo(p, initialBranch, check) {
+      await initOnDisk(p, { initialBranch }, check)
+    },
+    async cloneNewRepo(url, parent, options) {
+      await cloneOnDisk(url, parent, options, options)
     }
   }
 }

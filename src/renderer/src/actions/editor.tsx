@@ -363,11 +363,13 @@ export async function draftsNotKept(repo?: string): Promise<string[]> {
 
 // A tab that closes takes its files with it, and asks first about text that was not saved. Its drafts are written
 // and stay where Adar keeps them.
-addCloseGuard(async (repo) => {
+addCloseGuard(async (repo,remote) => {
+  if (remote && unsavedDocs(repo).length) return false
   for (const doc of unsavedDocs(repo)) {
     if (!(await settle(doc.key))) return false
   }
   const lost = await draftsNotKept(repo)
+  if (lost.length && remote) return false
   if (lost.length && !(await confirm({ title: 'Close this tab?', message: `This would be lost: ${lost[0]}.`, confirmLabel: 'Close Anyway', danger: true }))) return false
   return () => {
     closeRepoDocs(repo)

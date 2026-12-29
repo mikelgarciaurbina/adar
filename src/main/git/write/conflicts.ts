@@ -1,5 +1,6 @@
 // Conflict inspection and resolution.
 
+import { createHash } from 'node:crypto'
 import { isUtf8 } from 'node:buffer'
 import { constants as fsConstants, promises as fs } from 'node:fs'
 import path from 'node:path'
@@ -88,14 +89,16 @@ export function createConflictOps(ctx: GitContext): ConflictOps {
       const stages = await stagesOf(repo, rel)
       if (!stages.size) throw notFound(`${rel} is not in conflict`)
 
-      const [base, ours, theirs, worktree, status, names] = await Promise.all([
+      const [base, ours, theirs, worktree, status, names, attributes] = await Promise.all([
         readStage(repo, stages.get(1)),
         readStage(repo, stages.get(2)),
         readStage(repo, stages.get(3)),
         readWorktree(repo, rel),
         ctx.git(repo, ['status', '--porcelain=v2', '-z', '--untracked-files=no', '--', rel], { env: READ_ENV, allowFailure: true }),
-        conflictLabels(repo)
+        conflictLabels(repo),
+        ctx.git(repo, ['check-attr', '-z', 'conflict-marker-size', '--', rel], { env: READ_ENV })
       ])
+      const markerSize = parseInt(attributes.stdout.split('\0')[2], 10)
       const merged = worktree.data
       const kind = kindFromXY(unmergedXY(status.stdout, gitPathForm(rel)) ?? '') ?? kindFromStages(new Set(stages.keys()))
       const versions = [base, ours, theirs, merged]
@@ -112,6 +115,8 @@ export function createConflictOps(ctx: GitContext): ConflictOps {
       const text = (b: Buffer | null) => (b === null ? null : binary ? '' : b.toString('utf8'))
       return {
         path: rel,
+        ...(markerSize > 0 && markerSize !== 7 && markerSize <= 0x7fffffff ? { markerSize } : {}),
+        ...(binary ? { binaryVersion: createHash('sha256').update(JSON.stringify([...stages])).update(merged ?? '').digest('hex') } : {}),
         kind,
         base: text(base),
         ours: text(ours),

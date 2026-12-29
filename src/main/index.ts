@@ -1,6 +1,7 @@
 import { copyFileSync, existsSync, mkdirSync, statSync } from 'node:fs'
 import { join } from 'node:path'
-import { app, BrowserWindow, dialog, ipcMain, Menu, nativeTheme, net, Notification, safeStorage, shell, type MenuItemConstructorOptions } from 'electron'
+import { app, BrowserWindow, dialog, ipcMain, Menu, nativeTheme, net, Notification, powerMonitor, powerSaveBlocker, safeStorage, shell, type MenuItemConstructorOptions } from 'electron'
+import { Mobile } from './mobile'
 import { IPC_EVENT_CHANNEL, IPC_INVOKE_CHANNEL, type InvokeResponse } from '@shared/api'
 import { MENUBAR_METHODS, PANEL_API_METHODS, type MenuBarMethod } from '@shared/menubar'
 import type { AppSettings, MenuCommand, AdarEvent, RepoInfo } from '@shared/types'
@@ -63,6 +64,7 @@ let mainWindow: BrowserWindow | null = null
 let setTheme: ReturnType<typeof followTheme> | null = null
 let setSummon: ReturnType<typeof followSummon> | null = null
 let backend: Backend | null = null
+let mobile: Mobile | undefined
 let updater: Updater | null = null
 let menuBar: MenuBar | null = null
 const UPDATE_METHOD_SET: ReadonlySet<string> = new Set(UPDATE_METHODS)
@@ -122,6 +124,7 @@ const OPEN_EVENTS: ReadonlySet<AdarEvent['type']> = new Set(['open-pull', 'open-
 let pageCount = 0
 /** The window's page is gone (a new one loads, or the window closed): nothing sent is heard until the next one asks. */
 function pageGone(): void {
+  mobile?.tabs.stop()
   pageCount++
   endOpenRequests()
   openGate.gone()
@@ -174,6 +177,7 @@ function showNotice(notice: NoticeText, target: NoticeTarget): void {
 }
 
 function emit(event: AdarEvent): void {
+  mobile?.event(event)
   if (OPEN_EVENTS.has(event.type)) return openGate.emit(event)
   // A credential prompt for an operation started from the menu bar panel is answered in Adar's window.
   if (event.type === 'credential-request' && menuBar?.panelOperationRunning) {
@@ -215,10 +219,14 @@ async function invokeBackend(method: unknown, args: unknown, fromPanel: boolean)
     const res = await dispatch(backend!, method, args)
     if (res.ok && method === 'updateSettings') {
       mb?.apply(res.value as AppSettings)
+      const patch=Array.isArray(args) ? args[0] as Partial<AppSettings> : null
+      if (patch && (patch.tabGroups || patch.openTabs || 'activeTab' in patch || patch.terminalLaunchers || patch.tabColors))
+        mobile?.settingsChanged(res.value as AppSettings,!!patch.tabGroups)
       setTheme?.((res.value as AppSettings).theme)
       setSummon?.(res.value as AppSettings)
     }
     if (res.ok && REPO_OPENING_METHODS.has(method as string)) mb?.admit((res.value as RepoInfo).path)
+    if (res.ok && (method === 'openFolder' || REPO_OPENING_METHODS.has(method as string))) mobile?.admit(res.value as RepoInfo)
     return res
   }
   if (method === 'fetch') await mb.beforeFetch(repo)
@@ -226,6 +234,7 @@ async function invokeBackend(method: unknown, args: unknown, fromPanel: boolean)
   try {
     const res = await dispatch(backend!, method, args)
     if (res.ok && method === 'fetch') void mb.afterFetch(repo)
+    if (res.ok && method === 'cloneRepo') mobile?.admit(res.value as RepoInfo)
     return res
   } finally {
     mb.networkEnded(fromPanel)
@@ -726,6 +735,22 @@ app.whenReady().then(() => {
   }
   backend = createBackend({ platform, emit })
   const b = backend
+  if (process.platform === 'darwin') {
+    mobile = new Mobile({
+      backend: b, dataDir: platform.userDataDir, secrets:platform.secrets,emit,
+      window: { present: () => !!mainWindow && !mainWindow.isDestroyed(), show: focusMainWindow },
+      battery: () => powerMonitor.isOnBatteryPower(),
+      preventSleep: () => {
+        const id = powerSaveBlocker.start('prevent-app-suspension')
+        return () => powerSaveBlocker.stop(id)
+      }
+    })
+    powerMonitor.on('on-ac', () => mobile?.powerChanged())
+    powerMonitor.on('on-battery', () => mobile?.powerChanged())
+    powerMonitor.on('suspend', () => mobile?.suspend())
+    powerMonitor.on('resume', () => mobile?.resume())
+    mobile.resume()
+  }
   updater = new Updater({
     currentVersion: platform.appVersion,
     emit: (status) => emit({ type: 'update-status', status }),
@@ -780,6 +805,12 @@ app.whenReady().then(() => {
     if (!mainWindow || event.sender !== mainWindow.webContents) {
       return { ok: false, error: { message: 'Untrusted sender', code: 'INVALID_ARGUMENT' } }
     }
+    if (method === 'mobileTabReply' && mobile && event.senderFrame === mainWindow.webContents.mainFrame && Array.isArray(args)) {
+      return { ok:true, value:mobile.tabs.reply(args[0]) }
+    }
+    if (method === 'mobileAdmin' && mobile && event.senderFrame === mainWindow.webContents.mainFrame && Array.isArray(args)) {
+      return mobile.admin(args[0]).then(value => ({ ok: true, value }), err => ({ ok: false, error: toErrorPayload(err) }))
+    }
     if (typeof method === 'string' && CLI_METHOD_SET.has(method)) {
       const a = Array.isArray(args) ? args : []
       const source = bundledCliPath()
@@ -826,7 +857,13 @@ app.on('window-all-closed', () => {
 })
 
 let quitCheckRunning = false
+let quitPhase: 'running' | 'stopping' | 'ready' = 'running'
 app.on('before-quit', (e) => {
+  if (quitPhase === 'ready') return
+  if (quitPhase === 'stopping') {
+    e.preventDefault()
+    return
+  }
   // Ask the renderer before quitting when work would be lost (git operation running, drafts…).
   if (!isQuitGuardBypassed() && mainWindow && !mainWindow.isDestroyed()) {
     e.preventDefault()
@@ -865,7 +902,23 @@ app.on('before-quit', (e) => {
       })
     return
   }
+  // Once confirmed, stop accepting mobile input immediately. Let terminal
+  // exit callbacks and pending settings writes finish before Node shuts down.
+  // A shell ignoring SIGHUP must not hold up an update or a normal quit.
+  if (!backend) return
+  e.preventDefault()
+  quitPhase = 'stopping'
+  bypassQuitGuard()
   updater?.stop()
+  mobile?.dispose()
+  mobile = undefined
   menuBar?.dispose()
-  void backend?.dispose()
+  const finish = () => {
+    if (quitPhase !== 'stopping') return
+    clearTimeout(deadline)
+    quitPhase = 'ready'
+    app.quit()
+  }
+  const deadline = setTimeout(finish, 2500)
+  void backend.dispose().then(finish, finish)
 })

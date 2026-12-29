@@ -169,8 +169,7 @@ export function createSystemServices(
     async dispose() {
       watcher.stopAll()
       activity.dispose()
-      terminals?.dispose()
-      await Promise.allSettled([askpass?.dispose(), settings.flush()])
+      await Promise.allSettled([terminals?.dispose(), askpass?.dispose(), settings.flush()])
     }
   }
 }

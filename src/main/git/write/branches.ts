@@ -1,5 +1,7 @@
 // Branches & HEAD: checkout, create/delete/rename, upstreams, fast-forward, moving a branch, reset.
 
+import { lstat } from 'node:fs/promises'
+import { join } from 'node:path'
 import { AdarError } from '@shared/errors'
 import type { ResetMode } from '@shared/types'
 import type { GitContext } from '../context'
@@ -28,7 +30,61 @@ type BranchOps = Pick<
 
 const RESET_MODES: readonly ResetMode[] = ['soft', 'mixed', 'hard', 'keep']
 
-export function createBranchOps(ctx: GitContext): BranchOps {
+export type KnownCheckout = {sha:string;branch?:string;remote?:string}
+
+/** Git's --keep can replace an ignored file. Read the additions from
+ * the destination's point of view (missing from the index, even after
+ * a staged deletion). Reject existing leaves and non-directory parents.
+ * The mobile review cannot have covered these untracked contents. */
+export async function protectUntracked(ctx:GitContext,repo:string,sha:string) {
+  if (!/^[a-f0-9]{40}(?:[a-f0-9]{24})?$/.test(sha)) throw invalid('Expected a commit')
+  const {stdout}=await ctx.git(repo,['diff','--cached','--no-ext-diff','--no-textconv','--no-renames',
+    '--name-only','-z','--diff-filter=D',sha,'--'])
+  const paths=stdout.split('\0').filter(Boolean)
+  const directories=new Set<string>()
+  const stop=()=>new AdarError({code:'DIRTY_WORKTREE',message:'An untracked file could be overwritten.'})
+  const check=async (name:string)=>{
+    const parts=name.split('/')
+    let path=repo
+    for (const [i,part] of parts.entries()) {
+      if (!part || part==='.' || part==='..' || part.includes('\ufffd')) throw stop()
+      path=join(path,part)
+      const leaf=i===parts.length-1
+      if (!leaf && directories.has(path)) continue
+      const st=await lstat(path).catch(e=>{ if (e.code!=='ENOENT') throw stop() })
+      if (!st) break
+      if (leaf || !st.isDirectory()) throw stop()
+      directories.add(path)
+    }
+  }
+  for (let i=0;i<paths.length;i+=48) await Promise.all(paths.slice(i,i+48).map(check))
+}
+
+/** Mobile has already reviewed a specific local or remote branch. Git's
+ * convenience guessing could silently use a different local branch. */
+export function checkoutKnown(ctx:GitContext,repo:string,spec:KnownCheckout,check:()=>void) {
+  return ctx.exclusive(repo,async()=>{
+    const {sha,branch,remote}=spec
+    if (!/^[a-f0-9]{40}(?:[a-f0-9]{24})?$/.test(sha)) throw invalid('Expected a commit')
+    const args=['switch','--no-guess','--no-recurse-submodules','--no-overwrite-ignore']
+    if (!branch) args.push('--detach',sha)
+    else {
+      nameArg(branch,'branch name')
+      if (remote) nameArg(remote,'remote')
+      const local='refs/heads/'+branch
+      const ref=remote?'refs/remotes/'+remote+'/'+branch:local
+      const actual=await ctx.git(repo,['show-ref','--verify','--hash',ref],{allowFailure:true})
+      if (actual.code || actual.stdout.trim()!==sha || remote && await refExists(ctx,repo,local))
+        throw new AdarError({code:'HEAD_MOVED',message:'The selected branch has changed.'})
+      if (remote) args.push('--track','-c',branch,ref)
+      else args.push('--',branch)
+    }
+    check()
+    try { await ctx.git(repo,args) } catch(err) { throw reclassifyDirty(err) }
+  })
+}
+
+export function createBranchOps(ctx: GitContext, beforeReset?:()=>Promise<void>): BranchOps {
   /** Run a command that changes the worktree, surfacing local-change refusals as DIRTY_WORKTREE. */
   const worktreeCmd = async (repo: string, args: string[]) => {
     try {
@@ -200,7 +256,12 @@ export function createBranchOps(ctx: GitContext): BranchOps {
       if (!RESET_MODES.includes(mode)) throw invalid(`Invalid reset mode: ${String(mode)}`)
       await ctx.exclusive(repo, async () => {
         await assertHead(ctx, repo, expect)
-        await resolveCommit(ctx, repo, t)
+        const sha=await resolveCommit(ctx, repo, t)
+        if (beforeReset) {
+          if (mode==='keep' || mode==='hard') await protectUntracked(ctx,repo,sha)
+          await beforeReset()
+          await assertHead(ctx,repo,expect)
+        }
         await worktreeCmd(repo, ['reset', '-q', `--${mode}`, t, '--'])
       })
     }

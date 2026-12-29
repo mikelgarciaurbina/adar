@@ -1,0 +1,15 @@
+plugins {
+  id 'com.android.library'
+  id 'expo-module-gradle-plugin'
+}
+
+group = 'dev.adar.window'
+version = '0.1.0'
+
+android {
+  namespace 'dev.adar.window'
+}
+
+dependencies {
+  implementation 'androidx.window:window:1.5.1'
+}

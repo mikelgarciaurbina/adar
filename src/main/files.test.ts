@@ -242,6 +242,43 @@ describe('saving a file', () => {
     expect(read(file).toString()).toBe('# Mine\n')
   })
 
+  it('never overwrites a file which appears just as a new copy is created', async () => {
+    const file = path.join(tmpDir(), 'copy.md')
+    const check = () => fs.writeFileSync(file, 'Another editor\n')
+    await expectCode(saveTextFile(file, { text: 'Mobile', expected: null }, undefined, { check }), 'CONFLICT')
+    expect(read(file).toString()).toBe('Another editor\n')
+  })
+
+  it.skipIf(windows)('neither truncates a replacement after inspecting the original nor acknowledges the old descriptor', async () => {
+    const dir = tmpDir()
+    const file = path.join(dir, 'a.txt')
+    const other = path.join(dir, 'replacement.txt')
+    fs.writeFileSync(file, 'Initial version\n')
+    fs.writeFileSync(other, 'New on disk\n')
+    const opened = await readTextFile(file)
+    let checks = 0
+    const check = () => {
+      if (++checks === 2) fs.renameSync(other, file)
+    }
+    await expectCode(saveTextFile(file, { text: 'Mine', expected: opened!.version }, undefined, { check }), 'CONFLICT')
+    expect(read(file).toString()).toBe('New on disk\n')
+  })
+
+  it('rechecks access after reading the version and handles an empty replacement', async () => {
+    const file = path.join(tmpDir(), 'a.txt')
+    fs.writeFileSync(file, 'Keep these bytes\n')
+    const opened = await readTextFile(file)
+    const save = { text: '', expected: opened!.version }
+    let checks = 0
+    const check = () => {
+      if (++checks === 2) throw new Error('device revoked')
+    }
+    await expect(saveTextFile(file, save, undefined, { check })).rejects.toThrow('device revoked')
+    expect(read(file).toString()).toBe('Keep these bytes\n')
+    expect((await saveTextFile(file, save)).size).toBe(0)
+    expect(read(file).length).toBe(0)
+  })
+
   it('does not mind a file that was only touched', async () => {
     const dir = project()
     const file = path.join(dir, 'README.md')
@@ -440,6 +477,39 @@ describe('drafts', () => {
     // Git never hears of them, and another repository has its own.
     expect(git(dir, ['status', '--porcelain'])).toBe(status)
     expect(await listDrafts(ctx, project())).toEqual([])
+  })
+
+  it('checks both the last seen draft version and device access at deletion time', async () => {
+    const dir = project()
+    const ctx = desktop()
+    const { path: file } = await createDraft(ctx, dir)
+    const old = await readTextFile(file)
+    fs.writeFileSync(file, 'Still editing\n')
+    const guard = { check: vi.fn(), draftVersion: old!.version }
+    await expectCode(createFileOps(ctx, guard).deleteDraft(dir, file), 'CONFLICT')
+    guard.draftVersion = (await readTextFile(file))!.version
+    guard.check.mockImplementationOnce(() => { throw new Error('device revoked') })
+    await expect(createFileOps(ctx, guard).deleteDraft(dir, file)).rejects.toThrow('device revoked')
+    expect(read(file).toString()).toBe('Still editing\n')
+    await createFileOps(ctx, guard).deleteDraft(dir, file)
+    expect(fs.existsSync(file)).toBe(false)
+  })
+
+  it.skipIf(windows)('never treats a linked folder or a hard link to another file as a draft', async () => {
+    const dir = project()
+    const ctx = desktop()
+    const { path: file } = await createDraft(ctx, dir)
+    const folder = path.dirname(file)
+    const other = path.join(tmpDir(), 'other.txt')
+    fs.linkSync(file, other)
+    expect(await listDrafts(ctx, dir)).toEqual([])
+    const moved = folder + '-elsewhere'
+    fs.renameSync(folder, moved)
+    fs.symlinkSync(moved, folder)
+    await expectCode(listDrafts(ctx, dir), 'INVALID_ARGUMENT')
+    await expectCode(createDraft(ctx, dir), 'INVALID_ARGUMENT')
+    await expectCode(deleteDraft(ctx, dir, file), 'INVALID_ARGUMENT')
+    expect(fs.readdirSync(moved)).toEqual([path.basename(file)])
   })
 
   it('have a folder named after the repository’s path, whatever it is called', () => {

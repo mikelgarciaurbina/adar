@@ -31,7 +31,7 @@ export function parseWorktreeList(out: string): ListedWorktree[] {
     if (!first.startsWith('worktree ')) continue
     const w: ListedWorktree = { path: first.slice('worktree '.length), sha: null, branch: null, bare: false, locked: false, prunable: false }
     for (const line of lines.slice(1)) {
-      if (line.startsWith('HEAD ')) w.sha = line.slice(5).trim() || null
+      if (line.startsWith('HEAD ')) w.sha = line.slice(5).trim().replace(/^0+$/, '') || null
       else if (line.startsWith('branch refs/heads/')) w.branch = line.slice('branch refs/heads/'.length)
       else if (line === 'bare') w.bare = true
       else if (line === 'locked' || line.startsWith('locked ')) w.locked = true
@@ -76,21 +76,28 @@ export async function otherWorktreeBranches(ctx: GitContext, repo: string): Prom
 }
 
 /** Changed files of a worktree: how many, and the first few by name. */
-async function changesOf(ctx: GitContext, dir: string): Promise<{ count: number; files: string[] } | null> {
-  const res = await ctx.git(dir, ['status', '--porcelain=v1', '-z', '--untracked-files=normal'], { allowFailure: true })
+async function changesOf(ctx: GitContext, dir: string, includeIgnored: boolean) {
+  const args = ['status', '--porcelain=v1', '-z', '--untracked-files=normal']
+  if (includeIgnored) args.push('--ignored=matching')
+  const res = await ctx.git(dir, args, { allowFailure: true, env: { GIT_OPTIONAL_LOCKS: '0' } })
   if (res.code !== 0) return null
   const files: string[] = []
   const parts = res.stdout.split('\0')
+  const ignored: string[] = []
   let count = 0
   for (let i = 0; i < parts.length; i++) {
     const entry = parts[i]
     if (entry.length < 4) continue
+    if (entry.startsWith('!! ')) {
+      ignored.push(entry.slice(3))
+      continue
+    }
     count++
     if (files.length < NAMED_CHANGES) files.push(entry.slice(3))
     // Renames and copies are followed by their source path.
     if (entry[0] === 'R' || entry[0] === 'C') i++
   }
-  return { count, files }
+  return { count, files, ignored }
 }
 
 export function createWorktreeReadOps(ctx: GitContext): Pick<ReadOps, 'getWorktrees' | 'getWorktreeOwnCommits'> {
@@ -101,34 +108,42 @@ export function createWorktreeReadOps(ctx: GitContext): Pick<ReadOps, 'getWorktr
       const wt = list.find((w) => w.path === dir)
       if (!wt) throw notFound(`The worktree ${dir} is no longer there`)
       if (wt.branch || !wt.sha) return 0
-      const others = list.flatMap((w) => (w !== wt && w.sha ? [w.sha] : []))
+      // A single prune may drop several detached heads together. One
+      // missing record must never look like a backup for another.
+      const others = list.flatMap((w) => (w !== wt && !w.prunable && w.sha ? [w.sha] : []))
       const res = await ctx.git(repo, ['rev-list', '--count', wt.sha, '--not', '--branches', '--remotes', '--tags', ...others])
       return Number(res.stdout.trim())
     },
 
-    async getWorktrees(repo): Promise<Worktree[]> {
-      await assertRepo(ctx, repo)
-      const list = await listWorktrees(ctx, repo)
-      const here = await real(repo)
-      return Promise.all(
-        list.map(async (w, i): Promise<Worktree> => {
-          const missing = w.prunable || !(await fs.stat(w.path).then((s) => s.isDirectory()).catch(() => false))
-          const changes = missing || w.bare ? null : await changesOf(ctx, w.path)
-          return {
-            path: w.path,
-            name: path.basename(w.path) || w.path,
-            branch: w.branch,
-            sha: w.sha,
-            isMain: i === 0,
-            isCurrent: (await real(w.path)) === here,
-            detached: !w.branch && !w.bare,
-            locked: w.locked,
-            missing,
-            changes: changes?.count ?? null,
-            changedFiles: changes?.files ?? []
-          }
-        })
-      )
-    }
+    getWorktrees: repo => worktreeDetails(ctx, repo)
   }
+}
+
+/** With a scope, never run git status inside a worktree the caller cannot
+ * inspect. Keep all records in main for commands like prune, which affect the
+ * entire list. Ignored names are used only to review a potential deletion. */
+export async function worktreeDetails(ctx: GitContext, repo: string, scope?: (path: string) => boolean) {
+  await assertRepo(ctx, repo)
+  const list = await listWorktrees(ctx, repo)
+  const here = await real(repo)
+  return Promise.all(
+    list.map(async (w, i): Promise<Worktree & { ignored?: string[] }> => {
+      const missing = w.prunable || !(await fs.stat(w.path).then(s => s.isDirectory()).catch(() => false))
+      const changes = missing || w.bare || (scope && !scope(w.path)) ? null : await changesOf(ctx, w.path, !!scope)
+      return {
+        path: w.path,
+        name: path.basename(w.path) || w.path,
+        branch: w.branch,
+        sha: w.sha,
+        isMain: i === 0,
+        isCurrent: (await real(w.path)) === here,
+        detached: !w.branch && !w.bare,
+        locked: w.locked,
+        missing,
+        changes: changes?.count ?? null,
+        changedFiles: changes?.files ?? [],
+        ...(scope && changes ? { ignored: changes.ignored } : {})
+      }
+    })
+  )
 }

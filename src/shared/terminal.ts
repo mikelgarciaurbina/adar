@@ -69,7 +69,11 @@ export interface TerminalInfo {
   reminders: TerminalReminder[]
   /** Its agent is in a conversation Adar can take it back to when it opens again (Claude Code, Codex). */
   resumes?: boolean
+  /** A new PTY restored from the previous run. A resume is an attempt, not proof the CLI succeeded. */
+  reopened?: 'shell' | 'resume'
   startedAt: number
+  /** One local launch of an agent inside this PTY. Never the provider's conversation id. */
+  agentRun?: string
   /** When it began to work, asked or finished: the state above, or the last one it had. */
   since?: number
 }
@@ -93,6 +97,8 @@ export interface TerminalImage {
 export interface TerminalAttach {
   info: TerminalInfo
   replay: string
+  /** An explicit smaller grid, only until the phone releases the keyboard. */
+  mobileGrid?: { cols:number; rows:number }
   /** It was drawn before (the window was closed, or reloaded). */
   again: boolean
 }
@@ -443,7 +449,7 @@ export function afterSignal(cur: RunState, sig: TerminalSignal): RunState {
  * What a terminal sends by itself, not typed: focus reports (a program can ask to hear when its pane takes or loses
  * the keyboard, and Claude Code and Codex do), mouse reports and its answers to what a program asks it.
  */
-const REPORTS = /\x1b\[[?>]?[\d;]*(?:c|\$y|n|R)|\x1b[\]P][^\x07\x1b]*(?:\x07|\x1b\\)|\x1b\[[IO]|\x1b\[<\d+;\d+;\d+[Mm]|\x1b\[M[\s\S]{3}/g
+const REPORTS = /\x1b\[(?:[?>=]?[\d;]*(?:c|\$y|n|R)|\?\d+u|(?:4|6|8|9);\d+;\d+t)|\x1b[\]P][^\x07\x1b]*(?:\x07|\x1b\\)|\x1b\[[IO]|\x1b\[<\d+;\d+;\d+[Mm]|\x1b\[M[\s\S]{3}/g
 
 /** What the user typed, in what a terminal sends: without its focus and mouse reports. */
 export function typedOf(data: string): string {

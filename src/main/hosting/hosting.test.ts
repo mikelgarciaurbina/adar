@@ -546,6 +546,34 @@ describe('GitLab merge requests', () => {
     ...extra
   })
 
+  it('identifies a new CLI user once per mobile provider session even when the previous token still works',async()=>{
+    const repo=initRepo()
+    git(repo,['remote','add','origin',SERVER+'/web/shop/widgets.git'])
+    let token=GL_TOKEN
+    const alternate='glpat-'+'q'.repeat(26)
+    const glab={token:async()=>token,forget:()=>undefined}
+    const {ops,calls}=setupBitbucket({
+      [`GET ${SERVER}/api/v4/user`]:()=>({json:{username:calls.at(-1)?.auth==='Bearer '+alternate?'second':'first'}}),
+      [`GET ${P}`]:()=>({json:{default_branch:'main'}}),
+      [`GET ${P}/merge_requests?state=opened&order_by=updated_at&sort=desc&per_page=50`]:()=>({json:[]}),
+      [`GET ${P}/merge_requests?state=merged&order_by=updated_at&sort=desc&per_page=20`]:()=>({json:[]}),
+      [`GET ${P}/merge_requests?state=closed&order_by=updated_at&sort=desc&per_page=10`]:()=>({json:[]})
+    },{glab})
+    await ops.connectGitlab({url:SERVER,method:'glab',remoteHost:'gitlab.example.com'})
+    expect((await ops.getPullRequests(repo))?.viewer).toBe('first')
+    const count=()=>calls.filter(c=>c.url.endsWith('/user')).length
+    const before=count()
+    token=alternate
+    await ops.withProvider(repo,async()=>{
+      expect((await ops.getPullRequests(repo))?.viewer).toBe('second')
+      token=GL_TOKEN
+      expect((await ops.getPullRequests(repo))?.viewer).toBe('second')
+      expect(count()).toBe(before+1)
+    })
+    expect((await ops.withProvider(repo,()=>ops.getPullRequests(repo)))?.viewer).toBe('first')
+    expect(count()).toBe(before+2)
+  })
+
   it('signs in with a personal access token, reads, checks, creates and merges, and checks out a fork’s merge request', async () => {
     // "The instance": a bare repository with the merge request refs GitLab keeps.
     const work = initRepo()

@@ -26,8 +26,8 @@ type StashOps = Pick<WriteOps, 'stashSave' | 'stashApply' | 'stashDrop'>
 /** `git stash apply --index` failures after which the stash is applied without restoring its index. */
 export const INDEX_FALLBACK_RE = /Index was not unstashed|would be overwritten by merge|conflicts in index|try without --index/i
 
-const KEPT_STAGING_NOTE = 'You have staged changes, so the stash was applied as unstaged changes and your staging was kept.'
-const NO_INDEX_NOTE = 'The staged part of the stash could not be restored separately, so it was applied as unstaged changes.'
+export const KEPT_STAGING_NOTE = 'You have staged changes, so the stash was applied as unstaged changes and your staging was kept.'
+export const NO_INDEX_NOTE = 'The staged part of the stash could not be restored separately, so it was applied as unstaged changes.'
 
 /** Tree object of the current index, or null when it cannot be written (unmerged entries). */
 async function writeTree(ctx: GitContext, repo: string): Promise<string | null> {
@@ -57,6 +57,8 @@ export function createStashOps(ctx: GitContext): StashOps {
     const all = (await ctx.git(repo, ['rev-list', '--walk-reflogs', 'refs/stash', '--'], { allowFailure: true })).stdout.split('\n')
     const at = all.indexOf(sha)
     if (at < 0) throw notFound('That stash is no longer there')
+    if (typeof index==='number' && all[index]===sha) return ref
+    if (all.lastIndexOf(sha)!==at) throw notFound('More than one entry has the same stash')
     return stashRef(at)
   }
 
@@ -66,6 +68,22 @@ export function createStashOps(ctx: GitContext): StashOps {
   }
 
   const revision = async (repo: string, rev: string) => (await ctx.git(repo, ['rev-parse', '--verify', '--quiet', rev], { allowFailure: true })).stdout.trim()
+
+  // Git accepts only a reflog position for drop. Re-resolve the requested
+  // object after an apply, then check what Git actually dropped. A shell in
+  // another worktree can still push a new entry at the last instant.
+  const dropExact = async (repo:string,index:number,sha:string) => {
+    const ref=await find(repo,index,sha)
+    if (!sha || await revision(repo,ref)!==sha) throw notFound('The stash moved again')
+    const result=await ctx.git(repo,['stash','drop',ref])
+    const removed=/\(([a-f0-9]{40}(?:[a-f0-9]{24})?)\)\s*$/.exec(result.stdout)?.[1]
+    if (removed===sha) return
+    if (removed) {
+      const title=await ctx.git(repo,['show','-s','--format=%s',removed,'--'],{allowFailure:true})
+      await ctx.git(repo,['stash','store','-m',title.stdout.trim()||'Recovered stash',removed])
+    }
+    throw invalid('The stash list changed. Check its entries before continuing.')
+  }
 
   const saveStaged = async (repo: string, message: string) => {
     if (!(await gitAtLeast(ctx, 2, 35, repo))) throw invalid('Stashing only what is staged needs Git 2.35 or newer')
@@ -137,42 +155,52 @@ export function createStashOps(ctx: GitContext): StashOps {
 
     async stashApply(repo, index, opts = {}) {
       return ctx.exclusive(repo, async () => {
-        const ref = await find(repo, index, opts.sha)
+        const location = await find(repo, index, opts.sha)
+        // Applying by immutable object also works when a new stash is made
+        // in a shell between finding this one and invoking Git.
+        const ref = opts.sha ?? await revision(repo,location)
+        if (!ref) throw notFound('That stash is no longer there')
         await assertExists(repo, ref)
-        const verb = opts.pop ? 'pop' : 'apply'
-        const plain = ['stash', verb, ref]
+        const plain = ['stash', 'apply', ref]
         const applyPlain = async (note?: string) =>
           finishOperation(ctx, repo, plain, await ctx.git(repo, plain, { allowFailure: true }), FAMILY.stash, note)
+        const finish=async (action:ReturnType<typeof applyPlain>)=>{
+          const result=await action
+          if (opts.pop && result.ok && !result.conflicts.length && result.state==='none') await dropExact(repo,index,ref)
+          return result
+        }
 
-        if (!opts.restoreIndex) return applyPlain()
+        if (!opts.restoreIndex) return finish(applyPlain())
         // `git stash apply --index` resets the index to HEAD before merging the stash and does not
         // put it back when that merge fails ("Index was not unstashed"): with staged changes in the
         // index the user's staging would be lost and the stash not applied. Keep the staging and
         // apply the stash as unstaged changes instead.
-        if (await hasStagedChanges(ctx, repo)) return applyPlain(KEPT_STAGING_NOTE)
+        if (await hasStagedChanges(ctx, repo)) return finish(applyPlain(KEPT_STAGING_NOTE))
 
         // Safety net for the remaining --index failures: snapshot the index and restore it before
         // retrying without --index.
         const saved = await writeTree(ctx, repo)
-        const args = ['stash', verb, '--index', ref]
+        const args = ['stash', 'apply', '--index', ref]
         const res = await ctx.git(repo, args, { allowFailure: true })
         if (res.code !== 0 && INDEX_FALLBACK_RE.test(combinedOutput(res)) && (await ctx.conflictedPaths(repo)).length === 0) {
           if (saved) await restoreIndex(ctx, repo, saved)
-          if (await putBackStaged(repo, ref)) {
-            if (opts.pop) await ctx.git(repo, ['stash', 'drop', '-q', ref])
-            return finishOperation(ctx, repo, args, { ...res, code: 0, stdout: '', stderr: '' }, FAMILY.stash)
+          // A refused merge can still have restored untracked files.
+          // Retrying the whole stash would apply those files twice.
+          if (/would be overwritten|index was not unstashed/i.test(combinedOutput(res)) && await revision(repo,ref+'^3')) {
+            throw withCode(failure(args,res),'DIRTY_WORKTREE','Check the untracked files before applying this stash again.')
           }
-          return applyPlain(NO_INDEX_NOTE)
+          if (await putBackStaged(repo, ref)) {
+            return finish(finishOperation(ctx, repo, args, { ...res, code: 0, stdout: '', stderr: '' }, FAMILY.stash))
+          }
+          return finish(applyPlain(NO_INDEX_NOTE))
         }
-        return finishOperation(ctx, repo, args, res, FAMILY.stash)
+        return finish(finishOperation(ctx, repo, args, res, FAMILY.stash))
       })
     },
 
     async stashDrop(repo, index, sha) {
       await ctx.exclusive(repo, async () => {
-        const ref = await find(repo, index, sha)
-        await assertExists(repo, ref)
-        await ctx.git(repo, ['stash', 'drop', '-q', ref])
+        await dropExact(repo,index,sha??await revision(repo,stashRef(index)))
       })
     }
   }

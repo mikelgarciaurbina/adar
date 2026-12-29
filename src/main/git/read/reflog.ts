@@ -6,6 +6,7 @@ import type { GitContext } from '../context'
 import type { ReadOps } from '../ops'
 import { LOST_FORMAT, REFLOG_FORMAT, describeMove, expireDays, groupLostCommits, parseLostCommits, parseReflog, type RawMove } from '../parsers/reflog'
 import { assertRepo, invalidArgument } from './common'
+import { currentBranch } from '../write/util'
 
 /** Moves read per call (HEAD's reflog of a busy repository can be long). */
 const MAX_MOVES = 5000
@@ -17,13 +18,43 @@ const SHA = /^[0-9a-f]{40,64}$/
 
 type ReflogOps = Pick<ReadOps, 'getReflog' | 'getLostCommits' | 'findDanglingCommits'>
 
+async function movesFor(ctx: GitContext, repo: string, refs: string[], limit: number): Promise<RawMove[]> {
+  const res = await ctx.git(repo, ['log', '-g', '--date=unix', '--no-show-signature', `--format=${REFLOG_FORMAT}`, '-n', String(limit), ...refs, '--'], {
+    allowFailure: true
+  })
+  return res.code === 0 ? parseReflog(res.stdout) : []
+}
+
+/** A post-commit hook can advance HEAD again before the caller reads it.
+ * The receipt must not attribute another program's new tip to the phone. */
+export async function confirmedCommit(ctx:GitContext, repo:string, before:string|null, branch:string|null, sha:string, amend:boolean) {
+  const [last,prior]=await movesFor(ctx,repo,['HEAD'],2)
+  if (!last || last.sha!==sha || (prior?.sha??null)!==before || (await currentBranch(ctx,repo))!==branch) return false
+  const kind=describeMove(last.move).kind
+  return amend ? kind==='amend' : kind==='commit'||(kind==='merge' && last.move.startsWith('commit (merge):'))
+}
+
+// A commit's author date can be years in the past. Only the time of the
+// local HEAD movement is evidence that it happened during this absence.
+// Do not scan for unreachable objects or return the raw reflog message.
+export async function recentAtHead(ctx: GitContext, repo: string, since: number) {
+  await assertRepo(ctx, repo)
+  const moves = await movesFor(ctx, repo, ['HEAD'], 100)
+  const now = Date.now()
+  const seen = new Set<string>()
+  const entries = moves.flatMap(({move, date, author, sha, subject}) => {
+    const at = date * 1000
+    if (at <= since || at > now || seen.has(sha)) return []
+    const { kind } = describeMove(move)
+    if (!['commit', 'amend', 'cherry-pick', 'revert', 'merge', 'pull'].includes(kind)) return []
+    seen.add(sha)
+    return [{ at, sha, kind, author, subject }]
+  })
+  return { entries: entries.slice(0, 20), limited: entries.length > 20 || (moves.length === 100 && moves[99].date * 1000 > since) }
+}
+
 export function createReflogOps(ctx: GitContext): ReflogOps {
-  const readMoves = async (repo: string, refs: string[]): Promise<RawMove[]> => {
-    const res = await ctx.git(repo, ['log', '-g', '--date=unix', '--no-show-signature', `--format=${REFLOG_FORMAT}`, '-n', String(MAX_MOVES), ...refs, '--'], {
-      allowFailure: true
-    })
-    return res.code === 0 ? parseReflog(res.stdout) : []
-  }
+  const readMoves = (repo: string, refs: string[]) => movesFor(ctx, repo, refs, MAX_MOVES)
 
   const localBranches = async (repo: string): Promise<string[]> => {
     const res = await ctx.git(repo, ['for-each-ref', '--format=%(refname)', 'refs/heads'], { allowFailure: true })
