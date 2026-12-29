@@ -176,7 +176,7 @@ export class Catalog {
     return Array.from(this.folders.values()).flatMap(f => {
       try { this.verify(f) } catch { return [] }
       const group = settings.tabGroups.find(g => f.groupId ? g.id===f.groupId : g.repos.includes(f.path))
-      return [{ id: f.id, name: f.groupId?'Group terminals':f.name, path: f.path, group: group?.name ?? '', plain: f.plain, groupSession:!!f.groupId }]
+      return [{ id: f.id, name: f.groupId?'Group terminals':f.name, path: f.path, group: group?.name ?? '', groupId: group?.id, plain: f.plain, groupSession:!!f.groupId }]
     })
   }
 

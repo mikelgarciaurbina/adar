@@ -26,7 +26,7 @@ El proyecto mantiene dos archivos de bloqueo. Instala primero la raíz porque ap
 
 Desde la raíz, ejecuta `npm --prefix mobile run demo` en el Mac. El [lanzador de pruebas](../scripts/demo.cjs) compila Desktop y abre `Demo-Adar` con un perfil nuevo, un llavero simulado y un remoto Git local. El proyecto tiene una rama de trabajo, un merge, un commit pendiente de push y un cambio sin preparar. No requiere abrir repositorios propios. La IP, el QR, las comprobaciones del vínculo y los permisos usan el mismo servicio de Desktop que la aplicación.
 
-Activa el acceso en **Settings → Mobile** de la ventana de prueba. Si otro Adar ya está usando el puerto, el segundo no podrá escuchar. Empieza con **Status and history**. Para leer el diff de `catalogo.ts` añade **Files and diffs** desde el Mac. Amplía los permisos solo si vas a probar la operación correspondiente. Los comandos de una terminal siguen ejecutándose como el usuario del Mac.
+Activa el acceso en **Settings → Mobile** de la ventana de prueba. Si otro Adar ya está usando el puerto, el segundo no podrá escuchar. En **Custom**, marca solo **Demo-Adar** y conserva **Status and history**. Para leer el diff de `catalogo.ts` añade **Files and diffs** desde el Mac. Amplía los permisos solo si vas a probar la operación correspondiente. Los comandos de una terminal siguen ejecutándose como el usuario del Mac.
 
 Esta sesión es desechable y está pensada para datos ficticios. Evita abrir otros proyectos e introducir credenciales. Termina con **Revoke**, desactiva el acceso y pulsa ⌘Q. Al salir del proceso se retiran los datos temporales del Mac y el móvil puede olvidar el vínculo de pruebas. Para repetir, vuelve a vincular con un QR nuevo.
 

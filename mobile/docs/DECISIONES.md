@@ -40,7 +40,15 @@ Tailscale proporciona conectividad. **El Mac comprueba el vínculo, la carpeta y
 2. En el Mac se [eligen carpetas y permisos](../design/mac/M01-verificar.html) y se acepta o rechaza el dispositivo. Hasta la aceptación, el móvil solo muestra los datos necesarios para verificar el vínculo.
 3. Cada dispositivo tiene su propia clave y se puede revocar por separado. Desconectar mantiene el vínculo. Olvidar el equipo lo retira del móvil. Desactivar el acceso en el Mac corta todas las conexiones.
 
-Solo **Estado e historial** se propone activado al vincular. Los otros siete permisos se conceden por separado. La [matriz de permisos](../design/especificacion.html#permisos) detalla las vistas bloqueadas.
+La vinculación empieza sin proyectos marcados. En **All projects**, **Select all projects** selecciona los proyectos disponibles y las terminales de grupo. En **By group** se puede elegir cada grupo por separado, incluidos los proyectos sin grupo. Al añadir una carpeta solo se propone **Estado e historial**. Un proyecto que aparezca después queda fuera hasta que lo elijas. Los permisos de un dispositivo ya vinculado se conservan al abrir el editor.
+
+Los tres controles rápidos afectan solo a los elementos seleccionados. Una raya indica que el permiso se aplica en parte.
+
+- **Read** incluye archivos, diffs y salida de terminal. Al quitarlo se vuelve a **Estado e historial**.
+- **Edit** permite editar y añade la lectura de archivos necesaria.
+- **Run & publish** incluye Git, publicación con la cuenta del Mac, agentes, control de terminales y su salida. Antes de activarlo, el Mac pide una confirmación para toda la selección afectada. Cancelarla conserva los permisos anteriores.
+
+En **Custom** se ajustan los ocho permisos por carpeta. Cambiar de vista conserva los ajustes. **Review access** permite comprobar las rutas y los permisos antes de aprobar el vínculo o guardar los cambios. La [matriz de permisos](../design/especificacion.html#permisos) detalla las vistas bloqueadas.
 
 | En el móvil | En Settings → Mobile → Access del Mac | Qué habilita |
 | --- | --- | --- |

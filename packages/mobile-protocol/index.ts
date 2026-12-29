@@ -29,7 +29,8 @@ export const groupGrants: readonly Grant[] = ['status','output','agents','termin
 export const permissions = z.array(grant).max(grants.length)
 export const selection = z.strictObject({ project: opaqueId, grants: permissions })
 export type Selection = z.infer<typeof selection>
-export const access = z.array(selection).max(200)
+export const MAX_SHARED_PROJECTS = 200
+export const access = z.array(selection).max(MAX_SHARED_PROJECTS)
 
 // Tailscale assigns IPv4 addresses from 100.64.0.0/10. Syntax alone
 // never authenticates a device. Desktop also verifies the node with Tailscale.
@@ -79,7 +80,7 @@ export const adminRequest = z.discriminatedUnion('action', [
   z.strictObject({ action: z.literal('power'), awake: z.boolean(), acOnly: z.boolean() })
 ])
 export type AdminRequest = z.infer<typeof adminRequest>
-export interface LocalProject { id: string; path: string; name: string; group: string; plain: boolean; groupSession?: boolean }
+export interface LocalProject { id: string; path: string; name: string; group: string; groupId?: string; plain: boolean; groupSession?: boolean }
 export interface Device {
   id: string
   name: string

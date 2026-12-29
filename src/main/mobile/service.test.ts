@@ -891,7 +891,10 @@ describe('Mobile with Desktop', () => {
     const group={id:'bundle',name:'Tienda',repos:[f.repo],folder:f.repo,color:'sea' as const,collapsed:false,icon:'star'}
     const current=await f.backend.updateSettings({tabGroups:[group]})
     f.mobile.settingsChanged(current,true)
-    const row=(await f.mobile.admin({action:'inspect'})).projects.find(p=>p.groupSession)!
+    const { projects }=await f.mobile.admin({action:'inspect'})
+    const row=projects.find(p=>p.groupSession)!
+    expect(row).toMatchObject({group:'Tienda',groupId:'bundle'})
+    expect(projects.find(p=>p.id===f.project)).toMatchObject({group:'Tienda',groupId:'bundle'})
     expect(row.id).not.toEqual(f.project)
     expect(row.path).toBe(f.repo)
     const groupSession=await f.backend.terminalOpen({owner:'group:bundle',cwd:f.repo,cols:84,rows:30})

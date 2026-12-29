@@ -1,6 +1,6 @@
 import { renderToStaticMarkup } from 'react-dom/server'
 import { describe, expect, it } from 'vitest'
-import type { AdminState, Device } from '@shared/mobile'
+import { grants, MAX_SHARED_PROJECTS, type AdminState, type Device } from '@shared/mobile'
 import { MobileSettings } from './MobileSection'
 
 const device: Device = { id: 'existing', name: 'Test phone', kind: 'android', lastSeen: 100, online: true,
@@ -36,6 +36,45 @@ describe('Mobile settings', () => {
     expect(settings({ devices: [{ ...device, access: [] }] })).toContain('Connected · 0 shared folders')
   })
 
+  it('starts a new link with a single select-all checkbox, no permissions and a separate code check', () => {
+    const html = settings({ pending })
+    expect(html).toContain('aria-checked="true">All projects')
+    expect(html).toContain('By group')
+    expect(html).toContain('Custom')
+    const checks = html.match(/<input[^>]+type="checkbox"[^>]*>/g)!
+    expect(checks).toHaveLength(5)
+    expect(checks.every(tag => !tag.includes('checked=""'))).toBe(true)
+    expect(checks[1]).toContain('aria-label="Select all projects"')
+    expect(checks[1]).not.toContain('disabled')
+    for (const [i, label] of ['Read', 'Edit', 'Run &amp; publish'].entries()) {
+      expect(checks[i + 2]).toContain('aria-label="' + label + '"')
+      expect(checks[i + 2]).toContain('disabled')
+    }
+    expect(html).toMatch(/<button[^>]*disabled[^>]*><span>Link with this access/)
+    expect(settings({ pending, projects: [] })).toContain('aria-label="Select all projects" disabled')
+  })
+
+  it('shows uniform saved permissions together and opens custom permissions for partial access', () => {
+    const full = settings({ devices: [{ ...device, access: [{ project: 'visible', grants }] }] }, device.id)
+    expect(full).toContain('aria-checked="true">All projects')
+    const checks = full.match(/<input[^>]+type="checkbox"[^>]*>/g)!
+    expect(checks).toHaveLength(4)
+    expect(checks.every(tag => tag.includes('checked=""'))).toBe(true)
+    const partial = settings({ devices: [{ ...device, access: device.access.slice(1) }] }, device.id)
+    expect(partial).toContain('aria-checked="true">Custom')
+    expect(partial).toContain('aria-label="Files and diffs"')
+    expect(partial).toContain('Review access')
+  })
+
+  it('blocks saving an oversized selection instead of silently dropping projects', () => {
+    const projects = Array.from({ length: MAX_SHARED_PROJECTS + 1 }, (_, i) =>
+      ({ id: String(i), path: '/test/' + i, name: String(i), group: '', plain: false }))
+    const access = projects.map(p => ({ project: p.id, grants }))
+    const html = settings({ projects, devices: [{ ...device, access }] }, device.id)
+    expect(html).toContain('Select up to ' + MAX_SHARED_PROJECTS)
+    expect(html).toMatch(/<button[^>]*disabled[^>]*><span>Save access/)
+  })
+
   it('only edits a folder on screen when the first saved folder is unavailable', () => {
     const html = settings({}, device.id)
     expect(html).toContain('1 folder is unavailable')
@@ -44,7 +83,7 @@ describe('Mobile settings', () => {
     const empty = settings({ projects: [] }, device.id)
     expect(empty).toContain('No folders.')
     expect(empty).toContain('aria-label="Control terminals" disabled')
-    expect(empty).not.toContain('aria-checked="true"')
+    expect(empty).not.toContain('role="switch" aria-checked="true"')
   })
 
   it('does not replace the device being edited with a new pairing request', () => {
