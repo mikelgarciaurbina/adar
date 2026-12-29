@@ -30,6 +30,18 @@ export interface FileListing {
   truncated: boolean
 }
 
+export function sameListing(a: FileListing, b: FileListing): boolean {
+  if (a.truncated !== b.truncated) return false
+  for (const key of ['files', 'ignored', 'folders', 'repositories', 'empty', 'unread'] as const) {
+    const left = a[key]
+    const right = b[key]
+    if (left === right) continue
+    if (!left || !right || left.length !== right.length) return false
+    for (let i = 0; i < left.length; i++) if (left[i] !== right[i]) return false
+  }
+  return true
+}
+
 export const MAX_PLAIN_FILES = 5_000
 export const MAX_PLAIN_FOLDERS = 1_000
 

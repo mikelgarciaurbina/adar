@@ -76,8 +76,8 @@ export function createContentOps(ctx: GitContext): Pick<ReadOps, 'getFileContent
       if (check.code !== 0 || !m || m[2] !== 'blob') return missing(p, rev)
       const size = Number(m[3])
       if (size > MAX_BINARY_BYTES) return { path: p, rev, exists: true, binary: true, size }
-      const blob = await ctx.git(repo, ['cat-file', 'blob', m[1]], { binary: true, allowFailure: true })
-      if (blob.code !== 0 || !blob.stdoutBuffer) return missing(p, rev)
+      const blob = await ctx.git(repo, ['cat-file', 'blob', m[1]], { binary: true, maxBuffer: MAX_BINARY_BYTES, allowFailure: true })
+      if (blob.truncated || blob.code !== 0 || !blob.stdoutBuffer) return missing(p, rev)
       return contentFromBuffer(p, rev, blob.stdoutBuffer, size)
     }
   }
