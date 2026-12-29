@@ -418,3 +418,14 @@
   background: var(--bg-4);
   color: var(--text-0);
 }
+
+.ag-note {
+  padding: 4px 8px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--text-2);
+}
+.ag-note-key {
+  color: var(--state-needs-you-ink);
+}

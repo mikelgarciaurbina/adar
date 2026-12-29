@@ -176,7 +176,7 @@ Less pressing now that agents make most commits, merges and stashes themselves.
 - [ ] DOM interaction tests (Testing Library) and end-to-end tests of the packaged app in CI, with screenshot diffs.
 - [ ] Delta updates (smaller downloads).
 - [ ] Sign update archives with an offline maintainer key (ed25519) and verify them in the updater, on top of today's
-      GitHub digest, host, bundle-identity and version checks.
+      GitHub digest, host, bundle-identity, version and publisher checks.
 
 ---
 

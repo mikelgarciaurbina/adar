@@ -6,6 +6,7 @@ import { AdarError } from '@shared/errors'
 export type FetchFn = (input: string, init?: RequestInit) => Promise<Response>
 
 const TIMEOUT_MS = 20_000
+const MAX_ANSWER_BYTES = 16 * 1024 * 1024
 
 export interface ApiClientOptions {
   fetch: FetchFn
@@ -69,6 +70,7 @@ export class ApiClient {
     const url = path.startsWith('/') ? `${this.opts.base}${path}` : path
     if (!url.startsWith(`${this.opts.base}/`)) throw new AdarError({ message: `${this.opts.service}: refusing to call ${url}`, code: 'INVALID_ARGUMENT' })
     let res: Response
+    let bytes: Buffer | null
     try {
       res = await this.opts.fetch(url, {
         method,
@@ -82,10 +84,17 @@ export class ApiClient {
         body: body === undefined ? undefined : JSON.stringify(body),
         signal: AbortSignal.timeout(TIMEOUT_MS)
       })
+      const { ok } = res
+      bytes = await readLimited(res, MAX_ANSWER_BYTES).catch((err: unknown) => {
+        // A write, or a refusal, is done by the time its status comes: only what was asked for is missing.
+        if (ok && method === 'GET') throw err
+        return Buffer.alloc(0)
+      })
     } catch {
       throw new AdarError({ message: `Could not reach ${this.opts.service}. Check your connection and try again.`, code: 'NETWORK' })
     }
-    const text = await res.text().catch(() => '')
+    if (!bytes) throw new AdarError({ message: `${this.opts.service} answered with more than 16 MB, too much for Adar to read.`, code: 'NETWORK' })
+    const text = new TextDecoder().decode(bytes)
     let json: unknown = null
     try {
       json = text ? JSON.parse(text) : null
@@ -112,6 +121,29 @@ export class ApiClient {
   }
 }
 
+/** Null when there is more than `limit`; what is over it is never read. */
+async function readLimited(res: Response, limit: number): Promise<Buffer | null> {
+  const reader = res.body?.getReader()
+  if (!reader) return Buffer.alloc(0)
+  const chunks: Uint8Array[] = []
+  let size = 0
+  try {
+    if (!(Number(res.headers.get('content-length')) > limit)) {
+      for (;;) {
+        const { done, value } = await reader.read()
+        if (done) return Buffer.concat(chunks, size)
+        size += value.byteLength
+        if (size > limit) break
+        chunks.push(value)
+      }
+    }
+    await reader.cancel().catch(() => undefined)
+    return null
+  } finally {
+    reader.releaseLock()
+  }
+}
+
 /** Pictures an avatar may be: small raster images (never SVG). */
 const IMAGE_TYPES = /^image\/(png|jpeg|gif|webp)$/
 const MAX_IMAGE_BYTES = 256 * 1024
@@ -121,10 +153,8 @@ export async function imageData(res: Response): Promise<string | null> {
   if (!res.ok) return null
   const type = (res.headers.get('content-type') ?? '').split(';')[0].trim().toLowerCase()
   if (!IMAGE_TYPES.test(type)) return null
-  const declared = Number(res.headers.get('content-length') ?? 0)
-  if (declared > MAX_IMAGE_BYTES) return null
-  const bytes = Buffer.from(await res.arrayBuffer())
-  if (!bytes.length || bytes.length > MAX_IMAGE_BYTES) return null
+  const bytes = await readLimited(res, MAX_IMAGE_BYTES)
+  if (!bytes?.length) return null
   return `data:${type};base64,${bytes.toString('base64')}`
 }
 

@@ -787,6 +787,9 @@ app.whenReady().then(() => {
   )
 
   ipcMain.handle(IPC_INVOKE_CHANNEL, (event, method: unknown, args: unknown) => {
+    if (!event.senderFrame || event.senderFrame !== event.sender.mainFrame) {
+      return { ok: false, error: { message: 'Untrusted frame', code: 'INVALID_ARGUMENT' } }
+    }
     // The menu bar panel may read a repository and fetch, pull or push, and drive its own window; nothing else.
     if (menuBar?.isPanel(event.sender)) {
       const a = Array.isArray(args) ? args : []

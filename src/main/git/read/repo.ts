@@ -180,7 +180,7 @@ function mainRootOf(loc: RepoLocation): string {
   return path.basename(loc.commonDir) === '.git' ? path.dirname(loc.commonDir) : loc.commonDir
 }
 
-type RepoOps = Pick<ReadOps, 'openRepo' | 'openFolder' | 'trustRepo' | 'closeRepo' | 'initRepo' | 'cloneRepo' | 'getRepoInfo'>
+type RepoOps = Pick<ReadOps, 'openRepo' | 'openFolder' | 'trustedRepos' | 'revokeTrust' | 'trustRepo' | 'closeRepo' | 'initRepo' | 'cloneRepo' | 'getRepoInfo'>
 
 interface CloneControl {
   dirName: string
@@ -389,6 +389,9 @@ export function createRepoOps(ctx: GitContext, services: SystemServices): RepoOp
       await services.settings.addRecentRepo(dir, name, true).catch(() => undefined)
       return { path: dir, name, gitDir: '', isBare: false, head: { sha: null, branch: null, detached: false, unborn: false }, state: 'none', remotes: [], plain: true }
     },
+
+    trustedRepos: () => services.settings.trustedRepos(),
+    revokeTrust: (p) => services.settings.revokeTrust(p),
 
     async trustRepo(p) {
       const loc = await locate(p, 'Choose a repository to trust')

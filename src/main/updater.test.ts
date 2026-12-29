@@ -32,7 +32,7 @@ vi.mock('./admin', () => ({ runAsAdmin }))
 
 import { AdarError } from '@shared/errors'
 import { withoutInstallSection, type UpdateStatus } from '@shared/update'
-import { ADMIN_SWAP_SCRIPT, mainProcessPattern, Updater, writeTo } from './updater'
+import { ADMIN_SWAP_SCRIPT, mainProcessPattern, TEAM_ID, Updater, writeTo } from './updater'
 
 let payload = Buffer.from('PK\u0003\u0004 pretend this is Adar.app zipped\n'.repeat(1000))
 let sha256 = createHash('sha256').update(payload).digest('hex')
@@ -125,13 +125,13 @@ describe('update download verification', () => {
     expect(existsSync(`${res.file}.part`)).toBe(false)
   })
 
-  it('falls back to the size when the API gives no digest', async () => {
-    feed({ size: payload.length + 1 })
+  it('checks the size and requires a digest', async () => {
+    feed({ digest: 'sha256:' + sha256, size: payload.length + 1 })
     expect((await download()).error).toMatch(/incomplete/)
-    feed({ size: payload.length - 1 })
+    feed({ digest: 'sha256:' + sha256, size: payload.length - 1 })
     expect((await download()).error).toMatch(/larger/)
     feed({ digest: null })
-    expect((await download()).status?.state).toBe('downloaded')
+    expect((await download()).error).toMatch(/SHA-256/)
   })
 
   it('fails instead of waiting for ever when the disk refuses what arrives', async () => {
@@ -171,7 +171,7 @@ describe('Windows and Linux builds', () => {
 })
 
 /** A bundle with what the updater reads: Info.plist (identifier, version), plus a `version` file for the tests. */
-function fakeBundle(dir: string, version: string): string {
+function fakeBundle(dir: string, version: string, id = 'dev.adar.gitclient.updatertest'): string {
   const bundle = path.join(dir, 'Adar.app')
   mkdirSync(path.join(bundle, 'Contents', 'MacOS'), { recursive: true })
   writeFileSync(path.join(bundle, 'Contents', 'MacOS', 'Adar'), '')
@@ -179,7 +179,7 @@ function fakeBundle(dir: string, version: string): string {
     path.join(bundle, 'Contents', 'Info.plist'),
     `<?xml version="1.0" encoding="UTF-8"?>
 <plist version="1.0"><dict>
-<key>CFBundleIdentifier</key><string>dev.adar.gitclient.test</string>
+<key>CFBundleIdentifier</key><string>${id}</string>
 <key>CFBundleShortVersionString</key><string>${version}</string>
 </dict></plist>
 `
@@ -231,6 +231,28 @@ describe.skipIf(realPlatform !== 'darwin' || process.getuid?.() === 0)('installi
     expect(await updater.updateDownload()).toMatchObject({ state: 'downloaded', canInstall: true })
     return updater
   }
+  it('installs nothing Adar did not sign, even from a test feed: only the test app may', async () => {
+    const id = 'dev.adar.gitclient'
+    const src = mkdtempSync(path.join(tmp, 'unsigned-'))
+    const zip = path.join(src, 'next.zip')
+    execFileSync('/usr/bin/ditto', ['-c', '-k', '--keepParent', fakeBundle(src, '0.0.2', id), zip])
+    const usual = { payload, sha256 }
+    payload = readFileSync(zip)
+    sha256 = createHash('sha256').update(payload).digest('hex')
+    rmSync(bundle, { recursive: true })
+    fakeBundle(apps, '0.0.1', id)
+    chmodSync(apps, 0o555)
+    try {
+      const updater = await downloaded()
+      await expect(updater.updateInstall()).rejects.toThrow(/could not verify the update and its publisher/)
+    } finally {
+      ;({ payload, sha256 } = usual)
+    }
+    expect(runAsAdmin).not.toHaveBeenCalled()
+    expect(unpacked()).toEqual([])
+    expect(versionOf(bundle)).toBe('0.0.1')
+  })
+
   const unpacked = () => readdirSync(tmp).filter((e) => e.startsWith('adar-update-'))
 
   it('asks for the password while Adar is open; cancelling leaves the download to install by hand', async () => {
@@ -414,6 +436,7 @@ describe('release configuration', () => {
     // the release workflow checks that the signed app belongs to its team.
     const identity = section('mac').match(/^\s+identity: (.+) \(([A-Z0-9]{10})\)$/m)
     expect(identity?.[1]).toBe('Mikel Garcia')
+    expect(identity?.[2]).toBe(TEAM_ID)
     expect(macBuild[0]).toContain(`grep -F 'Developer ID Application: ${identity?.[1]} (${identity?.[2]})'`)
     expect(macBuild[0]).toContain(`grep -qx 'TeamIdentifier=${identity?.[2]}'`)
     // The certificate goes into a keychain of the workflow's own, unlocked with that keychain's password: with

@@ -162,6 +162,7 @@ function GeneralSection() {
         {isElectron && <CliSetting />}
         <UpdateRows />
       </SettingGroup>
+      <TrustedRepos />
     </>
   )
 }
@@ -801,5 +802,26 @@ function GraphSection() {
         )}
       </SettingGroup>
     </>
+  )
+}
+
+function TrustedRepos() {
+  const [paths, setPaths] = useState<string[]>([])
+  useEffect(() => {
+    void api.trustedRepos().then(setPaths, (err) => toast.error(err))
+  }, [])
+  if (!paths.length) return null
+  return (
+    <SettingGroup title="Trusted repositories">
+      <p className="md-settings-none">Revoking trust restores Git configuration checks next time you open the repository. Open tabs stay active. Worktrees also inherit trust from their main repository.</p>
+      {paths.map((path) => (
+        <SettingRow key={path} label={path}>
+          <Button size="sm" onClick={() => void api.revokeTrust(path).then(
+            () => setPaths((current) => current.filter((p) => p !== path)),
+            (err) => toast.error(err)
+          )}>Revoke</Button>
+        </SettingRow>
+      ))}
+    </SettingGroup>
   )
 }

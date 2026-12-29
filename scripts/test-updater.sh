@@ -49,21 +49,21 @@ build() { # version target outdir
     -c.directories.output="$3" >/dev/null
 }
 
-echo "Building base $BASE…"
+echo "Building base ${BASE}…"
 build "$BASE" dir "$WORK/build-base"
 cp -R "$WORK/build-base/mac-$ARCH/Adar.app" "$WORK/Applications/" 2>/dev/null || cp -R "$WORK"/build-base/mac*/Adar.app "$WORK/Applications/"
 
-echo "Building next $NEXT…"
+echo "Building next ${NEXT}…"
 build "$NEXT" zip "$WORK/build-next"
 ZIP="$(ls "$WORK"/build-next/*.zip | head -1)"
 cp "$ZIP" "$WORK/feed/"
 NAME="$(basename "$ZIP")"; SIZE="$(stat -f %z "$ZIP")"
 # A free port (a fixed one could be held by a stale server from an earlier run, serving an old feed).
 PORT="$(python3 -c 'import socket; s = socket.socket(); s.bind(("127.0.0.1", 0)); print(s.getsockname()[1])')"
-# No "digest" here, like assets uploaded before GitHub computed them: the updater falls back to the size.
+SHA="$(shasum -a 256 "$ZIP" | cut -d' ' -f1)"
 cat > "$WORK/feed/latest.json" <<JSON
 {"tag_name":"v$NEXT","name":"Adar $NEXT","body":"Test release","html_url":"https://example.invalid","published_at":"2026-10-20T00:00:00Z","draft":false,"prerelease":false,
- "assets":[{"name":"$NAME","browser_download_url":"http://127.0.0.1:$PORT/$NAME","size":$SIZE}]}
+ "assets":[{"name":"$NAME","browser_download_url":"http://127.0.0.1:$PORT/$NAME","digest":"sha256:$SHA","size":$SIZE}]}
 JSON
 ( cd "$WORK/feed" && exec python3 -m http.server "$PORT" --bind 127.0.0.1 >/dev/null 2>&1 ) &
 SERVER=$!

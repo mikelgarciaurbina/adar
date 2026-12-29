@@ -5,7 +5,7 @@ import { useEffect } from 'react'
 import { create } from 'zustand'
 import { api } from '@renderer/api/client'
 import { describeError } from '@shared/errors'
-import type { FileListing, FolderEntry } from '@shared/files'
+import { sameListing, type FileListing, type FolderEntry } from '@shared/files'
 import type { WorkingStatus } from '@shared/types'
 
 export interface ListedFiles {
@@ -40,7 +40,7 @@ export function loadFiles(repo: string): Promise<void> {
     try {
       const listing = await api.listFiles(repo)
       const known = of(repo).listing
-      patch(repo, { listing: known && JSON.stringify(known) === JSON.stringify(listing) ? known : listing, loading: false, error: undefined })
+      patch(repo, { listing: known && sameListing(known, listing) ? known : listing, loading: false, error: undefined })
       // The folders read before may hold something else now.
       for (const dir of Object.keys(of(repo).folders)) void loadFolder(repo, dir, true)
     } catch (err) {

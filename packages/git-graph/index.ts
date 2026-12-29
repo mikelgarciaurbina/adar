@@ -84,6 +84,8 @@ export interface GraphPage extends GraphLayout {
 /** Append older commits to an unchanged prefix. Keep the prior page usable by
  * the visible list until the next render commits. Start fresh on a ref change. */
 export function extendGraph(commits: readonly LayoutCommit[], loose?: ReadonlySet<string>, previous?: GraphPage): GraphPage {
+  const solid: Edge[] = []
+  const dashedPass: Edge[] = []
   const lanes: Array<string | null> = previous?.tail.lanes.slice() ?? []
   const colors: number[] = previous?.tail.colors.slice() ?? []
   const dashes: boolean[] = previous?.tail.dashes.slice() ?? []
@@ -126,7 +128,8 @@ export function extendGraph(commits: readonly LayoutCommit[], loose?: ReadonlySe
         edges.push(edge('in', l, node, colors[l], dashes[l]))
         lanes[l] = null
       } else {
-        edges.push(edge('pass', l, l, colors[l], dashes[l]))
+        const passes = dashes[l] ? dashedPass : solid
+        edges.push((passes[l] ??= edge('pass', l, l, colors[l], dashes[l])))
       }
     }
 

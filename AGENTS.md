@@ -87,7 +87,8 @@ private hosts). Clean-room implementation: never copy GitKraken code, assets or 
     events); Open in Terminal opens a shell of the distribution. "Open Repository in WSL…" (Windows only) starts the
     picker in the default distribution's home (`wslHomeFolder`). Not testable on macOS beyond the pure helpers.
   - `system/` — settings/recents/trusted repos store, askpass bridge (credential prompts → UI), file watcher with
-    polling fallback, login-shell `PATH` fix. `activity.ts` is the commit tracker (`ActivityTracker`): for the
+    polling fallback (it looks at Git's files every second, and every five once fs.watch has told of them and they have been
+    quiet: `refPollDelay`), login-shell `PATH` fix. `activity.ts` is the commit tracker (`ActivityTracker`): for the
     folders and worktrees of the open tabs it keeps where HEAD and the upstream were (`git/read/activity.ts`, read-only
     with GIT_OPTIONAL_LOCKS=0), looks again whenever the tabs' watcher reports that refs changed (it has no watcher of
     its own) and sends the commits and pushes it finds as 'agents' events (`own` when they happen during or just after
@@ -153,16 +154,20 @@ private hosts). Clean-room implementation: never copy GitKraken code, assets or 
     the window refuses) resumes them with the same page. Real notifications need a signed build: development ones
     are not delivered by macOS, so scripted runs log them and `{"clickNotice":true}` clicks the last.
   - `updater.ts` — in-app updates from GitHub Releases (check → download → verify → replace bundle → relaunch) on
-    macOS; Windows and Linux builds only check, and "Download" opens the release page. When only an administrator can
-    change Adar's folder (a standard account and /Applications) it asks for the password first and only the bundle swap
-    runs as root (`ADMIN_SWAP_SCRIPT`, inline); if that is cancelled, the renderer explains how to install by hand.
+    macOS: a release with no SHA-256 is not downloaded, and Adar puts an update in its place only once `verifyMacUpdate`
+    says it is Adar, notarized and signed by its team (`TEAM_ID`; signing with another one would leave installed apps with
+    no updates), the test app of `scripts/test-updater.sh` apart; what the user installs by hand is not checked so. Windows
+    and Linux builds only check, and "Download" opens the release page. When only an administrator can change Adar's folder
+    (a standard account and /Applications) it asks for the password first and only the bundle swap runs as root
+    (`ADMIN_SWAP_SCRIPT`, inline); if that is cancelled, the renderer explains how to install by hand.
     `admin.ts` is the macOS password dialog (osascript), shared with `cli.ts`.
   - `hosting/` — pull requests on GitHub (github.com and GitHub Enterprise servers, their API under `/api`), GitLab
     (merge requests, gitlab.com and self-managed), Bitbucket Cloud, Bitbucket Data Center and Azure DevOps, each opt-in
     (`settings.githubAuth`, `githubServers`, `gitlabServers`, `bitbucketAuth` + `bitbucketEmail`, `bitbucketServers`,
     `azureServers`; a server's `auth` says how Adar signs in to it). `provider.ts` is the interface each one implements
     (`githubProvider.ts`, `gitlabProvider.ts`, `bitbucketCloud.ts`, `bitbucketServer.ts`, `azureProvider.ts`); `http.ts`
-    the JSON client that only calls its own base address (and fetches pictures on its own host); `auth.ts` the GitHub
+    the JSON client that only calls its own base address (and fetches pictures on its own host), and reads no answer over
+    16 MB; `auth.ts` the GitHub
     and GitLab CLIs' sign-ins (`gh auth token`, `glab config get token` or `glab auth status --show-token`, asked each
     time, never stored) and the token files encrypted with Electron `safeStorage` (`PlatformAdapter.secrets`: GitHub,
     one per GitHub Enterprise server, one personal access token per GitLab instance, Bitbucket Cloud's API token, one
@@ -354,8 +359,11 @@ private hosts). Clean-room implementation: never copy GitKraken code, assets or 
     that is read again as it changes says its lines (`followed`);
     what is new since the card was last seen is lit for a moment (`shown.ts`, pure), or the folded folder it is in. The keyboard stays in the terminal,
     and Esc there is the agent's. It commits the card's own files and nothing else that is staged
-    (`toCommit`, `paths` of `api.commit` → `git commit --only`); where a file is partly staged or a merge is under way the
-    user chooses in the graph's changes instead. It is no notification.
+    (`toCommit`, `paths` of `api.commit` → `git commit --only`), only while HEAD is where the card saw it, and asks first when a
+    line they add looks like a key (`commitChecked`; the card itself says it of the files it follows). That is a hint: a file
+    git shows no lines of, binary or too long, is not looked into. One grey line says when a file is on another agent's
+    card too, since what changed in it may be of either (`sharedWith`); no line does not mean it is all of one. Where a
+    file is partly staged or a merge is under way the user chooses in the graph's changes instead. It is no notification.
     A line of that diff can be asked about (`ask.ts`; also a line of any diff, from its context menu, and the cursor's in Files, from the ⋯: `actions/askAgent.ts`): `path:line`
     and the question go into the agent's prompt, never sent, once it is neither at work nor showing a choice (until then they wait in the card).
     The main process looks again at what runs there before typing it (`terminalPut`); not on Windows, which does not say.
@@ -630,10 +638,12 @@ private hosts). Clean-room implementation: never copy GitKraken code, assets or 
   and absolute paths git prints through `nativePath(repo, p)`: inside WSL git only knows Linux paths.
 - Mutating operations per repo run inside `ctx.exclusive(repo, …)`.
 - Untrusted repositories: `openRepo` refuses (`UNTRUSTED_REPO`) repos whose local config runs commands until the user
-  trusts them; never execute files from a repository (see `openInEditor`), never write through symlinks, validate that
-  paths stay inside the repo.
+  trusts them (Settings → General lists them and takes the trust back: `revokeTrust`, for the next time it is opened; a
+  worktree has its main repository's); never execute files from a repository (see `openInEditor`), never write through
+  symlinks, validate that paths stay inside the repo.
 - Destructive actions confirm first (`confirm({ danger: true })`) and, where possible, push an undo entry. Undo/redo
   entries record HEAD and refuse to run when the repository changed since.
+- Only a page's main frame may call the main process (`ipcMain.handle` in `index.ts`), never one inside it.
 - Never log or persist credentials; redact `user:token@` in URLs.
 - Terminals are the user's own shell. Of the renderer windows, only the main window may start or write to one
   (never the menu bar panel or the HTTP bridge). The separate mobile service may delegate terminal actions only
@@ -729,6 +739,7 @@ private hosts). Clean-room implementation: never copy GitKraken code, assets or 
   (unset, it is cancelled). `window.__adarConfirmQuit()` is what quitting asks, drafts written first.
 - Fixtures: `scripts/make-fixture-repo.sh <dir> [--conflict]` (demo repo + bare origin),
   `node scripts/make-big-repo.mjs <dir> [commits] [branches]` (performance).
+- Speed of the graph's layout and of comparing file listings: `node --import tsx scripts/bench-graph.mjs`.
 - Website: `cd site && npm install && npm run dev` (http://localhost:4321/), or `npm run build && npm run preview`
   to check the static output. Add `?capture` to a URL to keep WebGL frames readable by screenshot tools.
 - The website's screenshots of the app (`site/src/assets`, at double resolution; `docs/screenshot.png` is the same file
