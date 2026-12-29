@@ -93,8 +93,9 @@ export class ApiClient {
     } catch {
       throw new AdarError({ message: `Could not reach ${this.opts.service}. Check your connection and try again.`, code: 'NETWORK' })
     }
-    if (!bytes) throw new AdarError({ message: `${this.opts.service} answered with more than 16 MB, too much for Adar to read.`, code: 'NETWORK' })
-    const text = new TextDecoder().decode(bytes)
+    // Discarding an oversized body leaves the same status as a cut stream.
+    if (!bytes && res.ok && method === 'GET') throw new AdarError({ message: `${this.opts.service} answered with more than 16 MB, too much for Adar to read.`, code: 'NETWORK' })
+    const text = bytes ? new TextDecoder().decode(bytes) : ''
     let json: unknown = null
     try {
       json = text ? JSON.parse(text) : null

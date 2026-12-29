@@ -50,7 +50,11 @@ export class GithubClient {
       const notFound = res.errors.some((e) => typeof e === 'object' && e !== null && (e as { type?: unknown }).type === 'NOT_FOUND')
       if (!res.data || notFound) throw new AdarError({ message: `GitHub: ${message}`, code: notFound ? 'NOT_FOUND' : 'UNKNOWN' })
     }
-    return res?.data ?? null
+    // GraphQL uses POST even for reads. HTTP 200 alone tells us nothing about the result.
+    if (!res?.data || typeof res.data !== 'object' || Array.isArray(res.data) || !Object.keys(res.data).length) {
+      throw new AdarError({ message: 'GitHub returned an incomplete answer. Try loading it again.', code: 'NETWORK' })
+    }
+    return res.data
   }
 
   /** A GraphQL change: any error GitHub reports fails it (a query may answer in part, a change may not). */
@@ -59,6 +63,9 @@ export class GithubClient {
     if (Array.isArray(res?.errors) && res.errors.length) {
       throw new AdarError({ message: `GitHub: ${githubErrorMessage({ errors: res.errors }, 'GitHub refused the change')}`, code: 'UNKNOWN' })
     }
-    return res?.data ?? null
+    if (!res?.data || typeof res.data !== 'object' || Array.isArray(res.data) || !Object.values(res.data).some((value) => value != null)) {
+      throw new AdarError({ message: 'GitHub did not confirm the change. Check the pull request before trying again.', code: 'NETWORK' })
+    }
+    return res.data
   }
 }
