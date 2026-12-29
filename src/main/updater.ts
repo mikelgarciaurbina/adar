@@ -102,13 +102,16 @@ async function removeBundleTree(p: string): Promise<void> {
 /** The downloaded update is not the app / version it claims to be. */
 class UpdateRejected extends Error {}
 
-/** Adar runs from a place it cannot change, even with an administrator's password. */
+/** The team that signs every release: an Adar already installed takes no update signed by another one. */
+export const TEAM_ID = '54RSVZ573J'
+
 export async function verifyMacUpdate(bundle: string): Promise<void> {
-  const requirement = 'anchor apple generic and identifier "' + APP_BUNDLE_ID + '" and certificate leaf[subject.OU] = "54RSVZ573J" and certificate leaf[field.1.2.840.113635.100.6.1.13] exists'
+  const requirement = 'anchor apple generic and identifier "' + APP_BUNDLE_ID + '" and certificate leaf[subject.OU] = "' + TEAM_ID + '" and certificate leaf[field.1.2.840.113635.100.6.1.13] exists and notarized'
   await execFileP('/usr/bin/codesign', ['--verify', '--deep', '--strict', '-R=' + requirement, bundle])
   await execFileP('/usr/sbin/spctl', ['--assess', '--type', 'execute', bundle])
 }
 
+/** Adar runs from a place it cannot change, even with an administrator's password. */
 class ReadOnlyLocation extends Error {}
 
 /** Test feeds (scripts/test-updater.sh) are served over http from 127.0.0.1. */
@@ -492,7 +495,8 @@ export class Updater implements UpdateApi {
     if (!(runningId === APP_BUNDLE_ID + '.updatertest' && allowLoopbackHttp())) {
       try {
         await verifyMacUpdate(fresh)
-      } catch {
+      } catch (err) {
+        console.error('[adar] the update was not accepted', err)
         await removeBundleTree(work)
         throw new UpdateRejected('macOS could not verify the update and its publisher')
       }

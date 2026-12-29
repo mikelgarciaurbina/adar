@@ -49,11 +49,11 @@ build() { # version target outdir
     -c.directories.output="$3" >/dev/null
 }
 
-echo "Building base $BASE…"
+echo "Building base ${BASE}…"
 build "$BASE" dir "$WORK/build-base"
 cp -R "$WORK/build-base/mac-$ARCH/Adar.app" "$WORK/Applications/" 2>/dev/null || cp -R "$WORK"/build-base/mac*/Adar.app "$WORK/Applications/"
 
-echo "Building next $NEXT…"
+echo "Building next ${NEXT}…"
 build "$NEXT" zip "$WORK/build-next"
 ZIP="$(ls "$WORK"/build-next/*.zip | head -1)"
 cp "$ZIP" "$WORK/feed/"
