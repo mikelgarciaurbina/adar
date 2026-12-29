@@ -6,7 +6,7 @@ import { agentKey, composerKey, rememberText, restrictBuffers, useBuffers } from
 import { composerText, eligibleAgent, finishAgentDraft, forgetEndedHandoffs, launchedAgent, offerMessage, trackAgentDraft } from '../src/stores/workMessages'
 import { currentSource, includedNotes, workPair, type WorkMessage } from '../src/features/reviewModel'
 import { finishPublication, here, markReview, pop, put, resetNavigation, restrictNavigation, selectReviewSection, show, trackPublication, useNavigation } from '../src/stores/navigation'
-import { hosting } from './hosting'
+import { hosting } from '@adar/mobile-protocol/test/hosting'
 import {
   activityOf, agentMessage, linksForCommit, codeOf, commentIds, keyForPull, matches, mergeReasons, noun, privateKey, published, suggest, comparisonId, viewedState, retargeted, noteTarget, otherVersion, reference, inspected, inspectionBase, reviewedPair, requestFor, type Note, type Attempt
 } from '../src/features/reviewModel'

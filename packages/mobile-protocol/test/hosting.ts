@@ -1,5 +1,5 @@
 // Stand-ins for external accounts. Imported by tests only. Never contacts a provider.
-import type { Data } from '../../packages/mobile-protocol'
+import type { Data } from '..'
 
 export function hosting(head:string,base:string,provider:NonNullable<Data['pulls']>['provider']='github',number=84) {
   const at=new Date(1_770_000_000_000).toISOString()
