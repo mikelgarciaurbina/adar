@@ -13,7 +13,7 @@ import { createGitContext, ensurePrivateDir } from '../git/context'
 import type { AdarError } from '@shared/errors'
 import { MAX_RECENTS, SettingsStore, sanitizeSettings, offerNewAgents } from './settings'
 import { extractMarkedPath, mergePathLists } from './shellEnv'
-import { WatcherManager, classifyGitDirPath, classifyWorktreePath, looseRefsSignature } from './watcher'
+import { WatcherManager, classifyGitDirPath, classifyWorktreePath, looseRefsSignature, refPollDelay } from './watcher'
 
 // Isolate from the user's git configuration (no git command should depend on it).
 const tmpRoots: string[] = []
@@ -460,6 +460,13 @@ describe('settings', () => {
 })
 
 describe('watcher classification', () => {
+  it('backs off only with working Git events and recovers on degradation', () => {
+    expect(refPollDelay(1000, 'unknown', 0)).toBe(1000)
+    expect(refPollDelay(1000, 'healthy', 0)).toBe(1000)
+    expect(refPollDelay(1000, 'healthy', 123)).toBe(5000)
+    expect(refPollDelay(1000, 'degraded', 123)).toBe(1000)
+  })
+
   it('maps git-dir paths to scopes', () => {
     expect(classifyGitDirPath('HEAD')).toBe('refs')
     expect(classifyGitDirPath('ORIG_HEAD')).toBe('refs')

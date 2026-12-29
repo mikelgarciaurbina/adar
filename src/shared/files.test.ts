@@ -1,7 +1,15 @@
 import { describe, expect, it } from 'vitest'
-import { baseName, checkNewPath, contentOf, draftFileName, draftTitle, hasLoneCarriageReturn, isGitInternal, parsePathArgs, splitPosition } from './files'
+import { sameListing, baseName, checkNewPath, contentOf, draftFileName, draftTitle, hasLoneCarriageReturn, isGitInternal, parsePathArgs, splitPosition } from './files'
 
 describe('files Adar edits', () => {
+  it('compares paths, unread folders and truncation without serializing the tree', () => {
+    const a = { files: ['a'], ignored: [], repositories: [], folders: [], empty: [], truncated: false }
+    expect(sameListing(a, { ...a, files: ['a'] })).toBe(true)
+    expect(sameListing(a, { ...a, files: ['b'] })).toBe(false)
+    expect(sameListing(a, { ...a, unread: ['src'] })).toBe(false)
+    expect(sameListing(a, { ...a, truncated: true })).toBe(false)
+  })
+
   it('never takes Git’s own files for one', () => {
     for (const p of ['.git', '.git/config', '/repo/.git/hooks/pre-commit', 'C:\\repo\\.git\\config', 'a/.GIT/b', 'sub/.git', '/repo/GIT~1/config', '/repo/.git./config', '/repo/.git /x']) {
       expect(isGitInternal(p), p).toBe(true)

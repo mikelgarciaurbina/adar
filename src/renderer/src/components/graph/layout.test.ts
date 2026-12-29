@@ -232,3 +232,12 @@ describe('computeGraph', () => {
     expect(times[2]).toBeLessThan(50)
   })
 })
+
+it('shares vertical segments within a layout and keeps dashed lines distinct', () => {
+  const commits = [c('a', 'base'), c('b', 'c'), c('c', 'd'), c('d', 'base'), c('base')]
+  const { rows } = computeGraph(commits, new Set(['a']))
+  const pass = (i: number) => rows[i].edges.find((e) => e.type === 'pass')
+  expect(pass(1)?.dashed).toBe(true)
+  expect(pass(1)).toBe(pass(2))
+  expect(computeGraph(commits).rows[1].edges.find((e) => e.type === 'pass')?.dashed).toBeUndefined()
+})

@@ -73,6 +73,9 @@ function edge(type: Edge['type'], from: number, to: number, color: number, dashe
 
 /** `loose`: commits whose lines down to their parents are dashed (in no branch). */
 export function computeGraph(commits: readonly LayoutCommit[], loose?: ReadonlySet<string>): GraphLayout {
+  // Straight segments are immutable. Each lane needs at most one of each style.
+  const solid: Edge[] = []
+  const dashedPass: Edge[] = []
   const lanes: Array<string | null> = []
   const colors: number[] = []
   const dashes: boolean[] = []
@@ -115,7 +118,8 @@ export function computeGraph(commits: readonly LayoutCommit[], loose?: ReadonlyS
         edges.push(edge('in', l, node, colors[l], dashes[l]))
         lanes[l] = null
       } else {
-        edges.push(edge('pass', l, l, colors[l], dashes[l]))
+        const passes = dashes[l] ? dashedPass : solid
+        edges.push((passes[l] ??= edge('pass', l, l, colors[l], dashes[l])))
       }
     }
 

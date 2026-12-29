@@ -6,7 +6,7 @@
 // Safety net, because FSEvents can be late or silent (overloaded fseventsd, network
 // volumes, some virtual file systems):
 //  - the key git files (index, HEAD, reflogs, packed-refs, FETCH_HEAD...) and every directory
-//    below refs/ (nested branch namespaces included) are stat-polled every second. A change the
+//    below refs/ (nested branch namespaces included) are stat-polled every second, every five after Git events prove the watcher works. A change the
 //    poller sees but fs.watch did not report within a grace period marks the repo "degraded"
 //    and is emitted by the poller;
 //  - while fs.watch has not proven itself (no event yet) or is degraded, worktree edits are
@@ -178,6 +178,10 @@ const DEFAULTS: WatcherOptions = { debounceMs: 150, maxWaitMs: 1000, pollMs: 100
 
 type Health = 'unknown' | 'healthy' | 'degraded'
 
+export function refPollDelay(base: number, health: Health, lastGitEvent: number): number {
+  return health === 'healthy' && lastGitEvent > 0 ? base * 5 : base
+}
+
 interface RepoWatch {
   target: WatchTarget
   watchers: fs.FSWatcher[]
@@ -191,8 +195,8 @@ interface RepoWatch {
   /** Time of the last raw fs.watch event inside the git dir (proves fs.watch saw a git operation). */
   lastFsGitAt: number
   health: Health
-  pollTimer: ReturnType<typeof setInterval> | null
-  polling: boolean
+  pollTimer: ReturnType<typeof setTimeout> | null
+  pollAt: number
   stamps: Map<string, string> | null
   statusTimer: ReturnType<typeof setTimeout> | null
   statusSig: string | null
@@ -205,6 +209,7 @@ interface RepoWatch {
 
 export class WatcherManager {
   private readonly repos = new Map<string, RepoWatch>()
+  private readonly scanning = new Map<string, Promise<string>>()
   private readonly opts: WatcherOptions
 
   constructor(
@@ -237,7 +242,7 @@ export class WatcherManager {
       lastFsGitAt: 0,
       health: 'unknown',
       pollTimer: null,
-      polling: false,
+      pollAt: 0,
       stamps: null,
       statusTimer: null,
       statusSig: null,
@@ -265,11 +270,7 @@ export class WatcherManager {
       if (!target.isBare) this.watchDir(entry, target.repoPath, classifyWorktreePath, 'worktree')
     }
 
-    if (this.opts.pollMs > 0) {
-      void this.poll(entry) // baseline
-      entry.pollTimer = setInterval(() => void this.poll(entry), this.opts.pollMs)
-      entry.pollTimer.unref?.()
-    }
+    if (this.opts.pollMs > 0) void this.poll(entry)
     this.scheduleStatusPoll(entry, 0)
   }
 
@@ -285,7 +286,7 @@ export class WatcherManager {
     this.repos.delete(repoPath)
     entry.stopped = true
     if (entry.timer) clearTimeout(entry.timer)
-    if (entry.pollTimer) clearInterval(entry.pollTimer)
+    if (entry.pollTimer) clearTimeout(entry.pollTimer)
     if (entry.statusTimer) clearTimeout(entry.statusTimer)
     for (const w of entry.watchers) {
       try {
@@ -378,6 +379,15 @@ export class WatcherManager {
 
   // ── stat poller ─────────────────────────────────────────────────────────
 
+  // Linked worktrees share refs. Share only concurrent reads, never a stale result.
+  private readRefs(commonDir: string): Promise<string> {
+    const running = this.scanning.get(commonDir)
+    if (running) return running
+    const read = looseRefsSignature(path.join(commonDir, 'refs')).finally(() => this.scanning.delete(commonDir))
+    this.scanning.set(commonDir, read)
+    return read
+  }
+
   private async snapshot(entry: RepoWatch): Promise<Map<string, string>> {
     const { gitDir, commonDir = gitDir } = entry.target
     const files: Array<[string, ChangeScope]> = [
@@ -396,7 +406,7 @@ export class WatcherManager {
         }
         stamps.set(`${scope}\0${file}`, sig)
       }),
-      looseRefsSignature(path.join(commonDir, 'refs')).then((sig) => {
+      this.readRefs(commonDir).then((sig) => {
         stamps.set(`refs\0${path.join(commonDir, 'refs')}/**`, sig)
       })
     ])
@@ -404,10 +414,10 @@ export class WatcherManager {
   }
 
   private async poll(entry: RepoWatch): Promise<void> {
-    if (entry.polling || entry.stopped) return
-    entry.polling = true
+    if (entry.stopped) return
+    const since = entry.pollAt
+    entry.pollAt = Date.now()
     try {
-      const startedAt = Date.now()
       const next = await this.snapshot(entry)
       if (entry.stopped) return
       const prev = entry.stamps
@@ -420,7 +430,6 @@ export class WatcherManager {
       }
       if (!scopes.size) return
       // The change happened after the previous poll: fs.watch reported it if it saw git-dir activity since.
-      const since = startedAt - this.opts.pollMs
       if (entry.lastFsGitAt >= since) return
       if (entry.health === 'degraded') {
         for (const s of scopes) this.queue(entry, s)
@@ -434,7 +443,11 @@ export class WatcherManager {
         this.scheduleStatusPoll(entry, 0)
       }, this.opts.graceMs).unref?.()
     } finally {
-      entry.polling = false
+      if (!entry.stopped) {
+        const delay = refPollDelay(this.opts.pollMs, entry.health, entry.lastFsGitAt)
+        entry.pollTimer = setTimeout(() => void this.poll(entry), delay)
+        entry.pollTimer.unref?.()
+      }
     }
   }
 
