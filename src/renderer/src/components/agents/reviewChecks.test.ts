@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import type { DiffLine, DiffTarget, FileDiff, WorkingStatus } from '@shared/types'
-import { commitChecked, filesWithKeys, keyQuestion, mayHoldKey, sharedWith } from './reviewChecks'
+import { commitChecked, reviewFiles, keyQuestion, mayHoldKey, sharedWith } from './reviewChecks'
 import { startTurn, type Turn } from './turn'
 
 const getDiff = vi.hoisted(() => vi.fn<(repo: string, target: DiffTarget) => Promise<FileDiff>>())
@@ -8,8 +8,9 @@ const { commit, headSeen, confirm } = vi.hoisted(() => ({ commit: vi.fn(), headS
 vi.mock('@renderer/api/client', () => ({ api: { getDiff } }))
 vi.mock('@renderer/actions/git', () => ({ commit, headSeen }))
 vi.mock('@renderer/components/common/dialogs', () => ({ confirm }))
+vi.mock('@renderer/components/common/toast', () => ({ toast: { error: vi.fn() } }))
 
-const diff = (content: string, type: DiffLine['type'] = 'add') => ({ hunks: [{ lines: [{ type, content }] }] }) as FileDiff
+const diff = (content: string, type: DiffLine['type'] = 'add') => ({ reviewVersion: 'patch', hunks: [{ lines: [{ type, content }] }] }) as FileDiff
 
 function session(repo: string, ...paths: string[]): Turn {
   const files = paths.map((path) => ({ path, status: 'modified' as const, first: 20, at: 20, committed: null }))
@@ -75,7 +76,9 @@ it('reads every file that is to be committed, however many, and only a few at on
   })
   const status = { staged: [{ path: 'staged.env' }], unstaged: [] } as unknown as WorkingStatus
   const paths = ['staged.env', 'broken.bin', ...Array.from({ length: 40 }, (_, i) => `f${i}.ts`)]
-  expect(await filesWithKeys('/a', paths, status)).toEqual(['f38.ts', 'staged.env'])
+  const { found, reviewed } = await reviewFiles('/a', paths, status)
+  expect(found).toEqual(['f38.ts', 'staged.env'])
+  expect(reviewed).toHaveLength(paths.length - 1)
   expect(getDiff).toHaveBeenCalledTimes(paths.length)
   expect(most).toBeLessThanOrEqual(6)
 })
@@ -89,17 +92,24 @@ it('names the first file and says how many more there are', () => {
 describe('committing from the card', () => {
   const asked = { sha: 'a'.repeat(40), branch: 'main' }
   const press = () => commitChecked('/a', 'Fix', ['.env'], null)
+  const reviewed = [{ path: '.env', staged: false, version: 'patch' }]
   beforeEach(() => {
     confirm.mockReset()
     commit.mockReset().mockResolvedValue('sha')
     headSeen.mockReset().mockReturnValueOnce(asked).mockReturnValue({ sha: 'b'.repeat(40), branch: 'other' })
   })
 
+  it('stops if any file cannot be checked', async () => {
+    getDiff.mockRejectedValue(new Error('unreadable'))
+    expect(await press()).toBeNull()
+    expect(commit).not.toHaveBeenCalled()
+  })
+
   it('asks nothing when no file adds a key', async () => {
     getDiff.mockResolvedValue(diff('PORT=80'))
     expect(await press()).toBe('sha')
     expect(confirm).not.toHaveBeenCalled()
-    expect(commit).toHaveBeenCalledExactlyOnceWith('/a', 'Fix', { paths: ['.env'], expect: asked })
+    expect(commit).toHaveBeenCalledExactlyOnceWith('/a', 'Fix', { paths: ['.env'], expect: asked, reviewed })
   })
 
   it('leaves everything as it is when the user would rather not', async () => {
@@ -114,6 +124,6 @@ describe('committing from the card', () => {
     getDiff.mockResolvedValue(diff(TOKEN))
     confirm.mockResolvedValue(true)
     expect(await press()).toBe('sha')
-    expect(commit).toHaveBeenCalledExactlyOnceWith('/a', 'Fix', { paths: ['.env'], expect: asked })
+    expect(commit).toHaveBeenCalledExactlyOnceWith('/a', 'Fix', { paths: ['.env'], expect: asked, reviewed })
   })
 })

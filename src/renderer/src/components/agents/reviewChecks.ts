@@ -1,7 +1,8 @@
 import { commit, headSeen } from '@renderer/actions/git'
 import { api } from '@renderer/api/client'
 import { confirm } from '@renderer/components/common/dialogs'
-import type { FileDiff, WorkingStatus } from '@shared/types'
+import { toast } from '@renderer/components/common/toast'
+import type { FileDiff, ReviewedPath, WorkingStatus } from '@shared/types'
 import type { Turn } from './turn'
 
 const AT_ONCE = 6
@@ -44,19 +45,23 @@ const PLACEHOLDER = /your|example|(.)\1{7}/i
 export const mayHoldKey = (diff: FileDiff): boolean =>
   diff.hunks.some((h) => h.lines.some((l) => l.type === 'add' && (l.content.match(KEY) ?? []).some((key) => !PLACEHOLDER.test(key))))
 
-export async function filesWithKeys(repo: string, paths: readonly string[], status: WorkingStatus | null | undefined): Promise<string[]> {
+export async function reviewFiles(repo: string, paths: readonly string[], status: WorkingStatus | null | undefined) {
   const unstaged = new Set(status?.unstaged.map((f) => f.path))
-  const staged = new Set(status?.staged.flatMap((f) => (unstaged.has(f.path) ? [] : [f.path])))
+  const staged = new Set(status?.staged.flatMap((f) => f.oldPath ? [f.path, f.oldPath] : [f.path]))
   const found: string[] = []
+  const reviewed: ReviewedPath[] = []
   const left = [...paths]
   const read = async () => {
     for (let path = left.shift(); path !== undefined; path = left.shift()) {
-      const diff = await api.getDiff(repo, { kind: staged.has(path) ? 'staged' : 'unstaged', path }).catch(() => null)
-      if (diff && mayHoldKey(diff)) found.push(path)
+      if (staged.has(path) && unstaged.has(path)) continue
+      const diff = await api.getDiff(repo, { kind: staged.has(path) ? 'staged' : 'unstaged', path, forCommit: true }).catch(() => null)
+      if (!diff?.reviewVersion) continue
+      reviewed.push({ path, staged: staged.has(path), version: diff.reviewVersion })
+      if (mayHoldKey(diff)) found.push(path)
     }
   }
   await Promise.all(Array.from({ length: AT_ONCE }, read))
-  return found.sort()
+  return { found: found.sort(), reviewed }
 }
 
 export const keyQuestion = (found: readonly string[]) => ({
@@ -68,7 +73,11 @@ export const keyQuestion = (found: readonly string[]) => ({
 
 export async function commitChecked(repo: string, message: string, paths: string[], status: WorkingStatus | null | undefined): Promise<string | null> {
   const expect = headSeen(repo)
-  const found = await filesWithKeys(repo, paths, status)
+  const { found, reviewed } = await reviewFiles(repo, paths, status)
+  if (!expect || !paths.length || reviewed.length !== paths.length) {
+    toast.error('Could not check every change. Review the files in Changes before committing.')
+    return null
+  }
   if (found.length && !(await confirm(keyQuestion(found)))) return null
-  return commit(repo, message, { paths, expect })
+  return commit(repo, message, { paths, expect, reviewed })
 }

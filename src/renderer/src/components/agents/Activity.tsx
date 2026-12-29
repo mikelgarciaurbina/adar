@@ -279,11 +279,13 @@ function Card({ id, turn }: { id: string; turn: Turn }) {
     if (busy || !message.trim() || !Array.isArray(paths)) return
     setBusy(true)
     focusTerminal(id)
-    const sha = await commitChecked(turn.repo, message, paths, tab?.status)
-    setBusy(false)
-    if (!sha) return
-    writeMessage(id, '')
-    setWriting(false)
+    try {
+      if (!(await commitChecked(turn.repo, message, paths, tab?.status))) return
+      writeMessage(id, '')
+      setWriting(false)
+    } finally {
+      setBusy(false)
+    }
   }
 
   return (

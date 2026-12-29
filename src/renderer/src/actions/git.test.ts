@@ -339,6 +339,14 @@ describe('undo in the toast', () => {
     expect(entries[1].head).toEqual({ sha: 'e'.repeat(40), branch: 'next' })
   })
 
+  it('protects the first commit with the name of the branch the user saw', async () => {
+    const tab = useApp.getState().tabs[0]
+    const head = { sha: null, branch: 'first', detached: false, unborn: true }
+    useApp.setState({ tabs: [{ ...tab, refs: { ...tab.refs!, head } }] })
+    await commit(REPO, 'First', { paths: ['a.ts'] })
+    expect(apiMock.commit).toHaveBeenLastCalledWith(REPO, expect.objectContaining({ expect: { sha: null, branch: 'first' } }))
+  })
+
   it('commits from the HEAD there was when it was asked for, not from the one there is by then', async () => {
     const asked = { sha: 'f'.repeat(40), branch: 'before' }
     await commit(REPO, 'Theirs', { paths: ['a.ts'], expect: asked })

@@ -359,7 +359,9 @@ private hosts). Clean-room implementation: never copy GitKraken code, assets or 
     that is read again as it changes says its lines (`followed`);
     what is new since the card was last seen is lit for a moment (`shown.ts`, pure), or the folded folder it is in. The keyboard stays in the terminal,
     and Esc there is the agent's. It commits the card's own files and nothing else that is staged
-    (`toCommit`, `paths` of `api.commit` → `git commit --only`), only while HEAD is where the card saw it, and asks first when a
+    (`toCommit`, `paths` and `reviewed` of `api.commit` → `commitReviewed`). It checks the branch even before the
+    first commit, compares the full-index patches to a private Git index, and commits that snapshot with the
+    repository's hooks. Other staged files stay in the user's index. It asks first when a
     line they add looks like a key (`commitChecked`; the card itself says it of the files it follows). That is a hint: a file
     git shows no lines of, binary or too long, is not looked into. One grey line says when a file is on another agent's
     card too, since what changed in it may be of either (`sharedWith`); no line does not mean it is all of one. Where a

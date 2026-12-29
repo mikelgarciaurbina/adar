@@ -1,6 +1,7 @@
 // getDiff for every DiffTarget kind (unstaged, untracked, staged, commit, compare, stash).
 
 import { isUtf8 } from 'node:buffer'
+import { createHash } from 'node:crypto'
 import { promises as fs } from 'node:fs'
 import path from 'node:path'
 import type { DiffOptions, DiffTarget, FileDiff, FileStatusCode } from '@shared/types'
@@ -107,7 +108,11 @@ export function createDiffOps(ctx: GitContext): Pick<ReadOps, 'getDiff'> {
     okCodes?: number[]
   ): Promise<FileDiff | null> => {
     const res = await run(repo, args, okCodes)
-    return toFileDiff(res.stdout, !!res.truncated, p, fallbackStatus, oldPath, isLossyOutput(res))
+    const diff = toFileDiff(res.stdout, !!res.truncated, p, fallbackStatus, oldPath, isLossyOutput(res))
+    if (diff && !res.truncated && args.includes('--full-index')) {
+      diff.reviewVersion = createHash('sha256').update(res.stdoutBuffer ?? res.stdout).digest('hex')
+    }
+    return diff
   }
 
   const pathspec = (p: string, oldPath?: string) => (oldPath && oldPath !== p ? [oldPath, p] : [p])
@@ -118,6 +123,8 @@ export function createDiffOps(ctx: GitContext): Pick<ReadOps, 'getDiff'> {
       if (!target || typeof target !== 'object') throw invalidArgument('Missing diff target')
       const p = validateRelPath(target.path)
       const flags = diffFlags(opts)
+      // Check each side of a rename separately. Each patch must describe exactly one selected path.
+      if ((target.kind === 'staged' || target.kind === 'unstaged') && target.forCommit) flags.push('--no-renames', '--full-index')
 
       switch (target.kind) {
         case 'unstaged': {
@@ -148,7 +155,7 @@ export function createDiffOps(ctx: GitContext): Pick<ReadOps, 'getDiff'> {
 
         case 'staged': {
           const d = await diffOf(repo, ['diff', '--cached', ...flags, '--', p], p, 'modified')
-          if (d && d.status === 'added') {
+          if (!target.forCommit && d && d.status === 'added') {
             // A staged rename only shows as such when both paths are in the pathspec.
             const renames = await ctx.git(repo, ['diff', '--cached', '-M', '--name-status', '-z', '--diff-filter=R'], { allowFailure: true })
             const hit = parseNameStatusZ(renames.stdout).find((e) => e.path === p && e.oldPath)

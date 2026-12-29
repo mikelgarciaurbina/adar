@@ -40,6 +40,7 @@ import type {
   RecentRepo,
   ReflogEntry,
   RefsResult,
+  ReviewedPath,
   RepoInfo,
   ResetMode,
   RewordInfo,
@@ -286,7 +287,7 @@ export interface AdarApi {
   /** Returns the new commit sha. `paths`: these files as they are on disk and nothing else, whatever is staged. */
   commit(
     repo: string,
-    opts: { message: string; amend?: boolean; allowEmpty?: boolean; noVerify?: boolean; signoff?: boolean; expect?: HeadSnapshot; paths?: string[] }
+    opts: { message: string; amend?: boolean; allowEmpty?: boolean; noVerify?: boolean; signoff?: boolean; expect?: HeadSnapshot; paths?: string[]; reviewed?: ReviewedPath[] }
   ): Promise<string>
   /** Stop the commit that is being made (or a merge's), with its hooks: it ends as CANCELLED. False when there is none. */
   cancelCommit(repo: string): Promise<boolean>

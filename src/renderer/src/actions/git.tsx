@@ -21,7 +21,7 @@ import { currentBranch, defaultRemote, localForRemote, mainBranch, mainItTracks,
 import { pullNounFor, pullRequestForDrop, shouldOfferPullRequest, usePulls } from '@renderer/components/pulls/pullStore'
 import { StaleHistoryError, useApp, type CenterView, type HistoryEntry, type RefreshScope, type RepoTab } from '@renderer/store/appStore'
 import { describeError, AdarError } from '@shared/errors'
-import type { DiffTarget, FileChange, HeadSnapshot, OperationResult, PullMode, Ref, ResetMode, RewordInfo, Stash } from '@shared/types'
+import type { DiffTarget, FileChange, HeadSnapshot, OperationResult, PullMode, Ref, ResetMode, ReviewedPath, RewordInfo, Stash } from '@shared/types'
 
 // ── Helpers ────────────────────────────────────────────────────────────────
 
@@ -143,7 +143,7 @@ function headSha(repo: string): string | null {
 /** HEAD as the user sees it: what is done from it is refused when it has moved since. */
 export function headSeen(repo: string): HeadSnapshot | undefined {
   const head = tabOf(repo)?.refs?.head ?? tabOf(repo)?.info?.head
-  return head?.sha ? { sha: head.sha, branch: head.branch ?? null } : undefined
+  return head?.sha || (head?.unborn && head.branch) ? { sha: head.sha, branch: head.branch ?? null } : undefined
 }
 
 function headLabel(repo: string): string | null {
@@ -1387,7 +1387,7 @@ export async function ignorePath(repo: string, pattern: string): Promise<void> {
 }
 
 /** Create a commit (or amend). Returns the new sha, or null on failure. */
-export async function commit(repo: string, message: string, opts: { amend?: boolean; noVerify?: boolean; paths?: string[]; expect?: HeadSnapshot } = {}): Promise<string | null> {
+export async function commit(repo: string, message: string, opts: { amend?: boolean; noVerify?: boolean; paths?: string[]; expect?: HeadSnapshot; reviewed?: ReviewedPath[] } = {}): Promise<string | null> {
   const msg = message.trim()
   if (!msg) {
     toast.error('Commit message is required')
@@ -1399,7 +1399,10 @@ export async function commit(repo: string, message: string, opts: { amend?: bool
   const sha = await run(
     repo,
     { busy: 'commit', busyLabel: 'Committing…', note, success: (s: string) => `${opts.amend ? 'Amended' : 'Committed'} ${s.slice(0, 7)}` },
-    () => stoppable(repo, () => api.commit(repo, { message: msg, amend: opts.amend, noVerify: opts.noVerify, paths: opts.paths, ...((opts.amend || opts.paths) && { expect: seen }) }))
+    () => stoppable(repo, () => api.commit(repo, {
+      message: msg, amend: opts.amend, noVerify: opts.noVerify, paths: opts.paths,
+      ...((opts.amend || opts.paths) && { expect: seen }), ...(opts.reviewed && { reviewed: opts.reviewed })
+    }))
   )
   if (!sha) return null
   if (before) {

@@ -9,6 +9,7 @@ import type { GitContext } from '../context'
 import type { WriteOps } from '../ops'
 import { gitPath } from '../runner'
 import { appendIgnorePattern, normalizeIgnorePattern } from './gitignore'
+import { commitReviewed } from './reviewedCommit'
 import {
   assertHead,
   failure,
@@ -307,6 +308,10 @@ export function createWorktreeOps(ctx: GitContext): WorktreeOps {
         if (o.allowEmpty) args.push('--allow-empty')
         if (o.noVerify) args.push('--no-verify')
         if (o.signoff) args.push('--signoff')
+        if (o.reviewed !== undefined) {
+          if (!only || !o.expect || o.amend) throw invalid('A reviewed commit needs its paths and original HEAD')
+          return commitReviewed(ctx, repo, only, o.reviewed, o.expect, args, message, signal)
+        }
         let added: string[] = []
         let list: string | null = null
         if (only) {

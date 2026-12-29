@@ -388,6 +388,8 @@ export interface DiffHunk {
 
 export interface FileDiff {
   path: string
+  /** Digest of the full-index patch checked by the agent card, including binary object IDs. */
+  reviewVersion?: string
   oldPath?: string
   status: FileStatusCode
   binary: boolean
@@ -406,9 +408,9 @@ export interface FileDiff {
 
 export type DiffTarget =
   /** Working tree vs index. */
-  | { kind: 'unstaged'; path: string }
+  | { kind: 'unstaged'; path: string; forCommit?: boolean }
   /** Index vs HEAD. */
-  | { kind: 'staged'; path: string }
+  | { kind: 'staged'; path: string; forCommit?: boolean }
   /** Commit vs its first parent (or empty tree for root commits). */
   | { kind: 'commit'; sha: string; path: string; oldPath?: string }
   /** Arbitrary comparison between two revisions. */
@@ -420,6 +422,12 @@ export interface DiffOptions {
   /** Lines of context (default 3). */
   context?: number
   ignoreWhitespace?: boolean
+}
+
+export interface ReviewedPath {
+  path: string
+  staged: boolean
+  version: string
 }
 
 /** Revision selector for getFileContent: a commit-ish, the index, or the working tree. */
