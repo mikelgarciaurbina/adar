@@ -1,13 +1,12 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { ArrowUp, ChevronUp, FolderGit2, GitBranch, GitCommitHorizontal, X } from 'lucide-react'
 import { showActivity, showWorktree } from '@renderer/actions/agents'
-import { commit } from '@renderer/actions/git'
 import { reviewTurn } from '@renderer/actions/workReview'
 import { api } from '@renderer/api/client'
 import { LineCounts } from '@renderer/components/common/LineCounts'
 import { toast } from '@renderer/components/common/toast'
 import { FileList } from '@renderer/components/details/FileList'
-import { foldersOver } from '@renderer/components/details/fileTree'
+import { fileBaseName, foldersOver } from '@renderer/components/details/fileTree'
 import { forgetView, steadyViewMode, useFileViewMode } from '@renderer/components/details/viewMode'
 import { nothingToShow } from '@renderer/components/diff/changesModel'
 import { focusTerminal, useTerminals } from '@renderer/components/terminal/terminalStore'
@@ -18,6 +17,7 @@ import { agentName, askAgent, forgetQuestion, MAX_QUESTION, takes, useAsk, where
 import { fileCount, filesWords, itemsOf, pathsOf, reviewOf, toCommit, type FileItem, type Item, type Turn } from './turn'
 import { changesSince, kept, type Shown } from './shown'
 import { foldActivity, useActivity, writeMessage } from './activityStore'
+import { commitChecked, mayHoldKey, sharedWith } from './reviewChecks'
 import './agents.css'
 
 const MAX_LINES = 400
@@ -81,7 +81,7 @@ function Lines({ diff, repo, path, about, choose }: { diff: FileDiff; repo: stri
   )
 }
 
-type Read = FileDiff | string
+type Read = (FileDiff & { key: boolean }) | string
 
 function ReadDiff({ turn, item, onRead }: { turn: Turn; item: FileItem; onRead: (key: string, read: Read) => void }) {
   const repo = repoOf(turn, item)
@@ -94,7 +94,7 @@ function ReadDiff({ turn, item, onRead }: { turn: Turn; item: FileItem; onRead: 
     let live = true
     const target: DiffTarget = { kind: staged ? 'staged' : 'unstaged', path: item.path }
     api.getDiff(repo, target).then(
-      (d) => live && onRead(key, d),
+      (d) => live && onRead(key, { ...d, key: mayHoldKey(d) }),
       (err: unknown) => live && onRead(key, describeError(err))
     )
     return () => {
@@ -194,12 +194,21 @@ function Others({ turn, items }: { turn: Turn; items: readonly Item[] }) {
   )
 }
 
+const sharers = (id: string, by: readonly string[]): string => {
+  const { infos } = useTerminals.getState()
+  const own = agentName(infos[id])
+  const names = by.map((other) => agentName(infos[other]) || 'agent').map((name) => (name === own || name === 'agent' ? `another ${name}` : name))
+  return [...new Set(names)].join(' and ')
+}
+
 function Card({ id, turn }: { id: string; turn: Turn }) {
   const tab = useApp((s) => s.tabs.find((t) => t.path === turn.repo))
   const message = useActivity((s) => s.messages[id] ?? '')
   const [writing, setWriting] = useState(false)
   const [busy, setBusy] = useState(false)
   const at = useRef<HTMLDivElement>(null)
+  const turns = useActivity((s) => s.turns)
+  const shared = useMemo(() => sharedWith(id, turns), [id, turns])
   const paths = toCommit(turn, tab?.status, tab?.info?.state ?? 'none')
   const writes = writing && Array.isArray(paths)
   const stopped = writing && !writes
@@ -254,6 +263,7 @@ function Card({ id, turn }: { id: string; turn: Turn }) {
     setOpened(new Map(opened).set(key, !opened.get(key)))
   }
   const known = files.flatMap((f) => countsOf(f) ?? [])
+  const withKey = files.filter((f) => countsOf(f)?.key).map((f) => f.path)
   const total = files.length > 1 && known.length === files.length
 
   const onKeyDown = (e: React.KeyboardEvent) => {
@@ -269,7 +279,7 @@ function Card({ id, turn }: { id: string; turn: Turn }) {
     if (busy || !message.trim() || !Array.isArray(paths)) return
     setBusy(true)
     focusTerminal(id)
-    const sha = await commit(turn.repo, message, { paths })
+    const sha = await commitChecked(turn.repo, message, paths, tab?.status)
     setBusy(false)
     if (!sha) return
     writeMessage(id, '')
@@ -302,6 +312,16 @@ function Card({ id, turn }: { id: string; turn: Turn }) {
         <ReadDiff key={keyOf(item)} turn={turn} item={item} onRead={onRead} />
       ))}
       <div className="ag-card-list" ref={setList}>
+        {withKey.length > 0 && (
+          <div className="ag-note ag-note-key" data-tip={withKey.join('\n')}>
+            {withKey.length === 1 ? `May hold a key: ${fileBaseName(withKey[0])}` : `${withKey.length} files may hold a key`}
+          </div>
+        )}
+        {shared.files > 0 && (
+          <div className="ag-note" data-tip={`${filesWords(shared.files)} also on the card of ${sharers(id, shared.by)}\nAdar cannot tell who wrote ${shared.files === 1 ? 'it' : 'them'}`}>
+            May include another agent’s changes
+          </div>
+        )}
         <Others turn={turn} items={items.filter((i) => i.kind === 'away')} />
         <FileList
           dense

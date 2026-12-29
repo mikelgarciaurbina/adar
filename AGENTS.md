@@ -345,8 +345,11 @@ private hosts). Clean-room implementation: never copy GitKraken code, assets or 
     that is read again as it changes says its lines (`followed`);
     what is new since the card was last seen is lit for a moment (`shown.ts`, pure), or the folded folder it is in. The keyboard stays in the terminal,
     and Esc there is the agent's. It commits the card's own files and nothing else that is staged
-    (`toCommit`, `paths` of `api.commit` → `git commit --only`); where a file is partly staged or a merge is under way the
-    user chooses in the graph's changes instead. It is no notification.
+    (`toCommit`, `paths` of `api.commit` → `git commit --only`), only while HEAD is where the card saw it, and asks first when a
+    line they add looks like a key (`commitChecked`; the card itself says it of the files it follows). That is a hint: a file
+    git shows no lines of, binary or too long, is not looked into. One grey line says when a file is on another agent's
+    card too, since what changed in it may be of either (`sharedWith`); no line does not mean it is all of one. Where a
+    file is partly staged or a merge is under way the user chooses in the graph's changes instead. It is no notification.
     A line of that diff can be asked about (`ask.ts`; also a line of any diff, from its context menu, and the cursor's in Files, from the ⋯: `actions/askAgent.ts`): `path:line`
     and the question go into the agent's prompt, never sent, once it is neither at work nor showing a choice (until then they wait in the card).
     The main process looks again at what runs there before typing it (`terminalPut`); not on Windows, which does not say.

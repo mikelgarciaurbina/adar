@@ -339,10 +339,17 @@ describe('undo in the toast', () => {
     expect(entries[1].head).toEqual({ sha: 'e'.repeat(40), branch: 'next' })
   })
 
+  it('commits from the HEAD there was when it was asked for, not from the one there is by then', async () => {
+    const asked = { sha: 'f'.repeat(40), branch: 'before' }
+    await commit(REPO, 'Theirs', { paths: ['a.ts'], expect: asked })
+    expect(apiMock.commit).toHaveBeenLastCalledWith(REPO, expect.objectContaining({ expect: asked }))
+  })
+
   it('undoes and redoes a commit of some files without the composer or the files as they are now', async () => {
     const tab = useApp.getState().tabs[0]
     useApp.setState({ tabs: [{ ...tab, draft: { summary: 'Mine', description: '' }, commits: [{ sha: 'a'.repeat(40), parents: ['b'] }] } as unknown as RepoTab] })
     await commit(REPO, 'Theirs', { paths: ['a.ts'] })
+    expect(apiMock.commit).toHaveBeenLastCalledWith(REPO, expect.objectContaining({ paths: ['a.ts'], expect: { sha: 'a'.repeat(40), branch: 'next' } }))
     const at = { sha: 'd'.repeat(40), branch: 'next' }
     const entry = entries.at(-1)!
     await entry.undo(at)

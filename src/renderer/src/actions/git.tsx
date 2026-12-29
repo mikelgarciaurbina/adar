@@ -141,7 +141,7 @@ function headSha(repo: string): string | null {
 }
 
 /** HEAD as the user sees it: what is done from it is refused when it has moved since. */
-function headSeen(repo: string): HeadSnapshot | undefined {
+export function headSeen(repo: string): HeadSnapshot | undefined {
   const head = tabOf(repo)?.refs?.head ?? tabOf(repo)?.info?.head
   return head?.sha ? { sha: head.sha, branch: head.branch ?? null } : undefined
 }
@@ -1387,19 +1387,19 @@ export async function ignorePath(repo: string, pattern: string): Promise<void> {
 }
 
 /** Create a commit (or amend). Returns the new sha, or null on failure. */
-export async function commit(repo: string, message: string, opts: { amend?: boolean; noVerify?: boolean; paths?: string[] } = {}): Promise<string | null> {
+export async function commit(repo: string, message: string, opts: { amend?: boolean; noVerify?: boolean; paths?: string[]; expect?: HeadSnapshot } = {}): Promise<string | null> {
   const msg = message.trim()
   if (!msg) {
     toast.error('Commit message is required')
     return null
   }
-  const seen = headSeen(repo)
+  const seen = opts.expect ?? headSeen(repo)
   const before = seen?.sha
   const note: Note = {}
   const sha = await run(
     repo,
     { busy: 'commit', busyLabel: 'Committing…', note, success: (s: string) => `${opts.amend ? 'Amended' : 'Committed'} ${s.slice(0, 7)}` },
-    () => stoppable(repo, () => api.commit(repo, { message: msg, amend: opts.amend, noVerify: opts.noVerify, paths: opts.paths, ...(opts.amend && { expect: seen }) }))
+    () => stoppable(repo, () => api.commit(repo, { message: msg, amend: opts.amend, noVerify: opts.noVerify, paths: opts.paths, ...((opts.amend || opts.paths) && { expect: seen }) }))
   )
   if (!sha) return null
   if (before) {
