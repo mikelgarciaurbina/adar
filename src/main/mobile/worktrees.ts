@@ -1,4 +1,5 @@
 import { lstatSync } from 'node:fs'
+import { sep } from 'node:path'
 import type { Data } from '@shared/mobile'
 import { allows, hash, RemoteError, stale, type Paired } from './access'
 import type { Catalog, Folder } from './catalog'
@@ -42,7 +43,7 @@ export async function worktreeRows(catalog:Catalog, device:Paired, repo:Folder, 
     const own=tree.detached ? await b.getWorktreeOwnCommits(repo.path,path) : null
     if (sharedTree(catalog,device,path,tree.missing)!==other) throw stale()
     const files=allows(device,other.id,'files')
-    const nested=rows.some(r=>r.path.startsWith(path+'/')) || catalog.containsProject(other)
+    const nested=rows.some(r=>r.path.startsWith(path+sep)) || catalog.containsProject(other)
     const review=hash(JSON.stringify([other.id,tree,own,nested,ignored?.sort()]))
     const lockReview=hash(JSON.stringify([other.id,tree.branch,tree.locked]))
     return {...tree,project:other.id,changedFiles:files?tree.changedFiles:[],ignored:ignored?.length ?? 0,
