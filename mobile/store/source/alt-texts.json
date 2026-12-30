@@ -1,0 +1,22 @@
+{
+  "icon-512x512": "Dark deer antlers made of two branches on a light green background",
+  "feature-graphic-1024x500": "Your agents, in your pocket. A card where Claude Code asks for permission to run the payment tests, with Reject and Allow once",
+  "phone 01-agents": "List of coding agents on a Mac: two need an answer, one is working and one has finished",
+  "phone 02-permission": "Claude Code asks for permission to run npm test, with the buttons Reject and Allow once",
+  "phone 03-terminal": "Live terminal of a finished Claude Code session, with a box to write the next message",
+  "phone 04-graph": "Commit graph with five colored branches, their names and the time of each commit",
+  "phone 05-diff": "Changed lines of a file, with nine lines added and one removed, ready to stage",
+  "phone 06-commit": "New commit with its message, two changed files and the buttons Commit and Commit and push",
+  "phone 07-review": "Pull request with three passed checks and an open thread, ready to review or merge",
+  "phone 08-private": "Six-digit code that links the phone to the Mac, under a tree made of points of light",
+  "tablet 01-permission": "Three panels: the list of agents, a terminal asking for permission and the files changed in this turn",
+  "tablet 02-graph": "Three panels: branches and worktrees, the commit graph and the details of a commit",
+  "tablet 03-diff": "The list of changed files beside a side-by-side comparison of one of them, in the light theme",
+  "tablet 04-review": "The list of pull requests beside one of them, with its checks and an open thread",
+  "foldable 01-permission": "Unfolded wide screen: the list of agents, a terminal asking for permission and the files changed in this turn",
+  "foldable 02-graph": "Unfolded square screen: branches, the commit graph and the details of a commit",
+  "foldable 03-agents": "Folded, on the outer screen: the list of agents and what each one needs",
+  "foldable 04-diff": "Unfolded square screen: changed files beside the lines changed in one of them",
+  "foldable 05-review": "Unfolded wide screen: the list of pull requests beside one ready to review",
+  "foldable 06-graph": "Folded, on the outer screen: the commit graph with its branches"
+}

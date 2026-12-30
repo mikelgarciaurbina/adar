@@ -1,0 +1,9 @@
+<!doctype html><meta charset="utf-8"><style>html,body{margin:0;background:#000}canvas{display:block;width:100vw;height:100vh}</style><canvas></canvas>
+<script type="module">
+import { createScene } from './branches.js'
+const q = new URLSearchParams(location.search)
+const scene = createScene(document.querySelector('canvas'), { count: +(q.get('n') ?? 38000), background: '#' + (q.get('bg') ?? '0a0d0c'), reducedMotion: true })
+scene.setLayout({ x: +(q.get('x') ?? 0), y: +(q.get('y') ?? 0), scale: +(q.get('s') ?? 1) }, true)
+scene.setMorph(+(q.get('m') ?? 0)); scene.start?.()
+setTimeout(() => { window.ready = true }, +(q.get('t') ?? 3500))
+</script>

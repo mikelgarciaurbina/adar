@@ -1,0 +1,108 @@
+{
+  "apple": [
+    [
+      "App name",
+      30,
+      "chars",
+      "Adar: Agents, Terminal & Git"
+    ],
+    [
+      "Subtitle",
+      30,
+      "chars",
+      "Your coding agents, anywhere"
+    ],
+    [
+      "Promotional text",
+      170,
+      "chars",
+      "Your agents keep working on your Mac. See which one needs you, answer from your iPhone, read every line they changed and commit it before you are back at your desk."
+    ],
+    [
+      "Keywords",
+      100,
+      "bytes",
+      "developer,code,diff,commit,branch,pull,request,merge,review,repository,remote,shell,worktree,editor"
+    ],
+    [
+      "Description",
+      4000,
+      "chars",
+      "Adar puts the coding agents that run on your Mac in your pocket. Leave them working, step away from the desk and carry on from your iPhone or iPad: see who is busy, who has finished and who is waiting for you.\n\nNothing moves to the cloud. Your files, your terminals and Git stay on your Mac. Adar on your iPhone or iPad is a window onto that work, through a private link that you approve yourself.\n\nANSWER YOUR AGENTS\n• One list with every agent, in every project, sorted by what it needs from you\n• When Claude Code asks for permission, read the exact command and allow it once or reject it\n• Write to an agent, or attach a picture, in the same session you left open\n• See which files changed since you last asked for something\n\nUSE THE REAL TERMINAL\n• The same terminals as on your Mac, live, not a summary of them\n• Start Claude Code, Codex or a plain shell in any project\n• Esc, Tab, Ctrl and the arrows one tap away, and hardware keyboard shortcuts\n• Whoever is at the Mac always has priority over the keyboard\n\nUNDERSTAND YOUR REPOSITORY\n• A commit graph with branches, tags, merges and worktrees\n• Diffs with syntax colors, side by side when there is room\n• Stage a file, or only the part you want\n• Commit, push, pull, merge, rebase and solve conflicts\n• Open a file, fix it and save it\n\nREVIEW PULL REQUESTS\n• GitHub, GitLab, Bitbucket and Azure DevOps, with the accounts already set up on your Mac\n• Checks, threads, files and commits in one place\n• Comment, approve, ask for changes or merge\n\nMADE FOR EVERY SCREEN\n• One hand on iPhone, both sides of the fold on iPhone Duo, and up to three panels on iPad\n• Light and dark themes\n\nPRIVATE BY DESIGN\n• Your device talks to your Mac over your own Tailscale network\n• No Adar account and no Adar server in between\n• You check a code on both screens before a device is linked\n• You choose what each device may do in each project, and can take it back at any time\n• No ads, no tracking, no analytics\n\nWHAT YOU NEED\n• A Mac with Adar installed, turned on and with mobile access enabled in Settings\n• Tailscale on both the Mac and this device, signed in to the same private network\n• Adar for Mac is open source\n\nAdar shows its alerts while the app is open. It does not send push notifications.\n\nClaude Code, Codex, GitHub, GitLab, Bitbucket, Azure DevOps and Tailscale belong to their owners. Adar is an independent project and is not affiliated with them."
+    ],
+    [
+      "Copyright",
+      200,
+      "chars",
+      "2026 Mikel García"
+    ],
+    [
+      "Support URL",
+      2000,
+      "chars",
+      "https://github.com/mikelgarciaurbina/adar/issues"
+    ],
+    [
+      "Marketing URL (optional)",
+      2000,
+      "chars",
+      "https://adargit.com"
+    ],
+    [
+      "Privacy policy URL",
+      2000,
+      "chars",
+      "https://adargit.com/privacy"
+    ],
+    [
+      "Notes for App Review",
+      4000,
+      "bytes",
+      "WHAT THE APP IS\nAdar is the companion of Adar for Mac, a free and open source terminal with a Git client (https://github.com/mikelgarciaurbina/adar). It shows and controls the terminals and repositories of a Mac that belongs to the user. It is not a client for a cloud service, it sells nothing and it has no store.\n\nGUIDELINE 4.2.7\n- The app connects only to a Mac that the user owns, after that Mac approves it.\n- The connection goes over the user's own private network (Tailscale). There is no server of ours.\n- All software runs on the Mac. The app receives text and structured data and draws its own native interface. It does not mirror the Mac's screen.\n- There is no account to create, in the app or elsewhere.\n\nWHY THERE IS NO DEMO ACCOUNT\nThere are no accounts. The app needs a Mac to connect to. This video shows the whole flow on a real device, from linking to a commit: [LINK TO THE VIDEO]\n\nHOW TO TEST IT (about ten minutes, with one Mac)\n1. On the Mac, install Tailscale and sign in. Install Adar from https://adargit.com and open it.\n2. On the device, install Tailscale and sign in with the same account.\n3. In Adar for Mac, open any folder with a Git repository (File > Open Repository).\n4. In Adar for Mac, open Settings > Mobile, enable access and press Show QR code.\n5. In the app, press Scan QR code and point at the code. No camera? Press Use code and type the address, fingerprint and code shown on the Mac.\n6. Check that the six digits match and accept on the Mac. Choose Select all projects.\n7. In the app: Projects > your project > Graph, Changes, Files or Terminal.\nClaude Code and Codex are optional. A plain shell works without them.\n\nPERMISSIONS\n- Camera: only to read the QR code. Pictures are not kept.\n- Photos: only the picture the user picks to attach.\n- Local network: to reach the user's Mac.\n- Face ID: optional lock for the app.\n\nWEB PAGES\nA link printed in the user's own terminal can be opened inside the app after a tap. It is not a browser: the address cannot be typed or edited, and the page stays on the site of that link.\n\nENCRYPTION\nOnly standard TLS from the system, to talk to the user's Mac.\n\nCONTACT\n[NAME, PHONE AND EMAIL OF THE REVIEW CONTACT]"
+    ]
+  ],
+  "google": [
+    [
+      "App name",
+      30,
+      "chars",
+      "Adar: Agents, Terminal & Git"
+    ],
+    [
+      "Short description",
+      80,
+      "chars",
+      "Follow your coding agents, answer them and commit their work from your phone."
+    ],
+    [
+      "Full description",
+      4000,
+      "chars",
+      "Adar puts the coding agents that run on your Mac in your pocket. Leave them working, step away from the desk and carry on from your phone or tablet: see who is busy, who has finished and who is waiting for you.\n\nNothing moves to the cloud. Your files, your terminals and Git stay on your Mac. Adar on your phone is a window onto that work, through a private link that you approve yourself.\n\nANSWER YOUR AGENTS\n• One list with every agent, in every project, sorted by what it needs from you\n• When Claude Code asks for permission, read the exact command and allow it once or reject it\n• Write to an agent, or attach a picture, in the same session you left open\n• See which files changed since you last asked for something\n\nUSE THE REAL TERMINAL\n• The same terminals as on your Mac, live, not a summary of them\n• Start Claude Code, Codex or a plain shell in any project\n• Esc, Tab, Ctrl and the arrows one tap away, and hardware keyboard shortcuts\n• Whoever is at the Mac always has priority over the keyboard\n\nUNDERSTAND YOUR REPOSITORY\n• A commit graph with branches, tags, merges and worktrees\n• Diffs with syntax colors, side by side when there is room\n• Stage a file, or only the part you want\n• Commit, push, pull, merge, rebase and solve conflicts\n• Open a file, fix it and save it\n\nREVIEW PULL REQUESTS\n• GitHub, GitLab, Bitbucket and Azure DevOps, with the accounts already set up on your Mac\n• Checks, threads, files and commits in one place\n• Comment, approve, ask for changes or merge\n\nMADE FOR EVERY SCREEN\n• One hand on a phone, both sides of a foldable, and up to three panels on a tablet\n• Light and dark themes\n\nPRIVATE BY DESIGN\n• Your device talks to your Mac over your own Tailscale network\n• No Adar account and no Adar server in between\n• You check a code on both screens before a device is linked\n• You choose what each device may do in each project, and can take it back at any time\n\nWHAT YOU NEED\n• A Mac with Adar installed, turned on and with mobile access enabled in Settings\n• Tailscale on both the Mac and this device, signed in to the same private network\n• Adar for Mac is open source: adargit.com\n\nAdar shows its alerts while the app is open. It does not send push notifications.\n\nClaude Code, Codex, GitHub, GitLab, Bitbucket, Azure DevOps and Tailscale belong to their owners. Adar is an independent project and is not affiliated with them."
+    ],
+    [
+      "Release notes (What's new)",
+      500,
+      "chars",
+      "First version of Adar for your phone, foldable and tablet.\n\n• Every agent on your Mac in one list\n• Allow or reject what Claude Code asks for\n• Live terminals, commit graph, diffs and pull requests\n• A private link that you approve on your Mac"
+    ],
+    [
+      "Website",
+      2000,
+      "chars",
+      "https://adargit.com"
+    ],
+    [
+      "Privacy policy URL",
+      2000,
+      "chars",
+      "https://adargit.com/privacy"
+    ],
+    [
+      "App access instructions",
+      500,
+      "chars",
+      "No account or password. The app works with a Mac that runs Adar (free, adargit.com). 1) Install Tailscale on the Mac and the device, same account. 2) In Adar for Mac open a Git folder, then Settings > Mobile, enable it and press Show QR code. 3) In the app press Scan QR code, check the six digits and accept on the Mac. Video of the whole flow: [LINK]"
+    ]
+  ]
+}
