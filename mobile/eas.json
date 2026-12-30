@@ -14,7 +14,7 @@
     "production": {
       "autoIncrement": true,
       "android": {
-        "gradleCommand": ":app:bundleRelease --max-workers=1"
+        "gradleCommand": ":app:bundleRelease --max-workers=1 --init-script ../scripts/skia-one-by-one.gradle -PreactNativeArchitectures=arm64-v8a,armeabi-v7a"
       }
     }
   },

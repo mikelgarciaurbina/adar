@@ -83,7 +83,11 @@ eas build --platform android --profile production
 eas build --platform ios --profile production
 ```
 
-En Android, [eas.json](../eas.json) compila con `--max-workers=1`. Tres archivos de React Native Skia necesitan unos 2,5 GB de memoria cada uno, y con varias arquitecturas a la vez la máquina de EAS, de 16 GB, se queda sin memoria.
+En Android, [eas.json](../eas.json) adapta la compilación a la máquina de EAS, que tiene 16 GB de memoria y, en el plan gratuito, un límite de 45 minutos:
+
+- `--max-workers=1` hace que Gradle compile una biblioteca y una arquitectura cada vez.
+- [skia-one-by-one.gradle](../scripts/skia-one-by-one.gradle) compila los archivos de React Native Skia de uno en uno. Tres de ellos necesitan entre 2,5 y 3,5 GB cada uno, y `--max-workers` no limita los compiladores que lanza `ninja`.
+- Solo se compilan `arm64-v8a` y `armeabi-v7a`, las arquitecturas de los móviles y tabletas. Con `x86` y `x86_64`, las de los emuladores y algunos Chromebook, la compilación podría pasar de los 45 minutos. Con la máquina grande de EAS (`"resourceClass": "large"`, de pago) se pueden quitar los tres ajustes.
 
 ### Prueba en un iPhone o iPad
 

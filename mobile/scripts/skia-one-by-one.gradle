@@ -1,0 +1,12 @@
+// Three of Skia's C++ files take 2.5 to 3.5 GB each to compile. Together, with Gradle and Kotlin
+// open, they do not fit in EAS's machine (15.6 GB) and the system ends the build. `--max-workers`
+// does not reach them: ninja starts the compilers, as many as there are processors and two more.
+// This makes ninja compile Skia one file at a time. The other libraries keep using every processor.
+gradle.allprojects { project ->
+  if (project.name != 'shopify_react-native-skia') return
+  project.plugins.withId('com.android.library') {
+    project.android.defaultConfig.externalNativeBuild.cmake.arguments(
+      '-DCMAKE_JOB_POOLS=one=1',
+      '-DCMAKE_JOB_POOL_COMPILE=one')
+  }
+}
