@@ -1,0 +1,53 @@
+# What EAS Build uploads for Adar Mobile: only the app and the code it shares with the desktop.
+# EAS reads this file at the root of the repository and, while it exists, no .gitignore.
+# Patterns have no slash at the end: EAS would leave an empty folder in the package.
+
+# Nothing at the root (.git too), except these
+/*
+!/mobile
+!/packages
+!/src
+/src/*
+!/src/shared
+
+# The app's folder, without what a build does not read
+/mobile/.archive
+/mobile/.expo
+/mobile/design
+/mobile/docs
+/mobile/store
+/mobile/test
+
+# Made again by EAS on its own machine
+/mobile/android
+/mobile/ios
+/mobile/build
+/mobile/modules/*/android/build
+/mobile/modules/*/android/.gradle
+/mobile/modules/*/android/.cxx
+/mobile/modules/*/.build
+/mobile/modules/*/.swiftpm
+node_modules
+*.tsbuildinfo
+
+# mobile/src/generated is NOT here on purpose. Git ignores it, but the terminal and the editor
+# import it and it is made from the desktop's libraries, which EAS does not install.
+# Run `npm run views` in mobile/ before `eas build`.
+
+# Never uploaded: signing keys, builds and local settings
+*.jks
+*.keystore
+*.p8
+*.p12
+*.cer
+*.provisionprofile
+*.mobileprovision
+*.xcent
+*.ipa
+*.apk
+*.aab
+*.xcarchive
+.env
+.env.*
+*.log
+.DS_Store

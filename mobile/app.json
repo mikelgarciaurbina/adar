@@ -13,7 +13,8 @@
       "supportsTablet": true,
       "infoPlist": {
         "CFBundleDevelopmentRegion": "en",
-        "NSLocalNetworkUsageDescription": "Adar uses your private network to connect to the Mac you link."
+        "NSLocalNetworkUsageDescription": "Adar uses your private network to connect to the Mac you link.",
+        "ITSAppUsesNonExemptEncryption": false
       }
     },
     "android": {
@@ -30,30 +31,72 @@
         "android.permission.RECORD_AUDIO",
         "android.permission.READ_EXTERNAL_STORAGE",
         "android.permission.WRITE_EXTERNAL_STORAGE"
+      ],
+      "permissions": [
+        "android.permission.USE_BIOMETRIC",
+        "android.permission.USE_FINGERPRINT",
+        "android.permission.CAMERA"
       ]
     },
     "plugins": [
       "expo-router",
-      ["expo-dev-client", { "toolsButton": false }],
-      ["expo-splash-screen", {
-        "image": "./assets/icon.png",
-        "imageWidth": 104,
-        "backgroundColor": "#FBFAF8",
-        "dark": { "image": "./assets/icon.png", "backgroundColor": "#0C0C0C" }
-      }],
+      [
+        "expo-dev-client",
+        {
+          "toolsButton": false
+        }
+      ],
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/icon.png",
+          "imageWidth": 104,
+          "backgroundColor": "#FBFAF8",
+          "dark": {
+            "image": "./assets/icon.png",
+            "backgroundColor": "#0C0C0C"
+          }
+        }
+      ],
       "expo-font",
-      ["expo-secure-store", { "faceIDPermission": "Unlock Adar to access your Mac." }],
-      ["expo-local-authentication", { "faceIDPermission": "Unlock Adar to access your Mac." }],
-      ["expo-image-picker", {
-        "photosPermission": "Choose the image you want to attach for the agent.",
-        "cameraPermission": "Scan the QR code shown in Adar on your Mac.",
-        "microphonePermission": false
-      }],
-      ["expo-camera", {
-        "cameraPermission": "Scan the QR code shown in Adar on your Mac.",
-        "microphonePermission": false,
-        "recordAudioAndroid": false
-      }]
-    ]
+      [
+        "expo-secure-store",
+        {
+          "faceIDPermission": "Unlock Adar to access your Mac."
+        }
+      ],
+      [
+        "expo-local-authentication",
+        {
+          "faceIDPermission": "Unlock Adar to access your Mac."
+        }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Choose the image you want to attach for the agent.",
+          "cameraPermission": "Scan the QR code shown in Adar on your Mac.",
+          "microphonePermission": false
+        }
+      ],
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "Scan the QR code shown in Adar on your Mac.",
+          "microphonePermission": false,
+          "recordAudioAndroid": false
+        }
+      ]
+    ],
+    "extra": {
+      "router": {
+        "asyncRoutes": {
+          "web": true
+        }
+      },
+      "eas": {
+        "projectId": "f4983b9a-0ef0-4e50-b795-e68f2fdd6f37"
+      }
+    }
   }
 }
