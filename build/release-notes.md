@@ -9,6 +9,7 @@
   You can still stop the commit that finishes a merge.
 
 ### Fixed
+- Adar checks the creation time of Git metadata to distinguish a replacement repository in a shared folder.
 - Cancelling a new link from one phone still works if another device has just connected.
 - The toolbar keeps the count of connected devices when you switch tabs.
 

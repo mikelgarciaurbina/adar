@@ -14,6 +14,17 @@ import { Operations } from './operations'
 import type { DesktopTabs } from './tabs'
 import type { Streams } from './streams'
 
+// Model inode reuse even on systems whose allocator picks a fresh inode.
+const recreated = vi.hoisted(() => new Set<string>())
+vi.mock('node:fs', async load => {
+  const fs = await load<typeof import('node:fs')>()
+  return { ...fs, lstatSync(path: string, options?: { bigint?: false }) {
+    const stat = fs.lstatSync(path, options)
+    if (recreated.has(path)) stat.birthtimeMs += 1000
+    return stat
+  } }
+})
+
 isolateGitConfig()
 afterAll(cleanupTempDirs)
 
@@ -144,6 +155,22 @@ describe('grants after the Mac restarts', () => {
     expect(other.id).not.toBe(copy.id)
     expect(allows(f.devices[0], other.id)).toBe(false)
     expect(f.removed).toHaveBeenCalledWith([copy.id])
+  })
+
+  it.each(['marker', 'gitDir'])('refuses a recreated worktree %s even with the same inode', part => {
+    const repo = repository(), tree = join(tempDir(), 'tree')
+    git(repo, ['worktree', 'add', '-q', tree, '-b', 'side'])
+    const gitDir = git(tree, ['rev-parse', '--absolute-git-dir']).trim()
+    const f = saved([{ project: earlier(tree, 0, { gitDir }), grants: ['status', 'files'] }])
+    const original = f.catalog.admit(info(tree, gitDir))!
+    expect(allows(f.devices[0], original.id, 'files')).toBe(true)
+    recreated.add(part === 'marker' ? join(tree, '.git') : gitDir)
+    try {
+      expect(() => f.catalog.verify(original)).toThrow()
+      const current = f.catalog.admit(info(tree, gitDir))!
+      expect(current.id).not.toBe(original.id)
+      expect(allows(f.devices[0], current.id)).toBe(false)
+    } finally { recreated.clear() }
   })
 
   it('shared several times keep the choice of this start, or only what all of them allowed', () => {
