@@ -184,6 +184,14 @@ async function terminal({ send, last, frames, until, ok, messages, root }) {
   await until('drawn', d => d?.length === data.length)
   await frames()
   ok(last('input') == null, 'A PTY reply must not be sent as user input')
+  // The signs of an agent come from Adar's own font, as wide as any other cell.
+  const family = getComputedStyle(root.querySelector('.xterm-rows')).fontFamily
+  ok(/Symbols/.test(family), 'The terminal does not use the font of the signs')
+  const pen = document.createElement('canvas').getContext('2d')
+  pen.font = '100px Geist,Symbols,monospace'
+  for (const sign of '⏴⏵⏶⏷⏸⏹⏺⬅⬆⬇') {
+    ok(document.fonts.check('13px Symbols', sign) && Math.abs(pen.measureText(sign).width - 60) < .1, 'Not in the font: ' + sign)
+  }
   ok(root.querySelector('.live-region')?.getAttribute('aria-live') === 'off', 'Unbounded speech from xterm')
   for (const [width, height] of [[250, 90], [370, 0], [580, 415], [264, 120], [360, 347]]) {
     root.style.width = width + 'px'

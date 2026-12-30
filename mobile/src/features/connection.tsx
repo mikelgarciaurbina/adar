@@ -1,10 +1,10 @@
 import { checkRemote } from '../connection/receipts'
 import { useState } from 'react'
-import { Alert, Platform, View } from 'react-native'
+import { Alert, Linking, Platform, View } from 'react-native'
 import { router } from 'expo-router'
 import * as LocalAuthentication from 'expo-local-authentication'
 import {
-  Activity, Battery, Bell, BellOff, Check, ChevronRight, CircleAlert, Clock, Eye, FolderGit2, GitBranch, Info,
+  Activity, Battery, Bell, BellOff, Check, ChevronRight, CircleAlert, Clock, ExternalLink, Eye, FolderGit2, GitBranch, Info,
   Keyboard, Laptop, LockKeyhole, Minus, Plug, Plus, RefreshCw, Settings as Cog, Shield, Smartphone, X
 } from '../components/icons'
 import { action, localGitName, type Project, type Snapshot } from '@adar/mobile-protocol'
@@ -19,6 +19,7 @@ import { forgetWarning, jobName, publishedLater, unsettled, visibleJobs } from '
 import { pop, selectProject, show, useHeld, useNavigation } from '../stores/navigation'
 import { prefer, setLocalLock, usePreferences } from '../stores/preferences'
 import { useTheme } from '../theme'
+import { PRIVACY } from '../links'
 import { accessCount, accessHelp } from '../connection/permissions'
 import { GrantList } from './pairing'
 import { projectLabel } from './projects'
@@ -94,6 +95,7 @@ function Stepper({ name, field, min, max, step = 1 }: {
   </View>} />
 }
 export function Settings({ data }: { data: Snapshot }) {
+  const t = useTheme()
   const s = usePreferences()
   const muted=data.projects.filter(p=>s.muted.includes(p.id))
   async function silence() {
@@ -144,6 +146,8 @@ export function Settings({ data }: { data: Snapshot }) {
       </>}
       <Section title="Privacy"/>
       <Toggle title="Local lock" note="Ask who you are when you come back" value={s.lock} change={lock} />
+      <Row icon={Shield} title="Privacy policy" note="What this app handles and where it goes" onPress={() => Linking.openURL(PRIVACY)}
+        end={<ExternalLink color={t.dim} size={18} />} />
       <Section title="Hardware keyboard" />
       <Toggle title="Shortcuts" value={s.shortcuts} change={shortcuts => prefer({ shortcuts })} />
       {s.shortcuts && <Hint style={inset}>{Platform.OS==='ios'?

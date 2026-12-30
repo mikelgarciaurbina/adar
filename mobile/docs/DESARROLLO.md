@@ -20,7 +20,7 @@ npm --prefix mobile run views
 
 El identificador móvil es `com.overlayon.adar` en iOS, iPadOS y Android. Se configura en [app.json](../app.json). Para probar con un iPhone personal, selecciona el equipo de desarrollo en Xcode y conserva la firma y los perfiles fuera del repositorio. Usa un proyecto de prueba y revisa antes si el dispositivo ya tiene Adar.
 
-El proyecto mantiene dos archivos de bloqueo. Instala primero la raíz porque aporta las bibliotecas de terminal y editor y los paquetes compartidos. `views` genera el HTML local dentro de `mobile/src/generated/`. Vuelve a generarlo al modificar `mobile/views/`. Los scripts de arranque, compilación local con Expo y comprobación de tipos ya lo hacen.
+El proyecto mantiene dos archivos de bloqueo. Instala primero la raíz porque aporta las bibliotecas de terminal y editor y los paquetes compartidos. `views` genera el HTML local dentro de `mobile/src/generated/`. Vuelve a generarlo al modificar `mobile/views/`. Los símbolos que iOS dibuja como emoji y los que Android no tiene, como `⏺` y `⏵`, salen de una fuente propia, `assets/AdarSymbols.ttf`, que dibuja `scripts/make-symbols.py`. Los scripts de arranque, compilación local con Expo y comprobación de tipos ya lo hacen.
 
 ### Demostración con datos de prueba
 

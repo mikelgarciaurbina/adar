@@ -309,8 +309,19 @@ function bottom() {
   unread=false
   remember()
 }
+// Agents print signs that iOS draws as emoji and Android does not have. xterm keeps
+// the width it measured for each sign, so their font joins once it has loaded:
+// another font makes it measure again. It goes before the system's own font, which
+// on iOS brings the emoji with it.
+let symbols=false, chosen:Options['family']
+document.fonts.load('13px Symbols','⏺').then(() => {
+  symbols=true
+  setFont(term.options.fontSize!,chosen)
+}, () => {})
 function setFont(size:number,family:Options['family']) {
-  const name=family==='system'?'ui-monospace,Menlo,monospace':'Geist,monospace'
+  chosen=family
+  const name=family==='system'?(symbols?'Symbols,':'')+'ui-monospace,Menlo,monospace'
+    :'Geist,'+(symbols?'Symbols,':'')+'monospace'
   if (term.options.fontSize===size && term.options.fontFamily===name) return
   const {w,h}=cursor()
   const left=root.scrollLeft, top=root.scrollTop, atEnd=follow

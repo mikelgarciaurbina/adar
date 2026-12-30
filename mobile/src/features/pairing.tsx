@@ -14,6 +14,7 @@ import { forgetWarning, savedJob } from '../connection/receipts'
 import { useLink } from '../connection/session'
 import { Button, Card, Dock, Empty, Hint, IconButton, Label, Line, Mark, Row, Section, TextBox, Title, center, fill, inset, row } from '../components/ui'
 import { hue, useSize, useTheme } from '../theme'
+import { PRIVACY } from '../links'
 
 export function Accounts({ list, set, reason }: { list: Identity[]; set: (l: Identity[]) => void; reason?: string }) {
   const t = useTheme()
@@ -215,6 +216,7 @@ export function Pairing() {
     <View style={[row, { justifyContent: 'space-between', flexWrap: 'wrap', gap: 0 }]}>
       <Button variant="quiet" small onPress={manual}>Use code</Button>
       <Button variant="quiet" small onPress={() => setStep('help')}>Set up Tailscale</Button>
+      <Button variant="quiet" small onPress={() => Linking.openURL(PRIVACY)}>Privacy policy</Button>
     </View>
   </ScrollView>
   if (step === 'success' && linked) return <View style={[fill, { paddingTop: insets.top }]}>

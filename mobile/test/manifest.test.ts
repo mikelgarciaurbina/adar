@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { expo } from '../app.json'
+import { PRIVACY } from '../src/links'
+import { ROUTES } from '../../site/src/i18n/routes'
 
 test('both mobile targets use the Adar identity and support tablets',()=>{
   assert.equal(expo.ios.bundleIdentifier,'com.overlayon.adar')
@@ -22,4 +24,11 @@ test('camera access is for QR scanning and the client does not ask for a microph
     if (name==='expo-camera') assert.ok('recordAudioAndroid' in config && config.recordAudioAndroid===false)
   }
   assert.ok(!('NSMicrophoneUsageDescription' in expo.ios.infoPlist))
+})
+
+test('an app from the stores answers to its own links only, and its privacy policy is a page of the website',()=>{
+  const client=expo.plugins.find(p=>Array.isArray(p) && p[0]==='expo-dev-client')
+  assert.ok(Array.isArray(client) && typeof client[1]==='object' && 'addGeneratedScheme' in client[1])
+  assert.equal(client[1].addGeneratedScheme,false)
+  assert.equal(PRIVACY,'https://adargit.com/'+ROUTES.privacy.en)
 })

@@ -7,10 +7,13 @@ import { fileURLToPath } from 'node:url'
 
 process.chdir(fileURLToPath(new URL('../', import.meta.url)))
 const font = await readFile('node_modules/@expo-google-fonts/geist-mono/400Regular/GeistMono_400Regular.ttf', 'base64')
+// The signs that iOS draws as emoji or Android does not have: see make-symbols.py.
+const symbols = await readFile('assets/AdarSymbols.ttf', 'base64')
 const base = `@font-face{font-family:Geist;src:url(data:font/ttf;base64,${font})}
+@font-face{font-family:Symbols;src:url(data:font/ttf;base64,${symbols})}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body,#root{width:100%;height:100%;margin:0;padding:0;overscroll-behavior:none;-webkit-text-size-adjust:100%;text-size-adjust:100%}
-body{background:transparent;color:inherit;font:14px Geist,monospace}
+body{background:transparent;color:inherit;font:14px Geist,Symbols,monospace}
 #root{overflow:auto}
 input,button{font-size:16px}
 :focus{outline:none}`

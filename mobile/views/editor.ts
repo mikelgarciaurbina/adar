@@ -76,7 +76,7 @@ function preferences(o: Options): Extension {
     o.wrap ? EditorView.lineWrapping : [],
     EditorView.theme({
       '&': { height: '100%', color: fg, backgroundColor: bg, fontSize: (o.size ?? 14) + 'px' },
-      '.cm-scroller': { fontFamily: 'Geist,monospace', lineHeight: '1.55', overflow: 'auto', paddingBottom: '48px' },
+      '.cm-scroller': { fontFamily: 'Geist,Symbols,monospace', lineHeight: '1.55', overflow: 'auto', paddingBottom: '48px' },
       '.cm-content': { caretColor: accent, padding: '10px 0' },
       '.cm-line': { padding: '0 10px' },
       '.cm-gutters': { backgroundColor: bg, color: muted, border: 'none' },
