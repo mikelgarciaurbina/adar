@@ -10,6 +10,9 @@ import type { Backend } from '../backend'
 import { cleanupTempDirs, commitAll, git, initTestRepo, isolateGitConfig, tempDir, write } from '../git/read/__tests__/helpers'
 import { allows, hash, Pairing } from './access'
 import { Catalog } from './catalog'
+import { Operations } from './operations'
+import type { DesktopTabs } from './tabs'
+import type { Streams } from './streams'
 
 isolateGitConfig()
 afterAll(cleanupTempDirs)
@@ -73,6 +76,36 @@ describe('grants after the Mac restarts', () => {
     const again = new Pairing(f.file, vi.fn())
     expect(new Catalog({ terminals: null } as unknown as Backend, vi.fn(), again).admit(info(repo))!.id).toBe(folder.id)
     expect(allows(again.config.devices[0], folder.id, 'files')).toBe(true)
+  })
+
+  it('recovers receipts under the verified new id without extending grants or accepting old ids', async () => {
+    const repo = repository(), from = earlier(repo, 2)
+    const f = saved([{ project: from, grants: ['status', 'files', 'edit'] }], [{ project: 'other', grants: ['status'] }])
+    const dir = dirname(f.file), device = f.devices[0].id, id = randomUUID()
+    mkdirSync(join(dir, 'receipts'))
+    writeFileSync(join(dir, 'receipts', device + '.' + id + '.json'), JSON.stringify({
+      device, project: from, fingerprint: hash('save'), required: ['files', 'edit'], created: Date.now(),
+      value: { id, status: 'done', message: 'Saved' }
+    }))
+    const project = f.catalog.admit(info(repo))!.id
+    const pairing = new Pairing(f.file, vi.fn())
+    const [phone, other] = pairing.config.devices
+    expect(phone.migrations).toEqual([{ from, to: project }])
+    expect(other.migrations).toBeUndefined()
+    expect(pairing.inspect(new Set()).devices[0]).not.toHaveProperty('migrations')
+    const ops = new Operations(f.catalog, {} as Streams, {} as DesktopTabs, () => true, vi.fn(), dir)
+    try {
+      for (const route of ['result', 'checked', 'cancel'] as const) {
+        const input = route === 'checked' ? { id, project, outcome: 'none' } : { id, project }
+        expect(await ops.handle(phone, route, input, vi.fn())).toMatchObject({ status: 'done' })
+        await expect(ops.handle(phone, route, { ...input, project: from }, vi.fn())).rejects.toMatchObject({ code: 'FORBIDDEN' })
+      }
+      pairing.change(device, [{ project, grants: ['status'] }])
+      const reduced = pairing.config.devices.find(d => d.id === device)!
+      await expect(ops.handle(reduced, 'result', { id, project }, vi.fn())).rejects.toMatchObject({ code: 'FORBIDDEN' })
+      pairing.change(device, [])
+      expect(pairing.config.devices.find(d => d.id === device)!.migrations).toEqual([])
+    } finally { ops.dispose() }
   })
 
   it('cover linked worktrees, plain folders and groups', () => {

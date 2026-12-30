@@ -4,6 +4,7 @@ import { create } from 'zustand'
 import { z } from 'zod'
 import type { Project } from '@adar/mobile-protocol'
 import { fieldByField, keep, recover } from '../connection/vault'
+import { projectKeys } from '../connection/scope'
 import { shortProject } from '../features/projectModel'
 
 const group = z.object({ id: z.string(), name: z.string(), color: z.string(), icon: z.string(), local:z.boolean().optional() })
@@ -57,6 +58,15 @@ export async function arrange(device: string, change: (current: State) => Partia
     if (next === revision) useGroups.setState(saved)
     throw error
   }
+}
+
+export function migrateGroups(moves: ReadonlyMap<string,string>) {
+  const {device, assigned, aliases, closed} = useGroups.getState()
+  if (![...Object.keys(assigned), ...Object.keys(aliases), ...closed].some(id => moves.has(id))) return
+  const {key, records} = projectKeys(moves)
+  void arrange(device, current => ({
+    assigned:records(current.assigned), aliases:records(current.aliases), closed:[...new Set(current.closed.map(key))]
+  })).catch(() => undefined)
 }
 
 export function groupList(state: State, projects: Project[], includeEmpty = false) {

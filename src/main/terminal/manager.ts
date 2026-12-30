@@ -100,7 +100,7 @@ export interface TerminalObserver {
   input?(id: string): void
   claudeSettings?(id:string,owner:string):string|undefined
   resize(id: string, cols: number, rows: number, temporary?: boolean): void
-  exit(id: string): void
+  exit(id: string, final?: { startedAt: number; offset: number; replay: string }): void
 }
 
 interface Session {
@@ -1058,7 +1058,7 @@ export class TerminalManager {
   private onExit(s: Session, code: number, signal: number): void {
     s.ended = true
     s.stopped?.()
-    this.observer?.exit(s.info.id)
+    this.observer?.exit(s.info.id, { startedAt: s.info.startedAt, offset: s.outputOffset, replay: s.replay.text })
     this.flush(s)
     if (s.looking) clearTimeout(s.looking)
     this.sessions.delete(s.info.id)

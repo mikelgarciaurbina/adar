@@ -126,7 +126,7 @@ export class Streams implements TerminalObserver {
     this.requests?.withdraw(id)
     for (const peer of this.peers) {
       if (peer.device.id === id) {
-        send(peer, revoked ? { type: 'revoked' } : { type: 'permission', access })
+        send(peer, revoked ? { type: 'revoked' } : { type: 'permission', access, migrations: peer.device.migrations?.filter(m => access.some(a => a.project === m.to)) })
         this.disconnect(peer, revoked ? 4003 : 4001)
       }
     }
@@ -164,7 +164,7 @@ export class Streams implements TerminalObserver {
     })
     // Access might have changed after the client's HTTPS snapshot and
     // before this socket was authorized. The client must compare both.
-    send(peer, { type: 'ready', v: VERSION, access: device.access })
+    send(peer, { type: 'ready', v: VERSION, access: device.access, migrations: device.migrations })
     this.changed()
   }
 
@@ -353,7 +353,7 @@ export class Streams implements TerminalObserver {
         send(p, { type: 'resize', id, cols, rows, temporary })
     }
   }
-  exit(id: string) {
+  exit(id: string, final?: Parameters<TerminalObserver['exit']>[1]) {
     this.requests?.exit(id)
     this.local(id)
     this.versions.delete(id)
@@ -362,7 +362,23 @@ export class Streams implements TerminalObserver {
     // refresh goes out later, when the list no longer has it.
     const owner = this.peers.size ? this.manager?.list().find(t => t.id === id)?.owner : undefined
     if (owner) this.opened(owner)
-    for (const p of this.peers) if (p.watches.delete(id)) send(p, { type: 'end', id })
+    for (const p of this.peers) {
+      const w = p.watches.get(id)
+      if (!w) continue
+      p.watches.delete(id)
+      if (!p.authorized() || !this.reads(p, w)) continue
+      // The next drain callback can no longer read this PTY. Queue its last
+      // bounded tail before 'end', without keeping dead sessions around.
+      if (final?.startedAt === w.startedAt && w.next < final.offset) {
+        const missing = final.offset - w.next
+        if (missing <= final.replay.length) {
+          const tail = final.replay.slice(-missing)
+          if (p.ws.bufferedAmount + Buffer.byteLength(tail) + 128 <= STUCK) this.output(p, w, tail)
+        }
+      }
+      const gap = final && (final.startedAt !== w.startedAt || w.next !== final.offset)
+      send(p, { type: 'end', id, gap: gap || undefined })
+    }
   }
 
   direct(d: Paired, event: Outbound) {

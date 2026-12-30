@@ -288,11 +288,16 @@ describe.skipIf(process.platform !== 'darwin')('Adar Mobile', () => {
     f.link(secret)
     expect((await f.send('link', {}, secret)).status).toBe(200)
     const { ws, events } = await f.websocket(secret)
-    // The one that was linked before does not go with it.
-    expect((await f.send('link', { withdraw: true })).status).toBe(200)
+    const withdraw = async (token: string) => (await f.send('link', { withdraw: true }, token)).body
+    expect(await withdraw(randomBytes(32).toString('hex'))).toEqual({ v: 1, withdrawn: false })
     expect((await f.inspect()).devices).toHaveLength(2)
-    expect((await f.send('link', { withdraw: true }, secret)).status).toBe(200)
-    expect((await f.inspect()).devices.map(d => d.id)).toEqual([f.device])
+    // The first phone can still cancel its own link without revoking the second.
+    expect(await withdraw(f.token)).toEqual({ v: 1, withdrawn: true })
+    expect((await f.send('snapshot', {}, secret)).status).toBe(200)
+    expect((await f.send('snapshot', {})).status).toBe(401)
+    expect(await withdraw(secret)).toEqual({ v: 1, withdrawn: true })
+    expect(await withdraw(secret)).toEqual({ v: 1, withdrawn: false })
+    expect((await f.inspect()).devices).toHaveLength(0)
     expect(await waitFor(() => ws.readyState === WebSocket.CLOSED)).toBe(true)
     expect(events.at(-1)).toEqual({ type: 'revoked' })
     expect((await f.send('snapshot', {}, secret)).status).toBe(401)

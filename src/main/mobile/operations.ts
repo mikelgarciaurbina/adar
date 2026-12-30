@@ -135,6 +135,12 @@ class Receipts {
   }
 }
 
+// Only translate the project on a receipt already owned by this device.
+// Incoming reads and mutations still require a current project and grants.
+function receiptProject(d: Paired, project: string) {
+  return d.migrations?.find(m => m.from === project)?.to ?? project
+}
+
 export class Operations {
   readonly reader: Reader
   private running = new Map<string, Running>()
@@ -199,7 +205,7 @@ export class Operations {
         const {id,project,outcome}=input.data
         if (!allows(d,project)) throw forbidden()
         const old=this.jobs.get(d.id,id,true)
-        if (old && (old.project!==project || !allows(d,project,...old.required))) throw forbidden()
+        if (old && (receiptProject(d,old.project)!==project || !allows(d,project,...old.required))) throw forbidden()
         if (old && old.value.status!=='unknown') return old.value
         const key=keyOf(d.id,id)
         if (this.checking.has(key)) throw new RemoteError('BUSY','Ya se está comprobando este resultado.',409)
@@ -226,7 +232,7 @@ export class Operations {
             const check=()=>{ guard(); this.catalog.verify(folder) }
             const value=await verifyPush(this.catalog.backend,folder.path,id,old.push,check)
             check()
-            this.jobs.checked({...old,value},false)
+            this.jobs.checked({...old,project,value},false)
             return value
           } finally { this.checking.delete(key) }
         }
@@ -244,7 +250,7 @@ export class Operations {
       if (!allows(d, project)) throw forbidden()
       const key = keyOf(d.id, id)
       const row = this.jobs.get(d.id, id, true)
-      if (!row || row.project !== project) return unknown(id)
+      if (!row || receiptProject(d, row.project) !== project) return unknown(id)
       if (!allows(d, project, ...row.required)) throw forbidden()
       if (route === 'cancel') {
         const active = this.running.get(key)

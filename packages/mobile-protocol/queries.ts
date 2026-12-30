@@ -43,6 +43,7 @@ const workspace = z.object({
   // Unlike stagedStamp, indexStamp stays the same across a soft reset.
   // filesStamp is the index and the working tree, without a single reference.
   indexStamp:digest, filesStamp:digest.optional(), published:b.nullable(),
+  mergeRef:b.optional(),
   state: z.enum(['none','merge','rebase','rebase-interactive','cherry-pick','revert','bisect','am']),
   operation: z.object({ what: maybe, onto: maybe }).optional(),
   step: z.object({version:digest,instance:digest.optional(),sha:sha.optional(),edit:b,skippable:b,progress:n.optional(),

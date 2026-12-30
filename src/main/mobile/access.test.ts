@@ -154,6 +154,25 @@ describe('device pairing', () => {
     expect(pair.authenticate(header, peer)).toBe(second)
   })
 
+  it('confirms withdrawal only for the matching link, even after another phone and a restart', () => {
+    const file = join(tempDir(), 'access.json')
+    const pair = new Pairing(file, vi.fn())
+    pair.enable(url, node)
+    const other = 'e'.repeat(64)
+    for (const token of [key, other]) {
+      pair.invite(url, pin)
+      pair.request({ ...data, proof: hash(token), key: pair.inspect(new Set()).invitation!.data.key }, peer)
+      pair.approve(pair.inspect(new Set()).pending!.id, [])
+      pair.authenticate('Bearer ' + token, peer, true)
+    }
+    const restarted = new Pairing(file, vi.fn())
+    expect(restarted.withdraw(header, hash('elsewhere'))).toBe(false)
+    expect(restarted.withdraw(header, peer)).toBe(true)
+    expect(restarted.withdraw(header, peer)).toBe(false)
+    expect(restarted.authenticate('Bearer ' + other, peer).proof).toBe(hash(other))
+    expect(restarted.inspect(new Set()).devices[0]).not.toHaveProperty('withdrawUntil')
+  })
+
   it('withdraws only the live request from its originating peer and expires unclaimed approvals', () => {
     let now = 100
     const file = join(tempDir(), 'access.json')

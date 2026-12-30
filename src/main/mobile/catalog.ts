@@ -331,6 +331,6 @@ export class Catalog {
     // Do not reopen an old path before Desktop's trust check, or send its
     // name. A count distinguishes a cold start from an empty grant list.
     const unopened = selected.filter(a=>!this.replaced.has(a.project)).length - projects.length
-    return { v: 1, mac, device: d.name, deviceId: d.id, power, projects, terminals, ...(unopened ? { unopened } : {}), at: Date.now() }
+    return { v: 1, mac, device: d.name, deviceId: d.id, power, projects, terminals, ...(d.migrations?.length ? { migrations: d.migrations } : {}), ...(unopened ? { unopened } : {}), at: Date.now() }
   }
 }

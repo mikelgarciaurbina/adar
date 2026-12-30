@@ -2,7 +2,7 @@ import { create } from 'zustand'
 import { movePosition, type EditorPosition } from '../features/editorModel'
 import { bookmark, type Bookmark } from '../features/markdownPosition'
 import type { Combination } from '../features/fileModel'
-import type { Scope } from '../connection/scope'
+import { projectKeys, type Scope } from '../connection/scope'
 import type { Data, MobileTerminal } from '@adar/mobile-protocol'
 
 export interface BufferState extends EditorPosition {
@@ -169,6 +169,15 @@ export function pendingDestination(project:string,path:string) {
   const folded=(p:string)=>p.normalize('NFD').toLowerCase()
   return Object.values(useBuffers.getState().all).some(b=>b.project===project && !b.draft &&
     folded(b.path)===folded(path) && (b.text!==b.original || !!b.merge || !!b.submitted))
+}
+export function migrateBuffers(moves: ReadonlyMap<string,string>) {
+  const {key, records} = projectKeys(moves)
+  const file = <T extends Place>(value:T) => ({...value, project:key(value.project), key:key(value.key)})
+  useBuffers.setState(s => ({
+    all: records(s.all,file), places: records(s.places,file), messages: records(s.messages),
+    // A prepared action is bound to the identity it was reviewed under.
+    preparing: Object.fromEntries(Object.entries(s.preparing).filter(([k]) => key(k) === k))
+  }))
 }
 export function restrictBuffers(projects: Scope[]) {
   const visible=(file:Pick<BufferState,'project'>)=>projects.some(p=>p.id===file.project && p.grants.includes('files'))

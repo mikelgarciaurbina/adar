@@ -5,13 +5,16 @@ const fs = require('node:fs')
 const os = require('node:os')
 const path = require('node:path')
 const { spawnSync } = require('node:child_process')
+// Under Xvfb the window is on a private display. Chromium can limit a hidden
+// Linux window to one frame per second even with backgroundThrottling off.
+const virtual = process.platform === 'linux' && process.env.GITHUB_ACTIONS === 'true'
 
 if (!process.versions.electron) {
   const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'adar-views-'))
   try {
     const { ELECTRON_RUN_AS_NODE, ...env } = process.env
     const result = spawnSync(require('electron'), ['--user-data-dir=' + temp, __filename], {
-      env, stdio: 'inherit', timeout: 60_000
+      env, stdio: 'inherit', timeout: virtual ? 180_000 : 60_000
     })
     if (result.error) throw result.error
     process.exitCode = result.status ?? 1
@@ -25,7 +28,7 @@ if (!process.versions.electron) {
   app.whenReady().then(async () => {
     app.dock?.hide()
     const win = new BrowserWindow({
-      show: false, width: 580, height: 500,
+      show: virtual, width: 580, height: 500,
       webPreferences: {
         backgroundThrottling: false, sandbox: true, contextIsolation: true,
         nodeIntegration: false, partition: 'adar-test-views'
@@ -315,10 +318,13 @@ async function editor({ send, last, frames, until, ok, root }) {
   const large='Una línea de un documento largo\n'.repeat(2000)
   post('init',{revision:12,text:large,editable:true})
   await frames(5)
-  const quiet=last('state')
-  for (let i=0;i<4;i++) {post('insert',{text:'x'});await frames(2)}
+  const quiet=last('state'), started=performance.now()
+  // One burst. A pair of animation frames can take longer than the editor's
+  // debounce on a busy runner. A pause like that should actually send text.
+  for (let i=0;i<4;i++) post('insert',{text:'x'})
   ok(last('state')===quiet,'A long text was sent again on each key')
   await until('state',v=>v.serial===4)
+  ok(performance.now()-started >= 300,'A long text was sent before typing paused')
   ok(last('state').text==='xxxx'+large,'A long text lost what was typed')
   post('insert',{text:'y'})
   post('blur')

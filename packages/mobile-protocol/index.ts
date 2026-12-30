@@ -34,6 +34,10 @@ export const selection = z.strictObject({ project: opaqueId, grants: permissions
 export type Selection = z.infer<typeof selection>
 export const MAX_SHARED_PROJECTS = 200
 export const access = z.array(selection).max(MAX_SHARED_PROJECTS)
+// Per-device continuity for already admitted folders. Never accepted as grants.
+export const migrations = z.array(z.strictObject({
+  from: z.string().regex(/^[0-9a-f]{32}$/), to: z.string().regex(/^[0-9a-f]{40}$/)
+})).max(MAX_SHARED_PROJECTS).optional()
 // The same grants as the phone hears them.
 const sharedAccess = z.array(z.object(selection.shape)).max(MAX_SHARED_PROJECTS)
 
@@ -171,7 +175,7 @@ export const project = z.object({
 export type Project = z.infer<typeof project>
 export const snapshot = z.object({
   v: z.literal(VERSION), mac: z.string(), device: z.string(), deviceId: opaqueId, power,
-  projects: z.array(project), unopened: z.number().int().min(0).optional(), terminals: z.array(terminal), at: z.number()
+  projects: z.array(project), migrations, unopened: z.number().int().min(0).optional(), terminals: z.array(terminal), at: z.number()
 })
 export type Snapshot = z.infer<typeof snapshot>
 
@@ -208,16 +212,16 @@ export const inbound = z.discriminatedUnion('type', [
 ])
 export type Inbound = z.infer<typeof inbound>
 export const outbound = z.discriminatedUnion('type', [
-  z.object({ type: z.literal('ready'), v: z.literal(VERSION), access: sharedAccess }),
+  z.object({ type: z.literal('ready'), v: z.literal(VERSION), access: sharedAccess, migrations }),
   z.object({ type: z.literal('pong') }),
   z.object({ type: z.literal('refresh'), project: opaqueId.optional(), topic: z.enum(['git','terminals','operations','projects']) }),
   z.object({ type: z.literal('progress'), id: opaqueId, percent: z.number().optional(), done: z.boolean().optional() }),
-  z.object({ type: z.literal('permission'), access: sharedAccess }),
+  z.object({ type: z.literal('permission'), access: sharedAccess, migrations }),
   z.object({ type: z.literal('revoked') }),
   z.object({ type: z.literal('stream'), id: opaqueId, channel: z.uint32(), cols: z.number(), rows: z.number(),
     initial: z.string().max(80).regex(/^(?:\x1b\[\?(?:1|6|7|25|45|66|1049|2004)[hl]){1,8}$/).optional(),
     from: z.int().nonnegative(), reset: z.boolean(), gap: z.boolean(), startedAt: z.number(), temporary:z.boolean().optional() }),
-  z.object({ type: z.literal('end'), id: opaqueId }),
+  z.object({ type: z.literal('end'), id: opaqueId, gap: z.boolean().optional() }),
   z.object({ type: z.literal('resize'), id: opaqueId, cols: z.number(), rows: z.number(), temporary:z.boolean().optional() }),
   z.object({ type: z.literal('control'), id: opaqueId, epoch: z.uint32(), by: z.string(), version: z.uint32(), request: z.uint32().optional() }),
   z.object({ type: z.literal('error'), id: opaqueId.optional(), message: z.string(), op: z.enum(['watch','take','width','input']).optional() })

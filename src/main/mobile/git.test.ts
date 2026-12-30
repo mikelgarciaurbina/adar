@@ -61,6 +61,9 @@ const hook=(repo:string,name:string,body:string)=>{
 function published() {
   const repo=initTestRepo(), bare=tempDir()
   git(bare,['init','-q','--bare','-b','main'])
+  // commit-tree in the remote needs its own identity, even on a clean runner.
+  git(bare,['config','user.name','Test User'])
+  git(bare,['config','user.email','test@example.com'])
   write(repo,'lib/main.ts','uno\ndos\ntres\n')
   commitAll(repo,'Base')
   git(repo,['remote','add','origin',bare])
@@ -297,6 +300,7 @@ describe('merging from the phone',()=>{
   it('is named by the branch chosen, which must still be there',async()=>{
     const {f,sha}=await topic()
     const w=await f.ws()
+    expect(w.mergeRef).toBe(true)
     expect(await f.act({kind:'merge',from:sha,ref:'refs/heads/dev',mode:'normal'},w)).toMatchObject({status:'failed',code:'STALE'})
     expect(await f.act({kind:'merge',from:sha,ref:'refs/heads/tema',mode:'normal'},w)).toMatchObject({status:'done'})
     expect(subject(f.repo)).toBe("Merge branch 'tema' into dev")

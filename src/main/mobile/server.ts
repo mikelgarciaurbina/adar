@@ -156,8 +156,8 @@ export class MobileServer {
       const input = linkRequest.safeParse(await parse(req, 1024))
       if (!input.success) throw invalid()
       if (!current()) throw forbidden()
-      if (input.data.withdraw) pairing.withdraw(req.headers.authorization, peer)
-      else pairing.authenticate(req.headers.authorization, peer, true)
+      if (input.data.withdraw) return send(res, 200, { v: VERSION, withdrawn: pairing.withdraw(req.headers.authorization, peer) })
+      pairing.authenticate(req.headers.authorization, peer, true)
       return send(res, 200, { v: VERSION })
     }
     const device = pairing.authenticate(req.headers.authorization,peer)

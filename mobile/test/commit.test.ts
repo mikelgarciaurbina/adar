@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { conflictingRemoteNames, overlapsRemote, remoteCaseClash } from '@adar/core/references'
 import { actionStamp,needs,required,type Workspace } from '@adar/mobile-protocol'
-import { commitKey, commitReview, commitState, rewriteScope, syncReview, syncState, trackedRemote, fetchLabel, pushReady, stepTitle, mergeModes, moveNote, pullNames, typedName } from '../src/features/commitModel'
+import { commitKey, commitReview, commitState, rewriteScope, syncReview, syncState, trackedRemote, fetchLabel, pushReady, stepTitle, mergeModes, mergeSource, moveNote, pullNames, typedName } from '../src/features/commitModel'
 import { commitFiles, fileMarks, lineCounts, localFiles, macReasons } from '../src/features/changeModel'
 import { discardMessage, selectionFor } from '../src/features/diffModel'
 import { intentFor, planMove as plan, settleMove, type History, type Movement } from '../src/features/historyModel'
@@ -11,6 +11,13 @@ import { finishCommit, here, pop, resetNavigation, selectProject, show, submitCo
 import { clearSubmitted,rememberText,useBuffers } from '../src/stores/buffers'
 
 const a='a'.repeat(40),b='b'.repeat(40),c='c'.repeat(40)
+test('Merge always pins the commit and sends a ref only to Macs that accept one', () => {
+  const ref = 'refs/heads/topic'
+  assert.deepEqual(mergeSource(workspace(), a, ref), {from:a})
+  assert.deepEqual(mergeSource({mergeRef:true}, a, ref), {from:a,ref})
+  assert.deepEqual(mergeSource({mergeRef:true}, a), {from:a})
+})
+
 function workspace(branch='topic',sha=a,tracking=b):Workspace {
   const head={branch,sha,detached:false,unborn:false}
   return {
