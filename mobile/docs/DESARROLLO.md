@@ -76,6 +76,15 @@ NODE_ENV=production xcodebuild -workspace ios/Adar.xcworkspace -scheme Adar \
 
 Con el simulador de pruebas abierto, instala `build/ios/Build/Products/Release-iphonesimulator/Adar.app` con `xcrun simctl install booted` seguido de esa ruta. Abre Adar con `xcrun simctl launch booted com.overlayon.adar`. La compilación de simulador solo sirve para el simulador. Para usar un iPhone o iPad físico, selecciona el dispositivo y el equipo de firma correspondiente en Xcode.
 
+### Compilar para las tiendas
+
+```sh
+eas build --platform android --profile production
+eas build --platform ios --profile production
+```
+
+En Android, [eas.json](../eas.json) compila con `--max-workers=1`. Tres archivos de React Native Skia necesitan unos 2,5 GB de memoria cada uno, y con varias arquitecturas a la vez la máquina de EAS, de 16 GB, se queda sin memoria.
+
 ### Prueba en un iPhone o iPad
 
 Abre `ios/Adar.xcworkspace` en Xcode, selecciona el esquema Adar, el equipo de desarrollo y el dispositivo autorizado. Con la configuración Release, la app incluye el código JavaScript y se puede probar con Metro cerrado. Comprueba el identificador, la firma y que el perfil incluya el dispositivo. Xcode puede utilizar un perfil de desarrollo con comodín y firmar la app con el identificador concreto de Adar. Consulta las guías de Apple sobre [ejecución en un dispositivo](https://developer.apple.com/documentation/xcode/running-your-app-on-simulated-or-physical-devices) y [perfiles de desarrollo](https://developer.apple.com/documentation/technotes/tn3125-inside-code-signing-provisioning-profiles).
