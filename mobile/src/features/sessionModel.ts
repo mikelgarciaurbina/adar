@@ -12,8 +12,8 @@ export function launcherPlan(p: Project, picked: string | undefined, prompt: boo
   const choice = picked ? p.launchers.find(l => l.id === picked) : undefined
   const name = shell ? 'Terminal' : choice?.name
   if (!name || (prompt && !choice?.agent)) {
-    const reason = picked ? 'El lanzador elegido ya no está disponible. Elige otro.' :
-      p.grants.includes('agents') ? 'No hay agentes disponibles en este Mac.' : accessHelp(['agents'],p)
+    const reason = picked ? 'The chosen launcher is no longer available. Choose another one.' :
+      p.grants.includes('agents') ? 'There are no agents available on this Mac.' : accessHelp(['agents'],p)
     return { choice: undefined, name: undefined, reason }
   }
   const required: Grant[] = shell ? ['terminal'] : prompt ? ['agents','terminal','output','files'] :

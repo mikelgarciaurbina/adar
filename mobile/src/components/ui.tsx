@@ -144,7 +144,7 @@ export function Find({ value, set, placeholder, autoFocus, onSubmit }: {
     <TextBox ref={field} accessibilityLabel={placeholder} placeholder={placeholder} value={value} onChangeText={set}
       style={[fill, { fontSize: 15 * usePreferences(s => s.scale), borderWidth: 0, paddingVertical: 6, paddingHorizontal: 0, minHeight: touch - 2 }]}
       autoFocus={autoFocus} returnKeyType="search" onSubmitEditing={() => perform(onSubmit)} />
-    {!!value && <IconButton label="Borrar búsqueda" icon={X} size={17} onPress={() => set('')} />}
+    {!!value && <IconButton label="Clear search" icon={X} size={17} onPress={() => set('')} />}
   </View>
 }
 export function Line({ strong = false }: { strong?: boolean }) {
@@ -262,7 +262,7 @@ export const backIcon = android ? ArrowLeft : ChevronLeft
 export function Title({ title, subtitle, end, back = pop }: { title: string; subtitle?: string; end?: ReactNode; back?: Run | false }) {
   const scale = useScale()
   const sheet = useContext(SheetContext)
-  const inner = back && (!sheet || back !== pop) ? <IconButton label="Volver" icon={backIcon} size={android ? 20 : 24} onPress={back} /> : null
+  const inner = back && (!sheet || back !== pop) ? <IconButton label="Back" icon={backIcon} size={android ? 20 : 24} onPress={back} /> : null
   const lines = scale >= large ? 2 : 1
   if (sheet) {
     const below = !!end && scale >= large
@@ -274,7 +274,7 @@ export function Title({ title, subtitle, end, back = pop }: { title: string; sub
           {!!subtitle && <Hint cap={2} lines={lines}>{subtitle}</Hint>}
         </View>
         {!below && end}
-        <IconButton target={sheet.target} label="Cerrar" icon={X} onPress={sheet.close} />
+        <IconButton target={sheet.target} label="Close" icon={X} onPress={sheet.close} />
       </View>
       {below && <View style={row}>{end}</View>}
     </View>
@@ -361,7 +361,7 @@ export function AccessNote({grant}:{grant:Grant}) {
   return <Banner icon={LockKeyhole} color={t.mid} title={accessHelp([grant])}/>
 }
 export function Denied({ grant }: { grant: Grant }) {
-  return <Empty icon={LockKeyhole} title={'Falta el permiso «' + grantNames[grant] + '»'} note={accessHelp([grant])} />
+  return <Empty icon={LockKeyhole} title={'Missing permission: ' + grantNames[grant]} note={accessHelp([grant])} />
 }
 export function Busy({ label }: { label?: string }) {
   const t = useTheme()
@@ -369,5 +369,5 @@ export function Busy({ label }: { label?: string }) {
   return <View style={[sheet && !sheet.tall ? { minHeight: 200 } : fill, center, { padding: 20, gap: 10 }]}><ActivityIndicator color={t.accent} />{!!label && <Hint>{label}</Hint>}</View>
 }
 export function Failure({ error, retry }: { error: unknown; retry?: Run }) {
-  return <Empty title={message(error)} icon={AlertCircle}>{retry && <Button onPress={retry}>Volver a comprobar</Button>}</Empty>
+  return <Empty title={message(error)} icon={AlertCircle}>{retry && <Button onPress={retry}>Check again</Button>}</Empty>
 }

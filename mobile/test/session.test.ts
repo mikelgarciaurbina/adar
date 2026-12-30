@@ -152,18 +152,18 @@ test('an expired certificate says so and where to renew it, never that it is ano
   await ready()
   control.fail='PIN'
   await s.sync()
-  assert.match(state().reason!,/huella/)
+  assert.match(state().reason!,/fingerprint/)
   control.fail='CERTIFICATE'
   await s.reconnect()
   assert.equal(state().status,'unverified')
-  assert.match(state().reason!,/caducado.*Settings → Mobile.*Reset identity/)
-  assert.doesNotMatch(state().reason!,/huella/)
+  assert.match(state().reason!,/expired.*Settings → Mobile.*Reset identity/)
+  assert.doesNotMatch(state().reason!,/fingerprint/)
   control.fail=''
   void s.reconnect()
   await ready()
   wire.close(4013)
   assert.equal(state().status,'unverified')
-  assert.match(state().reason!,/caducado/)
+  assert.match(state().reason!,/expired/)
 })
 test('coming back to the app starts the waits between attempts again',async t=>{
   const {ready,control,calls}=await setup(t)
@@ -289,7 +289,7 @@ test('A missed permission frame removes unsaved files before mounting and report
   assert.equal(buffers.useBuffers.getState().all[key],undefined)
   t.mock.timers.tick(5001)
   await ready()
-  assert.equal(state().feedback?.title,'Se retiró un documento sin guardar al perder el acceso.')
+  assert.equal(state().feedback?.title,'An unsaved document was removed when access was lost.')
   t.mock.timers.tick(5001)
   await s.reconnect()
   await ready()
@@ -476,7 +476,7 @@ for (const moment of ['on connecting','in an event','behind a close without its 
     checkWork(b,true)
     assert.equal(navigation().pages.some(p=>p.project===a),false)
     assert.equal(s.unopened(a),false)
-    assert.equal(state().feedback?.title,'Se retiró un documento sin guardar al perder el acceso.')
+    assert.equal(state().feedback?.title,'An unsaved document was removed when access was lost.')
   })
 }
 test('a folder not opened yet keeps only what its remaining grants allow',async t=>{
@@ -538,7 +538,7 @@ test('returning to the foreground cannot take over a connection opened in anothe
     if (lock) s.foreground(true)
     await setImmediate()
     assert.equal(state().status,'lost')
-    assert.match(state().reason??'',/otra instancia/)
+    assert.match(state().reason??'',/another window/)
     assert.equal(calls.length,1)
   }
   await s.reconnect()
@@ -626,12 +626,12 @@ test('a file deleted on the Mac is saved again at its own path, only while nothi
   const saved:Action[]=[]
   const other=wire.request
   wire.request=async(route,body)=>{
-    if (route==='read') return there===undefined ? answer({code:'NOT_FOUND',message:'Ya no está disponible en el Mac.'},404) :
+    if (route==='read') return there===undefined ? answer({code:'NOT_FOUND',message:'It is no longer available on the Mac.'},404) :
       answer({version:there,text:'back',bom:false,size:4})
     if (route!=='act') return other(route,body)
     const {id,action}=JSON.parse(body)
     saved.push(action)
-    return answer(folder?{id,status:'done',version:'v9',message:'Guardado en el Mac.'}:{id,status:'failed',code:'NOT_FOUND',message:'Ya no está disponible en el Mac.'})
+    return answer(folder?{id,status:'done',version:'v9',message:'Saved on the Mac.'}:{id,status:'failed',code:'NOT_FOUND',message:'It is no longer available on the Mac.'})
   }
   // The usual save never creates a file that somebody deleted.
   assert.equal(await code(saving.saveBuffer(buffer())),'NOT_FOUND')
@@ -640,7 +640,7 @@ test('a file deleted on the Mac is saved again at its own path, only while nothi
   assert.equal(saved.length,0)
   there=undefined
   folder=false
-  await assert.rejects(saving.saveBuffer(buffer(),true),/carpeta/)
+  await assert.rejects(saving.saveBuffer(buffer(),true),/folder/)
   assert.equal(buffer().submitted,undefined)
   assert.equal(buffer().text,'mine')
   folder=true
@@ -1010,14 +1010,14 @@ test('A group fetch continues past a settled failure even with the generic UNKNO
   const started:string[]=[]
   await fetches.fetchGroup(mac.id,'team',[a,b,c,e,d],false,{
     async inspect(p) {
-      if (p===e) throw new Problem('UNKNOWN','No se pudo consultar.',400)
+      if (p===e) throw new Problem('UNKNOWN','Could not check.',400)
       return 'ok'
     },
     async fetch(p,_stamp,begin) {
       const id=randomUUID()
       begin(id)
       started.push(p)
-      const error=new Problem('UNKNOWN','Git no pudo traer las referencias.',409)
+      const error=new Problem('UNKNOWN','Git could not fetch the references.',409)
       s.useLink.setState(state=>({jobs:[{project:p,at:1,kind:'fetch',id,result:{id,
         status:p===b?'failed':'done',code:p===b?'UNKNOWN':undefined,message:p===b?error.message:'Listo'}},...state.jobs]}))
       if (p===b) throw error
@@ -1026,7 +1026,7 @@ test('A group fetch continues past a settled failure even with the generic UNKNO
   })
   assert.deepEqual(started,[a,b,d])
   assert.deepEqual(get().rows.map(r=>r.status),['done','failed','skipped','failed','done'])
-  assert.match(get().rows[2].note,/acceso a Git/)
+  assert.match(get().rows[2].note,/access to Git/)
   snapshot.projects=snapshot.projects.filter(p=>p.id!==c)
   await s.sync()
   assert.deepEqual(get().rows.map(r=>r.project),[a,b,e,d])
@@ -1037,8 +1037,8 @@ test('duplicate names after mobile regrouping still identify their original Mac 
   const second={...folder(b),name:'api',groupId:'two',group:'Reservas'}
   const sameGroup={...groups.useGroups.getInitialState(),assigned:{[a]:'',[b]:''}}
   const [shop,travel]=groups.displayProjects(sameGroup,[first,second])
-  assert.equal(projectLabel(shop),'api · Grupo Tienda (Mac) / main')
-  assert.equal(projectLabel(travel),'api · Grupo Reservas (Mac) / main')
+  assert.equal(projectLabel(shop),'api · Group Tienda (Mac) / main')
+  assert.equal(projectLabel(travel),'api · Group Reservas (Mac) / main')
   assert.equal(first.location,undefined)
   assert.equal(second.location,undefined)
   assert.equal(first.group,'Tienda')
@@ -1126,7 +1126,7 @@ function cleanupSetup() {
   const ref=(name:string)=>({name,fullName:'refs/heads/'+name,sha,type:'branch' as const})
   const w={
     refs:{branches:[ref('main'),ref('fix'),ref('pre')],remotes:[]},
-    remotes:[{name:'origin',pushUrl:'Destino local del Mac',endpoint:'1'.repeat(64),sameDestination:true}],
+    remotes:[{name:'origin',pushUrl:'Local destination on the Mac',endpoint:'1'.repeat(64),sameDestination:true}],
     remoteStamp:'remote',stamp:'stamp',keptBranches:[]
   } as unknown as Workspace
   const info:Data['cleanup']={base:'main',baseRefs:['refs/heads/main'],remoteName:'origin',protected:[],
@@ -1146,7 +1146,7 @@ function cleanupSetup() {
       const id=randomUUID()
       started(id)
       calls.push(action)
-      if (action.kind==='deleteRemoteBranch' && calls.length===2) return {id,status:'failed',code:'INVALID_ARGUMENT',message:'No se puede publicar.'}
+      if (action.kind==='deleteRemoteBranch' && calls.length===2) return {id,status:'failed',code:'INVALID_ARGUMENT',message:'Cannot push.'}
       if (action.kind==='deleteBranch') w.refs.branches=w.refs.branches.filter(r=>r.name!==action.branch)
       return {id,status:'done',message:'Hecho'}
     }
@@ -1216,7 +1216,7 @@ test('A disconnect between cleanup steps reconciles the submitted receipt withou
     started(id)
     calls.push(action)
     s.background(false)
-    throw new Problem('OFFLINE','Sin conexión')
+    throw new Problem('OFFLINE','Offline')
   }})
   assert.deepEqual(get().rows.map(r=>r.state),['unknown','skipped'])
   s.foreground()
@@ -1279,7 +1279,7 @@ test('A changed branch is skipped individually. A network failure stops the batc
   assert.equal(calls.length,1)
   clean.clearCleanup(a)
   info.local[1].sha=valid
-  await clean.executeCleanup(a,{review,selected},{...driver,async pulls(){throw new Problem('NETWORK','No se pudo consultar')}})
+  await clean.executeCleanup(a,{review,selected},{...driver,async pulls(){throw new Problem('NETWORK','Could not check')}})
   assert.deepEqual(get().rows.map(r=>r.state),['failed','skipped'])
   await clean.executeCleanup(a,{resume:[first.key,pre.key]},driver)
   assert.equal(calls.length,1)

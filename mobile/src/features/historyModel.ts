@@ -1,9 +1,9 @@
 import type { Action, Result, Workspace } from '@adar/mobile-protocol'
 
 const labels={
-  commit:'el commit',amend:'la modificación del commit',reword:'el cambio de mensaje',reset:'el reset',
-  cherryPick:'el cherry-pick',revert:'el revert',merge:'el merge',pull:'el pull',rebase:'el rebase',
-  interactive:'el rebase interactivo',checkout:'el cambio de rama',push:'el push'
+  commit:'the commit',amend:'the amended commit',reword:'the reworded message',reset:'the reset',
+  cherryPick:'the cherry-pick',revert:'the revert',merge:'the merge',pull:'the pull',rebase:'the rebase',
+  interactive:'the interactive rebase',checkout:'the branch switch',push:'the push'
 }
 type Mode='keep'|'mixed'|'soft'|'switch'|'published'
 type Intent={
@@ -76,7 +76,7 @@ export function planMove(w:Workspace,m:Movement) {
   const refs=ends(m)
   const {from,to,fromBranch,toBranch}=refs
   if (w.state!=='none' || w.status.conflicted.length || w.head.branch!==fromBranch) return
-  const title=(m.done?'Rehacer ':'Deshacer ')+labels[m.kind]
+  const title=(m.done?'Redo ':'Undo ')+labels[m.kind]
   // The receipt can arrive before the first workspace refresh.
   if (from!==to && w.head.sha===to) return
   if (w.head.sha!==from) return {...refs,reason:'moved',title} as const
@@ -92,11 +92,11 @@ export function planMove(w:Workspace,m:Movement) {
   if (m.mode!=='soft' && w.status.staged.length) return {...refs,reason:'index',title} as const
   const action:Action=m.mode==='switch'?{kind:'checkout',branch:toBranch,expected:to}:
     {kind:'reset',sha:to,mode:m.mode,reversal:{indexStamp:w.indexStamp,unpublished}}
-  const effect=m.mode==='switch'?'Git cambiará de rama y actualizará los archivos. Conservará ambas ramas.':
+  const effect=m.mode==='switch'?'Git will switch branches and update the files. Both branches are kept.':
     m.mode==='soft'?(!m.done && m.kind==='commit'?
-      'Los cambios del commit quedarán preparados. Git conservará el índice y los archivos.':
-      'Solo se moverá la rama. Git conservará el índice y los archivos.'):
-    m.mode==='mixed'?'Git ajustará el índice al destino. Conservará los archivos sin preparar.':
-      'Git actualizará los archivos y conservará los cambios locales compatibles. Si entran en conflicto, se detendrá.'
+      'The changes of the commit will stay staged. Git keeps the index and the files.':
+      'Only the branch moves. Git keeps the index and the files.'):
+    m.mode==='mixed'?'Git will set the index to the destination. The files are kept, unstaged.':
+      'Git will update the files and keep compatible local changes. If they conflict, it will stop.'
   return {...refs,action,effect,title}
 }

@@ -23,8 +23,8 @@ interface Props { p:Project; section?:RefSection; embedded?:boolean; from?:strin
 export function References(props:Props) {
   const {p,section,from,branch} = props
   const q = useWorkspace(p)
-  if (p.plain) return <Empty title="Esta carpeta aún no usa Git" />
-  if (!q.data) return <Wait title="Ramas" query={q} />
+  if (p.plain) return <Empty title="This folder does not use Git yet" />
+  if (!q.data) return <Wait title="Branches" query={q} />
   const w = q.data
   switch (section) {
     case 'worktrees': return <Trees p={p} w={w} from={from} branch={branch} />
@@ -41,25 +41,25 @@ function StashContents({p,w,s,restore,setRestore}:{p:Project;w:Workspace;s:Stash
   const enabled=online && !!q.data && w.state==='none' && !w.status.conflicted.length && permitted(p,'git')
   const kept=!!w.status.staged.length
   const files=q.data?.files??[]
-  const note=kept?'Ya hay cambios preparados. Se conservarán y el stash se aplicará sin preparar.':
-    restore?'Se intentará restaurar también lo que estaba preparado.':'Se aplicará sin preparar los cambios.'
+  const note=kept?'Some changes are already staged. They are kept, and the stash will be applied unstaged.':
+    restore?'What was staged will be restored too, if possible.':'The changes will be applied unstaged.'
   const apply=(pop:boolean)=>confirmGit(p,w,{kind:'applyStash',index,sha,pop,restoreIndex:restore&&!kept},
-    pop?'Aplicar y retirar':'Aplicar stash',join(stashTitle(s),short(sha),s.ref)+'\n'+note+
-      (pop?'\nSe retirará si todo se recupera. Si falta una versión preparada, conservaremos la entrada.':''),pop)
+    pop?'Apply and remove':'Apply stash',join(stashTitle(s),short(sha),s.ref)+'\n'+note+
+      (pop?'\nIt will be removed if everything is recovered. If a staged version is missing, the stash is kept.':''),pop)
   return <>
     <Card>
       {!q.data ? <Wait query={q}/> : <>
         <DiffRows p={p} files={files.slice(0,6)} target={f=>({kind:'stash',index,sha,path:f.path})} />
-        {files.length>6 && <Button variant="link" onPress={()=>openCommit(p,sha,false,index)}>Ver los {files.length} archivos</Button>}
-        {!files.length && <Hint style={inset}>No hay diferencias visibles con el commit de origen.</Hint>}
+        {files.length>6 && <Button variant="link" onPress={()=>openCommit(p,sha,false,index)}>View all {files.length} files</Button>}
+        {!files.length && <Hint style={inset}>No visible differences from the source commit.</Hint>}
       </>}
       <View style={[row,{padding:12}]}>
-        <Button style={fill} disabled={!enabled} onPress={()=>apply(false)}>Aplicar</Button>
-        <Button style={fill} disabled={!enabled || !permitted(p,'edit')} onPress={()=>apply(true)}>Aplicar y retirar</Button>
+        <Button style={fill} disabled={!enabled} onPress={()=>apply(false)}>Apply</Button>
+        <Button style={fill} disabled={!enabled || !permitted(p,'edit')} onPress={()=>apply(true)}>Apply and remove</Button>
       </View>
     </Card>
     {kept?<Hint style={[inset,{paddingVertical:12}]}>{note}</Hint>:
-      <Toggle title="Recuperar también lo preparado" note="Vuelve a dejar el índice como estaba" value={restore} change={setRestore}/>}
+      <Toggle title="Bring back what was staged too" note="Leaves the index as it was" value={restore} change={setRestore}/>}
   </>
 }
 function Stashes({p,w}:{p:Project;w:Workspace}) {
@@ -76,23 +76,23 @@ function Stashes({p,w}:{p:Project;w:Workspace}) {
     if (!picked && selected) expand(selected.sha)
   },[picked,selected?.sha])
   return <>
-    <Title title="Stashes" subtitle={projectLabel(p)} end={<IconButton label="Guardar en stash" icon={Plus}
+    <Title title="Stashes" subtitle={projectLabel(p)} end={<IconButton label="Stash" icon={Plus}
       disabled={!permitted(p,'git') || !online || w.state!=='none' || !(w.status.staged.length || w.status.unstaged.length)} onPress={()=>stashChanges(p,w)} />} />
-    {(!text && w.refs.stashes.length<4)?null:<Bar><Find value={text} set={set} placeholder="Buscar por mensaje o rama" /></Bar>}
+    {(!text && w.refs.stashes.length<4)?null:<Bar><Find value={text} set={set} placeholder="Search by message or branch" /></Bar>}
     <FlatList style={[fill,{width:'100%',maxWidth:760,alignSelf:'center'}]} data={entries} keyboardShouldPersistTaps="handled"
       keyExtractor={s=>s.ref+'/'+s.sha}
-      ListHeaderComponent={entries.length?<Section title={pluralize(entries.length,'guardado')}/>:undefined}
+      ListHeaderComponent={entries.length?<Section title={pluralize(entries.length,'stash','stashes')}/>:undefined}
       renderItem={({item:s})=>
         <View style={[inset,{marginBottom:10}]}>
           <View style={[row,{gap:0,backgroundColor:t.panel,borderRadius:12}]}>
             <View style={fill}><Row title={stashTitle(s)} expanded={s===selected} style={s===selected && {backgroundColor:t.selected}} end={false}
-              note={join(age(s.date),'sobre '+short(s.baseSha),s.branch)} lines={2}
+              note={join(age(s.date),'on '+short(s.baseSha),s.branch)} lines={2}
               onPress={()=>s===selected?openCommit(p,s.sha,false,s.index):expand(s.sha)}/></View>
-            <IconButton icon={Ellipsis} color={t.mid} label={'Acciones de '+s.ref} onPress={()=>stashMenu(p,w,s)}/>
+            <IconButton icon={Ellipsis} color={t.mid} label={'Actions for '+s.ref} onPress={()=>stashMenu(p,w,s)}/>
           </View>
           {s===selected && <StashContents p={p} w={w} s={s} restore={keep==='yes'} setRestore={v=>toggle(v?'yes':'no')}/>}
         </View>}
-      ListEmptyComponent={<Empty title={text?'Sin coincidencias':'No hay cambios guardados en stash'} />} />
+      ListEmptyComponent={<Empty title={text?'No matches':'There are no stashes'} />} />
   </>
 }
 function Branches({p,w,embedded}:{p:Project;w:Workspace;embedded?:boolean}) {
@@ -120,16 +120,16 @@ function Branches({p,w,embedded}:{p:Project;w:Workspace;embedded?:boolean}) {
   const results=local.length+remote.length+tags.length
   const open = (section:RefSection)=>show({kind:'refs',section},p.id)
   async function options() {
-    const action = await choose('Ramas y referencias',[
-      {label:'Crear rama',value:'new',disabled:!allowed,icon:GitBranchPlus},
-      {label:folders?'Ver lista plana':'Agrupar por carpetas',value:'group',icon:Folder},
-      {label:'Limpiar ramas…',value:'cleanup',disabled:!allowed},
-      {label:'Nunca limpiar…',value:'keep',note:w.keptBranches.join(', ') || 'Añadir regla',disabled:!allowed},
-      {label:'Reflog y recuperación',value:'rescue',icon:History},
-      {label:'Crear tag en HEAD',value:'tag',disabled:!allowed || !w.head.sha,icon:Tag},
-      {label:'Guardar en stash',value:'stash',disabled:!allowed,icon:Archive},
+    const action = await choose('Branches and references',[
+      {label:'Create branch',value:'new',disabled:!allowed,icon:GitBranchPlus},
+      {label:folders?'View as a flat list':'Group by folder',value:'group',icon:Folder},
+      {label:'Clean up branches…',value:'cleanup',disabled:!allowed},
+      {label:'Never clean up…',value:'keep',note:w.keptBranches.join(', ') || 'Add rule',disabled:!allowed},
+      {label:'Reflog and recovery',value:'rescue',icon:History},
+      {label:'Create tag at HEAD',value:'tag',disabled:!allowed || !w.head.sha,icon:Tag},
+      {label:'Stash',value:'stash',disabled:!allowed,icon:Archive},
       {label:'Fetch',value:'fetch',disabled:!allowed || !w.remotes.length,icon:Cloud},
-      {label:'Ver cambios',value:'changes'}
+      {label:'View changes',value:'changes'}
     ],projectLabel(p))
     switch(action) {
       case 'new': return newBranch(p,w)
@@ -141,13 +141,13 @@ function Branches({p,w,embedded}:{p:Project;w:Workspace;embedded?:boolean}) {
       case 'fetch': return show({kind:'sync',mode:'fetch'},p.id)
       case 'changes': return selectProject(p.id,'changes')
       case 'keep': {
-        const rule = await choose('Nunca limpiar',[
-          {label:'Añadir un nombre o patrón',value:''},
-          ...w.keptBranches.map(r=>({label:r,value:r,note:'Toca para retirar la regla'}))
+        const rule = await choose('Never clean up',[
+          {label:'Add a name or pattern',value:''},
+          ...w.keptBranches.map(r=>({label:r,value:r,note:'Tap to remove the rule'}))
         ])
         if (rule===null) return
-        const pattern = rule || await askName('Nunca limpiar','Por ejemplo, release/*','',{mono:true})
-        if (pattern) return confirmGit(p,w,{kind:'keep',branch:pattern,keep:!rule},rule?'Retirar regla':'Guardar regla',pattern,!!rule)
+        const pattern = rule || await askName('Never clean up','For example, release/*','',{mono:true})
+        if (pattern) return confirmGit(p,w,{kind:'keep',branch:pattern,keep:!rule},rule?'Remove rule':'Save rule',pattern,!!rule)
       }
     }
   }
@@ -171,24 +171,24 @@ function Branches({p,w,embedded}:{p:Project;w:Workspace;embedded?:boolean}) {
       for (const r of rs) entries.push({id:r.fullName,r})
     }
   }
-  add(local,'Locales',true)
-  add(remote,'Remotas')
+  add(local,'Local',true)
+  add(remote,'Remote')
   if (filter) add(tags,'Tags')
   return <>
     <Bar style={{gap:3,paddingLeft:embedded?12:2,paddingRight:4}}>
-      {!embedded && <IconButton icon={ChevronLeft} label="Volver" onPress={pop} />}
-      <Find value={filter} set={set} placeholder="Buscar rama o tag" />
-      <IconButton icon={GitBranchPlus} label="Crear rama" disabled={!allowed} onPress={()=>newBranch(p,w)} />
+      {!embedded && <IconButton icon={ChevronLeft} label="Back" onPress={pop} />}
+      <Find value={filter} set={set} placeholder="Find a branch or tag" />
+      <IconButton icon={GitBranchPlus} label="Create branch" disabled={!allowed} onPress={()=>newBranch(p,w)} />
     </Bar>
     <FlatList style={fill} data={entries} keyboardShouldPersistTaps="handled" keyExtractor={item=>item.id}
       ListHeaderComponent={deleted && !w.refs.branches.some(r=>r.name===deleted.branch)?
-        <Row title={'Restaurar '+deleted.branch} note={short(deleted.sha)+' · Solo en el Mac'}
+        <Row title={'Restore '+deleted.branch} note={short(deleted.sha)+' · Only on the Mac'}
           disabled={!allowed||!online} color={t.accent} onPress={()=>confirmGit(p,w,{kind:'branch',name:deleted.branch,from:deleted.sha,checkout:false},
-            'Restaurar rama local',deleted.branch+' · '+deleted.sha+'\nSe creará en el mismo commit, sin configurar el seguimiento.')}/>:undefined}
+            'Restore local branch',deleted.branch+' · '+deleted.sha+'\nIt will be created at the same commit, without setting up tracking.')}/>:undefined}
       renderItem={({item})=>{
         if ('header' in item) return <Section title={item.header}
-          end={item.menu && <IconButton label="Acciones de ramas" icon={Ellipsis} onPress={options} />} />
-        if ('folder' in item) return <Row icon={Folder} title={item.folder} note={pluralize(item.count,'rama')} expanded={expanded.has(item.id)}
+          end={item.menu && <IconButton label="Branch actions" icon={Ellipsis} onPress={options} />} />
+        if ('folder' in item) return <Row icon={Folder} title={item.folder} note={pluralize(item.count,'branch','branches')} expanded={expanded.has(item.id)}
           end={expanded.has(item.id)?<ChevronDown size={18} color={t.dim}/>:undefined} onPress={()=>{
           const next = new Set(expanded)
           if (next.has(item.id)) next.delete(item.id); else next.add(item.id)
@@ -202,21 +202,21 @@ function Branches({p,w,embedded}:{p:Project;w:Workspace;embedded?:boolean}) {
           <View style={[fill,{gap:2}]}>
             <Label mono strong={r.isHead} size={14} lines={2}>{r.name}</Label>
             {r.type==='branch' ? <Hint lines={1} size={12}>
-              {r.worktree?'En uso · '+worktreeTitle(r.worktree):r.upstreamGone?'Upstream eliminado':r.upstream?'Sigue a '+r.upstream:r.isHead?'Rama actual':short(r.sha)}
+              {r.worktree?'In use · '+worktreeTitle(r.worktree):r.upstreamGone?'Upstream deleted':r.upstream?'Tracks '+r.upstream:r.isHead?'Current branch':short(r.sha)}
             </Hint>:<Hint lines={1} mono size={12}>{short(r.sha)}</Hint>}
           </View>
           {r.worktree ? <Badge>worktree</Badge> : !!diff && <Hint color={t.accent}>{diff}</Hint>}
         </Tap>
       }}
-      ListFooterComponent={filter ? <Hint style={[inset,{paddingVertical:16}]}>{pluralize(results,'resultado')}</Hint> : <>
-        <Section title="Worktrees" end={<IconButton icon={Plus} label="Gestionar worktrees" onPress={()=>open('worktrees')} />} />
+      ListFooterComponent={filter ? <Hint style={[inset,{paddingVertical:16}]}>{pluralize(results,'result')}</Hint> : <>
+        <Section title="Worktrees" end={<IconButton icon={Plus} label="Manage worktrees" onPress={()=>open('worktrees')} />} />
         {trees.data?.map(r=><Row key={r.project} icon={r.isCurrent?FolderGit2:Folder} title={r.name} color={r.isCurrent?t.accent:t.mid}
-          note={r.isCurrent?'Esta carpeta':r.branch ?? short(r.sha)} onPress={()=>open('worktrees')} />)}
+          note={r.isCurrent?'This folder':r.branch ?? short(r.sha)} onPress={()=>open('worktrees')} />)}
         <Row title="Tags" end={<Badge>{tags.length}</Badge>} onPress={()=>open('tags')} />
         <Row title="Stashes" end={<Badge>{w.refs.stashes.length}</Badge>} onPress={()=>open('stashes')} />
-        <Row title="Remotos y submódulos" icon={Cloud} onPress={()=>open('remotes')} />
-        <Row title="Limpiar ramas" icon={GitBranch} onPress={()=>open('cleanup')} />
-        <Row title="Reflog y recuperación" icon={History} onPress={()=>show({kind:'rescue'},p.id)} />
+        <Row title="Remotes and submodules" icon={Cloud} onPress={()=>open('remotes')} />
+        <Row title="Clean up branches" icon={GitBranch} onPress={()=>open('cleanup')} />
+        <Row title="Reflog and recovery" icon={History} onPress={()=>show({kind:'rescue'},p.id)} />
       </>} />
   </>
 }

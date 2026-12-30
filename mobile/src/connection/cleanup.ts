@@ -68,32 +68,32 @@ export function pairedRemotes(items:CleanupItem[],chosen:Set<string>,w:Workspace
 export function cleanupCandidate(review:CleanupReview,item:Removal,w:Workspace,info:Data['cleanup'],prs:Data['pulls']) {
   const next=reviewCleanup(w,info,prs)
   if (review.protection && !next.protection || review.provider!==next.provider) {
-    throw new Problem('PROTECTION','No se pueden confirmar la cuenta y las reglas de protección. Revisa la lista.')
+    throw new Problem('PROTECTION','Could not confirm the account and the protection rules. Check the list.')
   }
   if (item.scope==='remote' && w.remotes.find(r=>r.name===review.remote)?.sameDestination!==true)
-    throw new Problem('DIFFERENT_DESTINATION','El remoto usa otra dirección de escritura. Revisa el destino en el Mac.')
+    throw new Problem('DIFFERENT_DESTINATION','The remote pushes to a different address. Check the destination on the Mac.')
   if (!review.tips || review.base!==next.base || review.tips!==next.tips || review.remote!==next.remote ||
     review.endpoint!==next.endpoint || item.scope==='remote' && !next.endpoint) {
-    throw new Problem('BASE_CHANGED','La base o el destino ha cambiado. Calcula la limpieza de nuevo.')
+    throw new Problem('BASE_CHANGED','The base or the destination changed. Work out the cleanup again.')
   }
   const plan=cleanupPlan(info,prs,{mine:w.keptBranches,protected:info.protected??[]})
   const current=[...plan.inBase,...plan.gone,...plan.remote].find(c=>c.key===item.key)
   if (!current || current.isHead || current.sha!==item.sha || current.loses>item.loses ||
     item.scope==='remote' && w.refs.branches.some(b=>b.upstream===item.label)) {
-    throw new Problem('BRANCH_CHANGED','La rama, sus dependencias o sus protecciones cambiaron. Vuelve a revisarla.')
+    throw new Problem('BRANCH_CHANGED','The branch, what depends on it or its protections changed. Review it again.')
   }
   return current
 }
 
 const recheck=(code?:string)=>!!code && ['STALE','BRANCH_CHANGED','BASE_CHANGED','PROTECTION','DIFFERENT_DESTINATION','AMBIGUOUS_REMOTE','HEAD_MOVED','MULTIPLE'].includes(code)
 const perBranch=(code?:string)=>!!code && ['BRANCH_CHANGED','INVALID_ARGUMENT','HEAD_MOVED','REF_PRESENT','CHECKED'].includes(code)
-const unknown='Sin confirmar. Comprueba el resultado en Operaciones.'
+const unknown='Unconfirmed. Check the result in Operations.'
 function settled(row:CleanupRow,result:Result|undefined):CleanupRow {
   if (result?.status==='done') return {...row,state:row.restoring?'restored':'deleted',note:undefined}
   if (result?.status==='failed') return {...row,state:'failed',note:result.message,reviewAgain:recheck(result.code)}
   return {...row,state:'unknown',note:unknown}
 }
-const skipped=(row:CleanupRow):CleanupRow=>({...row,state:'skipped',note:'Sin intentar.'})
+const skipped=(row:CleanupRow):CleanupRow=>({...row,state:'skipped',note:'Not attempted.'})
 const unresolved=(r:CleanupRow)=>r.state==='running' || r.state==='unknown'
 const incomplete=(r:CleanupRow)=>r.state==='checking' || r.state==='waiting'
 export const retryRemoval=(row:CleanupRow)=>!row.restoring && !row.reviewAgain && (row.state==='failed' || row.state==='skipped')
@@ -176,21 +176,21 @@ export async function executeCleanup(project:string,task:CleanupTask,api=driver)
         if (!active()) break
         let action:Action
         if (restore) {
-          if (w.refs.branches.some(b=>b.name===item.name)) throw new Problem('STALE','Ya existe una rama con este nombre. Revísala en Ramas.')
+          if (w.refs.branches.some(b=>b.name===item.name)) throw new Problem('STALE','There is already a branch with this name. Check it in Branches.')
           action={kind:'branch',from:item.sha,name:item.name,checkout:false}
         } else {
           const info=await api.inspect(project,review.base,review.remote)
           if (!active()) break
           cleanupCandidate(review,item,w,info,prs)
           if (item.scope==='remote' && batch(project)?.rows.some(r=>r.item.key==='local:'+item.name && r.state!=='deleted')) {
-            throw new Problem('BRANCH_CHANGED','Se mantiene la rama local. Revisa la copia remota por separado.')
+            throw new Problem('BRANCH_CHANGED','The local branch stays. Review the remote copy separately.')
           }
           action=item.scope==='local'?{kind:'deleteBranch',branch:item.name,sha:item.sha,force:true}:
             {kind:'deleteRemoteBranch',remote:review.remote!,branch:item.name,expected:item.sha}
         }
         if (!active() || !permitted(projectOf(project),item.scope==='local'?'git':'publish')) break
         const result=await api.submit(project,action,actionStamp(w,action),receipt=>{
-          if (!active()) throw new Problem('OFFLINE','La limpieza se interrumpió.')
+          if (!active()) throw new Problem('OFFLINE','The cleanup was interrupted.')
           row.receipt=receipt
           report({...row,state:'running'})
         })

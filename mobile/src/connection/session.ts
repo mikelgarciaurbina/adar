@@ -128,7 +128,7 @@ let inBackground = false
 // that single proof to this lock and consume it on the next active event.
 let unlockUntil: number | undefined
 let superseded = false
-const displaced = 'Este vínculo se abrió en otra instancia. Reconecta aquí si quieres usarlo en esta ventana.'
+const displaced = 'This link was opened in another window. Reconnect here to use it in this one.'
 let lastBeat = 0
 let beat: ReturnType<typeof setInterval> | undefined
 let retry: ReturnType<typeof setTimeout> | undefined
@@ -194,7 +194,7 @@ function revoked() {
   stop()
   purge()
   client = undefined
-  update({ status: 'revoked', identity: undefined, reason: 'Se ha revocado el acceso en el Mac.' })
+  update({ status: 'revoked', identity: undefined, reason: 'Access was revoked on the Mac.' })
   if (id) void vault.forget(id).catch(() => undefined)
 }
 function disconnected(reason: unknown = offline()) {
@@ -247,7 +247,7 @@ export async function initialize(identity: Identity) {
     update({ jobs, lastVisit: last?.at })
     client = new Client(native, credential)
   } catch {
-    if (generation === serial) update({status:'lost',reason:'No se pudo leer el almacenamiento seguro. Desbloquea el dispositivo y vuelve a intentarlo.'})
+    if (generation === serial) update({status:'lost',reason:'Could not read the secure storage. Unlock your device and try again.'})
     return
   }
   if (usePreferences.getState().lock || inBackground) {
@@ -420,8 +420,8 @@ function reportDiscarded() {
   if (!discardedDocuments || !state().data) return
   const count=discardedDocuments
   discardedDocuments=0
-  notify(count===1?'Se retiró un documento sin guardar al perder el acceso.':
-    'Se retiraron '+count+' documentos sin guardar al perder el acceso.')
+  notify(count===1?'An unsaved document was removed when access was lost.':
+    count+' unsaved documents were removed when access was lost.')
 }
 
 // The Mac verified these folder identities for this pairing. Rename only
@@ -497,7 +497,7 @@ function noteChanges(before: Snapshot, next: Snapshot) {
       const alerts=usePreferences.getState().alerts
       const waiting=t.state==='needs-you'
       const name=namedSession(t,next.terminals,next.projects.find(p=>p.id===t.project)?.name)
-      activity(name + (waiting ? ' necesita respuesta' : ' ha terminado'),
+      activity(name + (waiting ? ' needs an answer' : ' has finished'),
         { project:t.project, session:t.id, startedAt:t.startedAt, agentRun:t.agentRun },waiting ? !alerts.needs : !alerts.finished)
     }
   }
@@ -593,7 +593,7 @@ function checkAll() {
 }
 
 const uncertain = (id: string): Result => ({
-  id, status: 'unknown', message: 'Sin confirmar. Comprueba el resultado en el Mac antes de repetir.'
+  id, status: 'unknown', message: 'Unconfirmed. Check the result on the Mac before repeating.'
 })
 async function poll(job: Job, serial: number): Promise<Result> {
   let n = 0
@@ -638,9 +638,9 @@ export async function check(job: Job) {
 export async function resolveChecked(job: Job, outcome: 'done'|'none'|'partial'|'verifyPush') {
   const receipt = state().jobs.find(j => j.id === job.id)
   if (!client || state().status !== 'online') throw offline()
-  if (!receipt || receipt.project!==job.project) throw new Problem('NOT_FOUND','Esta operación ya no está disponible.')
+  if (!receipt || receipt.project!==job.project) throw new Problem('NOT_FOUND','This operation is no longer available.')
   if (receipt.result && !unsettled(receipt)) return receipt.result
-  const pending=()=>new Problem('UNKNOWN','No se pudo confirmar el resultado. Vuelve a comprobarlo en Operaciones.')
+  const pending=()=>new Problem('UNKNOWN','Could not confirm the result. Check it again in Operations.')
   if (receipt.result?.status!=='unknown') throw pending()
   const serial = generation
   const fresh = await check(receipt)
@@ -678,12 +678,12 @@ export async function run(project: string, action: Action, stamp?: string, start
   can(p, action)
   const destination = destinationOf(action)
   const pending = state().jobs.some(j => matchesPending(j,project,action.kind,destination))
-  if (pending) throw new Problem('BUSY', 'Ya hay una operación en curso o sin confirmar. Comprueba el resultado.')
+  if (pending) throw new Problem('BUSY', 'An operation is already in progress or unconfirmed. Check the result.')
   const id = randomUUID()
   const parsed = actRequest.safeParse({ id, project, action, stamp })
-  if (!parsed.success) throw new Problem('INVALID', 'Revisa la selección, el nombre y los campos antes de continuar.')
+  if (!parsed.success) throw new Problem('INVALID', 'Check the selection, the name and the fields before continuing.')
   if (new TextEncoder().encode(JSON.stringify(parsed.data)).length>MAX_REQUEST)
-    throw new Problem('TOO_LARGE','El contenido supera el límite de envío. Reduce el tamaño antes de continuar.')
+    throw new Problem('TOO_LARGE','The content is over the size limit. Make it smaller before continuing.')
   const serial = generation
   const epoch = state().epoch
   const job = { id, project, at: Date.now(), kind: action.kind, destination,
@@ -694,7 +694,7 @@ export async function run(project: string, action: Action, stamp?: string, start
     ...(action.kind==='push'?{push:{remote:action.remote,target:action.target,sha:reviewedHead,lease:action.lease}}:{}) }
   const other = state().jobs
   const open = other.filter(unsettled)
-  if (visibleJobs(open,state().data?.projects,state().initGrants).length >= 8) throw new Problem('BUSY', 'Comprueba las operaciones pendientes en Conexión.')
+  if (visibleJobs(open,state().data?.projects,state().initGrants).length >= 8) throw new Problem('BUSY', 'Check the pending operations in Connection.')
   update({ jobs: [job, ...open, ...other.filter(j => !open.includes(j)).slice(0, 20)] })
   waiting.add(id)
   let sent = false

@@ -256,7 +256,7 @@ export class Catalog {
   private async describe(f: Folder, settings: AppSettings, grants: Grant[], d: Paired): Promise<Project> {
     const group = settings.tabGroups.find(g => f.groupId ? g.id===f.groupId : g.repos.includes(f.path))
     const row: Project = {
-      id: f.id, name: f.groupId?'Terminales del grupo':f.name, group: group?.name ?? '', groupId: group?.id ?? '',
+      id: f.id, name: f.groupId?'Group terminals':f.name, group: group?.name ?? '', groupId: group?.id ?? '',
       groupSession:!!f.groupId, open:f.groupId ? true : settings.openTabs.includes(f.path),
       groupIcon:PROJECT_ICONS.find(icon=>icon===group?.icon),
       color: group?.color ?? settings.tabColors[f.path] ?? settings.accentColor, grants, plain: f.plain, active: !f.groupId && f.path === settings.activeTab,

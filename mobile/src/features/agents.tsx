@@ -8,7 +8,7 @@ import { acceptsImagePath, type MobileTerminal, type Project, type Snapshot, typ
 import { MARKS } from '@adar/core/marks'
 import { Banner, Bar, Button, Card, Denied, Dock, Dot, Empty, Hint, IconButton, Label, Line, Row, Scroll,
   Section, Tag, Tap, TextBox, Title, age, fill, inset, row, useLarge, type Icon } from '../components/ui'
-import { due } from '../components/dates'
+import { LOCALE, due } from '../components/dates'
 import { usePanel } from '../components/panels'
 import { accessHelp } from '../connection/permissions'
 import { launcherPlan } from './sessionModel'
@@ -28,7 +28,7 @@ import { CommitRow, FileName, Stats, join, short, useWorkspace } from './git'
 import { observedFiles, state, type AgentState as State } from './turnModel'
 const order: State[] = ['needs-you','working','finished','idle','unknown']
 const names: Record<State,string> = {
-  'needs-you': 'Necesita respuesta', working: 'Trabajando', finished: 'Ha terminado', idle: 'Inactivo', unknown: 'Estado desconocido'
+  'needs-you': 'Needs an answer', working: 'Working', finished: 'Finished', idle: 'Idle', unknown: 'State unknown'
 }
 export const agentStatus=(s:MobileTerminal)=>names[state(s)]
 export function agents(data: Snapshot) {
@@ -56,7 +56,7 @@ export function goAgent(s: MobileTerminal, line?: string,work?:WorkMessage) {
     const p=data?.projects.find(p=>p.id===s.project)
     const current=eligibleAgent(data?.terminals??[],s.project,agentKey(s))
     if (!p || !permitted(p,'agents','output','terminal','files') || !current || current.agent!==s.agent) {
-      notify('Cambió la sesión o el acceso. Elige un agente disponible.')
+      notify('The session or the access changed. Choose an available agent.')
       return
     }
     offerMessage(s,line,work)
@@ -69,11 +69,11 @@ export function Agents({ data, selected }: { data: Snapshot; selected?: string }
   const { narrow } = usePanel()
   const large = useLarge()
   async function launch() {
-    const p = await pickProject('Lanzar en…',data.projects)
+    const p = await pickProject('Launch in…',data.projects)
     if (p) show({ kind:'launcher' },p.id)
   }
-  if (!sessions.length) return <Empty icon={Bot} title="No hay agentes activos" note="Cuando un agente necesite una respuesta, aparecerá aquí.">
-    <Button icon={Plus} onPress={launch}>Lanzar un agente</Button>
+  if (!sessions.length) return <Empty icon={Bot} title="No active agents" note="When an agent needs an answer, it will show here.">
+    <Button icon={Plus} onPress={launch}>Launch an agent</Button>
   </Empty>
   return <Scroll id="agents" style={{ paddingTop: 7 }}>
     {order.map(status => {
@@ -82,7 +82,7 @@ export function Agents({ data, selected }: { data: Snapshot; selected?: string }
       const next = current[(current.findIndex(s => s.id === selected)+1) % current.length]
       return <View key={status}>
         <Section title={names[status]} style={{ gap:6,paddingLeft:12 }}
-          end={status === 'needs-you' && <Button small onPress={() => goAgent(next)}>Siguiente pendiente</Button>}>
+          end={status === 'needs-you' && <Button small onPress={() => goAgent(next)}>Next one waiting</Button>}>
           <Dot color={status === 'idle' || status === 'unknown' ? t.dim : t.accent} halo={status === 'needs-you'}
             hollow={status === 'idle'} working={status === 'working'} unknown={status === 'unknown'} />
         </Section>
@@ -93,26 +93,26 @@ export function Agents({ data, selected }: { data: Snapshot; selected?: string }
           const name = sessionName(s)
           const count = s.turn?.paths.length ?? 0
           return <Tap key={s.id} onPress={() => goAgent(s)} selected={s.id === selected}
-            label={[name, name!==s.name && s.name, projectLabel(p), names[status], s.reopened && 'Terminal reabierta', s.message].filter(Boolean).join(', ')}
+            label={[name, name!==s.name && s.name, projectLabel(p), names[status], s.reopened && 'Terminal reopened', s.message].filter(Boolean).join(', ')}
             style={[row, inset, { minHeight: 62, paddingVertical: 9, gap:12 }]}>
             <AgentMark name={s.agent!} />
             <View style={[fill, { gap:3 }]}>
               <Label medium lines={2}>{name}</Label>
               <Hint lines={narrow ? 2 : 1}>{project + ' / '}<Hint mono size={12}>{branch(p)}</Hint>
-                {similarName && ' · ' + s.name + ' ' + new Date(s.startedAt).toLocaleTimeString('es',{ hour:'2-digit', minute:'2-digit' })}</Hint>
-              {s.reopened && <Hint color={t.info}>Terminal reabierta</Hint>}
-              {s.message ? <Label color={t.mid} lines={1} size={13}>{s.message}</Label> : !permitted(p,'output') && <Hint>Solo estado</Hint>}
-              {large && <Hint>{[age(s.since),count && count + (s.turn?.truncated ? '+' : '') + (count === 1 ? ' archivo' : ' archivos')].filter(Boolean).join(' · ')}</Hint>}
+                {similarName && ' · ' + s.name + ' ' + new Date(s.startedAt).toLocaleTimeString(LOCALE,{ hour:'2-digit', minute:'2-digit' })}</Hint>
+              {s.reopened && <Hint color={t.info}>Terminal reopened</Hint>}
+              {s.message ? <Label color={t.mid} lines={1} size={13}>{s.message}</Label> : !permitted(p,'output') && <Hint>State only</Hint>}
+              {large && <Hint>{[age(s.since),count && count + (s.turn?.truncated ? '+' : '') + (count === 1 ? ' file' : ' files')].filter(Boolean).join(' · ')}</Hint>}
             </View>
             {!large && <View style={{ alignItems: 'flex-end', gap: 5 }}>
               <Hint>{age(s.since)}</Hint>
-              {!!count && <Hint color={t.mid}>{count + (s.turn?.truncated ? '+' : '') + (count === 1 ? ' archivo' : ' archivos')}</Hint>}
+              {!!count && <Hint color={t.mid}>{count + (s.turn?.truncated ? '+' : '') + (count === 1 ? ' file' : ' files')}</Hint>}
             </View>}
           </Tap>
         })}
       </View>
     })}
-    <View style={[inset,{ marginTop:14 }]}><Button icon={Plus} onPress={launch}>Lanzar un agente</Button></View>
+    <View style={[inset,{ marginTop:14 }]}><Button icon={Plus} onPress={launch}>Launch an agent</Button></View>
   </Scroll>
 }
 export function Launcher({ p, shell, prompt, work }: { p: Project; shell?: boolean; prompt?: string; work?:WorkMessage }) {
@@ -125,8 +125,8 @@ export function Launcher({ p, shell, prompt, work }: { p: Project; shell?: boole
   async function launch() {
     if (reason || !name || busy || !online) return
     const page=here()
-    if (!await confirm('Iniciar ' + name, projectLabel(p) + '\nSe abrirá una nueva sesión en el Mac.' +
-      (prompt ? ' Revisa el borrador cuando la sesión esté lista.\n\n'+composerText('',prompt).value : ''), 'Iniciar') || page!==here()) return
+    if (!await confirm('Start ' + name, projectLabel(p) + '\nA new session will open on the Mac.' +
+      (prompt ? ' Review the draft when the session is ready.\n\n'+composerText('',prompt).value : ''), 'Start') || page!==here()) return
     running(true)
     try {
       const result = await run(p.id,{ kind: 'openTerminal', launcher: choice?.id,
@@ -139,11 +139,11 @@ export function Launcher({ p, shell, prompt, work }: { p: Project; shell?: boole
       if (prompt && (!launchedAgent(current,result,choice?.agent) ||
         !permitted(data?.projects.find(q=>q.id===p.id),'agents','terminal','files','output'))) {
         pop()
-        notify('La sesión nueva no está disponible para escribir. El mensaje sigue en la revisión privada.')
+        notify('The new session cannot be written to. The message is still in the private review.')
         return
       }
       if (!current) {
-        notify('El Mac abrió la sesión pero ya no está disponible. Comprueba las terminales.',{project:p.id})
+        notify('The Mac opened the session but it is no longer available. Check the terminals.',{project:p.id})
         return
       }
       put('lastSession',p.id,{id:current.id,startedAt:current.startedAt})
@@ -152,19 +152,19 @@ export function Launcher({ p, shell, prompt, work }: { p: Project; shell?: boole
     } finally { running(false) }
   }
   return <>
-    <Title title={shell ? 'Nueva terminal' : 'Lanzar un agente'} subtitle={projectLabel(p)} />
+    <Title title={shell ? 'New terminal' : 'Launch an agent'} subtitle={projectLabel(p)} />
     <Scroll>
-      <Section title="Sesión nueva en el Mac" />
+      <Section title="New session on the Mac" />
       {(prompt?p.launchers.filter(l=>l.agent):[{ id:'',name:'Terminal',agent:null },...p.launchers]).map(l => <Tap key={l.id} radio selected={picked === l.id} onPress={() => set(l.id)}
         style={[row,inset,{ minHeight: 56 }]}>
         {l.agent ? <AgentMark name={l.agent} /> : <SquareTerminal size={22} color={t.mid} />}
         <Label style={fill} medium>{l.name}</Label>
         {l.id === picked && <Check size={18} color={t.accent} />}
       </Tap>)}
-      <Hint style={[inset,{ marginTop: 18 }]}>Los lanzadores usan los programas, permisos y cuentas configurados en este Mac.</Hint>
+      <Hint style={[inset,{ marginTop: 18 }]}>Launchers use the programs, permissions and accounts set up on this Mac.</Hint>
       {!!reason && <Hint style={[inset,{ marginTop: 16 }]} color={t.warn}>{reason}</Hint>}
     </Scroll>
-    <Dock><Button style={fill} variant="main" busy={busy} icon={Play} disabled={!!reason || !online} onPress={launch}>{name ? 'Iniciar ' + name : 'Elige un lanzador'}</Button></Dock>
+    <Dock><Button style={fill} variant="main" busy={busy} icon={Play} disabled={!!reason || !online} onPress={launch}>{name ? 'Start ' + name : 'Choose a launcher'}</Button></Dock>
   </>
 }
 
@@ -173,11 +173,11 @@ function Excerpt({ p,s,target,entries }: { p:Project; s:MobileTerminal; target:T
   const file=useRead(p.id,{kind:'diff',target,context:3},permitted(p,'files'))
   const code=file.data?.hunks[0]?.lines.slice(0,9) ?? []
   const line=code.find(l=>l.type==='add')?.newLine ?? code[0]?.newLine
-  if (!permitted(p,'files')) return <Hint style={inset}>Consultar el diff requiere permiso de lectura de archivos.</Hint>
+  if (!permitted(p,'files')) return <Hint style={inset}>Viewing the diff needs permission to read files.</Hint>
   return <View style={{backgroundColor:t.panel}}>
     <Bar>
-      <Hint style={fill}>{target.kind==='staged'?'Preparado ahora':'Sin preparar ahora'}</Hint>
-      <Button small onPress={()=>show({kind:'diff',target,entries},p.id)}>Ver diff</Button>
+      <Hint style={fill}>{target.kind==='staged'?'Staged now':'Unstaged now'}</Hint>
+      <Button small onPress={()=>show({kind:'diff',target,entries},p.id)}>View diff</Button>
     </Bar>
     {code.map((l,i)=>{
       const color=l.type==='add'?t.good:l.type==='del'?t.bad:t.dim
@@ -189,13 +189,13 @@ function Excerpt({ p,s,target,entries }: { p:Project; s:MobileTerminal; target:T
       </View>
     })}
     {!!line && <Bar>
-      <Hint style={fill} lines={2}>{'Referencia a la línea '+line}</Hint>
-      <Button small onPress={()=>goAgent(s,target.path+':'+line)}>Preguntar</Button>
+      <Hint style={fill} lines={2}>{'Reference to line '+line}</Hint>
+      <Button small onPress={()=>goAgent(s,target.path+':'+line)}>Ask</Button>
     </Bar>}
-    {file.isError && <Hint style={inset}>No se pudo cargar el extracto.</Hint>}
+    {file.isError && <Hint style={inset}>Could not load the excerpt.</Hint>}
   </View>
 }
-const hour=(at:number)=>new Date(at).toLocaleTimeString('es',{hour:'2-digit',minute:'2-digit'})
+const hour=(at:number)=>new Date(at).toLocaleTimeString(LOCALE,{hour:'2-digit',minute:'2-digit'})
 export function AgentInfo({ s,p,close }: { s: MobileTerminal; p: Project; close?: () => void }) {
   const t = useTheme()
   const w = useWorkspace(p)
@@ -208,53 +208,53 @@ export function AgentInfo({ s,p,close }: { s: MobileTerminal; p: Project; close?
   const selected=entries.map(e=>e.path).filter(path=>saved.includes(path))
   const preview=picked || entries[0]?.path
   const canCommit=permitted(p,'git') && !interrupted && !!entries.length
-  const title=turn?'Cambios durante este turno':'Actividad del proyecto'
-  const started=turn && join(hour(turn.since)+' – '+(turn.until?hour(turn.until):'ahora'),turn.worktree && 'Worktree')
+  const title=turn?'Changes during this turn':'Project activity'
+  const started=turn && join(hour(turn.since)+' – '+(turn.until?hour(turn.until):'now'),turn.worktree && 'Worktree')
   function toggle(path:string) {
     chooseFiles(JSON.stringify(selected.includes(path)?selected.filter(v=>v!==path):[...selected,path]))
   }
   return <>
     <Title title={title} subtitle={join(sessionName(s),shortProject(p))} back={close ?? false} />
     <Scroll id={scope} style={{paddingTop:10}}>
-      {s.state==='needs-you' && <Banner title={s.message || 'El agente espera una respuesta en su terminal.'} color={t.accent}/>}
+      {s.state==='needs-you' && <Banner title={s.message || 'The agent is waiting for an answer in its terminal.'} color={t.accent}/>}
       <View style={[inset,{gap:6,paddingBottom:8}]}>
         <Label size={14} medium>{join(names[state(s)],started ?? age(s.since))}</Label>
-        {!p.plain && <Hint>{turn?'Otra sesión o quien trabaja en el Mac también puede haber cambiado estos archivos. El diff muestra su estado actual.':'Todavía no se ha observado un turno para esta sesión.'}</Hint>}
-        {!!turn?.partial && <Hint color={t.warn}>Solo se muestra la parte del turno que Adar pudo observar.</Hint>}
-        {!!turn?.truncated && <Hint color={t.warn}>Hay más actividad de la que cabe en este resumen.</Hint>}
+        {!p.plain && <Hint>{turn?'Another session, or someone at the Mac, may also have changed these files. The diff shows them as they are now.':'No turn has been seen in this session yet.'}</Hint>}
+        {!!turn?.partial && <Hint color={t.warn}>Only the part of the turn that Adar could see is shown.</Hint>}
+        {!!turn?.truncated && <Hint color={t.warn}>There is more activity than fits in this summary.</Hint>}
       </View>
-      {!!turn && !rows.length && <Row title="Sin cambios observados" note="Los archivos ya modificados antes del turno solo aparecen si vuelven a cambiar."/>}
+      {!!turn && !rows.length && <Row title="No changes seen" note="Files that were already modified before the turn only show if they change again."/>}
       {rows.map(({path,file,target,partial,conflict})=><View key={path}>
         <View style={[row,{gap:0,paddingRight:7}]}>
           <Row style={fill} title={file?<FileName file={file}/>:path} mono={!file}
-            label={target?'Ver cambios de '+path:'Ver '+path}
-            note={conflict?'En conflicto':partial?'Preparación parcial':!target && w.data?'Sin cambios pendientes':undefined}
+            label={target?'View changes in '+path:'View '+path}
+            note={conflict?'Conflicted':partial?'Partly staged':!target && w.data?'No pending changes':undefined}
             end={target && file?<View style={[row,{gap:6}]}><Stats file={file}/>{preview===path?<ChevronUp color={t.mid} size={16}/>:<ChevronDown color={t.mid} size={16}/>}</View>:undefined}
             expanded={target && file && !conflict?preview===path:undefined}
             onPress={()=>conflict?show({kind:'conflict',path},p.id):target?expand(preview===path?'-':path):show({kind:'history',path},p.id)} />
           {canCommit && !!target && <IconButton icon={selected.includes(path)?SquareCheck:Square} selected={selected.includes(path)}
-            label={(selected.includes(path)?'Quitar del commit ':'Incluir en el commit ')+path} onPress={()=>toggle(path)}/>}
+            label={(selected.includes(path)?'Leave out of the commit: ':'Include in the commit: ')+path} onPress={()=>toggle(path)}/>}
         </View>
         {preview===path && target && <Excerpt p={p} s={s} target={target} entries={entries}/>}
         <Line/>
       </View>)}
       {!p.plain && <>
-        {interrupted && <Banner title="Revisa Cambios antes de hacer commit. Hay una operación, preparación parcial o un cambio de rama."/>}
-        {!!others && <Hint style={[inset,{paddingVertical:12}]}>{others+(others===1?' archivo pendiente queda fuera':' archivos pendientes quedan fuera')+' del turno.'}</Hint>}
-        <Row icon={GitBranch} title={turn?.branch ?? branch(p)} mono note={join(turn?.head && 'Inicio '+short(turn.head),
-          turn?.moved && 'Ahora '+branch(p)) || undefined} end={<Tag>{p.ahead+' por subir'}</Tag>}/>
-        {!!turn && <Section title={'Commits del turno · '+turn.commits.length}/>}
+        {interrupted && <Banner title="Check Changes before committing. There is an operation in progress, a partly staged file or a different branch."/>}
+        {!!others && <Hint style={[inset,{paddingVertical:12}]}>{others+(others===1?' pending file is':' pending files are')+' not from this turn.'}</Hint>}
+        <Row icon={GitBranch} title={turn?.branch ?? branch(p)} mono note={join(turn?.head && 'Started at '+short(turn.head),
+          turn?.moved && 'Now '+branch(p)) || undefined} end={<Tag>{p.ahead+' to push'}</Tag>}/>
+        {!!turn && <Section title={'Commits of the turn · '+turn.commits.length}/>}
         {turn?.commits.map(c=><CommitRow key={c.sha} p={p} commit={c} note={hour(c.at)}/>)}
-        {turn?.pushes.map((push,i)=><Row key={i} icon={ArrowUp} title={'Push a '+push.upstream} note={join(hour(push.at),pluralize(push.count,'commit'))}/>)}
-        <Row title="Ver todos los cambios del proyecto" note={pluralize(p.changes,'archivo')} onPress={()=>selectProject(p.id,'changes')}/>
+        {turn?.pushes.map((push,i)=><Row key={i} icon={ArrowUp} title={'Push to '+push.upstream} note={join(hour(push.at),pluralize(push.count,'commit'))}/>)}
+        <Row title="View all the project’s changes" note={pluralize(p.changes,'file')} onPress={()=>selectProject(p.id,'changes')}/>
       </>}
-      {!!s.reminders?.length && <Section title="Recordatorios activos" />}
-      {s.reminders?.map(r => <Row icon={Clock} key={r.id} title={r.next ? due(r.next) : 'Hora sin confirmar'}
-        note={r.recurring ? 'Se repite' : 'Una vez'} />)}
-      {!!s.reminders?.length && <Hint color={t.warn} style={inset}>{s.reminders.length === 1 ? 'Al cerrar la terminal se perderá este recordatorio.' : 'Al cerrar la terminal se perderán estos recordatorios.'}</Hint>}
+      {!!s.reminders?.length && <Section title="Active reminders" />}
+      {s.reminders?.map(r => <Row icon={Clock} key={r.id} title={r.next ? due(r.next) : 'Time not confirmed'}
+        note={r.recurring ? 'Repeats' : 'Once'} />)}
+      {!!s.reminders?.length && <Hint color={t.warn} style={inset}>{s.reminders.length === 1 ? 'Closing the terminal loses this reminder.' : 'Closing the terminal loses these reminders.'}</Hint>}
     </Scroll>
     {!p.plain && <Dock>
-      <Button style={fill} onPress={() => show({kind:'work',session:agentKey(s)},p.id)}>Revisar</Button>
+      <Button style={fill} onPress={() => show({kind:'work',session:agentKey(s)},p.id)}>Review</Button>
       <Button style={fill} variant="main" disabled={!canCommit || !selected.length}
         onPress={() => show({kind:'commitForm',paths:selected},p.id)}>{selected.length?'Commit · '+selected.length:'Commit'}</Button>
     </Dock>}
@@ -283,7 +283,7 @@ export function AgentComposer({ s,p,control,take,close,squeezed }: {
   const enabled = permitted(p,'agents','output','terminal')
   const images=acceptsImagePath(s.agent) && !p.groupSession
   const pending=s.pendingImages?.filter(f=>f.id!==attachment) ?? []
-  const target = projectLabel(p) + '\n' + sessionName(s) + ' · ' + new Date(s.startedAt).toLocaleTimeString('es')
+  const target = projectLabel(p) + '\n' + sessionName(s) + ' · ' + new Date(s.startedAt).toLocaleTimeString(LOCALE)
   function sameTarget() {
     const data=useLink.getState().data
     const t=data?.terminals.find(t=>t.id===s.id && t.startedAt===s.startedAt && t.project===p.id)
@@ -304,12 +304,12 @@ export function AgentComposer({ s,p,control,take,close,squeezed }: {
     await sync()
   }
   async function recover(current:()=>boolean) {
-    const id=await choose('Capturas sin enviar',pending.map(f=>({value:f.id,label:f.file,note:pictureLabel(f)})),target)
+    const id=await choose('Screenshots not sent',pending.map(f=>({value:f.id,label:f.file,note:pictureLabel(f)})),target)
     const item=pending.find(f=>f.id===id)
     if (!item || !current() || !sameTarget()) return
     const action=await choose(item.file,[
-      {label:'Añadir al borrador',value:'use'},
-      {label:'Retirar del Mac',value:'remove',danger:true}
+      {label:'Add to the draft',value:'use'},
+      {label:'Remove from the Mac',value:'remove',danger:true}
     ],target+'\n'+pictureLabel(item))
     if (!current() || !sameTarget()) return
     if (action==='remove') await remove(current,item.id)
@@ -318,22 +318,22 @@ export function AgentComposer({ s,p,control,take,close,squeezed }: {
   async function prepare(current:()=>boolean) {
     if (pendingDraft) return
     if (!enabled) {
-      await inform('Permisos para escribir al agente',<View style={[inset,{gap:10}]}>
+      await inform('Permissions to write to the agent',<View style={[inset,{gap:10}]}>
         <Label medium>{target}</Label>
         <Label>{accessHelp(['agents','output','terminal'],p)}</Label>
-      </View>,'Volver al borrador')
+      </View>,'Back to the draft')
       return
     }
     const epoch=terminals.lease(s.id)
     if (!control || !epoch) return take()
     if (problem || !value) return
-    if (!await confirm('Preparar mensaje',target + '\n\n' + value + (file ? '\nAdjunto · ' + file : '') +
-      '\n\nRevisa el texto en la terminal y pulsa Intro para enviarlo.', 'Preparar en la terminal')) return
+    if (!await confirm('Prepare message',target + '\n\n' + value + (file ? '\nAttachment · ' + file : '') +
+      '\n\nCheck the text in the terminal and press Enter to send it.', 'Prepare in the terminal')) return
     if (!current()) return
-    if (terminals.lease(s.id)!==epoch) { notify('El control cambió. Vuelve a revisar el mensaje.'); return }
+    if (terminals.lease(s.id)!==epoch) { notify('Control changed. Review the message again.'); return }
     const live=useLink.getState().data?.terminals.find(t=>t.id===s.id && t.startedAt===s.startedAt && t.project===p.id)
     if (!live?.agent || !live.agentRun || live.agentRun!==s.agentRun || live.agent!==s.agent || live.request || live.state==='working' || live.state==='needs-you') {
-      notify('El estado del agente ha cambiado. Revisa la terminal.'); return
+      notify('The agent’s state changed. Check the terminal.'); return
     }
     try {
       const result = await run(p.id,{ kind:'agentDraft',...session,epoch,text:value,attachment:attachment || undefined },undefined,
@@ -351,24 +351,24 @@ export function AgentComposer({ s,p,control,take,close,squeezed }: {
     <Bar panel style={squeezed?{display:'none'}:undefined}>
       <Bot size={19} color={t.accent} />
       <View style={fill}><Label medium size={14} lines={1}>{sessionName(s)}</Label><Hint lines={1}>{projectLabel(p)}</Hint></View>
-      <IconButton icon={X} label="Conservar borrador y volver a la terminal" onPress={close} />
+      <IconButton icon={X} label="Keep the draft and go back to the terminal" onPress={close} />
     </Bar>
     <View style={[inset,{ gap:8, paddingVertical:9 },squeezed && {paddingHorizontal:6,paddingVertical:4}]}>
       <View style={squeezed?[row,{gap:5}]:{gap:8}}>
-        {(editing || !!reference) && <TextBox multiline editable={!busy} onFocus={()=>showReference(true)} accessibilityLabel="Referencia para el agente" style={squeezed?[fill,{maxHeight:64}]:{maxHeight:110}} value={reference} onChangeText={editReference}/>}
-        <TextBox multiline editable={!busy} accessibilityLabel="Mensaje para el agente" placeholder="Mensaje para el agente" value={text} onChangeText={set}
+        {(editing || !!reference) && <TextBox multiline editable={!busy} onFocus={()=>showReference(true)} accessibilityLabel="Reference for the agent" style={squeezed?[fill,{maxHeight:64}]:{maxHeight:110}} value={reference} onChangeText={editReference}/>}
+        <TextBox multiline editable={!busy} accessibilityLabel="Message for the agent" placeholder="Message for the agent" value={text} onChangeText={set}
           style={squeezed?[fill,{maxHeight:64}]:{minHeight:64,maxHeight:120}} />
-        {squeezed && <IconButton icon={KeyboardIcon} label="Ocultar teclado y mostrar opciones" onPress={()=>Keyboard.dismiss()}/>}
+        {squeezed && <IconButton icon={KeyboardIcon} label="Hide the keyboard and show options" onPress={()=>Keyboard.dismiss()}/>}
       </View>
-      {!squeezed && !!file && <Row icon={Paperclip} title={file} note={join(meta,'En el Mac · sin enviar')} end={<IconButton icon={X} label="Retirar adjunto" onPress={()=>composing(key,remove)} disabled={busy || !online} />} />}
+      {!squeezed && !!file && <Row icon={Paperclip} title={file} note={join(meta,'On the Mac · not sent')} end={<IconButton icon={X} label="Remove attachment" onPress={()=>composing(key,remove)} disabled={busy || !online} />} />}
       {!squeezed && !file && !!pending.length && <Button small variant="link" disabled={!online || busy}
-        onPress={()=>composing(key,recover)}>Ver capturas sin enviar en el Mac · {pending.length}</Button>}
-      {!squeezed && blocked && <Hint color={t.warn}>Espera a que termine el turno o responde a la petición directamente en la terminal.</Hint>}
+        onPress={()=>composing(key,recover)}>View screenshots not sent on the Mac · {pending.length}</Button>}
+      {!squeezed && blocked && <Hint color={t.warn}>Wait for the turn to finish, or answer the request directly in the terminal.</Hint>}
       {!squeezed && !!problem && <Hint color={t.warn}>{problem}</Hint>}
-      {!squeezed && pendingDraft && <Button small variant="link" onPress={()=>show({kind:'activityResult',receipt:pendingDraft.id})}>Comprobar preparación en el Mac</Button>}
+      {!squeezed && pendingDraft && <Button small variant="link" onPress={()=>show({kind:'activityResult',receipt:pendingDraft.id})}>Check on the Mac whether it was prepared</Button>}
       <View style={[row,squeezed && {display:'none'}]}>
-        {!file && images && <IconButton icon={Paperclip} label="Adjuntar captura de este dispositivo" onPress={()=>composing(key,pick)} disabled={!online || busy || !enabled || !permitted(p,'files','edit')} />}
-        <Button style={fill} variant="main" busy={busy} onPress={()=>composing(key,prepare)} disabled={!online || enabled && (!value || !!problem || blocked || !!pendingDraft)}>{!enabled ? 'Ver permisos' : !control ? 'Tomar control' : 'Revisar mensaje'}</Button>
+        {!file && images && <IconButton icon={Paperclip} label="Attach a screenshot from this device" onPress={()=>composing(key,pick)} disabled={!online || busy || !enabled || !permitted(p,'files','edit')} />}
+        <Button style={fill} variant="main" busy={busy} onPress={()=>composing(key,prepare)} disabled={!online || enabled && (!value || !!problem || blocked || !!pendingDraft)}>{!enabled ? 'View permissions' : !control ? 'Take control' : 'Review message'}</Button>
       </View>
     </View>
   </View>

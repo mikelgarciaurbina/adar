@@ -30,7 +30,7 @@ Activa el acceso en **Settings → Mobile** de la ventana de prueba. Si otro Ada
 
 Esta sesión es desechable y está pensada para datos ficticios. Evita abrir otros proyectos e introducir credenciales. Termina con **Revoke**, desactiva el acceso y pulsa ⌘Q. Al salir del proceso se retiran los datos temporales del Mac y el móvil puede olvidar el vínculo de pruebas. Para repetir, vuelve a vincular con un QR nuevo.
 
-Para comprobar la primera autorización de cámara, usa un dispositivo de prueba que aún no la haya concedido. Pulsa **Escanear el QR**, acepta el permiso y comprueba que la imagen se mueve dentro del [marco de Adar](../design/movil/M02-escanear.html). Comprueba que la X y **Escribir el código a mano** cierran la cámara también con texto grande y en horizontal. Sal de la aplicación y vuelve a entrar. Comprueba que se recupera la vista previa y que solo hay una petición para el QR. Repite con acceso denegado y con cámara no disponible. En ambos casos debe quedar accesible el enlace manual. No guardes capturas de invitaciones, códigos o datos de dispositivos.
+Para comprobar la primera autorización de cámara, usa un dispositivo de prueba que aún no la haya concedido. Pulsa **Scan the QR code**, acepta el permiso y comprueba que la imagen se mueve dentro del [marco de Adar](../design/movil/M02-escanear.html). Comprueba que la X y **Type the code by hand** cierran la cámara también con texto grande y en horizontal. Sal de la aplicación y vuelve a entrar. Comprueba que se recupera la vista previa y que solo hay una petición para el QR. Repite con acceso denegado y con cámara no disponible. En ambos casos debe quedar accesible el enlace manual. No guardes capturas de invitaciones, códigos o datos de dispositivos.
 
 En el enlace manual, cada dato tiene su propia etiqueta en el Mac. Copia **Tailscale IP** en la dirección del Mac, los seis grupos de **Security fingerprint** en la huella y las ocho cifras de **One-time code** en el código de un solo uso. Después se comparan las seis cifras nuevas. Comprueba también un caso en el que la huella empiece por un dígito.
 
@@ -126,8 +126,8 @@ Registra dispositivo, versión del sistema, condiciones de red y resultado. Dist
 
 Para la segunda prueba, empezar observando la salida y probar la escritura solo en una sesión de prueba autorizada, con control exclusivo y las protecciones del Mac.
 
-1. Toma el control en una shell de prueba y espera «Escribes en». Comprueba que coincidan el proyecto y la sesión. Escribe una línea de prueba inocua con mayúsculas y espacios. Prueba Intro en el teclado y en la barra, también después de editar una palabra completa. Compara el resultado exacto en el Mac.
-2. Desde un agente de prueba, abre «Redactar» y vuelve con el borrador sin enviar. Comprueba los atajos y la cancelación de Ctrl y Alt. En Android oculta el teclado con Atrás y vuelve a abrirlo tocando el indicador. Comprueba que el control siga en la misma terminal.
+1. Toma el control en una shell de prueba y espera «You are typing in». Comprueba que coincidan el proyecto y la sesión. Escribe una línea de prueba inocua con mayúsculas y espacios. Prueba Intro en el teclado y en la barra, también después de editar una palabra completa. Compara el resultado exacto en el Mac.
+2. Desde un agente de prueba, abre «Write to the agent» y vuelve con el borrador sin enviar. Comprueba los atajos y la cancelación de Ctrl y Alt. En Android oculta el teclado con Atrás y vuelve a abrirlo tocando el indicador. Comprueba que el control siga en la misma terminal.
 3. Ensaya un pegado con varias líneas y salto final. Cancela el diálogo y verifica que nada llegue al Mac. Repite con pérdida de control durante la confirmación. Al recuperarlo revisa la línea antes de escribir.
 4. Repite al iniciar la app en frío y con carga en el dispositivo. Para localizar retrasos, mide el tiempo desde la pulsación hasta el eco visible y comprueba la secuencia recibida con datos sintéticos. Evita registrar texto, portapapeles o salida de terminal.
 
@@ -135,7 +135,7 @@ En el editor **CodeMirror 6**, prueba composición de texto, selección, búsque
 
 ## Primer caso de principio a fin
 
-Usa los datos ficticios del PRD, sección 18. En el MacBook de Ane hay dos proyectos llamados `api` y un worktree `Tienda / api-pagos` en la rama `feature/pagos`. Comparte solo ese worktree con «Estado e historial». Un agente está esperando una respuesta.
+Usa los datos ficticios del PRD, sección 18. En el MacBook de Ane hay dos proyectos llamados `api` y un worktree `Tienda / api-pagos` en la rama `feature/pagos`. Comparte solo ese worktree con «Status and history». Un agente está esperando una respuesta.
 
 | Paso | Trabajo en el Mac | Trabajo en el móvil | Referencia |
 | --- | --- | --- | --- |

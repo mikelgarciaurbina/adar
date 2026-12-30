@@ -36,17 +36,17 @@ private final class AdarWindowView: ExpoView {
       commands.append(command)
       root.addKeyCommand(command)
     }
-    add("palette", "Buscar y ejecutar", "p")
+    add("palette", "Search and Run", "p")
     add("terminal", "Terminal", "1", [.command, .alternate])
-    add("graph", "Grafo", "2", [.command, .alternate])
-    add("files", "Archivos", "3", [.command, .alternate])
-    add("agents", "Agentes", "4", [.command, .alternate])
-    add("waiting", "Siguiente agente que espera", "j", [.command, .shift])
-    add("find", "Buscar en la vista", "f")
-    add("split", "Dividir la terminal", "d")
-    add("focus", "Concentración", ".")
-    add("next", "Siguiente panel", UIKeyCommand.f6, [])
-    add("next", "Siguiente panel", "]")
+    add("graph", "Graph", "2", [.command, .alternate])
+    add("files", "Files", "3", [.command, .alternate])
+    add("agents", "Agents", "4", [.command, .alternate])
+    add("waiting", "Next Agent Waiting", "j", [.command, .shift])
+    add("find", "Find in View", "f")
+    add("split", "Split Terminal", "d")
+    add("focus", "Focus Mode", ".")
+    add("next", "Next Panel", UIKeyCommand.f6, [])
+    add("next", "Next Panel", "]")
   }
 
   override func didMoveToWindow() {

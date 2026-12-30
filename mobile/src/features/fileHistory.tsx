@@ -18,11 +18,11 @@ const committed=(line:Line)=>!!line.sha && !/^0+$/.test(line.sha)
 export function FileHistory({p,path}:Props) {
   const query=useRead(p.id,{kind:'history',path})
   return <>
-    <Title title="Historial del archivo" subtitle={join(path,p.name,p.branch)}
-      end={<IconButton icon={GitCommitHorizontal} label="Autoría por línea" disabled={!permitted(p,'files')} onPress={()=>show({kind:'blame',path},p.id,undefined,true)}/>}/>
+    <Title title="File history" subtitle={join(path,p.name,p.branch)}
+      end={<IconButton icon={GitCommitHorizontal} label="Blame" disabled={!permitted(p,'files')} onPress={()=>show({kind:'blame',path},p.id,undefined,true)}/>}/>
     {query.data?<FlatList style={fill} data={query.data} keyExtractor={c=>c.sha}
       renderItem={({item})=><CommitRow p={p} commit={item} note={join(item.authorName,age(item.authorDate))}/>}
-      ListEmptyComponent={<Empty title="Este archivo todavía no tiene commits" note={p.name}/>}/>:<Wait query={query}/>}
+      ListEmptyComponent={<Empty title="This file has no commits yet" note={p.name}/>}/>:<Wait query={query}/>}
   </>
 }
 export function FileBlame({p,path,rev}:Props & {rev?:string}) {
@@ -36,28 +36,28 @@ export function FileBlame({p,path,rev}:Props & {rev?:string}) {
     const saved=committed(l)
     const color=saved?t.lanes[(parseInt(l.sha.slice(-4),16)||0)%t.lanes.length]:t.accent
     const name=saved?l.authorName.split(/\s+/).slice(0,2).map(s=>s.at(0)).join(''):'—'
-    return <Tap selected={picked===i} label={join('Línea '+l.lineNo,saved?l.authorName:'Sin commit',l.content)}
-      onPress={()=>select(i)} longPressLabel="Abrir commit" onLongPress={saved ? ()=>openCommit(p,l.sha) : undefined}
+    return <Tap selected={picked===i} label={join('Line '+l.lineNo,saved?l.authorName:'Not committed',l.content)}
+      onPress={()=>select(i)} longPressLabel="Open commit" onLongPress={saved ? ()=>openCommit(p,l.sha) : undefined}
       style={[row,{gap:7,paddingHorizontal:9,minHeight:touch,borderLeftWidth:3,borderLeftColor:color}]}>
       <Label style={{width:22}} color={t.mid} mono size={12} lines={1}>{name}</Label>
-      <Hint mono size={11} style={{width:72}} lines={1}>{saved?short(l.sha):'Sin commit'}</Hint>
+      <Hint mono size={11} style={{width:72}} lines={1}>{saved?short(l.sha):'No commit'}</Hint>
       <Hint mono style={{textAlign:'right',width:36}} size={12}>{l.lineNo}</Hint>
       <Label mono size={size} style={{paddingVertical:4,flex:1}}><Code value={l.content} index={i} styleFor={styleFor}/></Label>
     </Tap>
   }
   return <>
-    <Title title="Autoría por línea" subtitle={join(rev?short(rev):'Carpeta',path,p.name,rev?undefined:p.branch)}
-      end={<IconButton icon={History} label="Historial" onPress={()=>show({kind:'history',path},p.id,undefined,true)}/>} />
+    <Title title="Blame" subtitle={join(rev?short(rev):'Working tree',path,p.name,rev?undefined:p.branch)}
+      end={<IconButton icon={History} label="History" onPress={()=>show({kind:'history',path},p.id,undefined,true)}/>} />
     {query.data?<FlatList style={fill} data={query.data} keyExtractor={l=>String(l.lineNo)}
       renderItem={({item,index})=>cell(item,index)}
-      ListEmptyComponent={<Empty title="Sin líneas que atribuir" note="Comprueba si ya se añadió este archivo a Git."/>}/>:<Wait query={query}/>}
+      ListEmptyComponent={<Empty title="No lines to attribute" note="Check whether this file has been added to Git."/>}/>:<Wait query={query}/>}
     {line && <Dock>
       <View style={fill}>
-        <Label medium lines={2} size={14}>{committed(line)?line.summary:'Cambios sin commit'}</Label>
-        <Hint lines={2}>{join(committed(line) && line.authorName,committed(line) && age(line.authorDate),'Línea '+line.lineNo)}</Hint>
+        <Label medium lines={2} size={14}>{committed(line)?line.summary:'Uncommitted changes'}</Label>
+        <Hint lines={2}>{join(committed(line) && line.authorName,committed(line) && age(line.authorDate),'Line '+line.lineNo)}</Hint>
       </View>
       <Button small onPress={()=>committed(line)?openCommit(p,line.sha):show({kind:'editor',path,line:line.lineNo},p.id)}>
-        {committed(line)?'Ver commit':'Ver archivo'}
+        {committed(line)?'View commit':'View file'}
       </Button>
     </Dock>}
   </>

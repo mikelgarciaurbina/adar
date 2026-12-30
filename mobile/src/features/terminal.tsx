@@ -37,6 +37,7 @@ import { turnSize } from './turnModel'
 import { afterClosing, replacePane, splitSelection, terminalTarget } from './sessionModel'
 import { bookmarkKey, reading, splitAt, terminalFit, type Reading } from './terminalPosition'
 import terminalHTML from '../generated/terminal'
+import { LOCALE } from '../components/dates'
 
 export function SessionState({ session }: { session: MobileTerminal }) {
   const t = useTheme()
@@ -62,21 +63,21 @@ export function Sessions({ data, p, selected, split, second, cancel }: {
     if (split) {
       const first=list.find(t=>t.id===selected)
       if (first) openTerminal(first,s)
-      else notify('La sesión que querías dividir terminó en el Mac.')
+      else notify('The session you wanted to split ended on the Mac.')
     } else openTerminal(s,undefined,second?'second':'first')
   }
   return <>
-    <Title title={split ? 'Abrir al lado' : 'Terminales'} subtitle={projectLabel(p)} back={cancel ?? false}
-      end={<IconButton icon={Plus} label="Nueva terminal" onPress={() => show({ kind: 'launcher', shell: true },p.id)} />} />
-    {!list.length ? <Empty icon={SquareTerminal} title="Sin terminales abiertas" note={'Inicia una sesión en ' + p.name + ' en el Mac.'}>
-      <Button icon={Plus} onPress={() => show({ kind:'launcher', shell:true },p.id)}>Nueva terminal</Button>
-      <Button icon={Bot} variant="link" onPress={() => show({ kind:'launcher' },p.id)}>Lanzar un agente</Button>
+    <Title title={split ? 'Open beside' : 'Terminals'} subtitle={projectLabel(p)} back={cancel ?? false}
+      end={<IconButton icon={Plus} label="New terminal" onPress={() => show({ kind: 'launcher', shell: true },p.id)} />} />
+    {!list.length ? <Empty icon={SquareTerminal} title="No open terminals" note={'Start a session in ' + p.name + ' on the Mac.'}>
+      <Button icon={Plus} onPress={() => show({ kind:'launcher', shell:true },p.id)}>New terminal</Button>
+      <Button icon={Bot} variant="link" onPress={() => show({ kind:'launcher' },p.id)}>Launch an agent</Button>
     </Empty> : <Scroll>
       {list.map(s => <Row key={s.id} selected={selected === s.id} disabled={split ? selected===s.id : other===s.id}
         title={<View style={row}><SessionState session={s} /><Label medium lines={1} style={fill}>{sessionName(s)}</Label><Hint>{age(s.since)}</Hint></View>}
-        note={[s.reopened ? 'Reabierta' : null, s.agent || s.process || s.name, s.agent && agentStatus(s),
-          s.controller ? 'Controla ' + s.controller : !s.agent && (s.busy ? 'En curso' : 'Abierta'),
-          new Date(s.startedAt).toLocaleTimeString('es',{ hour: '2-digit', minute: '2-digit' })].filter(Boolean).join(' · ')}
+        note={[s.reopened ? 'Reopened' : null, s.agent || s.process || s.name, s.agent && agentStatus(s),
+          s.controller ? 'Controlled by ' + s.controller : !s.agent && (s.busy ? 'In progress' : 'Open'),
+          new Date(s.startedAt).toLocaleTimeString(LOCALE,{ hour: '2-digit', minute: '2-digit' })].filter(Boolean).join(' · ')}
         onPress={() => select(s)} />)}
     </Scroll>}
   </>
@@ -84,9 +85,9 @@ export function Sessions({ data, p, selected, split, second, cancel }: {
 async function close(s: MobileTerminal,p: Project) {
   const page=here()
   const n = s.reminders?.length ?? 0
-  if (!await confirm('Cerrar terminal en el Mac', [projectLabel(p), sessionName(s),s.process,
-    s.busy ? 'Hay un proceso en curso.' : '', n ? n === 1 ? 'Se perderá 1 recordatorio.' : 'Se perderán ' + n + ' recordatorios.' : '',
-    'Cerrar terminará la sesión para todos los dispositivos. Para salir sin detenerla, vuelve atrás.'].filter(Boolean).join('\n'), 'Cerrar en el Mac', true)) return
+  if (!await confirm('Close terminal on the Mac', [projectLabel(p), sessionName(s),s.process,
+    s.busy ? 'A process is running.' : '', n ? n === 1 ? '1 reminder will be lost.' : n+' reminders will be lost.' : '',
+    'Closing ends the session for every device. To leave without stopping it, go back.'].filter(Boolean).join('\n'), 'Close on the Mac', true)) return
   const result = await run(p.id,{ kind: 'closeTerminal', session: s.id, startedAt: s.startedAt,
     agentRun:s.agentRun,busy:s.busy,reminders:n })
   const last=useNavigation.getState().lastSession[p.id]
@@ -120,10 +121,10 @@ function TerminalKeys({ modifier, input, dismiss }: {
   return <View style={[row, { backgroundColor: t.panel, borderTopColor: t.line, borderTopWidth: 1, gap: 2, paddingVertical:2 }]}>
     <Scroll horizontal keepKeyboard style={{ alignItems: 'center', paddingHorizontal: 4 }}>
       {shortcuts.filter(([,code])=>code!=='\r').map(key)}
-      <IconButton icon={ClipboardPaste} label="Pegar" onPress={()=>input('paste')} />
+      <IconButton icon={ClipboardPaste} label="Paste" onPress={()=>input('paste')} />
     </Scroll>
-    {key(['Intro','\r'])}
-    <IconButton icon={KeyboardIcon} label="Ocultar teclado y dejar de controlar" onPress={dismiss} />
+    {key(['Enter','\r'])}
+    <IconButton icon={KeyboardIcon} label="Hide the keyboard and stop controlling" onPress={dismiss} />
   </View>
 }
 export function Terminal({ data, p, id, agent, second, split, startedAt, agentRun, activity }: {
@@ -143,37 +144,37 @@ export function Terminal({ data, p, id, agent, second, split, startedAt, agentRu
   const { compact } = usePanel()
   if (!active || picker) return <Sessions data={data} p={p} selected={active} second={second} split={picker === 'split'} cancel={picker ? () => pick(undefined) : undefined} />
   if (s && s.project===p.id && target?.startedAt!==undefined && s.startedAt!==target.startedAt) return <>
-    <Title title="La sesión anterior terminó" subtitle={p.name}/>
-    <Empty icon={SquareTerminal} title="Adar ha reabierto la terminal"
-      note="Es un proceso nuevo. No se han enviado pulsaciones ni respuestas de la sesión anterior.">
-      <Button onPress={()=>s.agent ? goAgent(s) : openTerminal(s)}>Ver la nueva sesión</Button>
+    <Title title="The earlier session ended" subtitle={p.name}/>
+    <Empty icon={SquareTerminal} title="Adar reopened the terminal"
+      note="It is a new process. No keystrokes or answers from the earlier session were sent.">
+      <Button onPress={()=>s.agent ? goAgent(s) : openTerminal(s)}>View the new session</Button>
     </Empty>
   </>
   if (s?.agent && agentRun && agentRun!==s.agentRun && s.project===p.id) return <>
-    <Title title="El agente anterior terminó" subtitle={p.name}/>
-    <Empty icon={Bot} title="Hay otro agente en esta terminal" note="Revisa la nueva sesión antes de responder.">
-      <Button onPress={()=>goAgent(s)}>Ver la nueva sesión</Button>
+    <Title title="The earlier agent ended" subtitle={p.name}/>
+    <Empty icon={Bot} title="There is another agent in this terminal" note="Review the new session before answering.">
+      <Button onPress={()=>goAgent(s)}>View the new session</Button>
     </Empty>
   </>
   if (s && s.project===p.id && agent && !s.agent) return <>
-    <Title title="El agente terminó" subtitle={projectLabel(p)} />
-    <Empty icon={SquareTerminal} title="Su terminal sigue abierta en el Mac"
-      note="Puedes volver a leer la salida. Necesitarás tomar el control para escribir en la terminal.">
-      {permitted(p,'output') && <Button onPress={()=>openTerminal(s)}>Ver terminal en lectura</Button>}
-      <Button variant="link" onPress={()=>pick('list')}>Ver otras sesiones</Button>
+    <Title title="The agent ended" subtitle={projectLabel(p)} />
+    <Empty icon={SquareTerminal} title="Its terminal is still open on the Mac"
+      note="You can read the output again. You need to take control to write to the terminal.">
+      {permitted(p,'output') && <Button onPress={()=>openTerminal(s)}>View terminal, read only</Button>}
+      <Button variant="link" onPress={()=>pick('list')}>View other sessions</Button>
     </Empty>
   </>
   if (!s || s.project !== p.id) return <>
-    <Title title="Sesión terminada" subtitle={p.name} />
-    <Empty icon={SquareTerminal} title="Esta terminal ya no está disponible" note="Elige otra sesión o abre una nueva.">
-      <Button onPress={() => pick('list')} disabled={!list.length}>Ver otra sesión</Button>
-      <Button onPress={() => show({ kind: 'launcher',shell: true },p.id)}>Nueva terminal</Button>
+    <Title title="Session ended" subtitle={p.name} />
+    <Empty icon={SquareTerminal} title="This terminal is no longer available" note="Choose another session or open a new one.">
+      <Button onPress={() => pick('list')} disabled={!list.length}>View another session</Button>
+      <Button onPress={() => show({ kind: 'launcher',shell: true },p.id)}>New terminal</Button>
     </Empty>
   </>
   if (!permitted(p,'output')) return <>
     <Title title={sessionName(s)} subtitle={projectLabel(p)} back={agent ? pop : () => pick('list')} />
     <Denied grant="output" />
-    {s.agent && <Dock><Button style={fill} icon={Clock} onPress={()=>show({kind:'turn',session:s.id,startedAt:s.startedAt,agentRun:s.agentRun},p.id)}>Ver actividad del turno</Button></Dock>}
+    {s.agent && <Dock><Button style={fill} icon={Clock} onPress={()=>show({kind:'turn',session:s.id,startedAt:s.startedAt,agentRun:s.agentRun},p.id)}>View the turn’s activity</Button></Dock>}
   </>
   return <Surface key={s.id + s.startedAt} s={s} p={p} agent={agent} device={data.device}
     second={second} sessions={() => pick('list')} info={activity ?? (() => show({kind:'turn',session:s.id,startedAt:s.startedAt,agentRun:s.agentRun},p.id))}
@@ -198,13 +199,13 @@ function TurnButton({s,p,info}:{s:MobileTerminal;p:Project;info:()=>void}) {
   const { narrow }=usePanel()
   const {data}=useRead(p.id,{kind:'workspace'},!p.plain && !!s.turn?.paths.length)
   const size=turnSize(s.turn,data?.status)
-  if (!size) return <IconButton icon={Clock} label="Actividad y recordatorios" onPress={info}/>
+  if (!size) return <IconButton icon={Clock} label="Activity and reminders" onPress={info}/>
   const {files,additions,deletions}=size
-  const count=pluralize(files,'archivo')
+  const count=pluralize(files,'file')
   const Glyph=s.reminders?.length?Clock:FileDiff
   return <Tap onPress={info} style={[row,{gap:6,minHeight:touch,paddingHorizontal:8,borderRadius:10}]}
-    label={['Cambios durante este turno',count,additions && '+'+additions,deletions && '−'+deletions,
-      s.reminders?.length && 'Con recordatorios'].filter(Boolean).join(', ')}>
+    label={['Changes during this turn',count,additions && '+'+additions,deletions && '−'+deletions,
+      s.reminders?.length && 'With reminders'].filter(Boolean).join(', ')}>
     <Glyph size={16} color={t.dim} strokeWidth={1.75}/>
     {additions===undefined ? <Hint>{narrow?files:count}</Hint> : <Stats file={{additions,deletions}}/>}
   </Tap>
@@ -287,8 +288,8 @@ function Surface({ s, p, agent, second, sessions, info, split, divided, device }
   const [screenReader, setScreenReader] = useState(false)
   const announce = useRef(false)
   announce.current = screenReader
-  const target = projectLabel(p) + '\n' + sessionName(s) + ' · ' + new Date(s.startedAt).toLocaleTimeString('es')
-  const controlLabel = narrow ? 'Tomar control' : 'Tomar el control'
+  const target = projectLabel(p) + '\n' + sessionName(s) + ' · ' + new Date(s.startedAt).toLocaleTimeString(LOCALE)
+  const controlLabel = 'Take control'
   const canWrite = permitted(p,'terminal')
   function send(type: string, props: Record<string,unknown> = {}) {
     port.current?.send({ type, ...props })
@@ -344,12 +345,12 @@ function Surface({ s, p, agent, second, sessions, info, split, divided, device }
         pending.current += data.length
         if (pending.current > 1_500_000) {
           setReady(null)
-          setError('La salida ha avanzado más rápido que la vista. Vuelve a cargar el tramo reciente.')
+          setError('The output went faster than the view. Load the recent part again.')
           return
         }
         if (announce.current && Date.now()-lastAnnouncement >= 10_000 && AppState.currentState==='active' && !covered()) {
           lastAnnouncement=Date.now()
-          AccessibilityInfo.announceForAccessibility('Hay salida nueva en '+sessionName(s)+' de '+shortProject(p)+'.')
+          AccessibilityInfo.announceForAccessibility('New output in '+sessionName(s)+' ('+shortProject(p)+').')
         }
         const [first,point,more]=splitAt(data,end,restore.current)
         if (point) restore.current=undefined
@@ -369,7 +370,7 @@ function Surface({ s, p, agent, second, sessions, info, split, divided, device }
           // pane may already have a different composer or editor focused.
           if (previous) {
             closeControlDialog(s.id)
-            notify(who ? 'Ahora controla ' + who : 'Control devuelto al Mac')
+            notify(who ? 'Now controlled by ' + who : 'Control returned to the Mac')
           }
         } else if (!previous && typing.current && AppState.currentState==='active' && !covered()) {
           port.current?.focus()
@@ -386,25 +387,25 @@ function Surface({ s, p, agent, second, sessions, info, split, divided, device }
   function release() { terminals.release(s.id) }
   async function take() {
     if (!permitted(p,'terminal')) {
-      await inform('La terminal está en lectura', <View style={[inset,{gap:10}]}>
+      await inform('The terminal is read only', <View style={[inset,{gap:10}]}>
         <Label medium>{target}</Label>
         <Label>{accessHelp(['terminal'],p)}</Label>
-        <Hint>Con este permiso puedes ejecutar órdenes con la cuenta del Mac, incluso fuera de la carpeta compartida.</Hint>
-      </View>, 'Volver a la terminal')
+        <Hint>With this permission you can run commands with the Mac’s account, even outside the shared folder.</Hint>
+      </View>, 'Back to the terminal')
       return
     }
     const version = terminals.version(s.id)
-    if (by && !await confirm('Tomar control', 'El teclado lo tiene ' + by + '. Pasará a ' + device + '.\n' + target, 'Tomar control')) return
+    if (by && !await confirm('Take control', by + ' has the keyboard. It will go to ' + device + '.\n' + target, 'Take control')) return
     if (AppState.currentState!=='active') return
     if (search!==undefined) { find('');setSearch(undefined) }
-    if (!terminals.take(s.id,version)) notify('Espera a que la sesión esté en directo.')
+    if (!terminals.take(s.id,version)) notify('Wait until the session is live.')
   }
   function inputAllowed() {
     return active.current && AppState.currentState==='active' && !covered() && typing.current
   }
   function interrupted() {
     release()
-    notify('Entrada interrumpida. Revisa lo escrito antes de volver a tomar el control.')
+    notify('Input interrupted. Check what was typed before taking control again.')
   }
   function input(value: string) {
     if (!inputAllowed()) { interrupted(); return }
@@ -414,7 +415,7 @@ function Surface({ s, p, agent, second, sessions, info, split, divided, device }
   }
   async function paste(value?: string) {
     const lease = terminals.lease(s.id)
-    if (!lease) { notify('Toma control para pegar.'); return }
+    if (!lease) { notify('Take control to paste.'); return }
     const pending = gate.current.beginPaste(lease)
     if (!pending) { interrupted(); return }
     const current = () => pending.current() && terminals.lease(s.id) === lease && AppState.currentState === 'active'
@@ -424,15 +425,15 @@ function Surface({ s, p, agent, second, sessions, info, split, divided, device }
       if (!text || !current()) return
       const mode = bracketed.current
       const valueToPaste = formatPaste(text,mode)
-      if (new TextEncoder().encode(valueToPaste).length > MAX_INPUT) { release(); notify('El texto supera los 64 KB.'); return }
+      if (new TextEncoder().encode(valueToPaste).length > MAX_INPUT) { release(); notify('The text is over 64 KB.'); return }
       const summary = pasteSummary(text)
-      if (summary.controls) { release(); notify('El texto contiene controles ocultos. Retíralos antes de pegar.'); return }
-      const warning = summary.multiline ? 'Los saltos de línea pueden ejecutar órdenes.' : 'Se escribirá en la terminal activa.'
-      if (!await confirm('Revisar antes de pegar', target + '\n' + warning + (summary.trailing ? ' Termina con un salto de línea.' : ''),
-        'Pegar',summary.multiline,<Label mono selectable size={13} style={inset}>{summary.preview}</Label>,s.id)) return
+      if (summary.controls) { release(); notify('The text contains hidden control characters. Remove them before pasting.'); return }
+      const warning = summary.multiline ? 'Line breaks can run commands.' : 'It will be typed in the active terminal.'
+      if (!await confirm('Review before pasting', target + '\n' + warning + (summary.trailing ? ' It ends with a line break.' : ''),
+        'Paste',summary.multiline,<Label mono selectable size={13} style={inset}>{summary.preview}</Label>,s.id)) return
       if (!current()) return
       if (bracketed.current !== mode || !terminals.type(s.id,valueToPaste)) interrupted()
-    } catch { if (current()) { release(); notify('No se pudo pegar. Revisa la terminal antes de continuar.') } }
+    } catch { if (current()) { release(); notify('Could not paste. Check the terminal before continuing.') } }
     finally { pending.finish() }
   }
   function find(text: string, back = false) { send('find',{ data: text,back }) }
@@ -445,17 +446,17 @@ function Surface({ s, p, agent, second, sessions, info, split, divided, device }
       const privateUrl=privatePage(value,printed,adar)
       const content=<View style={[inset,{gap:12}]}>
         <Label mono size={14} selectable style={{padding:12,borderRadius:10,backgroundColor:t.input}}>{value}</Label>
-        <Label size={15} color={t.mid}>Esta página solo está disponible en el Mac. Adar no publica el puerto ni redirige el tráfico.</Label>
-        {privateUrl && <><Label size={15}>La terminal muestra otro enlace HTTPS en la IP privada del mismo Mac y el mismo puerto.</Label>
+        <Label size={15} color={t.mid}>This page is only available on the Mac. Adar does not publish the port or redirect traffic.</Label>
+        {privateUrl && <><Label size={15}>The terminal shows another HTTPS link on the same Mac’s private IP and the same port.</Label>
           <Label mono selectable size={13}>{privateUrl}</Label></>}
       </View>
-      if (!privateUrl) { await inform('Esta página está en el Mac',content,'Volver a la terminal'); return }
-      if (await confirm('Enlace privado del Mac',target,'Revisar enlace',false,content)) show({kind:'web',url:privateUrl,origin},p.id)
+      if (!privateUrl) { await inform('This page is on the Mac',content,'Back to the terminal'); return }
+      if (await confirm('Private link of the Mac',target,'Review link',false,content)) show({kind:'web',url:privateUrl,origin},p.id)
       return
     }
     const position = pathLocation(value)
-    if (!position) { notify('Abre esa ruta directamente en el Mac.'); return }
-    if (!await confirm('Abrir archivo', projectLabel(p)+'\n'+value,'Abrir archivo')) return
+    if (!position) { notify('Open that path directly on the Mac.'); return }
+    if (!await confirm('Open file', projectLabel(p)+'\n'+value,'Open file')) return
     release()
     if (isPicturePath(position.path)) show({ kind:'image',path:position.path,origin },p.id)
     else show({ kind:'editor', ...position,origin },p.id)
@@ -484,7 +485,7 @@ function Surface({ s, p, agent, second, sessions, info, split, divided, device }
         }
         if (!text || type==='refused' || !inputAllowed()) { interrupted(); return }
         if (type==='shortcut') {
-          if (text==='composing') notify('Termina de elegir el texto en el teclado antes de usar este atajo.')
+          if (text==='composing') notify('Finish choosing the text on the keyboard before using this shortcut.')
           else if (text==='paste') perform(paste)
           else if (text==='ctrl' || text==='alt') setModifier(sticky.current===text ? undefined : text)
           else if (shortcuts.some(([,code])=>code===text)) input(text)
@@ -499,8 +500,8 @@ function Surface({ s, p, agent, second, sessions, info, split, divided, device }
       case 'selection':
         if (copyDeadline.current<Date.now() || AppState.currentState!=='active') return
         copyDeadline.current=0
-        if (!value) notify('Selecciona el texto antes de copiarlo.')
-        else if (typeof value === 'string') perform(async () => { await Clipboard.setStringAsync(value); notify('Texto copiado') })
+        if (!value) notify('Select the text before copying it.')
+        else if (typeof value === 'string') perform(async () => { await Clipboard.setStringAsync(value); notify('Text copied') })
         break
       case 'position':
         if (value && typeof value==='object' && 'generation' in value && value.generation===generation.current && 'point' in value) {
@@ -513,12 +514,12 @@ function Surface({ s, p, agent, second, sessions, info, split, divided, device }
         setAway(value!==false)
         setUnread(value==='new')
         break
-      case 'found': if (!value) notify('No se encontró el texto.'); break
+      case 'found': if (!value) notify('The text was not found.'); break
       case 'links':
         if (Array.isArray(value)) perform(async () => {
           const links=value.filter((v):v is string=>typeof v==='string' && v.length<=2048).slice(0,40)
-          if (!links.length) { notify('No hay rutas ni enlaces en esta zona de la terminal.'); return }
-          const dest=await choose('Rutas y enlaces',links.map(text=>({label:text,value:text})),target)
+          if (!links.length) { notify('There are no paths or links in this part of the terminal.'); return }
+          const dest=await choose('Paths and links',links.map(text=>({label:text,value:text})),target)
           if (dest) await link(dest,links)
         })
         break
@@ -535,46 +536,46 @@ function Surface({ s, p, agent, second, sessions, info, split, divided, device }
   }
   async function sharedWidth() {
     const epoch=terminals.lease(s.id)
-    if (!epoch || !grid) { notify('Toma el control de esta terminal para cambiar su ancho.');return }
+    if (!epoch || !grid) { notify('Take control of this terminal to change its width.');return }
     const {cols,temporary}=grid
     const next=temporary ? null : layout.shared
     if (next!=null && next>=cols) return
-    if (next!=null && !await confirm('Cambiar ancho en el Mac',target+'\nDe '+cols+' a '+next+
-      ' columnas. Los programas de esta terminal se ajustarán para todos hasta que sueltes el control. Puedes ajustar el texto solo aquí desde el menú.',
-      'Cambiar en el Mac',false,undefined,s.id)) return
+    if (next!=null && !await confirm('Change the width on the Mac',target+'\nFrom '+cols+' to '+next+
+      ' columns. The programs in this terminal will adjust for everyone until you release control. You can fit the text only here from the menu.',
+      'Change on the Mac',false,undefined,s.id)) return
     if (AppState.currentState!=='active' || !terminals.width(s.id,epoch,cols,next))
-      notify('El control cambió. Comprueba el tamaño actual de la terminal.')
+      notify('Control changed. Check the terminal’s current size.')
     else fit('')
   }
   async function options() {
-    const action = await choose('Sesión de ' + p.name, [
-      { label: 'Buscar en la salida', value:'search', icon: Search },
-      { label: 'Rutas y enlaces visibles', value:'links', icon:Link },
-      { label: 'Seleccionar texto', value:'select', icon: Copy },
-      { label: 'Copiar selección', value:'copy', icon: Copy },
-      { label: 'Pegar del portapapeles', value:'paste', icon: ClipboardPaste, disabled: !control || compose || search!==undefined },
-      { label: 'Comando anterior', value:'previous', icon: ArrowUp },
-      { label: 'Comando siguiente', value:'next', icon: ArrowDown },
-      { label: 'Limpiar solo esta vista', value:'clear' },
-      { label: fitted?'Volver al tamaño de texto habitual':'Ajustar al ancho',value:'fit',icon:WrapText,checked:!!fitted,
-        note:'Solo en este dispositivo'+(grid?' · '+grid.cols+' columnas en el Mac':'') },
+    const action = await choose('Session in ' + p.name, [
+      { label: 'Find in the output', value:'search', icon: Search },
+      { label: 'Visible paths and links', value:'links', icon:Link },
+      { label: 'Select text', value:'select', icon: Copy },
+      { label: 'Copy selection', value:'copy', icon: Copy },
+      { label: 'Paste from the clipboard', value:'paste', icon: ClipboardPaste, disabled: !control || compose || search!==undefined },
+      { label: 'Previous command', value:'previous', icon: ArrowUp },
+      { label: 'Next command', value:'next', icon: ArrowDown },
+      { label: 'Clear only this view', value:'clear' },
+      { label: fitted?'Back to the usual text size':'Fit to width',value:'fit',icon:WrapText,checked:!!fitted,
+        note:'On this device only'+(grid?' · '+grid.cols+' columns on the Mac':'') },
       ...(grid && permitted(p,'terminal') && (grid.temporary || layout.shared<grid.cols) ? [{
-        label:grid.temporary?'Restaurar ancho del Mac':'Reducir columnas del Mac',value:'width',disabled:!control,
-        note:!control?'Requiere tomar control':grid.temporary?'Terminar el ajuste compartido':'De '+grid.cols+' a '+layout.shared+' hasta soltar el control'
+        label:grid.temporary?'Restore the Mac’s width':'Reduce columns on the Mac',value:'width',disabled:!control,
+        note:!control?'Needs you to take control':grid.temporary?'End the shared adjustment':'From '+grid.cols+' to '+layout.shared+' until you release control'
       }] : []),
-      { label: 'Texto más grande', value:'larger', icon:Plus, disabled:font >= 24 },
-      { label: 'Texto más pequeño', value:'smaller', icon:Minus, disabled:font <= 8 },
-      { label: focused ? 'Mostrar barras' : 'Modo concentración', value:'focus' },
-      ...(split ? [{ label: divided ? 'Cerrar panel secundario' : 'Dividir terminal', value:'split', icon: Columns2 }] : []),
-      { label: 'Nueva terminal', value:'new', icon: Plus },
-      { label: 'Ver sesiones del proyecto', value:'list', icon: SquareTerminal },
+      { label: 'Larger text', value:'larger', icon:Plus, disabled:font >= 24 },
+      { label: 'Smaller text', value:'smaller', icon:Minus, disabled:font <= 8 },
+      { label: focused ? 'Show bars' : 'Focus mode', value:'focus' },
+      ...(split ? [{ label: divided ? 'Close the second panel' : 'Split terminal', value:'split', icon: Columns2 }] : []),
+      { label: 'New terminal', value:'new', icon: Plus },
+      { label: 'View the project’s sessions', value:'list', icon: SquareTerminal },
       ...(s.agent ? [
-        { label: 'Redactar para el agente', value:'draft', icon: MessageSquare },
-        { label: 'Actividad y recordatorios', value:'info', icon: Clock },
-        { label: 'Revisar el trabajo', value:'work', icon: GitPullRequest }
+        { label: 'Write to the agent', value:'draft', icon: MessageSquare },
+        { label: 'Activity and reminders', value:'info', icon: Clock },
+        { label: 'Review the work', value:'work', icon: GitPullRequest }
       ] : []),
-      { label: 'Preferencias', value:'settings', icon:Settings },
-      { label: 'Cerrar terminal en el Mac', value:'close', danger:true, icon: Trash2 }
+      { label: 'Preferences', value:'settings', icon:Settings },
+      { label: 'Close terminal on the Mac', value:'close', danger:true, icon: Trash2 }
     ],target,undefined,control ? s.id : undefined)
     switch (action) {
       case 'list': sessions(); break
@@ -602,55 +603,55 @@ function Surface({ s, p, agent, second, sessions, info, split, divided, device }
     outlineColor:t.accent, outlineWidth:1, outlineOffset:-1
   }]}>
     <Bar style={[{ gap:4, paddingLeft:agent ? 4 : 12, paddingRight:4 },squeezed && {minHeight:touch,paddingVertical:0}]}>
-      {agent && <IconButton icon={X} label="Volver a la lista" onPress={pop} />}
+      {agent && <IconButton icon={X} label="Back to the list" onPress={pop} />}
       <Tap onPress={sessions} style={[row,fill,{ gap:6,minHeight:touch }]}
-        label={[sessionName(s),shortProject(p),s.agent && agentStatus(s),control && 'Tienes el control',
-          (grid?.temporary || fitted) && grid && grid.cols+' columnas','Cambiar de sesión'].filter(Boolean).join(', ')}>
+        label={[sessionName(s),shortProject(p),s.agent && agentStatus(s),control && 'You have control',
+          (grid?.temporary || fitted) && grid && grid.cols+' columns','Switch session'].filter(Boolean).join(', ')}>
         <SessionState session={s} />
         {s.agent ? <AgentMark name={s.agent} size={19} /> : <SquareTerminal size={18} color={t.dim} />}
         <View style={fill}>
           <Label size={15} medium lines={1}>{sessionName(s)}</Label>
           {(agent || focused || divided || second || control || grid?.temporary || fitted) ? <Hint size={12} lines={1}>
-            {grid?.temporary ? 'Ancho compartido · '+grid.cols+' columnas' :
-              fitted ? 'Ajuste local · '+(grid?.cols??'…')+' columnas' : p.name + ' · ' + (p.branch ?? s.process ?? 'Mac')}
+            {grid?.temporary ? 'Shared width · '+grid.cols+' columns' :
+              fitted ? 'Fitted here · '+(grid?.cols??'…')+' columns' : p.name + ' · ' + (p.branch ?? s.process ?? 'Mac')}
           </Hint>:null}
         </View>
         <ChevronDown size={16} color={t.dim} />
       </Tap>
       {s.agent && <TurnButton s={s} p={p} info={info}/>}
       {focused && <FocusButton />}
-      <IconButton label="Opciones de terminal" icon={Ellipsis} onPress={options} />
+      <IconButton label="Terminal options" icon={Ellipsis} onPress={options} />
     </Bar>
     {search !== undefined && <Bar>
-      <Find value={search} set={setSearch} autoFocus placeholder="Buscar en la salida" onSubmit={() => find(search)} />
-      <IconButton icon={ArrowUp} label="Anterior" onPress={() => find(search,true)} />
-      <IconButton icon={ArrowDown} label="Siguiente" onPress={() => find(search)} />
-      <IconButton icon={X} label="Dejar de buscar" onPress={() => { find(''); setSearch(undefined) }} />
+      <Find value={search} set={setSearch} autoFocus placeholder="Find in the output" onSubmit={() => find(search)} />
+      <IconButton icon={ArrowUp} label="Previous" onPress={() => find(search,true)} />
+      <IconButton icon={ArrowDown} label="Next" onPress={() => find(search)} />
+      <IconButton icon={X} label="Stop searching" onPress={() => { find(''); setSearch(undefined) }} />
     </Bar>}
     {s.reopened && !acknowledged && !squeezed && <Banner
-      title={s.reopened==='resume' ? 'Terminal reabierta. Comprueba en la salida si el agente recuperó la conversación.'
-        : 'Nueva shell tras reiniciar Adar. El proceso anterior terminó.'}
+      title={s.reopened==='resume' ? 'Terminal reopened. Check in the output whether the agent went back to its conversation.'
+        : 'New shell after Adar restarted. The earlier process ended.'}
       color={t.info} onPress={()=>acknowledge('seen')}><X size={15} color={t.info}/></Banner>}
-    {error ? <Banner title={error}><Button small onPress={() => { setError(''); retry(n => n+1); setReady(port.current) }}>Reintentar</Button></Banner> :
-      gap && <Banner title="Falta salida anterior. Mostramos el tramo recuperado." onPress={() => setGap(false)}><X size={15} color={t.warn} /></Banner>}
+    {error ? <Banner title={error}><Button small onPress={() => { setError(''); retry(n => n+1); setReady(port.current) }}>Retry</Button></Banner> :
+      gap && <Banner title="Earlier output is missing. This is the part that was recovered." onPress={() => setGap(false)}><X size={15} color={t.warn} /></Banner>}
     <View style={fill}>
-      <LocalView html={terminalHTML} port={port} label={'Terminal de ' + target} loading="Abriendo la terminal…"
+      <LocalView html={terminalHTML} port={port} label={'Terminal of ' + target} loading="Opening the terminal…"
         onMessage={incoming} onReady={setReady} onReset={() => {
           setReady(null); setLive(false); setSelecting(false); copyDeadline.current=0; release()
         }} />
-      {away && !squeezed && <Button icon={ArrowDownToLine} small style={{ position:'absolute', right:12, bottom:8 }} onPress={() => send('bottom')}>{unread?'Nueva salida · Ir al final':'Ir al final'}</Button>}
+      {away && !squeezed && <Button icon={ArrowDownToLine} small style={{ position:'absolute', right:12, bottom:8 }} onPress={() => send('bottom')}>{unread?'New output · Go to the end':'Go to the end'}</Button>}
     </View>
     <FoldActions extra={<TerminalContext session={s} project={p} sessions={sessions} info={info}/>}>
     {selecting ? <Bar panel>
-      <Hint style={fill}>Toca el inicio y el final del texto</Hint>
-      <Button small onPress={copySelection}>Copiar</Button>
-      <IconButton label="Cancelar selección" icon={X} onPress={()=>send('deselect')}/>
+      <Hint style={fill}>Tap the start and the end of the text</Hint>
+      <Button small onPress={copySelection}>Copy</Button>
+      <IconButton label="Cancel selection" icon={X} onPress={()=>send('deselect')}/>
     </Bar> : <>
     {s.agent==='claude' && online && <AgentPrompt s={s} p={p} short={short} typing={keyboard}
       inspect={()=>show({kind:'turn',session:s.id,startedAt:s.startedAt,agentRun:s.agentRun},p.id)}/>}
     {!!agent && !s.request && !control && !compose && (s.state === 'needs-you' ?
-      <Banner title="El agente espera. Revisa la petición en su terminal o continúa en el Mac." color={t.accent} /> :
-      !s.known && <Banner title="Esta sesión no informa de su estado. Revisa la terminal antes de responder." color={t.mid} />)}
+      <Banner title="The agent is waiting. Review the request in its terminal or continue on the Mac." color={t.accent} /> :
+      !s.known && <Banner title="This session does not say its state. Check the terminal before answering." color={t.mid} />)}
     {compose && s.agent ?
       <AgentComposer key={s.agentRun} squeezed={squeezed} s={s} p={p} control={control} take={take} close={() => setCompose(false)} /> :
       control ? <>
@@ -662,25 +663,25 @@ function Surface({ s, p, agent, second, sessions, info, split, divided, device }
           }}>
             <KeyboardIcon size={18} color={t.accent} />
             <View style={fill}>
-              <Label size={13} medium lines={1}>{(keyboardReady ? 'Escribes en ' : 'Toca para escribir en ') + sessionName(s)}</Label>
-              <Hint size={12} lines={1}>{(modifier ? (modifier==='ctrl' ? 'Ctrl' : 'Alt') + ' activo · ' : '') + shortProject(p)}</Hint>
+              <Label size={13} medium lines={1}>{(keyboardReady ? 'You are typing in ' : 'Tap to type in ') + sessionName(s)}</Label>
+              <Hint size={12} lines={1}>{(modifier ? (modifier==='ctrl' ? 'Ctrl' : 'Alt') + ' on · ' : '') + shortProject(p)}</Hint>
             </View>
           </Tap>
           {!!grid && layout.local<font && <IconButton icon={WrapText} selected={!!fitted} onPress={()=>fit(fitted?'':'fit')}
-            label={fitted?'Volver al tamaño de texto habitual':'Ajustar al ancho, solo en este dispositivo'}/>}
-          {s.agent && <IconButton icon={MessageSquare} label="Redactar para el agente" onPress={() => setCompose(true)} />}
-          <Button small onPress={release}>Soltar</Button>
+            label={fitted?'Back to the usual text size':'Fit to width, on this device only'}/>}
+          {s.agent && <IconButton icon={MessageSquare} label="Write to the agent" onPress={() => setCompose(true)} />}
+          <Button small onPress={release}>Release</Button>
         </Dock>
         <TerminalKeys modifier={modifier} input={data=>send('shortcut',{ data,ticket:ticket() })} dismiss={release} />
       </> : !(short && online && s.request) && <Dock style={{ gap:7 }}>
         <Eye color={t.dim} size={19} />
         <View style={fill}>
-          <Label size={13} medium>{!online ? 'Sin conexión' : live ? 'Estás leyendo' : 'Recuperando…'}</Label>
-          <Hint size={12} lines={2}>{'El teclado lo tiene ' + (by || 'el Mac')}</Hint>
+          <Label size={13} medium>{!online ? 'Offline' : live ? 'You are reading' : 'Recovering…'}</Label>
+          <Hint size={12} lines={2}>{(by || 'The Mac') + ' has the keyboard'}</Hint>
         </View>
-        {s.agent && <IconButton label="Redactar para el agente" icon={MessageSquare} onPress={() => setCompose(true)} />}
+        {s.agent && <IconButton label="Write to the agent" icon={MessageSquare} onPress={() => setCompose(true)} />}
         <Button small disabled={!online || !live} icon={!canWrite ? Lock : undefined} onPress={take}
-          label={canWrite ? undefined : controlLabel + ', falta permiso. Ver cómo activarlo en el Mac.'}>{controlLabel}</Button>
+          label={canWrite ? undefined : controlLabel + ', permission missing. See how to allow it on the Mac.'}>{controlLabel}</Button>
       </Dock>}
     </>}
     </FoldActions>
@@ -692,9 +693,9 @@ function TerminalContext({session:s,project:p,sessions,info}:{session:MobileTerm
   const waiting = data ? agents(data).filter(t=>t.id!==s.id && t.state==='needs-you') : []
   return <>
     <Section title={projectLabel(p)} />
-    {s.agent && <Row icon={Clock} title="Cambios y actividad del turno" onPress={info}/>}
-    <Row icon={SquareTerminal} title="Cambiar de sesión" onPress={sessions}/>
-    {!!waiting.length && <Section title="Otros agentes que te esperan"/>}
+    {s.agent && <Row icon={Clock} title="Changes and activity of the turn" onPress={info}/>}
+    <Row icon={SquareTerminal} title="Switch session" onPress={sessions}/>
+    {!!waiting.length && <Section title="Other agents waiting for you"/>}
     {waiting.map(t=>{
       const owner=data?.projects.find(p=>p.id===t.project)
       return owner && <Row key={t.id} title={sessionName(t)} note={projectLabel(owner)} onPress={()=>goAgent(t)}/>

@@ -39,10 +39,10 @@ export function syncJob(jobs:Job[],project:string,kind:'push'|'fetch'|'pull',rem
 }
 
 export function pushMessage(result:Result|undefined,sha:string|undefined) {
-  if (!result || result.status==='running') return 'Puedes salir de esta vista y consultar el resultado en Operaciones.'
+  if (!result || result.status==='running') return 'You can leave this view and check the result in Operations.'
   if (['PUSH_HISTORY','PUSH_MANUAL','AUTH_FAILED','UPSTREAM'].includes(result.code??'')) return result.message
-  if (result.status==='unknown') return 'Comprueba el destino antes de volver a publicar. Adar no repetirá el envío.'
-  return result.status==='done' && sha ? 'El commit está en la rama remota.' : result.message
+  if (result.status==='unknown') return 'Check the destination before pushing again. Adar will not repeat the push.'
+  return result.status==='done' && sha ? 'The commit is in the remote branch.' : result.message
 }
 
 // In-memory only. One successful retry does not erase the other failures.
@@ -62,8 +62,8 @@ export const unsettled = (j: Job) => !j.result || j.result.status === 'running' 
 
 export function forgetWarning(count:number) {
   if (!count) return ''
-  return (count===1 ? 'Queda 1 operación sin confirmar.' : 'Quedan '+count+' operaciones sin confirmar.')+
-    ' Perderás la forma de comprobar el resultado desde este dispositivo. Revisa el Mac antes de repetir una acción. '
+  return (count===1 ? '1 operation is still unconfirmed.' : count+' operations are still unconfirmed.')+
+    ' You will lose the way to check the result from this device. Look at the Mac before repeating an action. '
 }
 export function jobOnPage(j:Job,page:Page) {
   const d=page.detail
@@ -127,20 +127,20 @@ export function rejected(sent: boolean, accepted: boolean, error: unknown) {
 }
 
 const names: Record<Action['kind'],string> = {
-  desktopTab:'Pestaña del Mac',openTerminal:'Abrir terminal', closeTerminal:'Cerrar terminal',agentDecision:'Responder a Claude Code',agentDraft:'Preparar mensaje',
-  newFile:'Crear archivo o carpeta', save:'Guardar archivo', newDraft:'Crear borrador',saveDraft:'Guardar borrador',
-  deleteDraft:'Eliminar borrador', attach:'Adjuntar archivo',removeAttachment:'Quitar adjunto',
-  stage:'Preparar cambios',unstage:'Sacar de preparados',discard:'Descartar cambios',partial:'Cambiar selección',
-  ignore:'Ignorar',commit:'Commit',identity:'Identidad de Git',init:'Iniciar repositorio',clone:'Clonar',open:'Abrir proyecto',
-  branch:'Crear rama',checkout:'Cambiar de rama',detach:'Separar HEAD',rename:'Renombrar rama',deleteBranch:'Eliminar rama',
-  upstream:'Seguimiento',keep:'Proteger rama',advance:'Avanzar rama',move:'Mover rama',merge:'Merge',rebase:'Rebase',
-  reword:'Editar mensaje',interactive:'Rebase interactivo',cherryPick:'Cherry-pick',revert:'Revertir',reset:'Reset',
-  resolve:'Resolver conflicto',resolved:'Marcar como resuelto',continue:'Continuar',abort:'Abortar',skip:'Saltar commit',
-  tag:'Crear etiqueta',deleteTag:'Eliminar etiqueta',pushTag:'Publicar etiqueta',deleteRemoteTag:'Eliminar etiqueta remota',
-  stash:'Guardar stash',applyStash:'Aplicar stash',dropStash:'Eliminar stash',fetch:'Fetch',pull:'Pull',push:'Push',
-  deleteRemoteBranch:'Eliminar rama remota',addRemote:'Añadir remoto',setRemote:'Editar remoto',renameRemote:'Renombrar remoto',
-  removeRemote:'Eliminar remoto',submodules:'Actualizar submódulos',addWorktree:'Crear worktree',removeWorktree:'Eliminar worktree',
-  lockWorktree:'Cambiar bloqueo de worktree',pruneWorktrees:'Limpiar worktrees',pullBranch:'Preparar rama local',
-  review:'Revisión',createPull:'Crear solicitud',mergePull:'Fusionar solicitud'
+  desktopTab:'Tab on the Mac',openTerminal:'Open terminal', closeTerminal:'Close terminal',agentDecision:'Answer Claude Code',agentDraft:'Prepare message',
+  newFile:'Create file or folder', save:'Save file', newDraft:'Create draft',saveDraft:'Save draft',
+  deleteDraft:'Delete draft', attach:'Attach file',removeAttachment:'Remove attachment',
+  stage:'Stage changes',unstage:'Unstage',discard:'Discard changes',partial:'Change selection',
+  ignore:'Ignore',commit:'Commit',identity:'Git identity',init:'Initialize repository',clone:'Clone',open:'Open project',
+  branch:'Create branch',checkout:'Switch branch',detach:'Detach HEAD',rename:'Rename branch',deleteBranch:'Delete branch',
+  upstream:'Change upstream',keep:'Protect branch',advance:'Fast-forward branch',move:'Move branch',merge:'Merge',rebase:'Rebase',
+  reword:'Edit message',interactive:'Interactive rebase',cherryPick:'Cherry-pick',revert:'Revert',reset:'Reset',
+  resolve:'Resolve conflict',resolved:'Mark as resolved',continue:'Continue',abort:'Abort',skip:'Skip commit',
+  tag:'Create tag',deleteTag:'Delete tag',pushTag:'Push tag',deleteRemoteTag:'Delete remote tag',
+  stash:'Stash changes',applyStash:'Apply stash',dropStash:'Delete stash',fetch:'Fetch',pull:'Pull',push:'Push',
+  deleteRemoteBranch:'Delete remote branch',addRemote:'Add remote',setRemote:'Edit remote',renameRemote:'Rename remote',
+  removeRemote:'Remove remote',submodules:'Update submodules',addWorktree:'Create worktree',removeWorktree:'Remove worktree',
+  lockWorktree:'Change worktree lock',pruneWorktrees:'Forget missing worktrees',pullBranch:'Prepare local branch',
+  review:'Review',createPull:'Create pull request',mergePull:'Merge pull request'
 }
-export const jobName = (j:Job) => Object.hasOwn(names,j.kind) ? names[j.kind as Action['kind']] : 'Operación'
+export const jobName = (j:Job) => Object.hasOwn(names,j.kind) ? names[j.kind as Action['kind']] : 'Operation'

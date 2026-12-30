@@ -28,7 +28,7 @@ export default function Computer() {
       const record = saved.list.find(item => item.id === id)
       if (!record || saved.last !== id) { router.replace('/'); return }
       await initialize(record)
-    }).catch(() => { if (alive) authError('Desbloquea el dispositivo y vuelve a entrar.') })
+    }).catch(() => { if (alive) authError('Unlock your device and come back.') })
     return () => { alive = false }
   }, [id,retry])
   useEffect(() => {
@@ -39,13 +39,13 @@ export default function Computer() {
   const leave = () => {
     const exit=async()=>{
       try { await disconnect() }
-      catch { Alert.alert('Se cerró la conexión','No se pudo guardar la preferencia del último equipo. Comprueba el almacenamiento del dispositivo.') }
+      catch { Alert.alert('The connection was closed','Could not save which Mac you used last. Check your device’s storage.') }
       router.replace({pathname:'/',params:{picker:'1'}})
     }
     const {all,messages}=useBuffers.getState()
     if (Object.values(all).some(f=>f.original!==f.text || f.merge) || Object.values(messages).some(Boolean)) {
-      Alert.alert('¿Desconectar?', 'Las ediciones sin guardar y los borradores en memoria se perderán.', [
-        {text:'Cancelar',style:'cancel'},{text:'Desconectar',style:'destructive',onPress:()=>void exit()}
+      Alert.alert('Disconnect?', 'Unsaved edits and drafts in memory will be lost.', [
+        {text:'Cancel',style:'cancel'},{text:'Disconnect',style:'destructive',onPress:()=>void exit()}
       ])
     } else void exit()
   }
@@ -53,37 +53,37 @@ export default function Computer() {
     if (opening) return
     setOpening(true)
     try {
-      const value = await LocalAuthentication.authenticateAsync({ promptMessage: 'Desbloquear Adar', cancelLabel: 'Cancelar', fallbackLabel: 'Usar código' })
+      const value = await LocalAuthentication.authenticateAsync({ promptMessage: 'Unlock Adar', cancelLabel: 'Cancel', fallbackLabel: 'Use passcode' })
       const current=useLink.getState()
       if (current.status!=='locked' || current.identity!==identity || identity?.id!==id) return
       if (value.success) { authError(''); foreground(true) }
       else authError(value.error==='not_enrolled' || value.error==='passcode_not_set'
-        ? 'Configura un código o la biometría en los ajustes del dispositivo para poder desbloquear Adar.'
-        : 'No se pudo desbloquear. Inténtalo otra vez.')
-    } catch {authError('Comprueba el bloqueo del dispositivo y vuelve a intentarlo.')}
+        ? 'Set up a passcode or biometrics in your device’s settings to unlock Adar.'
+        : 'Could not unlock. Try again.')
+    } catch {authError('Check your device’s lock and try again.')}
     finally {setOpening(false)}
   }
-  if (status === 'locked') return <Empty icon={Fingerprint} title="Adar está bloqueado" note={auth || 'Verifica tu identidad en este dispositivo.'}>
-    <Button variant="main" busy={opening} onPress={unlock}>Desbloquear</Button>
-    <Button variant="quiet" onPress={leave}>Desconectar</Button>
+  if (status === 'locked') return <Empty icon={Fingerprint} title="Adar is locked" note={auth || 'Verify your identity on this device.'}>
+    <Button variant="main" busy={opening} onPress={unlock}>Unlock</Button>
+    <Button variant="quiet" onPress={leave}>Disconnect</Button>
   </Empty>
   if (status === 'revoked' || status === 'incompatible' || status === 'unverified') return <Empty icon={ShieldOff}
-    title={status === 'revoked' ? 'Acceso revocado' : status === 'unverified' ? 'No se ha podido verificar el Mac' : 'Actualiza Adar'} note={reason}>
-    {status!=='revoked' && <Button variant="main" onPress={reconnect}>Comprobar de nuevo</Button>}
-    <Button variant={status==='revoked'?'main':'quiet'} onPress={leave}>Volver a tus equipos</Button>
+    title={status === 'revoked' ? 'Access revoked' : status === 'unverified' ? 'Could not verify the Mac' : 'Update Adar'} note={reason}>
+    {status!=='revoked' && <Button variant="main" onPress={reconnect}>Check again</Button>}
+    <Button variant={status==='revoked'?'main':'quiet'} onPress={leave}>Back to your Macs</Button>
   </Empty>
   if (data && identity?.id === id && data.deviceId === id) return <WorkspaceApp key={contentEpoch} data={data} />
-  if (status === 'lost' || auth) return <Empty title={auth || 'No podemos contactar con tu Mac'} icon={Laptop}
-    note={reason || ('Comprueba Tailscale, la conexión de ' + (identity?.mac ?? 'tu Mac') + ' y que Adar sigue abierto. El Mac debe estar despierto.')}>
+  if (status === 'lost' || auth) return <Empty title={auth || 'Your Mac cannot be reached'} icon={Laptop}
+    note={reason || ('Check Tailscale, the connection of ' + (identity?.mac ?? 'your Mac') + ' and that Adar is still open. The Mac must be awake.')}>
     <Button variant="main" icon={RefreshCw} onPress={()=>{
       if (auth || identity?.id!==id) {authError('');again(i=>i+1)}
       else return reconnect()
-    }}>Reconectar</Button>
-    <Button variant="quiet" onPress={leave}>Elegir otro equipo</Button>
+    }}>Reconnect</Button>
+    <Button variant="quiet" onPress={leave}>Choose another Mac</Button>
   </Empty>
   return <View style={{ flex: 1, paddingTop: insets.top, paddingBottom: Math.max(insets.bottom, 14), paddingHorizontal: 24 }}>
-    <Busy label={'Conectando con ' + (identity?.mac ?? 'el Mac') + '…'} />
-    {delayed && <Hint>Comprueba que ambos dispositivos están en Tailscale, el Mac está despierto y Adar sigue abierto.</Hint>}
-    <Button variant="quiet" onPress={leave}>Cancelar</Button>
+    <Busy label={'Connecting to ' + (identity?.mac ?? 'the Mac') + '…'} />
+    {delayed && <Hint>Check that both devices are on Tailscale, the Mac is awake and Adar is still open.</Hint>}
+    <Button variant="quiet" onPress={leave}>Cancel</Button>
   </View>
 }

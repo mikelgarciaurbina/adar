@@ -20,19 +20,19 @@ test('Project search keeps matching the original name and group under a local al
 test('Spoken project rows identify the group, agent dot and incoming and outgoing arrows',()=>{
   const project={...p,plain:false,active:true,ahead:1,behind:4,changes:2,conflicts:1}
   assert.equal(projectRowLabel(project,'main',true,false),
-    'api, Grupo Tienda, main, Activa en el Mac, Un agente necesita respuesta, 1 conflicto, 2 cambios, 1 commit por subir, 4 commits por traer')
-  assert.equal(projectRowLabel({...p,group:'Reservas'},'2 sesiones en el Mac',false,true),
-    'api, Grupo Reservas, 2 sesiones en el Mac')
-  assert.equal(projectRowLabel({...project,available:false},'Carpeta no disponible',true,false),
-    'api, Grupo Tienda, Carpeta no disponible')
+    'api, Group Tienda, main, In front on the Mac, An agent needs an answer, 1 conflict, 2 changes, 1 commit to push, 4 commits to pull')
+  assert.equal(projectRowLabel({...p,group:'Reservas'},'2 sessions on the Mac',false,true),
+    'api, Group Reservas, 2 sessions on the Mac')
+  assert.equal(projectRowLabel({...project,available:false},'Folder not available',true,false),
+    'api, Group Tienda, Folder not available')
 })
 
 test('A linked worktree says whose it is, and only that it is one when its main repository is not shared',()=>{
   const linked={...p,plain:false,location:undefined,worktreeOf:'api'} as Project
-  assert.equal(projectNote(linked),'revisión/facturas · worktree de api')
+  assert.equal(projectNote(linked),'revisión/facturas · worktree of api')
   assert.equal(projectNote({...linked,worktreeOf:''}),'revisión/facturas · worktree')
   assert.equal(projectNote({...linked,worktreeOf:undefined,location:'area/api'}),'revisión/facturas · area/api')
-  assert.equal(projectRowLabel(linked,projectNote(linked),false,false),'api, Grupo Tienda, revisión/facturas · worktree de api')
+  assert.equal(projectRowLabel(linked,projectNote(linked),false,false),'api, Group Tienda, revisión/facturas · worktree of api')
 })
 
 test('Groups with the same name are told apart by their projects',()=>{
@@ -40,7 +40,7 @@ test('Groups with the same name are told apart by their projects',()=>{
   const groups=[group('a','Tienda'),group('b','Tienda'),group('c','Reservas')]
   const projects=[['a','api'],['a','web'],['a','app'],['b','api'],['c','notas']].map(([groupId,name])=>({...p,id:groupId+name,groupId,name}) as Project)
   projects.push({...p,groupId:'b',name:'Tienda',groupSession:true} as Project)
-  assert.deepEqual(groups.map(g=>groupNote(g,groups,projects)),['api, web y 1 más','api',''])
+  assert.deepEqual(groups.map(g=>groupNote(g,groups,projects)),['api, web and 1 more','api',''])
 })
 
 test('Changing one thing of a group keeps an icon and a colour that are not on the lists',()=>{

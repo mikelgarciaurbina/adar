@@ -21,8 +21,8 @@ export function LocalView(props: LocalViewProps) {
   const [generation, mount] = useState(0)
   const [failed, fail] = useState(false)
   function retry() { mount(n => n+1); fail(false) }
-  if (failed) return <Empty title="La vista local se detuvo" note="Puedes abrirla de nuevo sin repetir la última acción.">
-    <Button onPress={retry}>Volver a abrir</Button>
+  if (failed) return <Empty title="The local view stopped" note="You can open it again without repeating the last action.">
+    <Button onPress={retry}>Open again</Button>
   </Empty>
   // Only retry a native crash automatically if the very first page never
   // became interactive. A terminal with control always goes back to reading.
@@ -101,8 +101,8 @@ function Surface({ html, port, onMessage, onReady, onReset, label, loading, retr
         if (ready.current) onMessage(event.type,event.value,event.instance)
       }} />
     {!started && <View style={{ position:'absolute',inset:0,backgroundColor:t.bg }}>
-      {slow ? <Empty title={loading} note="La vista está tardando en abrirse. Puedes esperar o volver a intentarlo.">
-        <Button onPress={()=>{ if (!ready.current && !closed.current) retry() }}>Volver a abrir</Button>
+      {slow ? <Empty title={loading} note="The view is taking a while to open. You can wait or try again.">
+        <Button onPress={()=>{ if (!ready.current && !closed.current) retry() }}>Open again</Button>
       </Empty> : <Busy label={loading}/>}
     </View>}
   </View>

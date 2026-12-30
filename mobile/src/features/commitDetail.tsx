@@ -18,6 +18,7 @@ import { RefPill, filterGraph } from './graph'
 import { referenceDescription, tips } from './graphModel'
 import { useHistory } from './history'
 import { CommitRow, Stats, Wait, commitCount, copy, diffRows, newBranch, openCommit, short, useWorkspace } from './git'
+import { LOCALE } from '../components/dates'
 
 export function CommitDetail({p,sha,stash,embedded,selected}:{p:Project;sha:string;stash?:number;embedded?:boolean;selected?:string}) {
   const q = useRead(p.id,stash!=null ? {kind:'stash',sha,index:stash} : {kind:'details',sha})
@@ -30,7 +31,7 @@ function Parent({p,sha,index}:{p:Project;sha:string;index:number}) {
   const q = useRead(p.id,{kind:'log',search:{mode:'sha',text:sha},skip:0,limit:1})
   const t = useTheme()
   const title=q.data?.commits[0]?.subject ?? short(sha)
-  const relation=index===0?'Primer padre':index===1?'Segundo padre':'Padre '+(index+1)
+  const relation=index===0?'First parent':index===1?'Second parent':'Parent '+(index+1)
   return <Row title={title} label={relation+' · '+title+' · '+short(sha)}
     end={<View style={row}><Hint mono>{short(sha)}</Hint><ChevronRight size={17} color={t.dim} /></View>}
     onPress={() => openCommit(p,sha)} />
@@ -53,8 +54,8 @@ function Details({p,w,data,stash,embedded,selected}:{p:Project;w:Workspace;data:
   return <>
     <Title title={s?.ref ?? short(sha)} subtitle={embedded ? undefined:projectLabel(p)} back={embedded?false:pop} end={
       <View style={[row,{gap:0}]}>
-        <IconButton label="Copiar SHA completo" icon={Copy} onPress={() => copy(sha)} />
-        <IconButton label="Acciones del commit" icon={Ellipsis} onPress={() => s ? stashMenu(p,w,s):commitMenu(p,w,c)} />
+        <IconButton label="Copy full SHA" icon={Copy} onPress={() => copy(sha)} />
+        <IconButton label="Commit actions" icon={Ellipsis} onPress={() => s ? stashMenu(p,w,s):commitMenu(p,w,c)} />
       </View>} />
     <LongList id={p.id+sha} rows={rows} header={<>
       <View style={[inset,{paddingTop:14,gap:12}]}>
@@ -73,32 +74,32 @@ function Details({p,w,data,stash,embedded,selected}:{p:Project;w:Workspace;data:
           <Hint>{age(c.authorDate)}</Hint>
         </Tap>
         {detail && <View style={{gap:6}}>
-          <Hint selectable>{c.authorEmail+'\n'+date.toLocaleString('es')}</Hint>
-          <Hint selectable>{'Commit de '+c.committerName+' · '+c.committerEmail+'\n'+new Date(c.committerDate*1000).toLocaleString('es')}</Hint>
+          <Hint selectable>{c.authorEmail+'\n'+date.toLocaleString(LOCALE)}</Hint>
+          <Hint selectable>{'Committed by '+c.committerName+' · '+c.committerEmail+'\n'+new Date(c.committerDate*1000).toLocaleString(LOCALE)}</Hint>
           <Hint mono selectable>{sha}</Hint>
         </View>}
       </View>
       {repo && stash==null && linksForCommit(repo,sha).map(pr=>
         <Row key={pr.number} icon={GitPullRequest} title={codeOf(repo,pr.number)+' · '+pr.title}
           note={statusNames[pr.state]+' · '+pr.headRef+' → '+pr.baseRef} lines={2}
-          label={'Abrir revisión '+codeOf(repo,pr.number)+' · '+pr.title}
+          label={'Open review '+codeOf(repo,pr.number)+' · '+pr.title}
           onPress={()=>show({kind:'review',number:pr.number,scope:keyForPull(p,repo,pr.number)},p.id)}/>)}
       {!!c.parents.length && <>
-        <Section title={c.parents.length===1?'Padre':c.parents.length+' padres'} />
+        <Section title={c.parents.length===1?'Parent':c.parents.length+' parents'} />
         {c.parents.map((parent,index)=><Parent key={parent} p={p} sha={parent} index={index} />)}
       </>}
-      <Section title={pluralize(files.length,'archivo')} end={<Stats file={data} />} />
+      <Section title={pluralize(files.length,'file')} end={<Stats file={data} />} />
     </>}/>
-    {s ? <Dock><Button style={fill} onPress={() => stashMenu(p,w,s)}>Acciones del stash</Button></Dock> : stash==null && <Dock style={{flexDirection:width/scale<340?'column':'row'}}>
-      <Button style={{flexGrow:1,alignSelf:'stretch'}} onPress={() => show({kind:'compare',from:sha,to:w.head.sha??sha},p.id)}>Comparar con…</Button>
-      {canWrite && <Button style={{flexGrow:1,alignSelf:'stretch'}} onPress={() => newBranch(p,w,sha)}>Crear rama aquí</Button>}
+    {s ? <Dock><Button style={fill} onPress={() => stashMenu(p,w,s)}>Stash actions</Button></Dock> : stash==null && <Dock style={{flexDirection:width/scale<340?'column':'row'}}>
+      <Button style={{flexGrow:1,alignSelf:'stretch'}} onPress={() => show({kind:'compare',from:sha,to:w.head.sha??sha},p.id)}>Compare with…</Button>
+      {canWrite && <Button style={{flexGrow:1,alignSelf:'stretch'}} onPress={() => newBranch(p,w,sha)}>Create branch here</Button>}
     </Dock>}
   </>
 }
 
 export function Compare({p,from,to}:{p:Project;from:string;to?:string}) {
   const q = useWorkspace(p)
-  if (!q.data) return <Wait title="Comparar" query={q} />
+  if (!q.data) return <Wait title="Compare" query={q} />
   return <Range p={p} w={q.data} from={from} initial={to ?? q.data.head.sha ?? from} />
 }
 function Range({p,w,from,initial}:{p:Project;w:Workspace;from:string;initial:string}) {
@@ -108,31 +109,31 @@ function Range({p,w,from,initial}:{p:Project;w:Workspace;from:string;initial:str
   const log = useHistory(p.id,{range:{from,to}},true,60)
   const list = log.data?.pages.flatMap(page=>page.commits)
   const update = (a:string,b:string) => show({kind:'compare',from:a,to:b},p.id,undefined,true)
-  const select = async (side:'Desde'|'Hasta') => {
+  const select = async (side:'From'|'To') => {
     const sha = await chooseCommit(p,w,side)
-    if (sha) update(side==='Desde'?sha:from,side==='Hasta'?sha:to)
+    if (sha) update(side==='From'?sha:from,side==='To'?sha:to)
   }
   function name(sha:string) { return sha===w.head.sha?'HEAD':refs.get(sha)?.[0]?.name ?? short(sha) }
   const lines = files.data?.reduce((s,f)=>({additions:s.additions+(f.additions??0),deletions:s.deletions+(f.deletions??0)}),{additions:0,deletions:0})
   const rows:Piece[] = []
   if (list) rows.push({key:'commits',view:()=><Section title={commitCount(list.length,log.hasNextPage)} />},
     ...list.map(c=>({key:c.sha,view:()=><CommitRow p={p} commit={c} note={c.authorName} />})))
-  if (list && log.hasNextPage) rows.push({key:'more',view:()=><Button variant="link" busy={log.isFetching} onPress={()=>log.fetchNextPage()}>Ver más</Button>})
+  if (list && log.hasNextPage) rows.push({key:'more',view:()=><Button variant="link" busy={log.isFetching} onPress={()=>log.fetchNextPage()}>View more</Button>})
   if (files.data) rows.push({key:'files',view:()=><>
-    <Section title={pluralize(files.data.length,'archivo')} end={lines && <Stats file={lines} />} />
-    {!files.data.length && <Hint style={inset}>Las dos versiones tienen los mismos archivos.</Hint>}
+    <Section title={pluralize(files.data.length,'file')} end={lines && <Stats file={lines} />} />
+    {!files.data.length && <Hint style={inset}>Both versions have the same files.</Hint>}
   </>},...diffRows({p,files:files.data,target:f=>({kind:'compare',from,to,path:f.path,oldPath:f.oldPath})}))
   else rows.push({key:'wait',view:()=><Wait query={files} />})
   return <>
-    <Title title="Comparar" subtitle={projectLabel(p)} />
+    <Title title="Compare" subtitle={projectLabel(p)} />
     <LongList id={from+'-'+to} rows={rows} header={<>
       <Card style={{margin:16}}>
-        <Row title={name(from)} note={'Desde · '+short(from)} onPress={()=>select('Desde')} icon={GitFork} />
-        <Row title={name(to)} note={'Hasta · '+short(to)} onPress={()=>select('Hasta')} icon={GitFork} />
+        <Row title={name(from)} note={'From · '+short(from)} onPress={()=>select('From')} icon={GitFork} />
+        <Row title={name(to)} note={'To · '+short(to)} onPress={()=>select('To')} icon={GitFork} />
       </Card>
       <View style={[row,inset]}>
-        <Label style={fill} size={14}>{'Lo que '+name(to)+' tiene y '+name(from)+' no.'}</Label>
-        <Button small icon={ArrowDownUp} onPress={()=>update(to,from)}>Invertir</Button>
+        <Label style={fill} size={14}>{'What '+name(to)+' has and '+name(from)+' does not.'}</Label>
+        <Button small icon={ArrowDownUp} onPress={()=>update(to,from)}>Swap</Button>
       </View>
       {!list && <Wait query={log} />}
     </>}/>

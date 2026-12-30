@@ -84,11 +84,11 @@ export class LocalActions {
 
   private checkSpace(bytes: number) {
     const current = [...this.uploads.values()]
-    if (current.filter(u=>!u.drafted).length>=32) throw new RemoteError('FULL', 'Retira algún adjunto antes de añadir otro.')
+    if (current.filter(u=>!u.drafted).length>=32) throw new RemoteError('FULL', 'Remove an attachment before adding another.')
     // A prepared image must survive until the agent reads it. Bound the total
     // including prepared files independently of the unsubmitted draft count.
     if (current.length>=512 || current.reduce((sum,u)=>sum+u.bytes,bytes)>256*1024*1024)
-      throw new RemoteError('FULL', 'El Mac alcanzó el límite de adjuntos. Termina las sesiones que ya no uses para liberar espacio.')
+      throw new RemoteError('FULL', 'The Mac reached the limit of attachments. End the sessions you no longer use to free space.')
   }
 
   private session(c: WriteContext, a: { session: string; startedAt: number; agentRun?: string }) {
@@ -118,13 +118,13 @@ export class LocalActions {
         })
         this.emit({ type: 'mobile-terminal-opened', info })
         this.streams.refresh(f.id, 'terminals')
-        return { session: info.id, startedAt:info.startedAt, agentRun:info.agentRun, message: 'Sesión abierta en el Mac.' }
+        return { session: info.id, startedAt:info.startedAt, agentRun:info.agentRun, message: 'Session opened on the Mac.' }
       }
       case 'closeTerminal': {
         const info = this.session(c, a)
         if (info.agentRun!==a.agentRun || info.busy!==a.busy || info.reminders.length!==a.reminders) throw stale()
         await b.terminalClose(info.id)
-        return { message: 'Sesión cerrada en el Mac.' }
+        return { message: 'Session closed on the Mac.' }
       }
       case 'agentDecision': {
         this.session(c,a)
@@ -139,19 +139,19 @@ export class LocalActions {
         if (!agentIn(info) || !this.streams.controls(device, info.id, a.epoch)) throw forbidden()
         if (info.state==='needs-you' || info.state==='working' || this.streams.requests?.waiting(info.id)) throw stale()
         const attachment = a.attachment && this.uploads.get(a.attachment)
-        if (a.attachment && !attachment) throw new RemoteError('ATTACHMENT_GONE','La imagen temporal ya no está en el Mac. Vuelve a adjuntarla antes de preparar el mensaje.')
+        if (a.attachment && !attachment) throw new RemoteError('ATTACHMENT_GONE','The temporary image is no longer on the Mac. Attach it again before preparing the message.')
         if (attachment && (attachment.device !== device.id || attachment.project !== f.id || attachment.session !== info.id ||
           attachment.startedAt!==info.startedAt || attachment.agent!==agentIn(info) || attachment.agentRun!==a.agentRun ||
           attachment.drafted)) throw forbidden()
-        const text = attachment ? a.text + ' · Imagen en el Mac ' + JSON.stringify(attachment.path) : a.text
+        const text = attachment ? a.text + ' · Image on the Mac ' + JSON.stringify(attachment.path) : a.text
         if (b.terminals?.putRemote(info.id, text, a.agentRun) !== 'put') throw stale()
         if (attachment) attachment.drafted=true
-        return { message: 'Texto preparado. Revisa y pulsa Intro en la terminal.' }
+        return { message: 'Text prepared. Check it and press Enter in the terminal.' }
       }
       case 'attach': {
         const agent=agentIn(this.session(c, a))
         if (!agent) throw stale()
-        if (!acceptsImagePath(agent)) throw new RemoteError('UNSUPPORTED','Este agente no admite adjuntos de Adar.')
+        if (!acceptsImagePath(agent)) throw new RemoteError('UNSUPPORTED','This agent does not support attachments from Adar.')
         const data = Buffer.from(a.data, 'base64')
         if (data.length>MAX_IMAGE_BYTES) throw invalid()
         this.checkSpace(data.length)
@@ -179,7 +179,7 @@ export class LocalActions {
         catch (e) { await fs.unlink(path).catch(()=>{}); throw e }
         this.uploads.set(id, { device: device.id, session:a.session, startedAt:a.startedAt, agent, agentRun:a.agentRun,
           file:a.file, format:jpeg?'JPEG':'PNG', project:f.id, path, bytes:data.length })
-        return { session: id, message: 'Imagen recibida. Aún no se ha enviado al agente.' }
+        return { session: id, message: 'Image received. It has not been sent to the agent yet.' }
       }
       case 'removeAttachment': {
         const item = this.uploads.get(a.id)
@@ -201,7 +201,7 @@ export class LocalActions {
         const path = await inside(f, a.path)
         const files = b.checkedFiles(fileGuard(c, a.path))
         const file = await files.saveTextFile(path, { text: a.text, expected: a.version, root: p })
-        return { version: file.version, path: a.path, message: 'Guardado en el Mac.' }
+        return { version: file.version, path: a.path, message: 'Saved on the Mac.' }
       }
       case 'newDraft': return { session: hash((await b.checkedFiles({ check: c.check }).createDraft(p)).path) }
       case 'saveDraft': case 'deleteDraft': {
@@ -233,11 +233,11 @@ export class LocalActions {
           if (a.kind === 'open') throw error
           // Once git succeeded, a separate trust or permission check cannot
           // turn it into a failed clone and invite the user to run it twice.
-          const done = a.kind === 'init' ? 'Repositorio iniciado.' : 'Repositorio clonado.'
-          return { message: done + ' Abre la carpeta en Adar en el Mac para revisarla y compartirla.' }
+          const done = a.kind === 'init' ? 'Repository initialized.' : 'Repository cloned.'
+          return { message: done + ' Open the folder in Adar on the Mac to review and share it.' }
         }
-        const done = a.kind === 'init' ? 'Repositorio iniciado.' : a.kind === 'clone' ? 'Repositorio clonado.' : 'Repositorio abierto.'
-        return { createdProject, message: done + ' Revisa y comparte la carpeta en Settings → Mobile en el Mac.' }
+        const done = a.kind === 'init' ? 'Repository initialized.' : a.kind === 'clone' ? 'Repository cloned.' : 'Repository opened.'
+        return { createdProject, message: done + ' Review and share the folder in Settings → Mobile on the Mac.' }
       }
       default: return null
     }

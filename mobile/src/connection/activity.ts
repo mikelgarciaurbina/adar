@@ -39,9 +39,9 @@ export function onReturn(rows:MobileTerminal[], visit:number|undefined, muted:st
     if (t.state==='finished' && alerts.finished) finished++
   }
   if (!pending && !finished) return
-  const details=['Desde tu última visita',
-    pending===1?'1 respuesta pendiente':pending?pending+' respuestas pendientes':undefined,
-    finished===1?'1 turno terminado':finished?finished+' turnos terminados':undefined]
+  const details=['Since your last visit',
+    pending===1?'1 answer pending':pending?pending+' answers pending':undefined,
+    finished===1?'1 turn finished':finished?finished+' turns finished':undefined]
   return details.filter(Boolean).join(' · ')
 }
 

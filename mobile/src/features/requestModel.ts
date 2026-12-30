@@ -13,12 +13,12 @@ export interface Asked {
   plain:boolean
 }
 
-const titles={Bash:'Claude Code pide permiso',Read:'Claude Code pide leer un archivo',
-  Edit:'Claude Code pide editar un archivo',Write:'Claude Code pide escribir un archivo',AskUserQuestion:'Claude Code pregunta'}
+const titles={Bash:'Claude Code asks for permission',Read:'Claude Code asks to read a file',
+  Edit:'Claude Code asks to edit a file',Write:'Claude Code asks to write a file',AskUserQuestion:'Claude Code asks'}
 const labels:Record<string,string>={
-  description:'Explicación de Claude',timeout:'Tiempo máximo',run_in_background:'En segundo plano',
-  dangerouslyDisableSandbox:'Sin el aislamiento de Claude Code',offset:'Desde la línea',limit:'Líneas',pages:'Páginas',
-  old_string:'Texto que quita',new_string:'Texto que pone',replace_all:'En todo el archivo',content:'Contenido'
+  description:'Explanation from Claude',timeout:'Time limit',run_in_background:'In the background',
+  dangerouslyDisableSandbox:'Without Claude Code’s sandbox',offset:'From line',limit:'Lines',pages:'Pages',
+  old_string:'Text it removes',new_string:'Text it puts in',replace_all:'In the whole file',content:'Content'
 }
 
 // The Mac already refuses invisible and right-to-left controls. Give a shape
@@ -36,8 +36,8 @@ function detail(key:string,value:unknown):Detail {
   const text=typeof value==='string'
   return {key,label:labels[key] ?? visible(key),code:text && key!=='description',
     ...(key==='dangerouslyDisableSandbox' && value!==false?{risky:true}:{}),
-    value:text?visible(value):value===true?'sí':value===false?'no':
-      key==='timeout' && typeof value==='number'?(value/1000).toLocaleString('es',{maximumFractionDigits:3})+' s':
+    value:text?visible(value):value===true?'yes':value===false?'no':
+      key==='timeout' && typeof value==='number'?(value/1000).toLocaleString('en',{maximumFractionDigits:3})+' s':
       visible(JSON.stringify(value,null,2))}
 }
 
@@ -77,8 +77,8 @@ export function fits({plain,main,details}:Asked,{columns,rows}:Room) {
 // What the card says in place of what it cannot show whole.
 export function unread({details}:Asked) {
   const names=details.map(d=>(d.label[0].toLowerCase()+d.label.slice(1)).slice(0,40))
-  return (names.length?'Incluye también '+names.slice(0,4).join(', ')+(names.length>4?' y '+(names.length-4)+' más':'')+'. ':'')+
-    'Léela completa antes de permitirla.'
+  return (names.length?'It also includes '+names.slice(0,4).join(', ')+(names.length>4?' and '+(names.length-4)+' more':'')+'. ':'')+
+    'Read it in full before allowing it.'
 }
 export function questionFits({text,options}:NonNullable<AgentRequest['question']>,{columns,rows}:Room) {
   // Each option is a row to tap, taller than a line of text.

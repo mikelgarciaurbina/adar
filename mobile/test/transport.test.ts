@@ -125,7 +125,7 @@ test('Cancelled probes and expired invitations never fall through to link or ret
       abort.abort()
       return json({ v: 1, pin })
     }
-    return json({ code: 'EXPIRED', message: 'Código caducado.' }, 409)
+    return json({ code: 'EXPIRED', message: 'The code expired.' }, 409)
   })
   await assert.rejects(probe(api, url, prefix, abort.signal), problem('OFFLINE'))
   await assert.rejects(beginPair(api, input, abort.signal), problem('OFFLINE'))
@@ -169,7 +169,7 @@ test('A lost claim response is checked with the same credential and cancellation
     }
     assert.equal(route, 'link')
     assert.equal(bearer, token)
-    return JSON.parse(body).withdraw ? json({ v: 1, withdrawn: true }) : json({ code: 'PENDING', message: 'Compara el código.' }, 409)
+    return JSON.parse(body).withdraw ? json({ v: 1, withdrawn: true }) : json({ code: 'PENDING', message: 'Compare the code.' }, 409)
   })
   const { client, code } = await beginPair(api, input)
   assert.equal(code.length, 6)

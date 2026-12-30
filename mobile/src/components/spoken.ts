@@ -13,8 +13,8 @@ export function spoken({ selected, checked, expanded, disabled, radio, box, pres
     accessibilityRole: radio ? 'radio' : toggle ? 'switch' : checked !== undefined ? 'checkbox' : press ? 'button' : undefined,
     accessibilityState: { disabled, selected, expanded, checked: radio ? !!selected : checked }
   }
-  const words = [box && checked !== undefined && (checked ? 'Marcado' : 'Sin marcar'),
-    expanded !== undefined && (expanded ? 'Desplegado' : 'Plegado')].filter(Boolean).join(', ')
+  const words = [box && checked !== undefined && (checked ? 'Checked' : 'Not checked'),
+    expanded !== undefined && (expanded ? 'Expanded' : 'Collapsed')].filter(Boolean).join(', ')
   return {
     accessibilityRole: toggle ? 'switch' : press ? 'button' : undefined,
     accessibilityState: { disabled, selected, ...(toggle ? { checked } : {}) },

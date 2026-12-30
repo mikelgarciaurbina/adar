@@ -27,11 +27,11 @@ export function Conflict({p,path}:{p:Project;path:string}) {
   const f = useRead(p.id,{kind:'conflicts',path},canRead && active===true)
   if (!canRead) return <><Title title={baseName(path)} /><Denied grant="files" /></>
   if (!q.data) return <Wait title={path} query={q} />
-  if (!active) return <><Title title={baseName(path)} /><Empty title="Este conflicto ya no está pendiente"
-    note={saved?.base?'La operación cambió en el Mac. Conservamos tu edición local sin guardarla.':'El estado de la carpeta ha cambiado.'}>
+  if (!active) return <><Title title={baseName(path)} /><Empty title="This conflict is no longer pending"
+    note={saved?.base?'The operation changed on the Mac. Your local edit is kept, unsaved.':'The state of the folder changed.'}>
     {saved?.base && !saved.base.binary && saved.whole!=='delete' &&
-      <Button onPress={()=>copy(preview(saved.base!,saved).text??'')}>Copiar resultado local</Button>}
-    <Button onPress={()=>selectProject(p.id,'changes')}>Ver cambios</Button>
+      <Button onPress={()=>copy(preview(saved.base!,saved).text??'')}>Copy local result</Button>}
+    <Button onPress={()=>selectProject(p.id,'changes')}>View changes</Button>
   </Empty></>
   if (!f.data) return <Wait title={path} query={f} />
   return <Editor key={p.id+path} p={p} w={q.data} file={f.data} saved={saved}/>
@@ -42,21 +42,21 @@ function Lines({path,rows,size,go}:{path:string;rows:ReadRow[];size:number;go?:(
   const [shown,unfold]=useState<Record<number,number>>({})
   const styleFor=useMemo(()=>syntax(path,rows.map(r=>r.text),parseCode),[path,rows])
   const at=useMemo(()=>new Map(rows.map((r,i)=>[r,i])),[rows])
-  if (!rows.length) return <Hint style={{paddingHorizontal:12}}>Sin líneas</Hint>
+  if (!rows.length) return <Hint style={{paddingHorizontal:12}}>No lines</Hint>
   return foldRows(rows,shown).map(r=>{
     if ('fold' in r) return <Tap key={'fold'+r.fold} style={{minHeight:touch,justifyContent:'center',paddingHorizontal:12,backgroundColor:t.hover}}
       onPress={()=>unfold(old=>({...old,[r.fold]:(old[r.fold]??0)+100}))}>
-      <Hint>{r.hidden+' líneas más · Mostrar'}</Hint>
+      <Hint>{r.hidden+' more lines · Show'}</Hint>
     </Tap>
     const i=at.get(r)!
     if (r.open) return <View key={i} style={{gap:6,paddingHorizontal:12,paddingVertical:10,backgroundColor:t.warn+'16'}}>
       <View style={[row,{justifyContent:'space-between'}]}>
-        <Tag color={t.warn}>Sin resolver</Tag>
-        {go && <Button small onPress={()=>go(r.chunk!)}>{'Ir a la región '+(r.chunk!+1)}</Button>}
+        <Tag color={t.warn}>Not resolved</Tag>
+        {go && <Button small onPress={()=>go(r.chunk!)}>{'Go to conflict '+(r.chunk!+1)}</Button>}
       </View>
-      {!go && <Hint>Elige una versión, usa las dos o escribe aquí el resultado.</Hint>}
+      {!go && <Hint>Choose a version, use both or write the result here.</Hint>}
     </View>
-    if (r.empty) return <Hint key={i} style={{paddingHorizontal:12,paddingVertical:4}}>Sin líneas</Hint>
+    if (r.empty) return <Hint key={i} style={{paddingHorizontal:12,paddingVertical:4}}>No lines</Hint>
     return <View key={i} style={[row,{alignItems:'flex-start',paddingLeft:4,paddingRight:10}]}>
       <Hint mono size={size-1} style={{width:44,textAlign:'right'}} importantForAccessibility="no" accessibilityElementsHidden>{r.line??''}</Hint>
       <Label mono size={size} selectable style={fill}><Code value={r.text} index={i} styleFor={styleFor}/></Label>
@@ -72,8 +72,8 @@ function ResultText({code,full,value,editable,focus,cursor,onChange,onCursor}:{
   // Supply an initial selection only. Controlling it on each keystroke can
   // move the IME's composition range while typing or dictating.
   const [restore,clear]=useState(cursor)
-  return <TextBox multiline mono accessibilityLabel="Resultado editable del conflicto" editable={editable}
-    autoFocus={focus && !cursor} placeholder="Escribe cómo debe quedar"
+  return <TextBox multiline mono accessibilityLabel="Editable result of the conflict" editable={editable}
+    autoFocus={focus && !cursor} placeholder="Write how it should end up"
     style={{fontSize:code,minHeight:116,maxHeight:full?h*.72:h*.45,borderRadius:0}}
     value={value} selection={restore} onChangeText={onChange}
     onSelectionChange={e=>{
@@ -154,7 +154,7 @@ function Editor({p,w,file,saved}:{p:Project;w:Workspace;file:Data['conflicts'];s
     if (checkpoint) typed.current=now
     const edits={...regions,[index]:value}
     // Nothing written in a region nobody has decided leaves it undecided.
-    // "Vaciar esta región" says that it stays without lines.
+    // "Leave this conflict empty" says that it stays without lines.
     if (!value && choices[index]==null) delete edits[index]
     change(inRegion?{index,choices,regions:edits}:{index,choices,regions,manual:value},checkpoint,true)
   }
@@ -167,7 +167,7 @@ function Editor({p,w,file,saved}:{p:Project;w:Workspace;file:Data['conflicts'];s
     if (!mayWrite || busy) return
     const all=choiceOnly || !chunk || full || side==='delete'
     const replaces=manual!=null || (all?Object.keys(regions??{}).length>0:regions?.[index]!=null)
-    if (replaces && !await confirm('Sustituir la edición manual',all?'Se cambiará el resultado del archivo completo.':'Se cambiará el resultado de esta región.','Sustituir',true)) return
+    if (replaces && !await confirm('Replace the manual edit',all?'The result of the whole file will change.':'The result of this conflict will change.','Replace',true)) return
     if (all) {
       if (side!=='ours' && side!=='theirs' && side!=='delete') return
       change({index,choices,regions,whole:side==='delete'||base[side]==null?'delete':side})
@@ -183,7 +183,7 @@ function Editor({p,w,file,saved}:{p:Project;w:Workspace;file:Data['conflicts'];s
     const source = base[side]
     const chosen = manual==null && (whole ? whole===side || (whole==='delete' && source==null):chunk && regions?.[index]==null && choices[index]===side)
     const sha=version(side)
-    const action=chosen?'Elegido':source==null?'Eliminar':full?'Usar archivo':'Usar'
+    const action=chosen?'Chosen':source==null?'Delete':full?'Use file':'Use'
     return <Card style={[sideBySide && fill,{alignSelf:'stretch',backgroundColor:ink+'0c'}]}>
       <View style={[row,{padding:9,gap:5,backgroundColor:ink+'12'}]}>
         <View style={fill}>
@@ -197,23 +197,23 @@ function Editor({p,w,file,saved}:{p:Project;w:Workspace;file:Data['conflicts'];s
       <View style={{maxHeight:full?h*.55:h*.25}}>
         <ScrollView key={String(full)+index} nestedScrollEnabled contentContainerStyle={{paddingVertical:9}}>
           {source===null || base.nonUtf8 || base.binary ? <Hint style={{paddingHorizontal:12}}>
-            {source===null?'Archivo ausente':base.nonUtf8?'Texto con otra codificación':'Contenido binario'}
+            {source===null?'File not there':base.nonUtf8?'Text in another encoding':'Binary content'}
           </Hint> : <Lines path={base.path} rows={versions[side]} size={code}/>}
         </ScrollView>
       </View>
     </Card>
   }
   async function more() {
-    const opt = await choose('Versiones de '+baseName(base.path),[
-      {label:full?'Ir a la región':'Ver archivo completo',value:'full'},
-      {label:'Ver ancestro común',value:'base',disabled:base.base==null || base.binary},
-      {label:'Vaciar esta región',value:'none',disabled:!mayWrite || !chunk || full || choiceOnly},
-      {label:'Eliminar el archivo',value:'delete',danger:true,disabled:!mayWrite},
-      {label:'Volver al resultado inicial',value:'initial',disabled:!mayWrite},
-      {label:'Ver operación en curso',value:'operation',disabled:w.state==='none'}
+    const opt = await choose('Versions of '+baseName(base.path),[
+      {label:full?'Go to conflict':'View whole file',value:'full'},
+      {label:'View common ancestor',value:'base',disabled:base.base==null || base.binary},
+      {label:'Leave this conflict empty',value:'none',disabled:!mayWrite || !chunk || full || choiceOnly},
+      {label:'Delete the file',value:'delete',danger:true,disabled:!mayWrite},
+      {label:'Back to the initial result',value:'initial',disabled:!mayWrite},
+      {label:'View operation in progress',value:'operation',disabled:w.state==='none'}
     ],base.path)
     if (opt==='full') toggle()
-    if (opt==='base') await confirm('Ancestro común',base.base ?? '','Cerrar')
+    if (opt==='base') await confirm('Common ancestor',base.base ?? '','Close')
     if (opt==='initial') change(initial)
     if (opt==='delete' || opt==='none') return select(opt)
     if (opt==='operation') return operationMenu(p,w)
@@ -221,11 +221,11 @@ function Editor({p,w,file,saved}:{p:Project;w:Workspace;file:Data['conflicts'];s
   async function save() {
     if (!model.valid || busy || stale || !mayWrite || !online) return
     const path = base.path
-    const note = join(projectLabel(p),path)+'\n'+(whole==='delete'?'Se eliminará el archivo en el Mac.':
-      whole?'Archivo completo de '+name(whole):'Se guardará y preparará el resultado revisado.')+
-      (w.state!=='none'?'\nEl resto de la operación seguirá pendiente.':'')
+    const note = join(projectLabel(p),path)+'\n'+(whole==='delete'?'The file will be deleted on the Mac.':
+      whole?'Whole file from '+name(whole):'The reviewed result will be saved and staged.')+
+      (w.state!=='none'?'\nThe rest of the operation stays pending.':'')
     const page=here()
-    if (!await confirm('Marcar como resuelto',note,'Guardar',whole==='delete') || page!==here()) return
+    if (!await confirm('Mark as resolved',note,'Save',whole==='delete') || page!==here()) return
     working(true)
     try {
       await git(p,w,{kind:'resolve',path,version:base.version,resolution:whole ?? 'content',content:whole?undefined:text ?? ''},{quiet:true})
@@ -238,54 +238,54 @@ function Editor({p,w,file,saved}:{p:Project;w:Workspace;file:Data['conflicts'];s
       if (next) show({kind:'conflict',path:next},p.id,'changes',true)
       else {
         selectProject(p.id,'changes')
-        if (live.state==='none') notify('Conflictos resueltos.')
+        if (live.state==='none') notify('Conflicts resolved.')
       }
     } finally { working(false) }
   }
   const other=pending.find(c=>c.index>index) ?? pending[0]
   return <>
-    <Title title={baseName(base.path)} subtitle={join(chunk && !full && 'Región '+(index+1)+' de '+chunks.length,projectLabel(p))} end={
+    <Title title={baseName(base.path)} subtitle={join(chunk && !full && 'Conflict '+(index+1)+' of '+chunks.length,projectLabel(p))} end={
       <View style={[row,{gap:0}]}>
-        <IconButton label={full?'Ir a la región':'Ver archivo completo'} icon={FileText} selected={full} onPress={toggle} />
-        <IconButton label="Más opciones del conflicto" icon={Ellipsis} onPress={more} />
+        <IconButton label={full?'Go to conflict':'View whole file'} icon={FileText} selected={full} onPress={toggle} />
+        <IconButton label="More conflict options" icon={Ellipsis} onPress={more} />
       </View>} />
-    {stale && <Banner title="El archivo o el paso cambió en el Mac. Conservamos tu resultado sin guardarlo."
+    {stale && <Banner title="The file or the step changed on the Mac. Your result is kept, unsaved."
       action={<Button small onPress={async ()=>{
-        if (!await confirm('Recargar versiones','Se perderá esta edición local.','Recargar',true)) return
+        if (!await confirm('Reload versions','This local edit will be lost.','Reload',true)) return
         persist(undefined)
-      }}>Recargar</Button>}/>}
+      }}>Reload</Button>}/>}
     {!mayWrite && !base.symlink && <AccessNote grant={permitted(p,'git')?'edit':'git'}/> }
     <Scroll style={[inset,{paddingVertical:14,gap:12}]}>
-      {stale && !base.binary && text!=null && <Button onPress={()=>copy(text)}>Copiar resultado local</Button>}
-      {base.symlink && <Banner title="Conflicto en un enlace. Resuélvelo en el Mac." />}
-      {base.merged===null && !base.symlink && <Banner title="El archivo ya no está en la carpeta. Elige una de las versiones o confirma su eliminación."/>}
+      {stale && !base.binary && text!=null && <Button onPress={()=>copy(text)}>Copy local result</Button>}
+      {base.symlink && <Banner title="Conflict in a link. Resolve it on the Mac." />}
+      {base.merged===null && !base.symlink && <Banner title="The file is no longer in the folder. Choose one of the versions or confirm its deletion."/>}
       {chunks.length>1 && !full && <View style={row}>
-        <IconButton label="Región anterior" icon={ChevronLeft} onPress={()=>move(index-1)} disabled={!index} />
-        <Hint style={fill}>{pending.length===1?'1 región por resolver':pending.length+' regiones por resolver'}</Hint>
-        <IconButton label="Región siguiente" icon={ChevronRight} onPress={()=>move(index+1)} disabled={index>=chunks.length-1} />
+        <IconButton label="Previous conflict" icon={ChevronLeft} onPress={()=>move(index-1)} disabled={!index} />
+        <Hint style={fill}>{pending.length===1?'1 conflict left':pending.length+' conflicts left'}</Hint>
+        <IconButton label="Next conflict" icon={ChevronRight} onPress={()=>move(index+1)} disabled={index>=chunks.length-1} />
       </View>}
       <View style={{flexDirection:sideBySide?'row':'column',gap:12}}>
         {pane('ours')}{pane('theirs')}
       </View>
       {!choiceOnly && !full && chunk && <Button disabled={!mayWrite || busy} onPress={async ()=>{
-        const order = await choose('Usar ambas versiones',[
-          {label:'Primero '+name('ours'),value:'both-ours-first'},{label:'Primero '+name('theirs'),value:'both-theirs-first'}
+        const order = await choose('Use both versions',[
+          {label:name('ours')+' first',value:'both-ours-first'},{label:name('theirs')+' first',value:'both-theirs-first'}
         ] as const)
         if (order) await select(order)
-      }}>Usar ambas versiones…</Button>}
+      }}>Use both versions…</Button>}
       <Card>
         <View style={[row,{paddingLeft:12,paddingRight:4,gap:0}]}>
           <View style={fill}>
-            <Label medium>Resultado</Label>
-            {inRegion && <Hint size={12}>{join('Región '+(index+1),pending.every(c=>c.index>=index) && 'línea '+first)}</Hint>}
-            {!inRegion && !choiceOnly && <Hint size={12}>Archivo completo</Hint>}
+            <Label medium>Result</Label>
+            {inRegion && <Hint size={12}>{join('Conflict '+(index+1),pending.every(c=>c.index>=index) && 'line '+first)}</Hint>}
+            {!inRegion && !choiceOnly && <Hint size={12}>Whole file</Hint>}
           </View>
           {mayWrite && editable && !marked && <Button small variant="quiet" icon={writing?Check:PencilLine} disabled={busy}
-            label={writing?'Dejar de editar el resultado':'Editar el resultado a mano'} onPress={()=>write(!writing)}>{writing?'Listo':'Editar'}</Button>}
-          <IconButton label="Deshacer" icon={RotateCcw} onPress={()=>undo()} disabled={!past.length || busy}/>
-          <IconButton label="Rehacer" icon={RotateCw} onPress={()=>undo(true)} disabled={!next.length || busy}/>
+            label={writing?'Stop editing the result':'Edit the result by hand'} onPress={()=>write(!writing)}>{writing?'Done':'Edit'}</Button>}
+          <IconButton label="Undo" icon={RotateCcw} onPress={()=>undo()} disabled={!past.length || busy}/>
+          <IconButton label="Redo" icon={RotateCw} onPress={()=>undo(true)} disabled={!next.length || busy}/>
         </View>
-        {whole==='delete' || choiceOnly ? <Hint style={{padding:12}}>{whole==='delete'?'Eliminar archivo':whole?name(whole):'Elige una versión'}</Hint> :
+        {whole==='delete' || choiceOnly ? <Hint style={{padding:12}}>{whole==='delete'?'Delete file':whole?name(whole):'Choose a version'}</Hint> :
           writing && editable ? <ResultText key={base.version+':'+index+':'+inRegion} code={code} full={!inRegion}
             editable={mayWrite && !busy} focus={!!saved?.writing} value={shown} onChange={edit} cursor={saved?.cursor} onCursor={cursor}/> :
           <ScrollView key={'read'+index+inRegion} nestedScrollEnabled style={{maxHeight:inRegion?h*.45:h*.72}} contentContainerStyle={{paddingVertical:9}}>
@@ -293,18 +293,18 @@ function Editor({p,w,file,saved}:{p:Project;w:Workspace;file:Data['conflicts'];s
           </ScrollView>}
       </Card>
       {markers && (!pending.length || regions?.[index]!=null && pending.some(c=>c.index===index)) &&
-        <Banner title="Quita todos los marcadores de conflicto antes de guardar." />}
+        <Banner title="Remove every conflict marker before saving." />}
     </Scroll>
     <FoldActions extra={mayWrite && <>
       {(['ours','theirs'] as const).map(side=><Button key={side} style={{margin:9}} onPress={()=>select(side)}>
-        {(base[side]==null?'Eliminar como en ':'Usar ')+name(side)}
+        {(base[side]==null?'Delete as in ':'Use ')+name(side)}
       </Button>)}
-      <Button style={{margin:9}} variant="quiet" icon={RotateCcw} onPress={()=>undo()} disabled={!past.length}>Deshacer</Button>
+      <Button style={{margin:9}} variant="quiet" icon={RotateCcw} onPress={()=>undo()} disabled={!past.length}>Undo</Button>
     </>}>
     {mayWrite && <Dock>
-      {other && other.index!==index && !full ? <Button style={fill} variant="main" onPress={()=>move(other.index)}>Siguiente región pendiente</Button> :
+      {other && other.index!==index && !full ? <Button style={fill} variant="main" onPress={()=>move(other.index)}>Next conflict left</Button> :
         <Button style={fill} variant={whole==='delete'?'danger':'main'} busy={busy} onPress={save}
-          disabled={!model.valid || !online || stale}>{whole==='delete'?'Eliminar y marcar resuelto':'Guardar y marcar resuelto'}</Button>}
+          disabled={!model.valid || !online || stale}>{whole==='delete'?'Delete and mark resolved':'Save and mark resolved'}</Button>}
     </Dock>}
     </FoldActions>
   </>

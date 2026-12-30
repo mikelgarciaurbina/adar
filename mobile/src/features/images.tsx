@@ -48,7 +48,7 @@ export function ImagePane({ left, right, before, after, priorBytes, nextBytes }:
   },[track])
   const sliderProps = {
     ...slider.panHandlers, accessible:true, accessibilityRole:'adjustable' as const,
-    accessibilityLabel:mode==='slide'?'Comparar imágenes':'Opacidad de la versión nueva',
+    accessibilityLabel:mode==='slide'?'Compare images':'Opacity of the new version',
     accessibilityValue:{min:0,max:100,now:Math.round(amount*100)},
     accessibilityActions:[{name:'increment'},{name:'decrement'}],
     onAccessibilityAction:({nativeEvent:{actionName}}:{nativeEvent:{actionName:string}}) => {
@@ -57,10 +57,10 @@ export function ImagePane({ left, right, before, after, priorBytes, nextBytes }:
     }
   }
   if ((left && !original) || (right && !current) || (!original && !current))
-    return <Empty title="Imagen no disponible" note="Comprueba el formato o el tamaño en el Mac." />
+    return <Empty title="Image not available" note="Check its format or size on the Mac." />
   return <>
     {both && <Bar><Scroll horizontal style={row}>
-      {([['both','Dos'],['slide','Deslizar'],['overlay','Superponer'],['delta','Diferencias'],['old',before ?? 'Antes'],['new',after ?? 'Después']] as const).map(([v,label]) =>
+      {([['both','Both'],['slide','Swipe'],['overlay','Overlay'],['delta','Difference'],['old',before ?? 'Before'],['new',after ?? 'After']] as const).map(([v,label]) =>
         <Button small key={v} onPress={() => set(v)} variant={v === mode ? 'normal':'quiet'}>{label}</Button>)}
     </Scroll></Bar>}
     <View style={[fill,{overflow:'hidden'}]} onLayout={e => measure({width:e.nativeEvent.layout.width,height:e.nativeEvent.layout.height})}>
@@ -94,19 +94,19 @@ export function ImagePane({ left, right, before, after, priorBytes, nextBytes }:
     </View>}
     <Dock>
       <View style={fill}>
-        {a && <Hint size={12} mono>{(both?'Antes · ':'')+photoInfo(a,priorBytes)}</Hint>}
-        {b && <Hint size={12} mono>{(both?'Ahora · ':'')+photoInfo(b,nextBytes)}</Hint>}
+        {a && <Hint size={12} mono>{(both?'Before · ':'')+photoInfo(a,priorBytes)}</Hint>}
+        {b && <Hint size={12} mono>{(both?'Now · ':'')+photoInfo(b,nextBytes)}</Hint>}
       </View>
-      <IconButton label="Alejar" icon={Minus} disabled={zoom <= .5} onPress={() => scale(n => n/2)} />
-      <Button small label="Ajustar a la pantalla" onPress={() => scale(1)}>{Math.round(layout.relative*100) + '%'}</Button>
-      <IconButton label="Ampliar" icon={Plus} disabled={zoom >= 8 || !layout.canZoom} onPress={() => scale(n => n*2)} />
+      <IconButton label="Zoom out" icon={Minus} disabled={zoom <= .5} onPress={() => scale(n => n/2)} />
+      <Button small label="Fit to screen" onPress={() => scale(1)}>{Math.round(layout.relative*100) + '%'}</Button>
+      <IconButton label="Zoom in" icon={Plus} disabled={zoom >= 8 || !layout.canZoom} onPress={() => scale(n => n*2)} />
     </Dock>
   </>
 }
 export function FileImage({ p,path }: {p:Project;path:string}) {
   const result = useRead(p.id,{ kind:'image',path })
   return <>
-    <Title title={path} subtitle={'En el Mac · ' + p.name} />
+    <Title title={path} subtitle={'On the Mac · ' + p.name} />
     {result.data ? <ImagePane key={result.data.version} nextBytes={result.data.size} right={result.data.url.split(';base64,')[1]}/> : <Wait query={result} />}
   </>
 }
@@ -117,7 +117,7 @@ export function ImageComparison({p,path,old,left,right,images,children}:{
   const b = useRead(p.id,{ kind:'content',path,rev:right,expected:images?.right })
   if (!b.data) return <Wait query={b} />
   if (left && !a.data) return <Wait query={a} />
-  if (left && a.data?.exists && !a.data.base64 || b.data.exists && !b.data.base64) return <Empty title="Imagen demasiado grande o incompatible" note="Ábrela en el Mac para revisar todas las diferencias." />
+  if (left && a.data?.exists && !a.data.base64 || b.data.exists && !b.data.base64) return <Empty title="Image too large or not supported" note="Open it on the Mac to review all the differences." />
   return <><ImagePane before={revision(left)} after={revision(right)} priorBytes={a.data?.size} nextBytes={b.data.size}
     left={left?a.data?.base64:undefined} right={b.data.base64}/>
     {children}</>

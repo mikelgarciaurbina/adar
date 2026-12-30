@@ -16,7 +16,7 @@ function save(group:string, next:FetchBatch) {
   useFetches.setState({batches})
 }
 export const retryable=(row:FetchRow)=>row.status==='failed' || row.status==='skipped'
-const waiting=(project:string):FetchRow=>({project,status:'waiting',note:'En espera'})
+const waiting=(project:string):FetchRow=>({project,status:'waiting',note:'Waiting'})
 export function retryProjects(summary:FetchBatch, members:string[], only?:string) {
   return summary.rows.filter(row=>retryable(row) && members.includes(row.project) && (!only || row.project===only))
     .map(row=>row.project)
@@ -48,8 +48,8 @@ useLink.subscribe((state,previous)=>{
         // Keep the reason in the original total. Discard details that
         // require Git permission and retain only the identifier if pending.
         rows.push(row.job && (row.status==='running' || row.status==='unknown') ?
-          {project:row.project,job:row.job,status:'unknown',note:'Recupera el acceso para comprobar el resultado.'} :
-          {project:row.project,status:'skipped',note:project.available?'Falta acceso a Git en el Mac.':'Carpeta no disponible.'})
+          {project:row.project,job:row.job,status:'unknown',note:'Get access back to check the result.'} :
+          {project:row.project,status:'skipped',note:project.available?'No access to Git on the Mac.':'Folder not available.'})
         changed=true
         continue
       }
@@ -63,9 +63,9 @@ useLink.subscribe((state,previous)=>{
       }
       if (interrupted) {
         changed=true
-        if (row.status==='running') row={...row,status:'unknown',note:'Sin confirmar. Comprueba el resultado.'}
+        if (row.status==='running') row={...row,status:'unknown',note:'Unconfirmed. Check the result.'}
         else if (row.status==='waiting' || row.status==='reading')
-          row={...row,status:'skipped',note:'Sin intentar. Se interrumpió la conexión.'}
+          row={...row,status:'skipped',note:'Not attempted. The connection was interrupted.'}
       }
       rows.push(row)
     }
@@ -108,26 +108,26 @@ export async function fetchGroup(device:string,group:string,projects:string[],re
       if (!active()) break
       const folder=projectOf(project)
       if (!permitted(folder,'status','git')) {
-        report({project,status:'skipped',note:folder?.available?'Falta acceso a Git en el Mac.':'Carpeta no disponible.'})
+        report({project,status:'skipped',note:folder?.available?'No access to Git on the Mac.':'Folder not available.'})
         continue
       }
       const pending=useLink.getState().jobs.find(j=>j.project===project && j.kind==='fetch' && unsettled(j))
       if (pending) {
-        report({project,status:'unknown',note:'Ya hay un fetch pendiente. Comprueba el resultado.',job:pending.id})
+        report({project,status:'unknown',note:'A fetch is already pending. Check the result.',job:pending.id})
         continue
       }
       let job:string|undefined
-      report({project,status:'reading',note:'Comprobando remotos…'})
+      report({project,status:'reading',note:'Checking remotes…'})
       try {
         const stamp=await api.inspect(project)
         if (!active()) break
         if (!stamp) {
-          report({project,status:'empty',note:'Sin remotos configurados en el Mac.'})
+          report({project,status:'empty',note:'No remotes set up on the Mac.'})
           continue
         }
         const result=await api.fetch(project,stamp,value=>{
           job=value
-          report({project,job,status:'running',note:'Trayendo referencias…'})
+          report({project,job,status:'running',note:'Fetching references…'})
         })
         report({project,job,status:'done',note:result.message})
       } catch (e) {
@@ -144,6 +144,6 @@ export async function fetchGroup(device:string,group:string,projects:string[],re
   } finally {
     const current=batch(group)
     if (current?.id===id && current.busy) save(group,{...current,busy:false,rows:current.rows.map(r=>
-      r.status==='waiting'||r.status==='reading'?{...r,status:'skipped',note:'Sin intentar. Se interrumpió la conexión.'}:r)})
+      r.status==='waiting'||r.status==='reading'?{...r,status:'skipped',note:'Not attempted. The connection was interrupted.'}:r)})
   }
 }

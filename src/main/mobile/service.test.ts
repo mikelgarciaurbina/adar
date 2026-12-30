@@ -263,7 +263,7 @@ describe('Mobile with Desktop', () => {
     })
     const id=randomUUID()
     await f.send('act',{id,project,action:{kind:'clone',folder:'api',url:'git@example.test:demo/api.git'}})
-    expect(await f.finish(id,project)).toMatchObject({status:'done',message:expect.stringMatching(/clonado.*Abre.*Mac/)})
+    expect(await f.finish(id,project)).toMatchObject({status:'done',message:expect.stringMatching(/cloned.*Open.*Mac/)})
     expect(f.mobile.catalog.byPath(dir)).toBeUndefined()
     expect(existsSync(join(dir,'.git'))).toBe(true)
   })
@@ -292,7 +292,7 @@ describe('Mobile with Desktop', () => {
       start.mock.calls[0][2].check()
       expect(await f.send('cancel',{id,project})).toMatchObject({code:'CANCEL_REQUESTED'})
       const receipt=await f.finish(id,project)
-      expect(receipt).toMatchObject({status:'failed',code:'CANCELLED',message:expect.stringMatching(/parcial/)})
+      expect(receipt).toMatchObject({status:'failed',code:'CANCELLED',message:expect.stringMatching(/partial/)})
       expect(await f.send('act',request)).toEqual(receipt)
     } else {
       f.mobile.pairing.change(f.device,[{project,grants:['status']}])
@@ -316,7 +316,7 @@ describe('Mobile with Desktop', () => {
     expect(await f.act(action,stamp)).toMatchObject({status:'failed',code:'FORBIDDEN'})
     expect(existsSync(target)).toBe(false)
     grant(['status','files','git','edit'])
-    expect(await f.act(action,stamp)).toMatchObject({status:'done',message:expect.stringMatching(/Comparte/)})
+    expect(await f.act(action,stamp)).toMatchObject({status:'done',message:expect.stringMatching(/Share/)})
     const tree=f.mobile.catalog.byPath(target)!
     expect(tree.id).not.toBe(f.project)
     for (const [project,path] of [[location,'otra/lib/main.ts'],[tree.id,'lib/main.ts']]) {
@@ -426,7 +426,7 @@ describe('Mobile with Desktop', () => {
       expect((await draft(name.split('.')[0])).status).toBe('done')
       expect((await attach()).status).toBe('done')
       expect(readdirSync(dir)).toHaveLength(33)
-      expect(put).toHaveBeenCalledWith(t.id,'Look here · Imagen en el Mac '+JSON.stringify(join(dir,name)),session.agentRun)
+      expect(put).toHaveBeenCalledWith(t.id,'Look here · Image on the Mac '+JSON.stringify(join(dir,name)),session.agentRun)
       expect((await pending())?.some(item=>item.id===name.split('.')[0])).toBe(false)
       expect((await draft(name.split('.')[0])).code).toBe('FORBIDDEN')
       expect((await remove(name.split('.')[0])).code).toBe('FORBIDDEN')
@@ -453,10 +453,10 @@ describe('Mobile with Desktop', () => {
     git(f.repo,['remote','add','origin','git@example.invalid:fixtures/demo.git'])
     const w=await f.read({kind:'workspace'})
     const outcome=await f.act({kind:'fetch',remote:'origin',prune:false},w.stamp)
-    expect(outcome).toMatchObject({status:'failed',code:'AUTH_FAILED',message:'Completa el acceso en Adar en tu Mac.'})
+    expect(outcome).toMatchObject({status:'failed',code:'AUTH_FAILED',message:'Sign in in Adar on your Mac.'})
     const push=await f.act({kind:'push',remote:'origin',branch:'main',target:'main',upstream:false},w.stamp)
     expect(push).toMatchObject({status:'unknown',code:'AUTH_FAILED'})
-    expect(push.message).toMatch(/Completa el acceso.*Sin confirmar/)
+    expect(push.message).toMatch(/Sign in.*Unconfirmed/)
     expect(JSON.stringify([outcome,push])).not.toContain('hidden diagnostic')
   })
   it('accepts the iOS WebSocket Host without a port only for the paired address and authenticated upgrade', async () => {
@@ -1607,7 +1607,7 @@ describe('Mobile Git operations on isolated repositories', () => {
     const push={kind:'push',remote:'origin',branch:'main',target:'main',upstream:true} as const
     const result=await f.act(push,w.remoteStamp)
     expect(result).toMatchObject({status:'done',code:'UPSTREAM',sha:f.base})
-    expect(result.message).toMatch(/seguimiento/)
+    expect(result.message).toMatch(/upstream/)
     expect(git(remote,['rev-parse','main']).trim()).toBe(f.base)
     configured.mockRestore()
   },30000)
@@ -1727,7 +1727,7 @@ describe('Mobile Git operations on isolated repositories', () => {
     git(origin,['config','receive.denyDeletes','true'])
     const action:Action={kind:'deleteRemoteBranch',remote:'origin',branch:'release',expected:f.base}
     const result=await f.act(action,(await f.read({kind:'workspace'})).stamp)
-    expect(result).toMatchObject({status:'failed',code:'INVALID_ARGUMENT',message:expect.stringMatching(/rechazó/)})
+    expect(result).toMatchObject({status:'failed',code:'INVALID_ARGUMENT',message:expect.stringMatching(/rejected/)})
     expect(git(origin,['rev-parse','refs/heads/release']).trim()).toBe(f.base)
     git(origin,['config','receive.denyDeletes','false'])
     expect(await f.act(action,(await f.read({kind:'workspace'})).stamp)).toMatchObject({status:'done'})
@@ -1848,7 +1848,7 @@ describe('Mobile Git operations on isolated repositories', () => {
     const action:Action={kind:'stash',paths:[main,extra],untracked:true,keepIndex:false,staged:false,message:'Solo cobros'}
     expect(await f.act({...action,staged:true},w.stamp)).toMatchObject({status:'failed',code:'INVALID'})
     expect(git(repo,['stash','list'])).toBe('')
-    expect(await f.act(action,w.stamp)).toMatchObject({status:'done',message:'Cambios guardados en stash.'})
+    expect(await f.act(action,w.stamp)).toMatchObject({status:'done',message:'Changes stashed.'})
     const after=await f.read({kind:'workspace'})
     const {sha,index}=after.refs.stashes[0]
     expect(after.refs.stashes[0].message).toContain('Solo cobros')
@@ -1887,7 +1887,7 @@ describe('Mobile Git operations on isolated repositories', () => {
     const before=git(repo,['status','--porcelain'])
     const w=await f.read({kind:'workspace'})
     const action:Action={kind:'stash',paths:['new','remove',literal],untracked:true,keepIndex:false,staged:false}
-    expect(await f.act(action,w.stamp)).toMatchObject({status:'done',message:'Cambios guardados en stash.'})
+    expect(await f.act(action,w.stamp)).toMatchObject({status:'done',message:'Changes stashed.'})
     expect(git(repo,['status','--porcelain']).trim()).toBe('M a1.txt')
     expect(readFileSync(join(repo,'old'),'utf8')).toBe('original\n')
     expect(readFileSync(join(repo,'remove'),'utf8')).toBe('original\n')
@@ -2371,7 +2371,7 @@ describe('Mobile worktrees',()=>{
 
   it('finishes a merged worktree with one receipt for both local changes',async()=>{
     const f=await finished()
-    expect(await f.apply(f.action)).toMatchObject({status:'done',message:'Worktree retirado y rama local eliminada.'})
+    expect(await f.apply(f.action)).toMatchObject({status:'done',message:'Worktree removed and local branch deleted.'})
     expect(existsSync(f.target)).toBe(false)
     expect(f.branch()).toBe('')
     expect(git(f.repo,['rev-parse','HEAD']).trim()).toBe(f.base)
@@ -2651,7 +2651,7 @@ describe('Mobile submodules',()=>{
   it('identifies the failing relative folder in memory and preserves a partial success across retry',async()=>{
     const f=await modules(), id=randomUUID()
     const failed=await f.update(undefined,true,id)
-    expect(failed).toMatchObject({status:'failed',code:'SUBMODULE',path:f.second,message:expect.stringMatching(/1 de 2/)})
+    expect(failed).toMatchObject({status:'failed',code:'SUBMODULE',path:f.second,message:expect.stringMatching(/1 of 2/)})
     expect(JSON.stringify(failed)).not.toContain(f.repo)
     const saved=readFileSync(join(f.dataDir,'mobile','receipts',f.device+'.'+id+'.json'),'utf8')
     expect(saved).not.toContain(f.second)
@@ -2671,7 +2671,7 @@ describe('Mobile submodules',()=>{
     gitlink(f.repo,'good','lib/tercero',f.source,head)
     gitlink(f.repo,'bad','lib/ultimo',join(tempDir(),'ausente'),head)
     const failed=await f.update(undefined,false,id)
-    expect(failed).toMatchObject({status:'failed',code:'SUBMODULE',path:f.second,message:expect.stringMatching(/2 de 4/),
+    expect(failed).toMatchObject({status:'failed',code:'SUBMODULE',path:f.second,message:expect.stringMatching(/2 of 4/),
       modules:[{path:f.second},{path:'lib/ultimo'}]})
     expect(existsSync(join(f.repo,'lib/tercero','.gitmodules'))).toBe(true)
     const file=readFileSync(join(f.dataDir,'mobile','receipts',f.device+'.'+id+'.json'),'utf8')
@@ -2686,7 +2686,7 @@ describe('Mobile submodules',()=>{
       const request=await f.send('cancel',{project:f.project,id})
       expect(request).toMatchObject({code:'CANCEL_REQUESTED'})
     })
-    expect(await f.update(undefined,false,id)).toMatchObject({status:'failed',code:'CANCELLED',message:expect.stringMatching(/se conservan/)})
+    expect(await f.update(undefined,false,id)).toMatchObject({status:'failed',code:'CANCELLED',message:expect.stringMatching(/are kept/)})
     expect(run.mock.calls.map(args=>args[1])).toEqual([f.first])
     expect(existsSync(join(f.repo,f.first,'.gitmodules'))).toBe(true)
     expect(existsSync(join(f.repo,f.second,'.git'))).toBe(false)

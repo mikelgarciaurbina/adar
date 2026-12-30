@@ -18,9 +18,9 @@ export const grant = z.enum(['status', 'files', 'output', 'edit', 'git', 'publis
 export type Grant = z.infer<typeof grant>
 export const grants = grant.options
 export const grantNames: Record<Grant, string> = {
-  status: 'Estado e historial', files: 'Archivos y diffs', output: 'Salida de terminal',
-  edit: 'Editar archivos', git: 'Usar Git en el Mac', publish: 'Publicar con la cuenta del Mac',
-  agents: 'Dirigir agentes', terminal: 'Controlar terminales'
+  status: 'Status and history', files: 'Files and diffs', output: 'Terminal output',
+  edit: 'Edit files', git: 'Use Git on the Mac', publish: 'Publish with the Mac’s account',
+  agents: 'Direct agents', terminal: 'Control terminals'
 }
 // The phone refers to the actual switch in Settings → Mobile → Access.
 export const desktopGrantNames: Record<Grant, string> = {

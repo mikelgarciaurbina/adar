@@ -17,7 +17,7 @@ import { activityOf, codeOf, isOpen, keyForPull, provider, statusNames, type Fil
 export type Entry=ReviewTarget & {key:string;news:ReturnType<typeof activityOf>}
 export type InboxData=ReturnType<typeof useInbox>
 const sections=[
-  ['requested','Esperan mi revisión'],['yours','Mías'],['following','Sigo'],['other','Otras abiertas'],['closed','Terminadas']
+  ['requested','Waiting for my review'],['yours','Mine'],['following','Following'],['other','Other open ones'],['closed','Closed']
 ] as const
 
 export function useInbox(data:Snapshot) {
@@ -64,7 +64,7 @@ export function useInbox(data:Snapshot) {
       const old=previous.current.get(key)
       previous.current.set(key,{edition,opened})
       if (old && old.edition!==edition && news.relation && (news.updated || pr.reviewRequested || pr.viewerIsAuthor || news.relation==='following')) {
-        const action=news.label || (pr.reviewRequested?'Esperan tu revisión':pr.checks==='failed'?'Fallan las comprobaciones':'Hay actividad')
+        const action=news.label || (pr.reviewRequested?'Waiting for your review':pr.checks==='failed'?'Checks are failing':'New activity')
         activity(join(action,shortProject(p),codeOf(repo,pr.number)),{project:p.id,pull:pr.number,scope:key},old.opened!==opened)
       }
     }
@@ -90,16 +90,16 @@ export function PullRow({entry,selected}:{entry:Entry;selected?:string}) {
     </View>
     <View style={[fill,{gap:3}]}>
       <Label lines={2} medium>{pr.title}</Label>
-      <Hint lines={2}>{join(codeOf(repo,pr.number),shortProject(p),pr.viewerIsAuthor?'hacia '+pr.baseRef:'de '+(pr.authorName||pr.author))}</Hint>
+      <Hint lines={2}>{join(codeOf(repo,pr.number),shortProject(p),pr.viewerIsAuthor?'into '+pr.baseRef:'by '+(pr.authorName||pr.author))}</Hint>
       <View style={[row,{gap:5,flexWrap:'wrap',marginTop:3}]}>
         {!!news.label && <Tag color={t.info}>{news.label}</Tag>}
         {pr.state!=='open' && <Tag>{statusNames[pr.state]}</Tag>}
         {repo.provider!=='github' && <Tag>{provider(repo)}</Tag>}
         {repo.provider==='gitlab' && <Tag>Merge request</Tag>}
-        {isOpen(pr) && (pr.mergeBlocked||pr.mergeable==='conflicts') && <Tag color={t.bad}>Merge bloqueado</Tag>}
+        {isOpen(pr) && (pr.mergeBlocked||pr.mergeable==='conflicts') && <Tag color={t.bad}>Merge blocked</Tag>}
         {pr.checks!=='none' && <Tag color={pr.checks==='passed'?t.good:pr.checks==='failed'?t.bad:t.warn}>
-          {pr.checks==='passed'?'Comprobado':pr.checks==='failed'?'Falla':'En curso'}</Tag>}
-        {!!pr.openTasks && <Tag>{pr.openTasks+(pr.openTasks===1?' tarea':' tareas')}</Tag>}
+          {pr.checks==='passed'?'Passed':pr.checks==='failed'?'Failed':'In progress'}</Tag>}
+        {!!pr.openTasks && <Tag>{pr.openTasks+(pr.openTasks===1?' task':' tasks')}</Tag>}
       </View>
     </View>
   </Tap>
@@ -116,7 +116,7 @@ export function Reviews({inbox,selected}:{inbox:InboxData;selected?:string}) {
     [p.name,p.group,pr.title,pr.headRef,pr.author,codeOf(repo,pr.number),provider(repo)].join(' ').toLowerCase().includes(needle)):entries
   const count=(relation:Filter)=>entries.filter(e=>e.news.relation===relation).length
   async function create() {
-    const p=connected.length===1 ? connected[0] : await pickProject('Crear en…',connected)
+    const p=connected.length===1 ? connected[0] : await pickProject('Create in…',connected)
     if (p) show({kind:'newPull'},p.id)
   }
   const visible=sections.map(([key,title])=>({
@@ -124,24 +124,24 @@ export function Reviews({inbox,selected}:{inbox:InboxData;selected?:string}) {
   })).filter(group=>group.items.length)
   return <>
     <Bar style={{gap:0,paddingHorizontal:5}}>
-      {open?<Find value={text} set={search} placeholder="Título, rama, autor…" autoFocus/>:
-        <Label style={[fill,{marginLeft:12}]} strong size={18}>Revisiones</Label>}
-      <IconButton icon={open?X:Search} label={open?'Cerrar búsqueda':'Buscar solicitud'} onPress={()=>{search('');toggle(open?'':'yes')}}/>
-      <IconButton icon={RefreshCw} label="Actualizar bandeja" onPress={inbox.refresh} disabled={!online || inbox.refreshing}/>
-      {!!connected.length && <IconButton icon={Plus} label="Nueva solicitud" onPress={create} disabled={!online}/>}
+      {open?<Find value={text} set={search} placeholder="Title, branch, author…" autoFocus/>:
+        <Label style={[fill,{marginLeft:12}]} strong size={18}>Reviews</Label>}
+      <IconButton icon={open?X:Search} label={open?'Close search':'Find a pull request'} onPress={()=>{search('');toggle(open?'':'yes')}}/>
+      <IconButton icon={RefreshCw} label="Refresh inbox" onPress={inbox.refresh} disabled={!online || inbox.refreshing}/>
+      {!!connected.length && <IconButton icon={Plus} label="New pull request" onPress={create} disabled={!online}/>}
     </Bar>
     <View style={{padding:7}}>
-      <Options value={filter} values={[['requested','Esperan',count('requested')],['following','Sigo'],
-        ['yours','Mías',count('yours')],['all','Todas']]} onChange={change}/>
+      <Options value={filter} values={[['requested','Waiting',count('requested')],['following','Following'],
+        ['yours','Mine',count('yours')],['all','All']]} onChange={change}/>
     </View>
     <Scroll id={'inbox/'+filter+'/'+needle}>
       {visible.map(({key,title,items})=><View key={key}>
         <Section title={title}/>
         {items.map(entry=><PullRow key={entry.key} entry={entry} selected={selected}/>)}
       </View>)}
-      {!visible.length && (pending && online ?<Busy label="Consultando los proyectos del Mac…"/>:
-        !connected.length?<Empty icon={Inbox} title="Sin proveedor disponible" note="Activa las solicitudes del proveedor en el Mac y comparte el proyecto con este dispositivo."/>:
-        <Empty icon={CheckCircle2} title={needle?'Sin coincidencias':'No hay solicitudes en esta vista'} note={needle?'Prueba con la rama o el número de la solicitud.':'Las actualizaciones del Mac aparecen aquí.'}/>)}
+      {!visible.length && (pending && online ?<Busy label="Asking the projects on the Mac…"/>:
+        !connected.length?<Empty icon={Inbox} title="No service available" note="Turn on pull requests for the service on the Mac and share the project with this device."/>:
+        <Empty icon={CheckCircle2} title={needle?'No matches':'No pull requests in this view'} note={needle?'Try the branch or the number of the pull request.':'Updates from the Mac show here.'}/>)}
       {failures.map(({project,error})=><Row key={project.id} title={project.name} note={message(error)} icon={RefreshCw}
         onPress={inbox.refresh} disabled={!online}/>)}
     </Scroll>

@@ -24,15 +24,15 @@ const back=()=>pop(true)
 export function PageView({p,url,origin}:{p:Project;url:string;origin?:WebPage['origin']}) {
   const adar=useLink(s=>s.identity?.url)
   const page=pageAddress(url,adar)
-  const header=<Title title="Vista web" subtitle={origin?'Desde la terminal de '+p.name:p.name} back={back}
-    end={origin && <Button small onPress={back}>Volver a la terminal</Button>}/>
+  const header=<Title title="Web view" subtitle={origin?'From the terminal of '+p.name:p.name} back={back}
+    end={origin && <Button small onPress={back}>Back to the terminal</Button>}/>
   return <>
     {header}
     {page.kind==='external'?<Website key={page.href} p={p} page={page} adar={adar} origin={origin}/>:
-      <Empty title={page.kind==='local'?'Esta página solo está disponible en el Mac':
-        page.kind==='adar'?'Puerto reservado para Adar':'Enlace no admitido'} icon={Globe}
-        note={page.kind==='local'?'Usa el enlace HTTPS del servicio privado si ya está disponible. Adar no publica el puerto.':'Usa una dirección web sin credenciales.'}>
-        <Button onPress={back}>Volver</Button>
+      <Empty title={page.kind==='local'?'This page is only available on the Mac':
+        page.kind==='adar'?'Port reserved for Adar':'Link not supported'} icon={Globe}
+        note={page.kind==='local'?'Use the HTTPS link of the private service if there is one. Adar does not publish the port.':'Use a web address without credentials.'}>
+        <Button onPress={back}>Back</Button>
       </Empty>}
   </>
 }
@@ -51,8 +51,8 @@ function Website({p,page,adar,origin}:{p:Project;page:Site;adar?:string;origin?:
   async function external() {
     const site=pageAddress(location.url,adar)
     if (site.kind!=='external' || site.origin!==page.origin) return
-    if (!await confirm('Abrir fuera de Adar',site.href+'\nEl navegador o la app de este dispositivo usará sus propias cookies.','Abrir enlace')) return
-    try { await Linking.openURL(site.href) } catch { notify('El dispositivo no pudo abrir el enlace.') }
+    if (!await confirm('Open outside Adar',site.href+'\nThe browser or app on this device will use its own cookies.','Open link')) return
+    try { await Linking.openURL(site.href) } catch { notify('The device could not open the link.') }
   }
   function start(value:string) {
     locate(initial(value))
@@ -100,25 +100,25 @@ function Website({p,page,adar,origin}:{p:Project;page:Site;adar?:string;origin?:
     }
     if ((e.kind==='offer'||e.kind==='blocked') && committed.current) {
       if (Date.now()-lastNotice.current>2500) {
-        notify(e.kind==='offer'?'La vista web no admite esa dirección.':'La vista web bloqueó la navegación o el acceso a archivos.')
+        notify(e.kind==='offer'?'The web view does not support that address.':'The web view blocked the navigation or access to files.')
         lastNotice.current=Date.now()
       }
       return
     }
     setError(e.kind==='offer'?'blocked':e.kind)
   }
-  if (!source) return <Empty icon={Globe} title={page.secure?'Abrir en este dispositivo':'Esta página usa HTTP'}
-    note={page.href+'\n'+(page.secure?'La página se abrirá aislada de la terminal y los archivos.':'Solo puedes abrirla en tu navegador. La conexión no está cifrada.')}>
-    {page.secure && <Button variant="main" onPress={()=>start(page.href)}>Abrir vista web</Button>}
-    <Button icon={ExternalLink} onPress={external}>Abrir en el navegador</Button>
+  if (!source) return <Empty icon={Globe} title={page.secure?'Open on this device':'This page uses HTTP'}
+    note={page.href+'\n'+(page.secure?'The page opens isolated from the terminal and the files.':'You can only open it in your browser. The connection is not encrypted.')}>
+    {page.secure && <Button variant="main" onPress={()=>start(page.href)}>Open web view</Button>}
+    <Button icon={ExternalLink} onPress={external}>Open in the browser</Button>
   </Empty>
   const unavailable=!!error || stopped
   return <>
     <Bar panel style={{paddingHorizontal:4,gap:0}}>
-      <IconButton icon={ArrowLeft} disabled={!location.back||unavailable} label="Página anterior" onPress={()=>navigate('back')}/>
-      <IconButton icon={ArrowRight} disabled={!location.forward||unavailable} label="Página siguiente" onPress={()=>navigate('forward')}/>
-      <Tap label={'Dirección · '+location.url} style={[row,fill,{backgroundColor:t.input,borderRadius:10,padding:10}]}
-        onPress={()=>inform('Dirección de la página',<Label mono selectable size={13} style={inset}>{location.url}</Label>,'Volver')}>
+      <IconButton icon={ArrowLeft} disabled={!location.back||unavailable} label="Previous page" onPress={()=>navigate('back')}/>
+      <IconButton icon={ArrowRight} disabled={!location.forward||unavailable} label="Next page" onPress={()=>navigate('forward')}/>
+      <Tap label={'Address · '+location.url} style={[row,fill,{backgroundColor:t.input,borderRadius:10,padding:10}]}
+        onPress={()=>inform('Page address',<Label mono selectable size={13} style={inset}>{location.url}</Label>,'Back')}>
         {location.loading && !unavailable?<ActivityIndicator color={t.mid} size="small"/>:
           loaded && !unavailable?<LockKeyhole color={t.dim} size={15}/>:<Globe color={t.dim} size={15}/>}
         <View style={fill}>
@@ -126,24 +126,24 @@ function Website({p,page,adar,origin}:{p:Project;page:Site;adar?:string;origin?:
           {location.url.length>page.origin.length+1 && <Hint size={11} lines={1}>{location.url.slice(page.origin.length)}</Hint>}
         </View>
       </Tap>
-      {location.loading && !unavailable?<IconButton icon={X} label="Detener carga" onPress={()=>navigate('stop')}/>:
-        <IconButton icon={RotateCw} label="Recargar" onPress={()=>unavailable?start(location.url):navigate('reload')}/>}
+      {location.loading && !unavailable?<IconButton icon={X} label="Stop loading" onPress={()=>navigate('stop')}/>:
+        <IconButton icon={RotateCw} label="Reload" onPress={()=>unavailable?start(location.url):navigate('reload')}/>}
     </Bar>
     {!!outside && <View style={{padding:14,gap:8}}>
-      <Label medium>La página quiere abrir otro sitio</Label>
+      <Label medium>The page wants to open another site</Label>
       <Label mono size={14} lines={1} ellipsizeMode="head">{new URL(outside).host}</Label>
       <Hint lines={2}>{outside}</Hint><View style={row}>
-        <Button small onPress={dismissOffer}>Cancelar</Button>
-        <Button small onPress={()=>show({kind:'web',url:outside,origin},p.id,undefined,true)}>Revisar enlace</Button>
+        <Button small onPress={dismissOffer}>Cancel</Button>
+        <Button small onPress={()=>show({kind:'web',url:outside,origin},p.id,undefined,true)}>Review link</Button>
       </View>
     </View>}
-    {unavailable?<Empty title={stopped?'Carga detenida':error==='unsupported'?'Este dispositivo necesita un navegador externo':
-      error==='blocked'?'Acción bloqueada en la vista web':'No se pudo abrir esta página'}
-      note={error==='unsupported'?'El sistema no ofrece un perfil aislado. Puedes abrir el enlace fuera de Adar.':
-        error==='blocked'?'La dirección o el acceso a archivos no están permitidos en esta vista.':stopped?'':'Comprueba la conexión y el certificado del sitio.'}>
-      {error!=='unsupported' && error!=='blocked' && <Button onPress={()=>start(location.url)}>Volver a intentar</Button>}
+    {unavailable?<Empty title={stopped?'Loading stopped':error==='unsupported'?'This device needs an external browser':
+      error==='blocked'?'Action blocked in the web view':'Could not open this page'}
+      note={error==='unsupported'?'The system does not offer an isolated profile. You can open the link outside Adar.':
+        error==='blocked'?'The address or access to files is not allowed in this view.':stopped?'':'Check the connection and the site’s certificate.'}>
+      {error!=='unsupported' && error!=='blocked' && <Button onPress={()=>start(location.url)}>Try again</Button>}
     </Empty>:<ExternalPage ref={ref} style={fill} address={source} servicePort={SERVICE_PORT} onPageSignal={incoming}/>}
-    <Dock><Hint style={fill}>En este dispositivo · sin acceso a los controles de Adar</Hint>
-      <Button small icon={ExternalLink} onPress={external}>Navegador</Button></Dock>
+    <Dock><Hint style={fill}>On this device · without access to Adar’s controls</Hint>
+      <Button small icon={ExternalLink} onPress={external}>Browser</Button></Dock>
   </>
 }

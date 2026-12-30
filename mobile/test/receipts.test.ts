@@ -92,7 +92,7 @@ test('After init, only the matching init receipt is visible under the original g
 
 test('module retries clear only their own failures and persist no paths',()=>{
   const base={id:'1',kind:'submodules',project:'project',at:10}
-  const failures=['a/uno','b/dos'].map(path=>({path,message:'No está disponible'}))
+  const failures=['a/uno','b/dos'].map(path=>({path,message:'Not available'}))
   const all:Job={...base,result:{id:'1',status:'failed',message:'Fallaron dos',code:'SUBMODULE',modules:failures}}
   const one:Job={...base,module:failures[1].path,id:'2',result:{id:'2',status:'done',message:'Hecho'}}
   assert.deepEqual([...moduleFailures([one,all]).keys()],['a/uno'])
@@ -112,7 +112,7 @@ test('failed publications follow their destination, while unresolved pushes prev
   const fetch={...old,kind:'fetch',fetched:'mirror'}
   assert.equal(syncJob([fetch],project,'fetch','origin','a'),undefined)
   assert.equal(syncJob([fetch],project,'fetch','mirror','a'),fetch)
-  const message='Push confirmado. Comprueba el seguimiento de la rama en el Mac.'
+  const message='Push confirmed. Check the branch’s upstream on the Mac.'
   assert.equal(pushMessage({id,status:'done',message,code:'UPSTREAM'},'abc'),message)
-  assert.match(pushMessage({id,status:'done',message:'ok'},'abc'),/rama remota/)
+  assert.match(pushMessage({id,status:'done',message:'ok'},'abc'),/remote branch/)
 })

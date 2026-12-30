@@ -2,7 +2,7 @@
 
 Documento de requisitos de producto para diseño · iOS, iPadOS y Android · Versión 1.1
 
-> **Para desarrollo.** La [v4](../design/index.html) es la referencia visual. Las [decisiones vigentes](DECISIONES.md) y la [especificación](../design/especificacion.html) concretan las propuestas de este PRD. La [arquitectura acordada](ARQUITECTURA.md) usa React Native, Expo y TypeScript, con HTTPS y WSS sobre Tailscale. Los recorridos de la sección 19 sirven como casos de aceptación. Consulta el [informe de verificación](VERIFICACION.md) para distinguir las pruebas realizadas en la aplicación de la revisión de las maquetas estáticas.
+> **Para desarrollo.** La [v4](../design/index.html) es la referencia visual. Las [decisiones vigentes](DECISIONES.md) y la [especificación](../design/especificacion.html) concretan las propuestas de este PRD. La [arquitectura acordada](ARQUITECTURA.md) usa React Native, Expo y TypeScript, con HTTPS y WSS sobre Tailscale. Los recorridos de la sección 19 sirven como casos de aceptación. Consulta el [informe de verificación](VERIFICACION.md) para distinguir las pruebas realizadas en la aplicación de la revisión de las maquetas estáticas. La app está en inglés, como Desktop. Los textos entre comillas de este documento son los de las maquetas.
 
 **Continuar en el móvil el trabajo que se está ejecutando en el Mac.** Abrir la misma terminal, seguir una rama en el grafo, revisar qué ha cambiado y decidir el siguiente paso sin perder la sesión.
 

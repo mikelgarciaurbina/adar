@@ -12,9 +12,9 @@ export class RemoteError extends Error {
     super(message)
   }
 }
-export const forbidden = () => new RemoteError('FORBIDDEN', 'El Mac no permite esta acción.', 403)
-export const stale = () => new RemoteError('STALE', 'Ha cambiado en el Mac. Actualiza la vista y vuelve a comprobarlo.', 409)
-export const invalid = () => new RemoteError('INVALID', 'Petición no válida.')
+export const forbidden = () => new RemoteError('FORBIDDEN', 'The Mac does not allow this action.', 403)
+export const stale = () => new RemoteError('STALE', 'It changed on the Mac. Refresh the view and check it again.', 409)
+export const invalid = () => new RemoteError('INVALID', 'Request not valid.')
 export const hash = (data: string | Buffer) => createHash('sha256').update(data).digest('hex')
 
 const device = z.strictObject({
@@ -124,7 +124,7 @@ export class Pairing {
 
   request(input: Claim,peer:string): void {
     this.expire()
-    const fail = () => new RemoteError('EXPIRED', 'Código caducado, incorrecto o ya utilizado. Genera otro en el Mac.', 409)
+    const fail = () => new RemoteError('EXPIRED', 'The code expired, is wrong or was already used. Show another one on the Mac.', 409)
     const invitation = this.offer
     if (!invitation) throw fail()
     if (!equal(input.key, invitation.data.key) && !equal(input.key, invitation.code)) {
@@ -226,7 +226,7 @@ export class Pairing {
   authenticate(header: string | undefined, peer:string,linking = false): Paired {
     this.expire()
     const token = /^Bearer ([a-f0-9]{64})$/.exec(header ?? '')?.[1]
-    if (!this.state.enabled) throw new RemoteError('DISABLED', 'El acceso móvil está desactivado en el Mac.', 503)
+    if (!this.state.enabled) throw new RemoteError('DISABLED', 'Mobile access is turned off on the Mac.', 503)
     if (token) {
       const proof = hash(token)
       const approval = this.confirming?.entry
@@ -247,10 +247,10 @@ export class Pairing {
         return found
       }
       if (linking && this.waiting?.peer===peer && equal(this.waiting.proof, proof)) {
-        throw new RemoteError('PENDING', 'Compara el código y acepta en el Mac.', 409)
+        throw new RemoteError('PENDING', 'Compare the code and accept on the Mac.', 409)
       }
     }
     throw new RemoteError(linking ? 'REJECTED' : 'REVOKED',
-      linking ? 'El Mac ha rechazado la solicitud o el código ha caducado.' : 'Este dispositivo ya no tiene acceso.', 401)
+      linking ? 'The Mac rejected the request or the code expired.' : 'This device no longer has access.', 401)
   }
 }

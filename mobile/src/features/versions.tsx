@@ -28,14 +28,14 @@ function Version({title,text,other,ink}:{title:string;text:string;other:string;i
     <View style={[row,{backgroundColor:ink+'12',paddingHorizontal:12,minHeight:44}]}>
       <Label style={fill} mono color={ink} size={14}>{title}</Label>
       {(from>0 || to<lines.length) && <>
-        <IconButton icon={ChevronLeft} label={'Líneas anteriores · '+title} disabled={!from} onPress={()=>move(Math.max(0,from-size)-first)}/>
-        <IconButton icon={ChevronRight} label={'Líneas siguientes · '+title} disabled={to>=lines.length} onPress={()=>move(to-first)}/>
+        <IconButton icon={ChevronLeft} label={'Earlier lines · '+title} disabled={!from} onPress={()=>move(Math.max(0,from-size)-first)}/>
+        <IconButton icon={ChevronRight} label={'Later lines · '+title} disabled={to>=lines.length} onPress={()=>move(to-first)}/>
       </>}
     </View>
     <Scroll horizontal style={{paddingVertical:8,paddingHorizontal:12}}>
       <View>{lines.slice(from,to).map((line,i)=><View key={from+i} style={[row,{gap:12}]}>
         <Label mono size={12} style={{width:Math.max(25,String(to).length*9),textAlign:'right'}} color={t.dim}>{from+i+1}</Label>
-        <Label mono selectable size={13} color={from+i>=start && from+i<end?ink:t.text}>{text?line||' ':'(Vacío)'}</Label>
+        <Label mono selectable size={13} color={from+i>=start && from+i<end?ink:t.text}>{text?line||' ':'(Empty)'}</Label>
       </View>)}</View>
     </Scroll>
   </Card>
@@ -59,7 +59,7 @@ export function Versions({p,file,remote,close}:{
     const active=useBuffers.getState().all[file.key]
     const latest=cache.getQueryData<Data['text']>(readOptions(p.id,fileQuery(file.path,file.draft)).queryKey)
     if (active===file && latest?.version===remote.version) return true
-    notify('Una versión cambió. Vuelve a comparar.')
+    notify('A version changed. Compare again.')
     return false
   }
   function start() {
@@ -80,47 +80,47 @@ export function Versions({p,file,remote,close}:{
     close()
   }
   async function discard() {
-    if (await confirm('Descartar lo mío',file.path+'\nConservarás la versión del Mac y perderás tus cambios sin guardar.','Descartar',true)) adopt(remote.text)
+    if (await confirm('Discard mine',file.path+'\nYou keep the Mac’s version and lose your unsaved changes.','Discard',true)) adopt(remote.text)
   }
   async function abandon() {
-    if (await confirm('Abandonar combinación','Conservarás tu versión del móvil y la del Mac. Solo se descartará el resultado editable.','Abandonar',true) && current()) {
+    if (await confirm('Abandon merge','You keep your version on this device and the Mac’s. Only the editable result will be discarded.','Abandon',true) && current()) {
       updateBuffer(file.key,{merge:undefined})
       if (file.version===remote.version) close()
     }
   }
   const both=width/scale>=680
   return <>
-    <Title title="El archivo cambió en el Mac" subtitle={join(file.path,projectLabel(p))} back={close}/>
+    <Title title="The file changed on the Mac" subtitle={join(file.path,projectLabel(p))} back={close}/>
     <Scroll style={[inset,{paddingTop:14,gap:12}]}>
-      <Hint>Lee las dos versiones antes de decidir. Nada se ha sobrescrito.</Hint>
+      <Hint>Read both versions before deciding. Nothing has been overwritten.</Hint>
       <View style={{flexDirection:both?'row':'column',gap:12}}>
-        <View style={both?fill:undefined}><Version title="Tu versión" text={file.text} other={remote.text} ink={t.accent}/></View>
-        <View style={both?fill:undefined}><Version key={remote.version} title={'En el Mac · '+short(remote.version)} text={remote.text} other={file.text} ink={t.info}/></View>
+        <View style={both?fill:undefined}><Version title="Your version" text={file.text} other={remote.text} ink={t.accent}/></View>
+        <View style={both?fill:undefined}><Version key={remote.version} title={'On the Mac · '+short(remote.version)} text={remote.text} other={file.text} ink={t.info}/></View>
       </View>
-      {proposed===undefined && !merge && <Banner title="Las ediciones se solapan. Combina las dos propuestas a mano o guarda una copia." icon={AlertTriangle}/>}
-      {outdated && <Banner title="Ha habido más cambios desde que empezaste a combinar.">
-        <Button small disabled={!canEdit} onPress={()=>{if (current()) updateBuffer(file.key,{merge:updateCombination(merge!,file.text,remote,file.original)})}}>Actualizar combinación</Button>
+      {proposed===undefined && !merge && <Banner title="The edits overlap. Combine both versions by hand or save a copy." icon={AlertTriangle}/>}
+      {outdated && <Banner title="There have been more changes since you started combining.">
+        <Button small disabled={!canEdit} onPress={()=>{if (current()) updateBuffer(file.key,{merge:updateCombination(merge!,file.text,remote,file.original)})}}>Update the merge</Button>
       </Banner>}
       {merge ? <>
         <View style={row}>
-          <Label strong style={fill}>Resultado editable</Label>
-          <Button small variant="quiet" onPress={abandon}>Abandonar combinación</Button>
+          <Label strong style={fill}>Editable result</Label>
+          <Button small variant="quiet" onPress={abandon}>Abandon merge</Button>
         </View>
-        {markers && <Hint color={t.warn}>Deja solo las líneas que quieras conservar y elimina las marcas de Adar.</Hint>}
+        {markers && <Hint color={t.warn}>Leave only the lines you want to keep and delete Adar’s marks.</Hint>}
         <TextBox multiline mono style={{minHeight:152,maxHeight:Math.max(172,h*.56)}} value={asLF(merge.text)}
-          editable={canEdit && !outdated} onChangeText={compose} accessibilityLabel="Combinar versiones"/>
+          editable={canEdit && !outdated} onChangeText={compose} accessibilityLabel="Combine versions"/>
       </>:canEdit && <>
-        {proposed!==undefined && <Version title="Al incorporar los cambios quedará" text={proposed} other={file.original} ink={t.mid}/>}
-        <Button onPress={start}>Editar la combinación</Button>
+        {proposed!==undefined && <Version title="After bringing in the changes it will be" text={proposed} other={file.original} ink={t.mid}/>}
+        <Button onPress={start}>Edit the merge</Button>
       </>}
-      <Hint>El resultado volverá al editor. El archivo del Mac solo cambiará cuando guardes.</Hint>
+      <Hint>The result goes back to the editor. The file on the Mac only changes when you save.</Hint>
     </Scroll>
     <Dock style={{flexDirection:'column',alignItems:'stretch'}}>
-      {canEdit && preview!==undefined && <Button variant="main" disabled={outdated || markers} onPress={()=>adopt(preview)}>Incorporar los cambios del Mac</Button>}
+      {canEdit && preview!==undefined && <Button variant="main" disabled={outdated || markers} onPress={()=>adopt(preview)}>Bring in the Mac’s changes</Button>}
       {!keyboard && <View style={row}>
         {canEdit && <Button style={fill} disabled={!online} onPress={()=>saveCopy(p,file,merge && !markers && !outdated?merge.text:file.text)}>
-          {merge && (markers || outdated)?'Copiar mi versión':'Guardar una copia'}</Button>}
-        <Button style={fill} variant="danger" onPress={discard}>Descartar lo mío</Button>
+          {merge && (markers || outdated)?'Copy my version':'Save a copy'}</Button>}
+        <Button style={fill} variant="danger" onPress={discard}>Discard mine</Button>
       </View>}
     </Dock>
   </>

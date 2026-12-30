@@ -16,7 +16,7 @@ import { buildTree, compareNodes, sensitive, visibleTree, type Node } from './fi
 
 const where = (p:Project) => p.id+'/folder'
 export function documentPage(p:Project,path:string,options:{line?:number;column?:number;draft?:string;replace?:boolean;anchor?:string}={}) {
-  if (isGitInternal(path) || (!options.draft && checkNewPath(path))) { notify('Elige una ruta válida dentro de esta carpeta.');return }
+  if (isGitInternal(path) || (!options.draft && checkNewPath(path))) { notify('Choose a valid path inside this folder.');return }
   const {line,column,draft,replace,anchor} = options
   const page=here()
   const swap = replace ?? (page.project===p.id && page.section==='files' && (page.detail?.kind==='editor' || page.detail?.kind==='image'))
@@ -24,38 +24,38 @@ export function documentPage(p:Project,path:string,options:{line?:number;column?
 }
 export async function makeFile(p:Project,dir='') {
   const page=here()
-  const type = await choose('Crear en '+p.name,[
-    {label:'Archivo',value:'file',icon:File},{label:'Carpeta',value:'folder',icon:Folder},
-    {label:'Borrador en Adar',value:'draft',icon:NotebookPen,note:'Se guarda en el Mac, fuera del repositorio.'}
-  ],projectLabel(p)+'\n'+(dir || 'Raíz del proyecto'))
+  const type = await choose('Create in '+p.name,[
+    {label:'File',value:'file',icon:File},{label:'Folder',value:'folder',icon:Folder},
+    {label:'Draft in Adar',value:'draft',icon:NotebookPen,note:'Saved on the Mac, outside the repository.'}
+  ],projectLabel(p)+'\n'+(dir || 'Project root'))
   if (!type) return
   if (type==='draft') {
     const result = await run(p.id,{kind:'newDraft'})
-    if (page===here() && result.session) documentPage(p,'Borrador',{draft:result.session})
-    else notify('Borrador creado en el Mac.')
+    if (page===here() && result.session) documentPage(p,'Draft',{draft:result.session})
+    else notify('Draft created on the Mac.')
     return
   }
   const folder=type==='folder'
-  const value = await ask(folder?'Crear carpeta':'Crear archivo',folder?'Nombre de carpeta':'Nombre del archivo',dir?dir+'/':'',{
-    mono:true,note:projectLabel(p)+'\nUsa / para crear también las carpetas intermedias.',confirm:'Crear'
+  const value = await ask(folder?'Create folder':'Create file',folder?'Folder name':'File name',dir?dir+'/':'',{
+    mono:true,note:projectLabel(p)+'\nUse / to create the folders on the way too.',confirm:'Create'
   })
   if (!value) return
   const path=value.trim().replace(/\/+$/,'')
-  if (checkNewPath(path)) { notify('Usa un nombre válido dentro del proyecto, sin rutas internas de Git.');return }
+  if (checkNewPath(path)) { notify('Use a valid name inside the project, without Git’s internal paths.');return }
   await run(p.id,{kind:'newFile',path,folder})
-  if (page!==here()) { notify(folder?'Carpeta creada en el Mac.':'Archivo creado en el Mac.');return }
+  if (page!==here()) { notify(folder?'Folder created on the Mac.':'File created on the Mac.');return }
   if (!folder) documentPage(p,path)
   else { put('filters',where(p),path); selectProject(p.id,'files') }
 }
 export async function deleteDraft(p:Project,draft:Data['drafts'][number]) {
   const draftFile=useBuffers.getState().all[bufferKey(p.id,'',draft.id)]
   const current=await read(p.id,{kind:'draft',id:draft.id})
-  if (draftFile && current.version!==draftFile.version) { notify('El borrador cambió en el Mac. Vuelve a abrirlo antes de borrarlo.');return }
-  const title=draftTitle(current.text) || 'Borrador sin título'
-  if (!await confirm('Eliminar borrador',projectLabel(p)+'\n'+title+'\nTambién se perderán las ediciones pendientes.','Eliminar',true)) return
+  if (draftFile && current.version!==draftFile.version) { notify('The draft changed on the Mac. Open it again before deleting it.');return }
+  const title=draftTitle(current.text) || 'Untitled draft'
+  if (!await confirm('Delete draft',projectLabel(p)+'\n'+title+'\nPending edits will be lost too.','Delete',true)) return
   const latest=useBuffers.getState().all[bufferKey(p.id,'',draft.id)]
   if (latest?.text!==draftFile?.text || latest?.version!==draftFile?.version || latest?.merge!==draftFile?.merge) {
-    notify('El borrador cambió mientras decidías. Revísalo antes de eliminarlo.');return
+    notify('The draft changed while you were deciding. Check it before deleting it.');return
   }
   await run(p.id,{kind:'deleteDraft',id:draft.id,version:current.version})
   if (draftFile) closeBuffer(draftFile.key)
@@ -99,17 +99,17 @@ function Explorer({p,selected}:{p:Project;selected?:string}) {
   }
   async function press(n:Node) {
     if (n.kind==='folder') return n.lazy || needle?go(n.path):toggle(n.path)
-    if (n.kind==='repository') { notify('Abre este repositorio en Adar y compártelo por separado.');return }
-    if (n.kind!=='file') {notify('Adar no sigue enlaces ni abre archivos especiales desde el móvil.');return}
+    if (n.kind==='repository') { notify('Open this repository in Adar and share it separately.');return }
+    if (n.kind!=='file') {notify('Adar Mobile does not follow links or open special files.');return}
     if (n.status==='deleted') return show({kind:'history',path:n.path},p.id)
     documentPage(p,n.path)
   }
   async function actions(n:Node) {
     const path=n.path
     const opt=await choose(n.name,[
-      ...(n.kind==='folder'?[{label:'Entrar en la carpeta',value:'enter'},{label:'Crear aquí',value:'new',disabled:!allowed}]:[]),
-      ...(n.kind==='file'?[{label:'Abrir',value:'open'},...(p.plain?[]:[{label:'Historial',value:'history'},{label:'Autoría por línea',value:'blame'}])]:[]),
-      {label:'Copiar ruta relativa',value:'copy'}
+      ...(n.kind==='folder'?[{label:'Open the folder',value:'enter'},{label:'Create here',value:'new',disabled:!allowed}]:[]),
+      ...(n.kind==='file'?[{label:'Open',value:'open'},...(p.plain?[]:[{label:'History',value:'history'},{label:'Blame',value:'blame'}])]:[]),
+      {label:'Copy relative path',value:'copy'}
     ],path)
     if (opt==='enter') return go(path)
     if (opt==='new') return makeFile(p,path)
@@ -127,10 +127,10 @@ function Explorer({p,selected}:{p:Project;selected?:string}) {
     const dirty=buffers[bufferKey(p.id,n.path)]
     const unsaved=!!dirty && (dirty.original!==dirty.text || !!dirty.merge)
     return <View style={[row,{minHeight:touch,paddingLeft:12+Math.min(n.level,7)*18,gap:2,backgroundColor:n.path===selected?t.selected:undefined}]}>
-      <Tap onPress={()=>press(n)} longPressLabel="Más opciones" onLongPress={()=>actions(n)} style={[row,fill,{minHeight:touch,gap:8,paddingVertical:6}]}
+      <Tap onPress={()=>press(n)} longPressLabel="More options" onLongPress={()=>actions(n)} style={[row,fill,{minHeight:touch,gap:8,paddingVertical:6}]}
         expanded={folder && !n.lazy && !needle?!!n.open:undefined}
-        label={join(n.name,folder && 'Carpeta',n.kind==='repository' && 'Repositorio',n.ignored?'Ignorado':secret && 'Sensible',
-          mark && (folder?'Con cambios':mark[1]),unsaved && 'Sin guardar',!!needle && directory(n.path))}>
+        label={join(n.name,folder && 'Folder',n.kind==='repository' && 'Repository',n.ignored?'Ignored':secret && 'Sensitive',
+          mark && (folder?'With changes':mark[1]),unsaved && 'Unsaved',!!needle && directory(n.path))}>
         <View style={{width:16}}>
           {folder && (n.open?<ChevronDown size={16} color={t.dim}/>:<ChevronRight size={16} color={t.dim}/>)}
         </View>
@@ -139,31 +139,31 @@ function Explorer({p,selected}:{p:Project;selected?:string}) {
           <Label size={15} lines={1} color={folder?t.text:ink} ellipsizeMode="middle">{n.name}</Label>
           {!!needle && !!directory(n.path) && <Hint size={12} lines={1}>{directory(n.path)}</Hint>}
         </View>
-        {secret && <Hint size={12}>{n.ignored?'Ignorado':'Sensible'}</Hint>}
+        {secret && <Hint size={12}>{n.ignored?'Ignored':'Sensitive'}</Hint>}
         {unsaved && <Dot color={t.warn}/>}
         {state && (folder?<Dot color={ink}/>:<Tag mono color={ink}>{mark?.[0] ?? state.slice(0,1).toUpperCase()}</Tag>)}
       </Tap>
-      <IconButton icon={Ellipsis} size={16} label={'Opciones de '+n.name} onPress={()=>actions(n)} />
+      <IconButton icon={Ellipsis} size={16} label={'Options for '+n.name} onPress={()=>actions(n)} />
     </View>
   }
   const position=p.id+'/filepos/'+dir+'/'+needle
   const initialOffset=useMemo(()=>({x:0,y:useNavigation.getState().positions[position] ?? 0}),[position])
   const crumbs=dir.split('/')
-  const opened=!!tabs.length && <><Section title="Abiertos" />
-    {tabs.map(b=><Row key={b.key} title={b.draft?draftTitle(b.text)||'Borrador':baseName(b.path)} icon={FilePenLine}
-      note={join((b.original!==b.text || !!b.merge) && 'Sin guardar',!b.draft && directory(b.path))} selected={(b.draft??b.path)===selected}
+  const opened=!!tabs.length && <><Section title="Open" />
+    {tabs.map(b=><Row key={b.key} title={b.draft?draftTitle(b.text)||'Draft':baseName(b.path)} icon={FilePenLine}
+      note={join((b.original!==b.text || !!b.merge) && 'Unsaved',!b.draft && directory(b.path))} selected={(b.draft??b.path)===selected}
       onPress={()=>documentPage(p,b.path,{draft:b.draft})}/>)}
   </>
   return <>
     <Bar style={{paddingRight:3}}>
-      <Find value={query} set={search} placeholder="Buscar un archivo" />
-      <IconButton icon={Plus} label="Crear en esta carpeta" onPress={()=>makeFile(p,dir)} disabled={!online || !allowed} />
+      <Find value={query} set={search} placeholder="Find a file" />
+      <IconButton icon={Plus} label="Create in this folder" onPress={()=>makeFile(p,dir)} disabled={!online || !allowed} />
     </Bar>
     {!!dir && <Bar><Scroll horizontal style={row}>
       <Button small variant="link" onPress={()=>go('')}>{p.name}</Button>
       {crumbs.map((c,i)=><Button key={i} variant="quiet" small onPress={()=>go(crumbs.slice(0,i+1).join('/'))}>{'› '+c}</Button>)}
     </Scroll></Bar>}
-    {listing.data?.truncated && <Banner title="Listado parcial. Entra en una carpeta para seguir explorando." />}
+    {listing.data?.truncated && <Banner title="Partial list. Open a folder to keep exploring." />}
     {(!tree || lazy && !fragment.data) && !!tabs.length && <Scroll>{opened}</Scroll>}
     {!tree?<Wait query={listing}/>:lazy && !fragment.data?<Wait query={fragment}/>:<FlatList key={position} style={fill} data={results}
       contentOffset={initialOffset}
@@ -171,14 +171,14 @@ function Explorer({p,selected}:{p:Project;selected?:string}) {
       keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" keyExtractor={n=>n.path} renderItem={({item})=>entry(item)}
       ListHeaderComponent={<>
         {!dir && !needle && opened}
-        {!dir && !!matches.length && <><Section title="Borradores" />
-          {matches.map(d=><Beside key={d.id} button={allowed && <IconButton icon={Trash2} label={'Eliminar borrador · '+(d.title||'Sin título')} disabled={!online} onPress={()=>deleteDraft(p,d)}/>}>
-            <Row title={d.title||'Sin título'} icon={NotebookPen} selected={d.id===selected} end={false}
-              onPress={()=>documentPage(p,'Borrador',{draft:d.id})}/></Beside>)}
+        {!dir && !!matches.length && <><Section title="Drafts" />
+          {matches.map(d=><Beside key={d.id} button={allowed && <IconButton icon={Trash2} label={'Delete draft · '+(d.title||'Untitled')} disabled={!online} onPress={()=>deleteDraft(p,d)}/>}>
+            <Row title={d.title||'Untitled'} icon={NotebookPen} selected={d.id===selected} end={false}
+              onPress={()=>documentPage(p,'Draft',{draft:d.id})}/></Beside>)}
         </>}
-        {drafts.isError && <Banner title="No se pudieron leer los borradores" onPress={()=>drafts.refetch()} />}
-        <Section title={needle?'Resultados · '+results.length:'Archivos'} end={!!expanded.size && !needle &&
-          <Button small variant="link" onPress={()=>expand('')}>Plegar</Button>} />
-      </>} ListEmptyComponent={<Hint style={inset}>{needle?'Sin coincidencias':'Esta carpeta está vacía.'}</Hint>} />}
+        {drafts.isError && <Banner title="Could not read the drafts" onPress={()=>drafts.refetch()} />}
+        <Section title={needle?'Results · '+results.length:'Files'} end={!!expanded.size && !needle &&
+          <Button small variant="link" onPress={()=>expand('')}>Collapse</Button>} />
+      </>} ListEmptyComponent={<Hint style={inset}>{needle?'No matches':'This folder is empty.'}</Hint>} />}
   </>
 }

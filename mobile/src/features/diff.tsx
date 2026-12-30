@@ -31,26 +31,27 @@ import { syntax, type LineStyle } from './syntax'
 import { privateKey, reference, suggest, type Note } from './reviewModel'
 import { ReviewBar, useDiffService } from './reviewFiles'
 import { ImageComparison } from './images'
+import { LOCALE } from '../components/dates'
 
 export type FileDiff = Extract<Detail,{kind:'diff'}>
 export async function askAgent(p:Project,reference:string) {
   const page=here()
   const { data, status } = useLink.getState()
-  if (!data || status!=='online') { notify('Reconecta con el Mac para elegir el agente.'); return }
+  if (!data || status!=='online') { notify('Reconnect to the Mac to choose the agent.'); return }
   const live = currentSession(data.deviceId)
   const source = data.projects.find(q => q.id===p.id)
   const required = ['agents','output','terminal','files'] as const
   if (!source || !permitted(source,...required)) {
-    if (source) await inform('Permisos para preguntar al agente',<Label style={inset}>{accessHelp(required,source)}</Label>,'Volver')
+    if (source) await inform('Permissions to ask the agent',<Label style={inset}>{accessHelp(required,source)}</Label>,'Back')
     return
   }
   const available = data.terminals.filter(s => s.project === p.id && s.agent && s.agentRun)
-  const to = await choose('Preguntar al agente',[
-    ...available.map(s => ({label:sessionName(s),note:join(s.name,agentStatus(s),new Date(s.startedAt).toLocaleTimeString('es')),value:agentKey(s)})),
-    { label:'Lanzar un agente', value:'new', icon:Plus }
-  ],projectLabel(source) + '\n' + reference + '\nRevisa el borrador antes de enviarlo.')
+  const to = await choose('Ask the agent',[
+    ...available.map(s => ({label:sessionName(s),note:join(s.name,agentStatus(s),new Date(s.startedAt).toLocaleTimeString(LOCALE)),value:agentKey(s)})),
+    { label:'Launch an agent', value:'new', icon:Plus }
+  ],projectLabel(source) + '\n' + reference + '\nReview the draft before sending it.')
   if (!to || here()!==page) return
-  if (!live()) { notify('Cambió la conexión. Elige el agente de nuevo.'); return }
+  if (!live()) { notify('The connection changed. Choose the agent again.'); return }
   if (to === 'new') show({ kind:'launcher',prompt:reference },p.id)
   else {
     const s = available.find(s => agentKey(s) === to)
@@ -75,15 +76,15 @@ const CodeCell=memo(function CodeCell({cell, styleFor, side,selected,marked,sele
     marked ? t.info + '25' : change ? color + '19' : undefined,
     borderLeftColor:selected?t.accent:marked?t.info:'transparent',borderLeftWidth:2 }
   return <View style={style}>
-    <Tap style={{ width:58, minHeight:height,flexDirection:'row',gap:4 }} label={(selected?'Quitar selección de ':'Elegir ') + 'línea ' + index + (del?' eliminada':add?' añadida':side==='left'?' anterior':side==='right'?' nueva':'' )}
+    <Tap style={{ width:58, minHeight:height,flexDirection:'row',gap:4 }} label={(selected?'Deselect ':'Select ') + 'line ' + index + (del?' deleted':add?' added':side==='left'?' old':side==='right'?' new':'' )}
       selected={selected} onPress={() => select(cell)}>
       <Text allowFontScaling={false} style={{ color:selected?t.accent:color,fontFamily:fonts.mono,fontSize:size-1,lineHeight:height,width:13,textAlign:'center' }}>{sign}</Text>
       <Text allowFontScaling={false} style={{color:selected?t.accent:color,fontFamily:fonts.mono,fontSize:size-1,lineHeight:height,width:38,textAlign:'right'}}
         numberOfLines={1} adjustsFontSizeToFit>{index}</Text>
     </Tap>
     <Tap style={[fill,{paddingHorizontal:6}]} onPress={() => open(cell)} onLongPress={() => select(cell)}
-      longPressLabel={selected?'Quitar selección de línea':'Elegir línea'}
-      label={(del?'Eliminada ':add?'Añadida ':'Línea ') + index + ' ' + line.content}>
+      longPressLabel={selected?'Deselect line':'Select line'}
+      label={(del?'Deleted ':add?'Added ':'Line ') + index + ' ' + line.content}>
       <Text allowFontScaling={false} numberOfLines={wrap ? undefined : 1} style={{color:t.text,fontFamily:fonts.mono,fontSize:size,lineHeight:height}}>
         <Code value={line.content} index={cell.index} styleFor={styleFor} peer={cell.peer?.content} old={del || side==='left'}/>{line.noNewline ? ' ↵̸' : line.crlf ? <Text style={{color:t.dim}}> CRLF</Text> : ''}
       </Text>
@@ -117,14 +118,14 @@ function FullContent({p,path,rev,line,position,version,quote}:{p:Project;path:st
   const t=useTheme()
   const lines=useMemo(()=>r.data?.text?.split('\n')??[],[r.data?.text])
   const styleFor=useMemo(()=>syntax(path,lines,parseCode),[path,lines])
-  if (!rev) return <Empty title="Sin versión anterior" />
+  if (!rev) return <Empty title="No earlier version" />
   if (!r.data) return <Wait query={r} />
-  if (!r.data.exists) return <Empty title="El archivo no existe en esta versión" />
-  if (r.data.text === undefined) return <Empty title="Archivo binario o demasiado grande" note="Revísalo en el Mac." />
+  if (!r.data.exists) return <Empty title="The file does not exist in this version" />
+  if (r.data.text === undefined) return <Empty title="Binary file, or too large" note="Look at it on the Mac." />
   const exact=!!line && lines[line-1]?.replace(/\r$/,'')===quote
   const start=position.fullRow
   return <>
-    {!!line && !exact && <Banner title="El contenido de esta línea ha cambiado. Vuelve al diff para revisarlo."/>}
+    {!!line && !exact && <Banner title="The content of this line changed. Go back to the diff to review it."/>}
     <SourceList rows={lines} key={version+'/'+code} start={start??(exact ? line-1:0)}
     visible={rows=>{position.fullRow=rows[0].index}} render={({item,index}) =>
     <View style={[row,{alignItems:'flex-start',paddingHorizontal:10,backgroundColor:exact && index+1===line?t.info+'28':undefined}]}>
@@ -209,33 +210,33 @@ function ReaderView({p,d}:{p:Project;d:FileDiff}) {
     const before={label:revision(edges.left),path:data.oldPath??path,rev:edges.left,value:'before'}
     const after={label:revision(edges.right),path,rev:edges.right,value:'after'}
     const versions=[before,after].filter(v=>v.rev && v.rev!=='INDEX' && (v===before ? !['added','untracked'].includes(data.status) : data.status!=='deleted'))
-    if (edges.right==='INDEX' && data.status!=='deleted') versions.push({label:'Carpeta de trabajo',path,rev:'WORKTREE',value:'work'})
-    if (!versions.length) {notify('No hay una versión con autoría disponible.');return}
+    if (edges.right==='INDEX' && data.status!=='deleted') versions.push({label:'Working tree',path,rev:'WORKTREE',value:'work'})
+    if (!versions.length) {notify('There is no version with blame available.');return}
     const choice=versions.length===1 && edges.right!=='INDEX' ? versions[0].value :
-      await choose('Autoría por línea',versions.map(v=>({label:v.label,note:v.path,value:v.value})),
-        edges.right==='INDEX'?'La autoría se consulta en un commit o en la carpeta de trabajo.':undefined)
+      await choose('Blame',versions.map(v=>({label:v.label,note:v.path,value:v.value})),
+        edges.right==='INDEX'?'Blame is available for a commit or for the working tree.':undefined)
     const version=versions.find(v=>v.value===choice)
     if (version) show({kind:'blame',path:version.path,rev:version.rev==='WORKTREE'?undefined:version.rev??undefined},p.id)
   }
   async function picker() {
     if (!entries) return
-    const action = await choose('Cambiar archivo',entries.map((file,i)=>({label:file.path,note:file.kind === 'staged'?'Preparado':undefined,value:String(i)})),undefined,finder(entries,'Buscar archivo'))
+    const action = await choose('Change file',entries.map((file,i)=>({label:file.path,note:file.kind === 'staged'?'Staged':undefined,value:String(i)})),undefined,finder(entries,'Find a file'))
     if (action !== null) next(entries[Number(action)])
   }
   async function actions() {
-    const choice = await choose('Ver diferencias',[
-      {label:'Código anterior completo',value:'left',icon:FileCode2,disabled:!edges.left || data?.isImage || history && !parents},
-      {label:'Código nuevo completo',value:'right',icon:FileCode2,disabled:!!data?.isImage || data?.status==='deleted'},
-      {label:'Volver al diff',value:'diff',disabled:!full},
-      {label:'Ajustar líneas',value:'wrap',checked:pref.wrap,icon:WrapText},
-      {label:'En paralelo cuando quepa',value:'split',checked:pref.side,icon:Columns2},
-      {label:'Ignorar espacios',value:'white',checked:white,disabled:!!full || !!data?.isImage},
-      {label:'Ampliar contexto',value:'more',icon:ChevronsUpDown,disabled:!!full || white || context >= 1000},
-      {label:'Contexto de tres líneas',value:'reset',disabled:!!full || white || context === 3},
-      {label:'Historial del archivo',value:'history',icon:History},
-      {label:'Autoría por línea',value:'blame'},
-      {label:'Copiar ruta',value:'path',icon:ClipboardCopy},
-      {label:'Preguntar al agente',value:'agent',icon:Bot}
+    const choice = await choose('View differences',[
+      {label:'Full old code',value:'left',icon:FileCode2,disabled:!edges.left || data?.isImage || history && !parents},
+      {label:'Full new code',value:'right',icon:FileCode2,disabled:!!data?.isImage || data?.status==='deleted'},
+      {label:'Back to the diff',value:'diff',disabled:!full},
+      {label:'Wrap lines',value:'wrap',checked:pref.wrap,icon:WrapText},
+      {label:'Side by side when it fits',value:'split',checked:pref.side,icon:Columns2},
+      {label:'Ignore whitespace',value:'white',checked:white,disabled:!!full || !!data?.isImage},
+      {label:'More context',value:'more',icon:ChevronsUpDown,disabled:!!full || white || context >= 1000},
+      {label:'Three lines of context',value:'reset',disabled:!!full || white || context === 3},
+      {label:'File history',value:'history',icon:History},
+      {label:'Blame',value:'blame'},
+      {label:'Copy path',value:'path',icon:ClipboardCopy},
+      {label:'Ask the agent',value:'agent',icon:Bot}
     ],path)
     switch (choice) {
       case 'left': case 'right': complete(choice); break
@@ -252,13 +253,13 @@ function ReaderView({p,d}:{p:Project;d:FileDiff}) {
     }
   }
   const header = <Bar style={{paddingHorizontal:4,gap:0}}>
-    <IconButton label="Volver" icon={ChevronLeft} onPress={pop} />
+    <IconButton label="Back" icon={ChevronLeft} onPress={pop} />
     <Tap style={[fill,{justifyContent:'center',minHeight:touch}]} onPress={entries && entries.length>1 ? picker : undefined}>
       <Label medium lines={1}>{baseName(path)}</Label>
       <Hint lines={1} size={12} ellipsizeMode="middle">{heading}</Hint>
     </Tap>
-    {entries && entries.length>1 && <IconButton icon={ChevronDown} label="Cambiar archivo" onPress={picker} />}
-    <IconButton label="Opciones de diff" icon={Ellipsis} onPress={actions} />
+    {entries && entries.length>1 && <IconButton icon={ChevronDown} label="Change file" onPress={picker} />}
+    <IconButton label="Diff options" icon={Ellipsis} onPress={actions} />
   </Bar>
   if (!ok) return <>{header}<Denied grant="files" /></>
   if (!data || !w.data) return <>{header}<Wait query={data ? w : r} /></>
@@ -266,14 +267,14 @@ function ReaderView({p,d}:{p:Project;d:FileDiff}) {
   const blocks=!full && !data.isImage && data.hunks.length>1
   const footer = (!!entries && entries.length > 1 || blocks) && <Bar style={{gap:2}}>
       {blocks && <>
-        <IconButton icon={ArrowUp} label="Bloque anterior" onPress={() => reader.current?.move(-1)} />
-        <IconButton icon={ArrowDown} label="Bloque siguiente" onPress={() => reader.current?.move(1)} />
+        <IconButton icon={ArrowUp} label="Previous hunk" onPress={() => reader.current?.move(-1)} />
+        <IconButton icon={ArrowDown} label="Next hunk" onPress={() => reader.current?.move(1)} />
       </>}
       <View style={fill} />
       {entries && entries.length > 1 && <>
-        <IconButton icon={ChevronLeft} label="Archivo anterior" disabled={i<=0} onPress={() => next(entries[i-1])} />
-        <Hint>{i+1 + ' de ' + entries.length}</Hint>
-        <IconButton icon={ChevronRight} label="Siguiente archivo" disabled={i<0 || i>=entries.length-1} onPress={() => next(entries[i+1])} />
+        <IconButton icon={ChevronLeft} label="Previous file" disabled={i<=0} onPress={() => next(entries[i-1])} />
+        <Hint>{i+1 + ' of ' + entries.length}</Hint>
+        <IconButton icon={ChevronRight} label="Next file" disabled={i<0 || i>=entries.length-1} onPress={() => next(entries[i+1])} />
       </>}
     </Bar>
   return <>
@@ -283,18 +284,18 @@ function ReaderView({p,d}:{p:Project;d:FileDiff}) {
       <Stats file={data} />
       {full ? <Button small variant="link" onPress={() => setFull(undefined)}>Diff</Button> :
         <Button small variant="link" disabled={data.status==='deleted'} onPress={() => show(data.isImage?{kind:'image',path}:{kind:'editor',path,location:editorLocation(data,target,point())},p.id)}>
-          {data.isImage || history || target.kind==='compare'?'Abrir en proyecto':'Editar'}
+          {data.isImage || history || target.kind==='compare'?'Open in the project':'Edit'}
         </Button>}
     </Bar>
     {(!!d.pull || d.privateReview) && <ReviewBar d={d} p={p}/>}
     {!!modeChange(data) && <Banner title={modeChange(data)}/>}
-    {white && <Banner title="Se ocultan cambios de espacios. Desactiva el filtro para preparar líneas." onPress={toggleWhite} />}
+    {white && <Banner title="Whitespace changes are hidden. Turn the filter off to stage lines." onPress={toggleWhite} />}
     {data.isImage ? <>
-      {imageBlocked && <Banner title="El archivo es una imagen. Se ha retirado la selección de texto anterior."
+      {imageBlocked && <Banner title="The file is an image. The earlier text selection was removed."
         action={<Button small onPress={()=>{
           put('diffLines',id,undefined)
           rememberReview(d,{...d,line:undefined,side:undefined,fragment:undefined})
-        }}>Ver actual</Button>}/>}
+        }}>View current</Button>}/>}
       <ImageComparison key={data.version} p={p} path={path} old={data.oldPath} images={data.images} {...edges}>
         {!white && <FileActions p={p} w={w.data} data={data} context={context} target={target} blocked={imageBlocked}/>}
       </ImageComparison>
@@ -412,7 +413,7 @@ function DiffBody({p,d,w,data,context,white,split,position,reader,restore,footer
   }
   function currentView() {
     if (alive.current) return true
-    if (!position.warning) notify('El diff ha cambiado. Revisa las líneas actuales antes de continuar.')
+    if (!position.warning) notify('The diff changed. Review the current lines before continuing.')
     return false
   }
   useImperativeHandle(reader,()=>({
@@ -454,14 +455,14 @@ function DiffBody({p,d,w,data,context,white,split,position,reader,restore,footer
   async function applyLines(mode:'stage'|'unstage'|'discard') {
     if (!multiple || !currentView() || (side!=='staged' && side!=='unstaged')) return
     await git(p,w,{kind:'partial',path,version,source:side,mode,context,selection:lineSelection(changes,picked)},{quiet:true})
-    notify(mode === 'stage' ? 'Líneas preparadas' : mode === 'discard' ? 'Líneas descartadas' : 'Líneas retiradas del índice')
+    notify(mode === 'stage' ? 'Lines staged' : mode === 'discard' ? 'Lines discarded' : 'Lines unstaged')
     if (useNavigation.getState().diffLines[id]===selection) set({})
     mark(undefined)
   }
   async function annotate(c:Cell,other?:Cell) {
     const isLeft = c.line.newLine == null
     if (other && (other.hunk!==c.hunk || (other.line.newLine==null)!==isLeft)) {
-      notify('Elige un rango del mismo lado y bloque.');return
+      notify('Choose a range on the same side and hunk.');return
     }
     const features=service?.review.features
     const methods=features?.suggestions
@@ -482,28 +483,28 @@ function DiffBody({p,d,w,data,context,white,split,position,reader,restore,footer
       revision:(isLeft?edges.left:edges.right)??undefined}
     const side=isLeft?'LEFT' as const:'RIGHT' as const
     const choice = await choose(where,[
-      {label:d.pull ? 'Comentario pendiente' : 'Nota privada para la revisión',value:'comment',icon:MessageSquare,disabled:!canNote || (!canRange && start!==stop),
-        note:canNote?undefined:!standard?'Usa la comparación completa con tres líneas de contexto y todos los espacios.':'Revisa el permiso de publicación y el último commit.'},
-      ...(canNote && d.pull && methods && !isLeft ? [{label:'Proponer un cambio',value:'suggest'}] : []),
-      {label:'Preguntar al agente',value:'ask',icon:Bot},
-      {label:'Editar en la carpeta de trabajo',value:'edit',icon:FilePenLine,disabled:data.status==='deleted'},
-      {label:'Copiar líneas',value:'copy',icon:ClipboardCopy},
-      ...(!other && canRange ? [{label:'Elegir final del rango',value:'range'}] : [])
+      {label:d.pull ? 'Pending comment' : 'Private note for the review',value:'comment',icon:MessageSquare,disabled:!canNote || (!canRange && start!==stop),
+        note:canNote?undefined:!standard?'Use the full comparison with three lines of context and all whitespace.':'Check the permission to publish and the latest commit.'},
+      ...(canNote && d.pull && methods && !isLeft ? [{label:'Suggest a change',value:'suggest'}] : []),
+      {label:'Ask the agent',value:'ask',icon:Bot},
+      {label:'Edit in the working tree',value:'edit',icon:FilePenLine,disabled:data.status==='deleted'},
+      {label:'Copy lines',value:'copy',icon:ClipboardCopy},
+      ...(!other && canRange ? [{label:'Choose the end of the range',value:'range'}] : [])
     ],quote.join('\n').slice(0,600))
     if (choice && !currentView()) return
     if (choice === 'edit') {show({kind:'editor',path,location:editorLocation(data,d.target,from<=end?c:other)},p.id);return}
     if (choice === 'copy') return copy(quote.join('\n'))
-    if (choice === 'range') {mark(c);range(c);notify('Toca otra línea de este bloque para cerrar el rango.');return}
+    if (choice === 'range') {mark(c);range(c);notify('Tap another line of this hunk to close the range.');return}
     if (choice === 'ask') return askAgent(p,where+'\n'+reference({side,quote,local,path,line:stop,body:''}))
     if (!choice || !canNote) return
     const key=d.reviewId ?? privateKey(p)
     if ((useNavigation.getState().notes[key]?.length ?? 0)>=MAX_DRAFTS || quote.length>2000) {
-      notify('Reduce la selección o el número de notas pendientes.');return
+      notify('Make the selection smaller or reduce the pending notes.');return
     }
-    const value = await ask(choice === 'suggest' ? 'Proponer un cambio' : 'Añadir nota',where,choice === 'suggest' ? quote.join('\n') : '',
-      {multiline:true,mono:choice === 'suggest',allowEmpty:choice==='suggest',confirm:'Guardar borrador',note:d.pull?
-        'Queda pendiente hasta que publiques la revisión.'+(choice==='suggest'?' Deja el campo vacío para proponer eliminar las líneas.':'') :
-        'Visible solo en este dispositivo hasta que lo envíes.'})
+    const value = await ask(choice === 'suggest' ? 'Suggest a change' : 'Add note',where,choice === 'suggest' ? quote.join('\n') : '',
+      {multiline:true,mono:choice === 'suggest',allowEmpty:choice==='suggest',confirm:'Save draft',note:d.pull?
+        'Stays pending until you publish the review.'+(choice==='suggest'?' Leave the field empty to suggest deleting the lines.':'') :
+        'Visible only on this device until you send it.'})
     if (value==null || !value && choice!=='suggest') return
     const draft:Note = {
       id:randomUUID(),
@@ -516,14 +517,14 @@ function DiffBody({p,d,w,data,context,white,split,position,reader,restore,footer
     }
     addNote(key,draft)
     mark(undefined);range(undefined)
-    notify('Nota guardada · sin enviar')
+    notify('Note saved · not sent')
   }
   function open(c:Cell) {
     setWhere(c)
     if (!currentView()) return
     if (rangeEnd) {
       if (rangeEnd.hunk !== c.hunk || (rangeEnd.line.newLine == null) !== (c.line.newLine == null)) {
-        notify('Elige una línea del mismo lado y bloque.'); return
+        notify('Choose a line on the same side and hunk.'); return
       }
       range(undefined)
       return annotate(rangeEnd,c)
@@ -541,29 +542,29 @@ function DiffBody({p,d,w,data,context,white,split,position,reader,restore,footer
     const scope=changes.filter(c=>c.hunk===i)
     const additions=scope.filter(c=>c.line.type==='add')
     const deletions=scope.filter(c=>c.line.type==='del')
-    const side=deletions.length && additions.length ? await choose('Elegir líneas del bloque '+(i+1),[
-      {label:'Líneas añadidas',value:'add',note:'Versión nueva · +'+additions.length},
-      {label:'Líneas eliminadas',value:'del',note:'Versión anterior · −'+deletions.length}
+    const side=deletions.length && additions.length ? await choose('Choose lines of hunk '+(i+1),[
+      {label:'Added lines',value:'add',note:'New version · +'+additions.length},
+      {label:'Deleted lines',value:'del',note:'Old version · −'+deletions.length}
     ],path) : additions.length ? 'add' : 'del'
     if (!side) return
     const group=side==='add'?additions:deletions
     if (!group.length) return
     const sample=selectionRange(group)??String(group[0].line.newLine??group[0].line.oldLine)
-    const text=await ask(side==='add'?'Elegir líneas añadidas':'Elegir líneas eliminadas','Número o rango de líneas',sample,{
-      mono:true,confirm:'Seleccionar',note:path+' · Bloque '+(i+1)+'\nEscribe una línea o un rango consecutivo, por ejemplo 36–38. Se sustituirá la selección actual.',
-      validate:value=>rangeSelection(scope,i,side,value)?undefined:'Elige líneas consecutivas del mismo bloque y signo.'
+    const text=await ask(side==='add'?'Choose added lines':'Choose deleted lines','Line number or range',sample,{
+      mono:true,confirm:'Select',note:path+' · Hunk '+(i+1)+'\nType a line or a consecutive range, such as 36–38. It replaces the current selection.',
+      validate:value=>rangeSelection(scope,i,side,value)?undefined:'Choose consecutive lines of the same hunk and sign.'
     })
     if (!text || !currentView()) return
     const values=rangeSelection(scope,i,side,text)
-    if (!values) { notify('Elige líneas consecutivas del mismo bloque y signo.');return }
+    if (!values) { notify('Choose consecutive lines of the same hunk and sign.');return }
     mark(undefined);range(undefined);set(values)
     go(rowWithCell(rows,Object.keys(values)[0]))
   }
   async function adjust() {
-    const action=await choose('Ajustar selección',[
-      {label:'Ampliar por arriba',value:'grow',disabled:!neighbor(changes,selected[0],true)},
-      {label:'Reducir por arriba',value:'shrink'},
-      {label:'Elegir otro rango en el bloque '+(selected[0].hunk+1),value:'new'}
+    const action=await choose('Adjust selection',[
+      {label:'Extend from the top',value:'grow',disabled:!neighbor(changes,selected[0],true)},
+      {label:'Shrink from the top',value:'shrink'},
+      {label:'Choose another range in hunk '+(selected[0].hunk+1),value:'new'}
     ],path)
     if (action && !currentView()) return
     if (action==='new') return pickLines(selected[0].hunk)
@@ -571,9 +572,9 @@ function DiffBody({p,d,w,data,context,white,split,position,reader,restore,footer
   }
   const render = ({item}:{item:DiffRow}) => {
     if (item.type === 'header') return <Bar panel style={{width,height:wrap?undefined:headerHeight,paddingVertical:1,gap:5}}>
-      <Hint lines={1} color={headers.length>1 && item.hunk===activeBlock?t.accent:t.dim} style={fill}>{join('Bloque ' + (item.hunk+1) + ' de ' + headers.length,data.hunks[item.hunk].header.replace(/^@@[^@]+@@/,'').trim())}</Hint>
-      {multiple && <IconButton icon={ListChecks} label={'Elegir líneas del bloque '+(item.hunk+1)} onPress={()=>pickLines(item.hunk)}/>}
-      {multiple && <Button small onPress={() => hunk(item.hunk)}>Elegir bloque</Button>}
+      <Hint lines={1} color={headers.length>1 && item.hunk===activeBlock?t.accent:t.dim} style={fill}>{join('Hunk ' + (item.hunk+1) + ' of ' + headers.length,data.hunks[item.hunk].header.replace(/^@@[^@]+@@/,'').trim())}</Hint>
+      {multiple && <IconButton icon={ListChecks} label={'Choose lines of hunk '+(item.hunk+1)} onPress={()=>pickLines(item.hunk)}/>}
+      {multiple && <Button small onPress={() => hunk(item.hunk)}>Choose hunk</Button>}
     </Bar>
     function cell(c:Cell|undefined,side?:'left'|'right') {
       return <CodeCell cell={c} selected={!!c && !!picked[c.key]} marked={!!c && c.key === anchor?.key}
@@ -592,39 +593,39 @@ function DiffBody({p,d,w,data,context,white,split,position,reader,restore,footer
   const view=<SourceList rows={rows} start={start} width={actual} render={render} visible={visible}
     layout={wrap?undefined:i=>diffLayout(rows,i,lineHeight,headerHeight)}
     drag={()=>{requested.current=undefined;blockJump.current=false}} />
-  const msg = data.binary ? 'Archivo binario' : data.tooLarge ? 'Diff demasiado grande' :
-    'Sin diferencias de texto'
+  const msg = data.binary ? 'Binary file' : data.tooLarge ? 'Diff too large' :
+    'No text differences'
   return <>
-    {missing ? <Banner title={'La nota pertenece a otra versión. '+(lost?'Se ha retirado la selección anterior.':'No se ha marcado ninguna línea.')}
+    {missing ? <Banner title={'The note belongs to another version. '+(lost?'The earlier selection was removed.':'No line was selected.')}
       action={<Button small onPress={()=>{
         set({});warn(false);forget(undefined)
         rememberReview(d,{...d,line:undefined,side:undefined,fragment:undefined})
-      }}>Ver actual</Button>}/> :
-      asked && <Banner title="Esa línea no está en este diff. Prueba a ampliar el contexto."/>}
-    {!missing && (lost || warning) && <Banner title="La selección ha cambiado en el Mac. Revisa el diff antes de continuar."
-      action={<Button small onPress={()=>{set({});warn(false)}}>Revisado</Button>} />}
-    {data.encodingLossy && <Banner title="La codificación impide mostrar el contenido exacto." />}
-    {!rows.length ? <Empty title={msg} note={data.binary || data.tooLarge ? 'Abre el archivo en el Mac para revisar todo el contenido.' : undefined} /> :
+      }}>View current</Button>}/> :
+      asked && <Banner title="That line is not in this diff. Try more context."/>}
+    {!missing && (lost || warning) && <Banner title="The selection changed on the Mac. Review the diff before continuing."
+      action={<Button small onPress={()=>{set({});warn(false)}}>Reviewed</Button>} />}
+    {data.encodingLossy && <Banner title="The encoding makes it impossible to show the exact content." />}
+    {!rows.length ? <Empty title={msg} note={data.binary || data.tooLarge ? 'Open the file on the Mac to review all of its content.' : undefined} /> :
       <ScrollView key={viewKey} horizontal scrollEnabled={actual>width} style={fill} contentContainerStyle={{height:'100%'}}>{view}</ScrollView>}
     <FoldActions extra={<View style={{padding:14,gap:12}}>
       <Label mono size={14}>{path}</Label>
-      <Hint>Selecciona una línea en el diff para abrir el archivo o hacer una anotación.</Hint>
+      <Hint>Select a line in the diff to open the file or add a note.</Hint>
     </View>}>
     {!!anchor && <Dock style={{gap:3}}>
-      <Hint style={fill}>{(rangeEnd ? 'Desde la línea ' : 'Línea ') + (anchor.line.newLine ?? anchor.line.oldLine)}</Hint>
-      <IconButton icon={FilePenLine} label="Editar esta línea" disabled={data.status==='deleted'} onPress={() => show({kind:'editor',path,location:editorLocation(data,d.target,anchor)},p.id)} />
-      <IconButton icon={MessageSquare} label="Comentar o preguntar" onPress={() => annotate(anchor)} />
-      <IconButton icon={X} label="Cerrar línea" onPress={() => {mark(undefined);range(undefined)}} />
+      <Hint style={fill}>{(rangeEnd ? 'From line ' : 'Line ') + (anchor.line.newLine ?? anchor.line.oldLine)}</Hint>
+      <IconButton icon={FilePenLine} label="Edit this line" disabled={data.status==='deleted'} onPress={() => show({kind:'editor',path,location:editorLocation(data,d.target,anchor)},p.id)} />
+      <IconButton icon={MessageSquare} label="Comment or ask" onPress={() => annotate(anchor)} />
+      <IconButton icon={X} label="Close line" onPress={() => {mark(undefined);range(undefined)}} />
     </Dock>}
     {!!count && <Bar style={{gap:1}}>
-      <Tap label="Ajustar selección" onPress={adjust} style={[fill,row,{gap:3,minHeight:touch}]}>
-        <Label size={15} medium lines={1} style={{flexShrink:1}}>{span??(count+' líneas')}</Label>
+      <Tap label="Adjust selection" onPress={adjust} style={[fill,row,{gap:3,minHeight:touch}]}>
+        <Label size={15} medium lines={1} style={{flexShrink:1}}>{span??(count+' lines')}</Label>
         <ChevronDown size={16} color={t.dim}/>
       </Tap>
-      <IconButton icon={Minus} label="Reducir selección" onPress={() => set(extend(changes,picked,-1))} />
-      <IconButton icon={Plus} label="Ampliar selección" disabled={!neighbor(changes,selected[count-1])} onPress={() => set(extend(changes,picked,1))} />
-      <IconButton icon={MessageSquare} label="Comentar el rango" disabled={!span} onPress={() => annotate(selected[0],selected.at(-1))} />
-      <IconButton icon={X} label="Anular selección" onPress={() => set({})} />
+      <IconButton icon={Minus} label="Shrink selection" onPress={() => set(extend(changes,picked,-1))} />
+      <IconButton icon={Plus} label="Extend selection" disabled={!neighbor(changes,selected[count-1])} onPress={() => set(extend(changes,picked,1))} />
+      <IconButton icon={MessageSquare} label="Comment on the range" disabled={!span} onPress={() => annotate(selected[0],selected.at(-1))} />
+      <IconButton icon={X} label="Clear selection" onPress={() => set({})} />
     </Bar>}
     {local && !white && <FileActions p={p} w={w} target={d.target} data={data} context={context} selected={selected}
       blocked={stale || !!missing} partial={multiple?applyLines:undefined}/>}

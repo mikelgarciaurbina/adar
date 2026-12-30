@@ -11,8 +11,8 @@ export function stashChoices(status:Workspace['status']) {
   return [...new Set([...ready.keys(),...other.keys()])].sort((a,b)=>a.localeCompare(b)).map(path=>{
     const a=ready.get(path),b=other.get(path)
     const old=a?.oldPath??b?.oldPath
-    const state=a&&b?'Parcialmente preparado':a?'Preparado':b?.status==='untracked'?'Nuevo':'Sin preparar'
-    return {value:path,label:path,note:[state,old && 'Antes · '+old].filter(Boolean).join('\n')}
+    const state=a&&b?'Partly staged':a?'Staged':b?.status==='untracked'?'New':'Unstaged'
+    return {value:path,label:path,note:[state,old && 'Formerly · '+old].filter(Boolean).join('\n')}
   })
 }
 export function stashTitle(stash:Workspace['refs']['stashes'][number]) {

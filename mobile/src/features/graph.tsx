@@ -86,10 +86,10 @@ function GroupNode({cx,cy,ink,radius,item,t,current,active}:{
 
 export function Graph({p,selected,implicit}:{p:Project;selected?:string;implicit?:boolean}) {
   const q = useWorkspace(p)
-  if (p.plain) return <Empty icon={GitBranch} title="Esta carpeta aún no usa Git">
-    <Button onPress={() => show({kind:'newProject'},p.id)}>Opciones del proyecto</Button>
+  if (p.plain) return <Empty icon={GitBranch} title="This folder does not use Git yet">
+    <Button onPress={() => show({kind:'newProject'},p.id)}>Project options</Button>
   </Empty>
-  if (!q.data) return <Wait query={q} label="Leyendo las ramas…" />
+  if (!q.data) return <Wait query={q} label="Reading the branches…" />
   return <History key={p.id} p={p} w={q.data} selected={selected} implicit={implicit} />
 }
 
@@ -213,15 +213,15 @@ function History({p,w,selected,implicit}:{p:Project;w:Workspace;selected?:string
   },[selected,model,height,locate,implicit])
 
   async function options() {
-    const option = await choose('Filtrar el grafo',[
-      {label:'Ramas, tags y stashes',value:'refs',icon:GitBranch},
-      {label:'Aislar una rama o tag',value:'only'},
-      {label:'Ocultar una rama o tag',value:'hide'},
-      {label:zoom ? 'Reducir carriles':'Ampliar grafo',value:'zoom'},
-      {label:'Seleccionar para cherry-pick',value:'pick',disabled:!permitted(p,'git') || w.state!=='none' || !!w.status.conflicted.length},
-      {label:'Comparar con HEAD',value:'compare',disabled:!w.head.sha},
-      ...Object.entries(modes).map(([m,title]) => ({label:'Buscar · '+title,value:m,checked:m===by,disabled:m==='content' && !permitted(p,'files')})),
-      {label:'Mostrar todo',value:'clear'}
+    const option = await choose('Filter the graph',[
+      {label:'Branches, tags and stashes',value:'refs',icon:GitBranch},
+      {label:'Isolate a branch or tag',value:'only'},
+      {label:'Hide a branch or tag',value:'hide'},
+      {label:zoom ? 'Fewer lanes':'Widen the graph',value:'zoom'},
+      {label:'Select for cherry-pick',value:'pick',disabled:!permitted(p,'git') || w.state!=='none' || !!w.status.conflicted.length},
+      {label:'Compare with HEAD',value:'compare',disabled:!w.head.sha},
+      ...Object.entries(modes).map(([m,title]) => ({label:'Search · '+title,value:m,checked:m===by,disabled:m==='content' && !permitted(p,'files')})),
+      {label:'Show all',value:'clear'}
     ],ref ? ref.name : undefined)
     if (!option) return
     switch (option) {
@@ -230,12 +230,12 @@ function History({p,w,selected,implicit}:{p:Project;w:Workspace;selected?:string
       case 'clear': return clear()
       case 'pick': return setList([])
       case 'compare': {
-        const r = await pickRef('Comparar desde',refs)
+        const r = await pickRef('Compare from',refs)
         if (r) show({kind:'compare',from:r.sha,to:w.head.sha ?? undefined},p.id)
         return
       }
       case 'only': case 'hide': {
-        const r = await pickRef(option==='only'?'Aislar':'Ocultar',refs)
+        const r = await pickRef(option==='only'?'Isolate':'Hide',refs)
         if (r) { setTarget(r.fullName); setScope(option) }
         return
       }
@@ -247,14 +247,14 @@ function History({p,w,selected,implicit}:{p:Project;w:Workspace;selected?:string
     if (r.kind==='stash') return openCommit(p,r.stash.sha,here().detail?.kind==='commit',r.stash.index)
     if (list) {
       const c = r.commit
-      if (c.parents.length>1) { notify('Elige commits sin merge para cherry-pick.'); return }
+      if (c.parents.length>1) { notify('Choose commits that are not merges for cherry-pick.'); return }
       setList(list.some(x => x.sha===c.sha) ? list.filter(x => x.sha!==c.sha) : [...list,c])
       return
     }
     openCommit(p,r.key,here().detail?.kind==='commit')
   },[p,list])
   const openRef = useCallback(async (references:Ref[]) => {
-    const r = references.length===1 ? references[0] : await pickRef('Referencias de este commit',references)
+    const r = references.length===1 ? references[0] : await pickRef('References at this commit',references)
     if (r) return refMenu(p,w,r,filterGraph)
   },[p,w])
   // Keep the cell renderer stable through layout measurements, read
@@ -266,14 +266,14 @@ function History({p,w,selected,implicit}:{p:Project;w:Workspace;selected?:string
       const active = r.key===picked || !!list?.some(c=>c.sha===r.key)
       const ref = refs[0]
       const subject = r.kind==='commit' ? r.commit.subject : r.kind==='stash' ? r.stash.message :
-        pluralize(model.changes,'archivo')+' sin commit'
+        pluralize(model.changes,'uncommitted file')
       const at = commit?.authorDate ?? (r.kind==='stash'?r.stash.date:0)
       const date = at ? age(at) : ''
       const badge=commit && (width-left)/scale>=320 ? authorBadge(commit.authorName) : undefined
       const authorColour=t.hues[badge?.colour??0]
       const hidden = r.lane<first || r.lane>=first+count
       const ink = paint(t,inks,r.color)
-      return <Tap key={r.key} onPress={() => open(r)} selected={active} longPressLabel="Ver referencias"
+      return <Tap key={r.key} onPress={() => open(r)} selected={active} longPressLabel="View references"
         onLongPress={ref ? () => openRef(refs) : undefined}
         label={[current && 'HEAD',ref && referenceDescription(refs),graphDescription(r,model.rows,model.index,subject),commit?.authorName,date].filter(Boolean).join(' · ')}
         style={[row,{height,paddingLeft:left+5,paddingRight:12,gap:5}]}>
@@ -282,7 +282,7 @@ function History({p,w,selected,implicit}:{p:Project;w:Workspace;selected?:string
           {r.lane<first ? <ChevronLeft size={14} color={ink}/> : <ChevronRight size={14} color={ink}/>}
         </View>}
         <View style={[fill,inline?row:{gap:4}]}>
-          {ref && <Tap label={'Ver referencias · '+refs.map(r=>r.name).join(', ')} hitSlop={9} onPress={() => openRef(refs)}
+          {ref && <Tap label={'View references · '+refs.map(r=>r.name).join(', ')} hitSlop={9} onPress={() => openRef(refs)}
             style={[row,{alignSelf:inline?'center':'flex-start',maxWidth:inline?'55%':'100%',gap:6}]}>
             <RefPill r={ref} ink={ink} label={label} solid={current && ref.isHead ? hue(night,p.color) : undefined} />
             {refs.length>1 && <Hint style={{paddingHorizontal:6,borderRadius:10,backgroundColor:t.hover}}>{'+'+(refs.length-1)}</Hint>}
@@ -291,7 +291,7 @@ function History({p,w,selected,implicit}:{p:Project;w:Workspace;selected?:string
           <View style={[row,inline && fill,{gap:6}]}>
             {!filtered && commit && (model.index.get(r.key) ?? 0)<old && <Dot color={t.info} />}
             <Label style={fill} medium={current || active} color={!active && ((r.kind==='commit' && r.isMerge) || model.loose.has(r.key)) ? t.dim:t.text}
-              lines={1} size={15}>{subject || '(sin mensaje)'}</Label>
+              lines={1} size={15}>{subject || '(no message)'}</Label>
             {!!badge?.letters && <View style={{width:22*scale,height:22*scale,borderRadius:11*scale,alignItems:'center',
               justifyContent:'center',backgroundColor:pillBackground(t,authorColour)}}>
               <Label size={10} medium lines={1} color={authorColour}>{badge.letters}</Label>
@@ -306,26 +306,26 @@ function History({p,w,selected,implicit}:{p:Project;w:Workspace;selected?:string
   </View>,[w.head.sha,picked,list,model,width,left,scale,t,lanes,inks,p.color,first,count,open,openRef,filtered,old,step])
   return <>
     <Bar style={{gap:0,paddingRight:2}}>
-      <Find value={text} set={setText} placeholder={by==='all'?'Buscar en el grafo':modes[mode]} onSubmit={() => search(text.trim())} />
-      <IconButton label="Filtrar el grafo" icon={ListFilter} onPress={options} selected={filtered} />
-      <IconButton label="Volver a HEAD" icon={LocateFixed} onPress={() => go(w.head.sha)} />
+      <Find value={text} set={setText} placeholder={by==='all'?'Search the graph':modes[mode]} onSubmit={() => search(text.trim())} />
+      <IconButton label="Filter the graph" icon={ListFilter} onPress={options} selected={filtered} />
+      <IconButton label="Back to HEAD" icon={LocateFixed} onPress={() => go(w.head.sha)} />
     </Bar>
     {(target || by!=='all') && <Bar>
-      <Label style={fill} size={14} lines={1}>{target ? (scope==='sha'?'Desde '+short(target):(scope==='only'?'Solo ':'Sin ')+(ref?.name ?? 'referencia eliminada')) : modes[mode]}</Label>
-      <Button small variant="link" onPress={clear}>Mostrar todo</Button>
+      <Label style={fill} size={14} lines={1}>{target ? (scope==='sha'?'From '+short(target):(scope==='only'?'Only ':'Without ')+(ref?.name ?? 'deleted reference')) : modes[mode]}</Label>
+      <Button small variant="link" onPress={clear}>Show all</Button>
     </Bar>}
-    {matching.length>0 && <Button small variant="quiet" onPress={() => openRef(matching)} icon={GitBranch}>{pluralize(matching.length,'referencia')}</Button>}
+    {matching.length>0 && <Button small variant="quiet" onPress={() => openRef(matching)} icon={GitBranch}>{pluralize(matching.length,'reference')}</Button>}
     {(beyond>0 || !!zoom) && <Bar style={{gap:3,paddingHorizontal:3}}>
-      <IconButton label="Carriles anteriores" icon={ChevronLeft} onPress={() => setFrom(String(Math.max(0,first-count)))} disabled={!first} />
-      <Hint style={fill} size={12}>{beyond>0?`Carriles ${first+1}–${first+count} de ${model.maxLanes}`:pluralize(model.maxLanes,'carril','carriles')}</Hint>
-      <Button small variant="link" onPress={() => setZoom(zoom?'':'yes')}>{zoom?'Reducir':'Ampliar'}</Button>
-      <IconButton label="Carriles siguientes" icon={ChevronRight} onPress={() => setFrom(String(Math.min(beyond,first+count)))} disabled={first===beyond} />
+      <IconButton label="Previous lanes" icon={ChevronLeft} onPress={() => setFrom(String(Math.max(0,first-count)))} disabled={!first} />
+      <Hint style={fill} size={12}>{beyond>0?`Lanes ${first+1}–${first+count} of ${model.maxLanes}`:pluralize(model.maxLanes,'lane')}</Hint>
+      <Button small variant="link" onPress={() => setZoom(zoom?'':'yes')}>{zoom?'Zoom out':'Zoom in'}</Button>
+      <IconButton label="Next lanes" icon={ChevronRight} onPress={() => setFrom(String(Math.min(beyond,first+count)))} disabled={first===beyond} />
     </Bar>}
-    {invalid ? <Empty title="Elige una rama para aislarla" note="La selección debe conservar entre 1 y 128 referencias.">
-      <Button onPress={clear}>Mostrar todo</Button></Empty> :
-      !log.data ? <Wait query={log} label="Dibujando el grafo…" /> :
-      !model.blocks.length ? <Empty title={filtered?'Sin coincidencias':'Todavía no hay commits'} icon={GitBranch}>
-        <Button onPress={filtered ? clear : () => selectProject(p.id,'changes')}>{filtered?'Mostrar todo':'Ver cambios'}</Button></Empty> :
+    {invalid ? <Empty title="Choose a branch to isolate" note="The selection must keep between 1 and 128 references.">
+      <Button onPress={clear}>Show all</Button></Empty> :
+      !log.data ? <Wait query={log} label="Drawing the graph…" /> :
+      !model.blocks.length ? <Empty title={filtered?'No matches':'No commits yet'} icon={GitBranch}>
+        <Button onPress={filtered ? clear : () => selectProject(p.id,'changes')}>{filtered?'Show all':'View changes'}</Button></Empty> :
       <FlatList ref={listRef} style={fill} data={model.blocks} keyExtractor={b => b.cells[0].item.key}
         onLayout={e=>setHeight(e.nativeEvent.layout.height)}
         keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" renderItem={visible}
@@ -334,10 +334,10 @@ function History({p,w,selected,implicit}:{p:Project;w:Workspace;selected?:string
         onScroll={e => { positions[key] = location.current = e.nativeEvent.contentOffset.y }} scrollEventThrottle={64}
         onEndReachedThreshold={1.5} onEndReached={() => { if (!log.isFetching && !log.isError && log.hasNextPage) void log.fetchNextPage() }}
         ListFooterComponent={log.isError ? <Failure error={log.error} retry={log.refetch} /> : log.hasNextPage ?
-          <Button variant="quiet" busy={log.isFetching} onPress={() => log.fetchNextPage()}>Cargar más historial</Button> : undefined}
+          <Button variant="quiet" busy={log.isFetching} onPress={() => log.fetchNextPage()}>Load more history</Button> : undefined}
       />}
     {list && <Dock>
-      <IconButton label="Cancelar selección" icon={X} onPress={() => setList(null)} />
+      <IconButton label="Cancel selection" icon={X} onPress={() => setList(null)} />
       <Button style={fill} variant="main" disabled={!list.length} onPress={async () => {
         if (await cherryPick(p,w,list)) setList(null)
       }}>{'Cherry-pick · '+list.length}</Button>

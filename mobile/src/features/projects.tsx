@@ -32,7 +32,7 @@ export function projectChoice(p: Project): Choice {
   return { value: p.id, label: p.name, note: [p.group, projectNote(p)].filter(Boolean).join(' · '), disabled: !p.available, icon: projectIcon(p) }
 }
 export async function pickProject(title: string, projects: Project[], note?: string) {
-  if (!projects.length) { notify('Elige una carpeta y sus permisos en Settings → Mobile en el Mac.'); return }
+  if (!projects.length) { notify('Choose a folder and its permissions in Settings → Mobile on the Mac.'); return }
   const id = await choose(title, projects.map(projectChoice), note)
   return projects.find(p => p.id === id)
 }
@@ -43,15 +43,15 @@ const icons: Record<string, Icon> = {
   'gamepad-2':Gamepad2,leaf:Leaf,zap:Zap,flame:Flame,heart:Heart,shield:Shield,cloud:Cloud,package:Package
 }
 const colorNames: Record<string,string> = {
-  fern:'Helecho',moss:'Musgo',sea:'Mar',heather:'Brezo',ember:'Brasa',sun:'Sol',bone:'Hueso',mist:'Niebla'
+  fern:'Fern',moss:'Moss',sea:'Sea',heather:'Heather',ember:'Ember',sun:'Sun',bone:'Bone',mist:'Mist'
 }
-const iconNames: Record<string,string> = { folder: 'Carpeta', store: 'Tienda', office: 'Empresa', star: 'Estrella', code: 'Código', notes: 'Notas' }
+const iconNames: Record<string,string> = { folder: 'Folder', store: 'Store', office: 'Office', star: 'Star', code: 'Code', notes: 'Notes' }
 
 async function leaveProject(p: Project) {
   const device = useGroups.getState().device, page=here()
   const processes = useLink.getState().data?.terminals.filter(s => s.project === p.id) ?? []
-  if (!await confirm('Cerrar en el móvil', projectLabel(p) + '\nSe moverá a Recientes. El proyecto, las ediciones y las sesiones seguirán abiertos en el Mac.' +
-    processes.map(s => '\n· ' + sessionName(s) + (s.busy ? ' en curso' : '') + (s.reminders?.length ? ' · ' + pluralize(s.reminders.length,'recordatorio') : '')).join(''), 'Cerrar en el móvil')) return
+  if (!await confirm('Close on this device', projectLabel(p) + '\nIt will move to Recent. The project, the edits and the sessions stay open on the Mac.' +
+    processes.map(s => '\n· ' + sessionName(s) + (s.busy ? ' in progress' : '') + (s.reminders?.length ? ' · ' + pluralize(s.reminders.length,'reminder') : '')).join(''), 'Close on this device')) return
   if (await closeLocal(device,p.id) && here()===page && page.project===p.id) home('projects')
 }
 export async function desktopTab(p:Project):Promise<void> {
@@ -61,33 +61,33 @@ export async function desktopTab(p:Project):Promise<void> {
   const target=projectLabel(p)
   const mode=!preview.window?'window':preview.open?'close':'open'
   const close=mode==='close'
-  const title=mode==='window'?'Mostrar la ventana del Mac':close?'Cerrar pestaña en el Mac':'Abrir pestaña en el Mac'
+  const title=mode==='window'?'Show the Mac’s window':close?'Close tab on the Mac':'Open tab on the Mac'
   const affected=[target,
-    ...preview.sessions.map(s=>[s.name,s.process,s.busy?'En curso':'',s.reminders?pluralize(s.reminders,'recordatorio'):''].filter(Boolean).join(' · ')),
-    preview.edited?'Sin guardar en el Mac · '+(preview.names.join(', ') || pluralize(preview.edited,'documento')):'',
-    preview.commitDraft?'Hay un mensaje de commit sin terminar.':''
+    ...preview.sessions.map(s=>[s.name,s.process,s.busy?'In progress':'',s.reminders?pluralize(s.reminders,'reminder'):''].filter(Boolean).join(' · ')),
+    preview.edited?'Unsaved on the Mac · '+(preview.names.join(', ') || pluralize(preview.edited,'document')):'',
+    preview.commitDraft?'There is an unfinished commit message.':''
   ].filter(Boolean).join('\n')
   if (preview.busy || close && (preview.edited || preview.commitDraft)) {
-    await choose(preview.busy?'Adar está ocupado':'La pestaña sigue abierta',[
-      {label:'Volver',value:'back'}
-    ],affected+'\n'+(preview.busy?'Termina la operación o cierra el diálogo en Adar en el Mac.':'Guarda los cambios en el Mac antes de cerrar esta pestaña.'))
+    await choose(preview.busy?'Adar is busy':'The tab is still open',[
+      {label:'Back',value:'back'}
+    ],affected+'\n'+(preview.busy?'Finish the operation or close the dialog in Adar on the Mac.':'Save the changes on the Mac before closing this tab.'))
     return
   }
   if (!permitted(p,'git','terminal') || close && !permitted(p,'output')) {
-    await choose('Permisos en el Mac',[{label:'Ver permisos',value:'permissions'}],
+    await choose('Permissions on the Mac',[{label:'View permissions',value:'permissions'}],
       target+'\n'+accessHelp(close?['git','terminal','output']:['git','terminal'],p)).then(value=>{
         if (value) show({kind:'repoSettings'},p.id)
       })
     return
   }
-  const note=mode==='window'?'Adar sigue ejecutándose. Se mostrará su ventana en el Mac. Después podrás gestionar la pestaña.':
-    close?'Se cerrará la pestaña'+(preview.sessions.length?' y terminarán las sesiones y sus recordatorios en todos los dispositivos':'')+
-      '. La carpeta seguirá compartida y podrás reabrir la pestaña.':
-    'Se abrirá la pestaña en el Mac. Según su configuración puede abrirse una nueva shell. Los procesos terminados no se recuperan.'
+  const note=mode==='window'?'Adar is still running. Its window will show on the Mac. You can manage the tab afterwards.':
+    close?'The tab will close'+(preview.sessions.length?' and the sessions and their reminders will end on every device':'')+
+      '. The folder stays shared and you can open the tab again.':
+    'The tab will open on the Mac. Depending on its settings a new shell may start. Processes that ended do not come back.'
   if (!await confirm(title,affected+'\n\n'+note,title,close) || !live() || here()!==page) return
   const result=await run(p.id,{kind:'desktopTab',mode,stamp:preview.stamp}).catch(async error=>{
     if (!(error instanceof Problem && error.code==='STALE')) throw error
-    if (await confirm('Cambió la pestaña','Vuelve a comprobar los procesos y ediciones antes de continuar.','Ver estado actualizado')) await desktopTab(p)
+    if (await confirm('The tab changed','Check the processes and edits again before continuing.','View updated state')) await desktopTab(p)
     return null
   })
   if (!result || !live()) return
@@ -100,17 +100,17 @@ export async function desktopTab(p:Project):Promise<void> {
 }
 export async function projectMenu(p: Project) {
   const choice = await choose(projectLabel(p), [
-    { label: 'Terminales', icon: SquareTerminal, value: 'terminal' },
-    { label: 'Lanzar un agente', icon: Bot, value: 'launcher' },
-    ...(p.groupSession ? [] : p.plain ? [{ label: 'Iniciar repositorio', icon: GitBranch, value: 'init' }] : [
-      { label: 'Grafo', icon: GitFork, value: 'graph' }, { label: 'Ramas y referencias', icon: GitBranch, value: 'refs' },
-      { label: 'Revisar el trabajo', icon: GitPullRequest, value: 'work' }, { label: 'Fetch', icon: CloudDownload, value: 'fetch' }
+    { label: 'Terminals', icon: SquareTerminal, value: 'terminal' },
+    { label: 'Launch an agent', icon: Bot, value: 'launcher' },
+    ...(p.groupSession ? [] : p.plain ? [{ label: 'Initialize repository', icon: GitBranch, value: 'init' }] : [
+      { label: 'Graph', icon: GitFork, value: 'graph' }, { label: 'Branches and references', icon: GitBranch, value: 'refs' },
+      { label: 'Review the work', icon: GitPullRequest, value: 'work' }, { label: 'Fetch', icon: CloudDownload, value: 'fetch' }
     ]),
-    ...(!p.groupSession ? [{ label: 'Archivos', icon: FileCode2, value: 'files' }] : []),
-    { label: 'Organizar en el móvil', icon: Palette, value: 'organize' },
-    { label: 'Ajustes del proyecto', icon: Settings, value: 'settings' },
-    { label: 'Cerrar en el móvil', icon: X, value: 'close' },
-    ...(!p.groupSession ? [{label:p.open?'Cerrar pestaña en el Mac…':'Abrir pestaña en el Mac…',icon:Laptop,value:'desktop'}]:[])
+    ...(!p.groupSession ? [{ label: 'Files', icon: FileCode2, value: 'files' }] : []),
+    { label: 'Organize on this device', icon: Palette, value: 'organize' },
+    { label: 'Project settings', icon: Settings, value: 'settings' },
+    { label: 'Close on this device', icon: X, value: 'close' },
+    ...(!p.groupSession ? [{label:p.open?'Close tab on the Mac…':'Open tab on the Mac…',icon:Laptop,value:'desktop'}]:[])
   ])
   switch (choice) {
     case 'terminal': case 'files': case 'graph': selectProject(p.id, choice); break
@@ -124,7 +124,7 @@ export async function projectMenu(p: Project) {
 }
 function sessionsNote(data:Snapshot,p:Project) {
   const count=data.terminals.filter(s=>s.project===p.id).length
-  return pluralize(count,'sesión','sesiones')+' en el Mac'
+  return pluralize(count,'session')+' on the Mac'
 }
 function ProjectRow({ p, data, recent }: { p: Project; data: Snapshot; recent?: boolean }) {
   const t = useTheme()
@@ -134,25 +134,25 @@ function ProjectRow({ p, data, recent }: { p: Project; data: Snapshot; recent?: 
   const selected = useNavigation(s => s.pages.at(-1)?.project === p.id)
   const Glyph = recent ? History : projectIcon(p)
   const pending = data.terminals.some(a => a.project === p.id && a.state === 'needs-you')
-  const note = p.available ? (p.groupSession ? sessionsNote(data,p) : projectNote(p)) : 'Carpeta no disponible'
-  const active = p.active && !recent && <Tag>Activa en el Mac</Tag>
+  const note = p.available ? (p.groupSession ? sessionsNote(data,p) : projectNote(p)) : 'Folder not available'
+  const active = p.active && !recent && <Tag>In front on the Mac</Tag>
   const status = !recent && <View style={large ? [row,{ flexWrap: 'wrap' }] : { alignItems: 'flex-end' }}>
     <View style={[row,{ gap: 4 }]}>
       {!!p.ahead && <Hint color={color}>{'↑' + p.ahead}</Hint>}
       {!!p.behind && <Hint color={color}>{'↓' + p.behind}</Hint>}
       {pending && <Dot halo color={color} />}
     </View>
-    {!!p.changes && <Hint color={p.conflicts ? t.bad : t.dim}>{p.conflicts ? pluralize(p.conflicts,'conflicto') : pluralize(p.changes,'cambio')}</Hint>}
+    {!!p.changes && <Hint color={p.conflicts ? t.bad : t.dim}>{p.conflicts ? pluralize(p.conflicts,'conflict') : pluralize(p.changes,'change')}</Hint>}
   </View>
   async function open() {
-    if (!p.available) { notify('Comprueba en el Mac que la carpeta existe y sigue compartida.'); return }
+    if (!p.available) { notify('Check on the Mac that the folder exists and is still shared.'); return }
     const page=here()
     if (recent && !await closeLocal(data.deviceId,p.id,false)) return
     if (here()===page) selectProject(p.id)
   }
   return <View style={[row, { paddingLeft: 16, minHeight: 56, gap: 0, backgroundColor: selected ? t.selected : undefined }]}>
     <Tap onPress={open} label={projectRowLabel(p,note,pending,!!recent)} selected={selected}
-      longPressLabel="Opciones del proyecto" onLongPress={() => projectMenu(p)} style={[row, fill, { gap: 12, paddingVertical: 8, minHeight: 54 }]}>
+      longPressLabel="Project options" onLongPress={() => projectMenu(p)} style={[row, fill, { gap: 12, paddingVertical: 8, minHeight: 54 }]}>
       <View style={[center, { borderRadius: 9, height: 36, width: 36, backgroundColor: recent ? t.hover : color + '21' }]}>
         <Glyph size={19} color={recent ? t.mid : color} strokeWidth={1.7} />
       </View>
@@ -168,12 +168,12 @@ function ProjectRow({ p, data, recent }: { p: Project; data: Snapshot; recent?: 
       {!large && status}
     </Tap>
     {recent && pending && <Dot halo color={color} />}
-    {recent && <Button variant="link" onPress={open} label={'Abrir '+shortProject(p)}>Abrir</Button>}
-    <IconButton icon={Ellipsis} label={'Opciones de ' + shortProject(p)} onPress={() => projectMenu(p)} />
+    {recent && <Button variant="link" onPress={open} label={'Open '+shortProject(p)}>Open</Button>}
+    <IconButton icon={Ellipsis} label={'Options for ' + shortProject(p)} onPress={() => projectMenu(p)} />
   </View>
 }
 function unopenedText(n:number) {
-  return n===1 ? 'Queda una carpeta compartida por abrir en el Mac' : 'Quedan '+n+' carpetas compartidas por abrir en el Mac'
+  return n===1 ? '1 shared folder is not open on the Mac' : n+' shared folders are not open on the Mac'
 }
 export function Projects({ data, picker = false }: { data: Snapshot; picker?: boolean }) {
   const t = useTheme()
@@ -184,18 +184,18 @@ export function Projects({ data, picker = false }: { data: Snapshot; picker?: bo
   const groups = groupList(state,visible)
   const recent = state.closed.map(id => visible.find(p => p.id === id)).filter((p): p is Project => !!p)
   return <>
-    {picker && <Title title="Cambiar de proyecto" subtitle={data.mac} end={<IconButton icon={Settings} label="Conexión y ajustes" onPress={() => show({ kind: 'connection' })} />} />}
+    {picker && <Title title="Switch project" subtitle={data.mac} end={<IconButton icon={Settings} label="Connection and settings" onPress={() => show({ kind: 'connection' })} />} />}
     <Bar style={{ paddingVertical: 9, paddingHorizontal: 16, gap: 8, borderBottomWidth: 0 }}>
-      <Find value={query} set={set} placeholder="Proyecto, grupo, ruta o rama" />
-      <IconButton icon={Plus} label="Añadir proyecto" onPress={() => show({ kind: 'newProject' })} style={{ backgroundColor: t.hover, borderColor: t.edge, borderWidth: 1 }} />
+      <Find value={query} set={set} placeholder="Project, group, path or branch" />
+      <IconButton icon={Plus} label="Add project" onPress={() => show({ kind: 'newProject' })} style={{ backgroundColor: t.hover, borderColor: t.edge, borderWidth: 1 }} />
     </Bar>
     {!!data.unopened && !!data.projects.length && <Banner title={unopenedText(data.unopened)} onPress={sync} />}
     {!data.projects.length && data.unopened ? <Empty icon={FolderOpen} title={unopenedText(data.unopened)}
-      note="Vuelve a abrirlas en Adar en el Mac. Si alguna ha cambiado de ubicación, revísala en Settings → Mobile.">
-      <Button onPress={sync}>Comprobar de nuevo</Button>
-    </Empty> : !data.projects.length ? <Empty icon={FolderOpen} title="Todavía no hay proyectos" note="Elige las carpetas que quieres compartir en Settings → Mobile del Mac.">
-      <Button onPress={sync}>Comprobar de nuevo</Button>
-    </Empty> : !visible.length ? <Empty icon={Search} title="Ningún proyecto coincide" note={query}><Button onPress={() => set('')}>Borrar búsqueda</Button></Empty> :
+      note="Open them again in Adar on the Mac. If one has moved, check it in Settings → Mobile.">
+      <Button onPress={sync}>Check again</Button>
+    </Empty> : !data.projects.length ? <Empty icon={FolderOpen} title="No projects yet" note="Choose the folders you want to share in Settings → Mobile on the Mac.">
+      <Button onPress={sync}>Check again</Button>
+    </Empty> : !visible.length ? <Empty icon={Search} title="No projects match" note={query}><Button onPress={() => set('')}>Clear search</Button></Empty> :
       <Scroll id="projects">
         {groups.map(g => {
           const members = visible.filter(p => p.groupId === g.id && !state.closed.includes(p.id))
@@ -207,7 +207,7 @@ export function Projects({ data, picker = false }: { data: Snapshot; picker?: bo
           const held = groupNote(g,groups,data.projects)
           return <View key={g.id}>
             <View style={[row, { paddingLeft: 16, marginTop: 16, gap: 0 }]}>
-              <Tap expanded={query ? undefined : !folded} label={[g.name,held,query && 'quitar filtro'].filter(Boolean).join(', ')}
+              <Tap expanded={query ? undefined : !folded} label={[g.name,held,query && 'clear filter'].filter(Boolean).join(', ')}
                 style={[row, fill, { minHeight: touch }]} onPress={() => {
                 if (query) return set('')
                 return arrange(data.deviceId, current => ({folded:folded ? current.folded.filter(id=>id!==g.id) : [...new Set([...current.folded,g.id])]}))
@@ -221,12 +221,12 @@ export function Projects({ data, picker = false }: { data: Snapshot; picker?: bo
                 </View>
                 <Arrow size={18} color={t.mid} />
               </Tap>
-              <IconButton icon={CircleEllipsis} label={'Organizar ' + g.name} size={17} onPress={() => show({ kind: 'organize' },members[0].id)} />
+              <IconButton icon={CircleEllipsis} label={'Organize ' + g.name} size={17} onPress={() => show({ kind: 'organize' },members[0].id)} />
             </View>
             {!folded && members.map(p => <ProjectRow key={p.id} data={data} p={p} />)}
           </View>
         })}
-        {!!recent.length && <Section title="Recientes" />}
+        {!!recent.length && <Section title="Recent" />}
         {recent.map(p => <ProjectRow key={p.id} p={p} data={data} recent />)}
       </Scroll>}
   </>
@@ -251,22 +251,22 @@ function GroupActivity({data,g,members}:{data:Snapshot;g:Group;members:Project[]
     const reviewed=again && summary ? retryProjects(summary,eligible,only) : ids
     const planned=list.filter(p=>reviewed.includes(p.id))
     const labels=planned.filter(p=>eligible.includes(p.id)).map(projectLabel)
-    const excluded=planned.filter(p=>!eligible.includes(p.id)).map(p=>projectLabel(p)+' · '+(p.available?'Falta permiso de Git':'Carpeta no disponible'))
-    if (!labels.length || !await confirm(again?'Reintentar fetch':'Fetch de '+g.name,labels.join('\n')+
-      (excluded.length?'\n\nSe omitirán\n'+excluded.join('\n'):'')+
-      '\n\nSe actualizarán las referencias en el Mac, sin integrar cambios en tu rama.','Traer referencias')) return
-    if (!live()) { notify('Cambió la conexión. Revisa los proyectos antes de volver a intentarlo.'); return }
+    const excluded=planned.filter(p=>!eligible.includes(p.id)).map(p=>projectLabel(p)+' · '+(p.available?'No Git permission':'Folder not available'))
+    if (!labels.length || !await confirm(again?'Retry fetch':'Fetch for '+g.name,labels.join('\n')+
+      (excluded.length?'\n\nLeft out\n'+excluded.join('\n'):'')+
+      '\n\nThe references will be updated on the Mac, without bringing changes into your branch.','Fetch references')) return
+    if (!live()) { notify('The connection changed. Review the projects before trying again.'); return }
     // A second view may have started or finished this group in the meantime.
     const current=useFetches.getState().batches.get(g.id)
     if (current?.id!==summary?.id || current?.busy) {
-      notify('Cambió el fetch del grupo. Revisa sus resultados antes de continuar.')
+      notify('The group’s fetch changed. Review its results before continuing.')
       return
     }
     await fetchGroup(data.deviceId,g.id,reviewed,again)
   }
   return <>
     {!!list.length && <>
-      <Section title={rows.length?'Fetch de todos · '+rows.filter(r=>r.status==='done').length+' de '+rows.length+' completados':'Referencias en el Mac'}/>
+      <Section title={rows.length?'Fetch all · '+rows.filter(r=>r.status==='done').length+' of '+rows.length+' done':'References on the Mac'}/>
       {rows.map(r=>{
         const project=list.find(p=>p.id===r.project)!
         const duplicate=list.some(p=>p!==project && p.name===project.name)
@@ -277,28 +277,28 @@ function GroupActivity({data,g,members}:{data:Snapshot;g:Group;members:Project[]
         return <Row key={r.project} title={duplicate?projectLabel(project):project.name}
           icon={done?CircleCheck:failed?TriangleAlert:unknown?CircleHelp:Clock} note={r.note}
           color={done?t.good:failed||unknown?t.warn:t.mid}
-          end={retry?<Button small disabled={disabled} onPress={()=>fetch(true,r.project)}>Reintentar</Button>:
-            unknown && permitted(project,'git')?<Button small onPress={()=>show({kind:'activityResult'})}>Comprobar</Button>:undefined}/>
+          end={retry?<Button small disabled={disabled} onPress={()=>fetch(true,r.project)}>Retry</Button>:
+            unknown && permitted(project,'git')?<Button small onPress={()=>show({kind:'activityResult'})}>Check</Button>:undefined}/>
       })}
       <View style={[row,inset,{flexWrap:'wrap',paddingVertical:6}]}>
         <Button icon={CloudDownload} busy={summary?.busy} disabled={disabled || uncertain || !eligible.length} onPress={()=>fetch()}>
-          {rows.length?'Repetir fetch de todos':'Fetch de todos · '+eligible.length}
+          {rows.length?'Fetch all again':'Fetch all · '+eligible.length}
         </Button>
-        {retry.length>1 && <Button disabled={disabled} onPress={()=>fetch(true)}>Reintentar pendientes</Button>}
+        {retry.length>1 && <Button disabled={disabled} onPress={()=>fetch(true)}>Retry pending</Button>}
       </View>
-      {!rows.length && list.length>eligible.length && <Hint style={inset}>{list.length-eligible.length} sin acceso a Git o sin carpeta disponible</Hint>}
+      {!rows.length && list.length>eligible.length && <Hint style={inset}>{list.length-eligible.length} without Git access or without an available folder</Hint>}
     </>}
     {space && <>
-      <Section title="Terminales del grupo"/>
+      <Section title="Group terminals"/>
       {sessions.map(s=><Row key={s.id} title={sessionName(s)} note={[s.process,age(s.since)].filter(Boolean).join(' · ')}
         icon={SquareTerminal} onPress={()=>{
           put('lastSession',s.project,{id:s.id,startedAt:s.startedAt})
           show(splitSelection(s),s.project,'terminal')
         }}/>)}
-      {!sessions.length && <Hint style={inset}>No hay sesiones abiertas en el grupo.</Hint>}
+      {!sessions.length && <Hint style={inset}>There are no open sessions in the group.</Hint>}
       {permitted(space,'terminal')?<View style={[inset,{paddingVertical:8}]}>
-        <Button icon={Plus} disabled={!online} onPress={()=>show({kind:'launcher',shell:true},space.id)}>Nueva terminal</Button>
-      </View>:<Hint style={inset}>Pide acceso a las terminales del grupo en Settings → Mobile del Mac.</Hint>}
+        <Button icon={Plus} disabled={!online} onPress={()=>show({kind:'launcher',shell:true},space.id)}>New terminal</Button>
+      </View>:<Hint style={inset}>Ask for access to the group’s terminals in Settings → Mobile on the Mac.</Hint>}
     </>}
   </>
 }
@@ -315,21 +315,21 @@ export function Organize({ data, p }: { data: Snapshot; p: Project }) {
   const ids=items.map(x=>x.id)
   const parents=data.projects.filter(folder=>data.projects.some(child=>child.parent===folder.id && !child.plain))
   async function create() {
-    const name=await ask('Nuevo grupo','Nombre del grupo')
+    const name=await ask('New group','Group name')
     if (!name?.trim()) return
     const id=randomUUID()
     if (await changeGroup(device,{id,name:name.trim(),color:'fern',icon:'folder',local:true},ids)) pick(id)
   }
   async function appearance() {
     const field=await choose(g.name,[
-      {label:'Nombre',value:'name',note:g.name},
-      {label:'Icono',value:'icon',note:iconNames[g.icon],icon:icons[g.icon] ?? Folder},
-      {label:'Color',value:'color',note:colorNames[g.color]}
+      {label:'Name',value:'name',note:g.name},
+      {label:'Icon',value:'icon',note:iconNames[g.icon],icon:icons[g.icon] ?? Folder},
+      {label:'Colour',value:'color',note:colorNames[g.color]}
     ]) as 'name'|'icon'|'color'|null
     if (!field) return
-    const value=field==='name' ? (await ask('Renombrar grupo','Nombre',g.name))?.trim() :
-      field==='icon' ? await choose('Icono',Object.entries(iconNames).map(([value,label])=>({icon:icons[value],value,label,checked:value===g.icon}))) :
-      await choose('Color',Object.entries(colorNames).map(([value,label])=>({value,label,checked:value===g.color})))
+    const value=field==='name' ? (await ask('Rename group','Name',g.name))?.trim() :
+      field==='icon' ? await choose('Icon',Object.entries(iconNames).map(([value,label])=>({icon:icons[value],value,label,checked:value===g.icon}))) :
+      await choose('Colour',Object.entries(colorNames).map(([value,label])=>({value,label,checked:value===g.color})))
     if (value) await changeGroup(device,restyle(g,field,value),ids)
   }
   function move(direction:number) {
@@ -340,45 +340,45 @@ export function Organize({ data, p }: { data: Snapshot; p: Project }) {
   }
   async function assign() {
     const candidates=data.projects.filter(project=>!project.groupSession && project.groupId!==g.id)
-    const member=await pickProject(g.id?'Mover a '+g.name:'Sacar de su grupo',candidates)
+    const member=await pickProject(g.id?'Move to '+g.name:'Take out of its group',candidates)
     if (member) await assignGroup(device,g,[member.id],ids)
   }
   async function groupFolder() {
-    const folder=await pickProject('Agrupar repositorios de una carpeta',parents,'Solo se incluyen repositorios que ya comparte el Mac.')
+    const folder=await pickProject('Group a folder’s repositories',parents,'Only repositories the Mac already shares are included.')
     if (!folder) return
     const children=data.projects.filter(child=>child.parent===folder.id && !child.plain)
-    const name=await ask('Agrupar '+pluralize(children.length,'repositorio'),'Nombre del grupo',folder.name,
-      {note:children.map(child=>child.location).join('\n')+'\nSolo en este dispositivo.'})
+    const name=await ask('Group '+pluralize(children.length,'repository','repositories'),'Group name',folder.name,
+      {note:children.map(child=>child.location).join('\n')+'\nOn this device only.'})
     if (!name?.trim()) return
     const id=randomUUID()
     const group={id,name:name.trim(),color:folder.color,icon:'folder',local:true}
     if (await assignGroup(device,group,children.map(p=>p.id),ids)) pick(id)
   }
   async function remove() {
-    const button=g.local?'Eliminar grupo':'Restablecer grupo'
-    const note=g.name+'\nSe quitarán la organización y el aspecto personalizados. Cada proyecto volverá a su grupo del Mac. Las sesiones seguirán abiertas.'
-    if (!await confirm(button+' en el móvil',note,button,true)) return
+    const button=g.local?'Delete group':'Reset group'
+    const note=g.name+'\nIts custom organization and look will be removed. Each project goes back to its group on the Mac. The sessions stay open.'
+    if (!await confirm(button+' on this device',note,button,true)) return
     if (await resetGroup(device,g.id)) pick('')
   }
   async function alias(project:Project) {
     if (Object.hasOwn(state.assigned,project.id)) {
       const mode=await choose(shortProject(project),[
-        {label:'Cambiar alias',value:'alias'},
-        {label:'Usar el grupo del Mac',value:'reset'}
-      ],'Solo en este dispositivo.')
+        {label:'Change alias',value:'alias'},
+        {label:'Use the Mac’s group',value:'reset'}
+      ],'On this device only.')
       if (!mode) return
       if (mode==='reset') { await followMac(device,project.id); return }
     }
-    const name=await ask('Alias en este dispositivo','Deja vacío para usar el nombre del Mac',project.name,{allowEmpty:true})
+    const name=await ask('Alias on this device','Leave empty to use the Mac’s name',project.name,{allowEmpty:true})
     if (name!==null) await arrange(device,current=>({aliases:{...current.aliases,[project.id]:name.trim()}}))
   }
   return <>
-    <Title title={g.name} subtitle="Organizar en este dispositivo" end={<IconButton icon={Plus} label="Crear grupo" onPress={create}/>}/>
+    <Title title={g.name} subtitle="Organize on this device" end={<IconButton icon={Plus} label="Create group" onPress={create}/>}/>
     <Scroll id={'organize/'+p.id}>
-      <Section title="Grupos" end={<View style={row}>
-        <IconButton icon={Palette} label="Editar grupo" disabled={!g.id} onPress={appearance}/>
-        <IconButton icon={ArrowUp} label="Subir" disabled={!index} onPress={()=>move(-1)}/>
-        <IconButton icon={ArrowDown} label="Bajar" disabled={index===items.length-1} onPress={()=>move(1)}/>
+      <Section title="Groups" end={<View style={row}>
+        <IconButton icon={Palette} label="Edit group" disabled={!g.id} onPress={appearance}/>
+        <IconButton icon={ArrowUp} label="Move up" disabled={!index} onPress={()=>move(-1)}/>
+        <IconButton icon={ArrowDown} label="Move down" disabled={index===items.length-1} onPress={()=>move(1)}/>
       </View>}/>
       <Scroll horizontal style={[row,inset,{paddingVertical:4}]}>
         {items.map(item=>{
@@ -391,17 +391,17 @@ export function Organize({ data, p }: { data: Snapshot; p: Project }) {
         </Tap>})}
       </Scroll>
       <GroupActivity data={data} g={g} members={members}/>
-      <Section title="Proyectos y alias"/>
+      <Section title="Projects and aliases"/>
       {members.map(project=><View key={project.id} style={[row,{gap:0,paddingRight:6}]}>
         <Row style={fill} title={project.name} icon={projectIcon(project)} end={false} note={projectNote(project)} onPress={()=>alias(project)}/>
-        <IconButton icon={SquareTerminal} label={'Terminales de '+shortProject(project)} onPress={()=>selectProject(project.id,'terminal')}/>
+        <IconButton icon={SquareTerminal} label={'Terminals in '+shortProject(project)} onPress={()=>selectProject(project.id,'terminal')}/>
       </View>)}
       {data.projects.some(project=>!project.groupSession && project.groupId!==g.id) &&
-        <Row title={g.id?'Añadir proyecto al grupo':'Sacar proyecto de su grupo'} icon={Plus} onPress={assign}/>}
-      {!!parents.length && <Row title="Agrupar repositorios de una carpeta" icon={FolderOpen} onPress={groupFolder}/>}
+        <Row title={g.id?'Add project to the group':'Take project out of its group'} icon={Plus} onPress={assign}/>}
+      {!!parents.length && <Row title="Group a folder’s repositories" icon={FolderOpen} onPress={groupFolder}/>}
       {!!g.id && (state.groups.some(item=>item.id===g.id) || Object.values(state.assigned).includes(g.id)) &&
-        <Row icon={X} title={g.local?'Eliminar grupo del móvil':'Restablecer grupo del Mac'} onPress={remove}/>}
-      <Hint style={[inset,{marginTop:16}]}>Los grupos, alias y orden de esta vista son personales. Las operaciones de Git y las terminales se ejecutan en el Mac.</Hint>
+        <Row icon={X} title={g.local?'Delete group from this device':'Reset the Mac’s group'} onPress={remove}/>}
+      <Hint style={[inset,{marginTop:16}]}>The groups, aliases and order of this view are yours alone. Git operations and terminals run on the Mac.</Hint>
     </Scroll>
   </>
 }
@@ -423,7 +423,7 @@ export function NewProject({ data, initial, form }: { data: Snapshot; initial?: 
   const choice=kind==='init' && !form.submitted ? undefined : groups.find(g=>g.id===(form.submitted?form.group:selectedGroup))
   const [busy,setBusy]=useState(false)
   const lock=useRef(false)
-  const title=kind==='open'?'Abrir':kind==='init'?'Iniciar repositorio':'Clonar'
+  const title=kind==='open'?'Open':kind==='init'?'Initialize repository':'Clone'
   const jobs=useLink(s=>s.jobs), initGrants=useLink(s=>s.initGrants), online=useOnline()
   const job=visibleJobs(jobs,data.projects,initGrants).find(j=>j.id===form.submitted)
   const working=job && unsettled(job)
@@ -431,14 +431,14 @@ export function NewProject({ data, initial, form }: { data: Snapshot; initial?: 
   const {value,error}=projectAction(kind,name,url,kind==='init'?base:branchName)
   const device=data.deviceId
   async function location() {
-    const picked=await pickProject('Elegir ubicación',locations)
+    const picked=await pickProject('Choose location',locations)
     if (picked) setId(picked.id)
   }
   async function group() {
-    const value=await choose('Grupo en este dispositivo',[
-      {label:'Mantener el del Mac',value:'',checked:!selectedGroup},
+    const value=await choose('Group on this device',[
+      {label:'Keep the Mac’s',value:'',checked:!selectedGroup},
       ...groups.filter(g=>g.id).map(g=>({label:g.name,note:groupNote(g,groups,data.projects) || undefined,value:g.id,icon:icons[g.icon],checked:g.id===selectedGroup}))
-    ],'Una vez compartido desde el Mac, podrás añadir el repositorio a este grupo en el móvil.')
+    ],'Once it is shared from the Mac, you can add the repository to this group on this device.')
     if (value!==null) setGroup(value||undefined)
   }
   async function open(p:Project,add?:Group) {
@@ -454,15 +454,15 @@ export function NewProject({ data, initial, form }: { data: Snapshot; initial?: 
     const to=shortProject(folder)+(value.kind==='init'?'':' / '+value.folder)
     const details=[to,
       value.kind==='clone'?value.url:'',
-      value.kind==='open'?'':'Rama inicial · '+(value.branch||'Predeterminada del remoto'),
-      choice?'Grupo en el móvil · '+choice.name:'',
-      value.kind==='init'?'La carpeta y sus sesiones dejarán de verse en el móvil hasta que compartas el nuevo repositorio.':'',
-      'Revisa la confianza y los permisos del repositorio en el Mac antes de abrirlo en el móvil.'
+      value.kind==='open'?'':'Initial branch · '+(value.branch||'The remote’s default'),
+      choice?'Group on this device · '+choice.name:'',
+      value.kind==='init'?'The folder and its sessions will not show on this device until you share the new repository.':'',
+      'Check the repository’s trust and permissions on the Mac before opening it on this device.'
     ].filter(Boolean).join('\n')
     let receipt:string|undefined
     try {
-      if (!await confirm(title+' en '+data.mac,details,title) || here().detail!==form) return
-      if (!live()) { notify('Cambió la conexión. Comprueba el destino antes de continuar.'); return }
+      if (!await confirm(title+' on '+data.mac,details,title) || here().detail!==form) return
+      if (!live()) { notify('The connection changed. Check the destination before continuing.'); return }
       setBusy(true)
       const result=await run(folder.id,value,undefined,id=>{
         receipt=id
@@ -484,8 +484,8 @@ export function NewProject({ data, initial, form }: { data: Snapshot; initial?: 
     const origin=data.projects.find(p=>p.id===job.project)
     const percent=job.percent==null?undefined:Math.min(100,Math.max(0,Math.round(job.percent)))
     const unknown=job.result?.status==='unknown'
-    const note=job.kind==='clone'?'Clonando en el Mac…':job.kind==='open'?'Abriendo en el Mac…':'Iniciando en el Mac…'
-    const label=unknown?'Sin confirmar':working?job.stopping?'Deteniendo…':note:'Listo en el Mac'
+    const note=job.kind==='clone'?'Cloning on the Mac…':job.kind==='open'?'Opening on the Mac…':'Initializing on the Mac…'
+    const label=unknown?'Unconfirmed':working?job.stopping?'Stopping…':note:'Done on the Mac'
     const candidates=data.projects.filter(p=>!p.plain && p.available && p.id===job.result?.createdProject)
     return <>
       <Title title={jobName(job)} subtitle={data.mac}/>
@@ -501,25 +501,25 @@ export function NewProject({ data, initial, form }: { data: Snapshot; initial?: 
             accessibilityValue={{min:0,max:100,now:percent}} style={{height:5,borderRadius:4,backgroundColor:t.hover}}>
             <View style={{width:(percent+'%') as `${number}%`,backgroundColor:t.accent,height:5,borderRadius:4}}/>
           </View>}
-          <Label size={15}>{working && !unknown?'Puedes salir de esta vista y consultar el resultado en Operaciones.':job.result?.message}</Label>
-          {choice && <Hint>{'Grupo en el móvil · '+choice.name}</Hint>}
+          <Label size={15}>{working && !unknown?'You can leave this view and check the result in Operations.':job.result?.message}</Label>
+          {choice && <Hint>{'Group on this device · '+choice.name}</Hint>}
         </Card>
         {job.kind==='clone' && working && !unknown && origin && <StopButton p={origin} job={job} target={name.trim()?shortProject(origin)+' / '+name.trim():undefined}/>}
-        {working && <Button onPress={()=>show({kind:'activityResult'})}>{unknown?'Comprobar resultado':'Ver operaciones'}</Button>}
+        {working && <Button onPress={()=>show({kind:'activityResult'})}>{unknown?'Check result':'View operations'}</Button>}
         {!working && <>
-          <Hint>En Adar para Mac, abre Settings → Mobile y comparte el repositorio con este dispositivo. Elige la carpeta para abrirla aquí.</Hint>
-          <Button disabled={!online} onPress={sync}>Comprobar carpetas compartidas</Button>
-          {!!candidates.length && <Section title={choice?'Añadir a '+choice.name+' y abrir':'Abrir un repositorio compartido'}/>}
+          <Hint>In Adar for Mac, open Settings → Mobile and share the repository with this device. Choose the folder to open it here.</Hint>
+          <Button disabled={!online} onPress={sync}>Check shared folders</Button>
+          {!!candidates.length && <Section title={choice?'Add to '+choice.name+' and open':'Open a shared repository'}/>}
           {candidates.map(p=><Row key={p.id} title={p.name} note={projectLabel(p)} icon={FolderGit2} onPress={()=>open(p,choice)}/>)}
         </>}
       </Scroll>
-      <Dock><Button style={fill} variant="main" onPress={()=>home('projects')}>Volver a proyectos</Button></Dock>
+      <Dock><Button style={fill} variant="main" onPress={()=>home('projects')}>Back to projects</Button></Dock>
     </>
   }
   return <>
-    <Title title="Añadir proyecto" subtitle={data.mac}/>
+    <Title title="Add project" subtitle={data.mac}/>
     <Scroll style={[inset,{paddingTop:16,gap:12}]}>
-      <Options value={kind} values={[['open','Abrir'],['clone','Clonar'],['init','Iniciar']]} onChange={value=>{
+      <Options value={kind} values={[['open','Open'],['clone','Clone'],['init','Initialize']]} onChange={value=>{
         if (!busy && kind!==value) {
           if (form.submitted) rememberReview(form,{kind:'newProject'})
           setKind(value)
@@ -527,30 +527,30 @@ export function NewProject({ data, initial, form }: { data: Snapshot; initial?: 
       }}/>
       {job?.result?.status==='failed' && <Banner title={job.result.message} color={t.warn}/>}
       {kind==='clone' && <>
-        <Label medium>Remoto</Label>
-        <TextBox accessibilityLabel="URL del repositorio" keyboardType="url" autoComplete="off" maxLength={2000}
-          value={url} onChangeText={setUrl} placeholder="https://… o git@…" mono/>
-        <Hint>Usa la conexión configurada en el Mac. No incluyas contraseñas ni tokens.</Hint>
+        <Label medium>Remote</Label>
+        <TextBox accessibilityLabel="Repository URL" keyboardType="url" autoComplete="off" maxLength={2000}
+          value={url} onChangeText={setUrl} placeholder="https://… or git@…" mono/>
+        <Hint>Uses the connection set up on the Mac. Do not include passwords or tokens.</Hint>
       </>}
-      <Label medium>Ubicación permitida en el Mac</Label>
-      {locations.length?<Card><Row icon={Folder} title={folder?.name ?? 'Elegir ubicación'}
-        note={folder?[folder.group,folder.location].filter(Boolean).join(' · '):'Elige una carpeta con los permisos necesarios.'}
+      <Label medium>Location allowed on the Mac</Label>
+      {locations.length?<Card><Row icon={Folder} title={folder?.name ?? 'Choose location'}
+        note={folder?[folder.group,folder.location].filter(Boolean).join(' · '):'Choose a folder with the permissions it needs.'}
         onPress={location}/></Card>:
-        <Hint>En el Mac, abre una carpeta sin Git, compártela en Settings → Mobile y concede acceso a Git. Para iniciar o clonar también necesitas editar archivos.</Hint>}
+        <Hint>On the Mac, open a folder without Git, share it in Settings → Mobile and allow Git. To initialize or clone you also need to edit files.</Hint>}
       {kind!=='init' && <>
-        <Label medium>Subcarpeta</Label>
-        <TextBox accessibilityLabel="Nombre de la subcarpeta" mono value={name} onChangeText={setName} placeholder="Nombre sin barras"/>
+        <Label medium>Subfolder</Label>
+        <TextBox accessibilityLabel="Subfolder name" mono value={name} onChangeText={setName} placeholder="Name without slashes"/>
       </>}
       {kind!=='open' && <>
-        <Label medium>{kind==='init'?'Rama inicial':'Rama inicial · opcional'}</Label>
-        <TextBox accessibilityLabel="Rama inicial" mono value={kind==='init'?base:branchName}
-          onChangeText={kind==='init'?setBase:setBranchName} placeholder={kind==='clone'?'Predeterminada del remoto':'main'}/>
+        <Label medium>{kind==='init'?'Initial branch':'Initial branch · optional'}</Label>
+        <TextBox accessibilityLabel="Initial branch" mono value={kind==='init'?base:branchName}
+          onChangeText={kind==='init'?setBase:setBranchName} placeholder={kind==='clone'?'The remote’s default':'main'}/>
       </>}
-      {kind!=='init' && groups.some(g=>g.id) && <Row title="Grupo en el móvil" note={choice?.name ?? 'Mantener el del Mac'} onPress={group}/>}
+      {kind!=='init' && groups.some(g=>g.id) && <Row title="Group on this device" note={choice?.name ?? 'Keep the Mac’s'} onPress={group}/>}
       {!!error && <Hint color={t.warn}>{error}</Hint>}
-      {pending && <Banner title="Hay una operación pendiente. Comprueba su resultado." onPress={()=>show({kind:'activityResult'})}/>}
+      {pending && <Banner title="There is a pending operation. Check its result." onPress={()=>show({kind:'activityResult'})}/>}
       {kind==='open' && <>
-        <Section title="Repositorios ya compartidos"/>
+        <Section title="Repositories already shared"/>
         {data.projects.filter(p=>!p.plain).map(p=><Row key={p.id} title={p.name} note={projectLabel(p)}
           disabled={!p.available} icon={FolderOpen} onPress={()=>open(p)}/>)}
       </>}

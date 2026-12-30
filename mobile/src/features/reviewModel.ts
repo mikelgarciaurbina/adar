@@ -40,7 +40,7 @@ export function inspectionBase(inspection:Seen|undefined,pr:Pull,review:Review) 
   return inspection.comparison===reviewedPair(pr,{...review,headSha:inspection.head})?inspection.head:null
 }
 // `base` is the branch of the request, not the start of the comparison on
-// screen: «Todo» and «Solo lo nuevo» show the same file at the same head.
+// screen: “All” and “Only what is new” show the same file at the same head.
 export interface Viewed {head:string;base?:string;remote:boolean}
 // `changed` says whether the file differs between the marked head and this
 // one, undefined while nobody has compared them. Only a known difference is
@@ -60,11 +60,11 @@ export function retargeted(seen:Seen|undefined,pr:Pull,review?:Review) {
 }
 export type Method=Repository['mergeMethods'][number]
 
-export const methodNames:Record<Method,string>={'merge':'Merge','squash':'Squash','rebase':'Rebase','fast-forward':'Avance directo'}
-export const eventNames:Record<ReviewEvent,string>={'approve':'Aprobar','request-changes':'Solicitar cambios','comment':'Comentar'}
-export const states={approved:'Aprobado','changes-requested':'Cambios solicitados',commented:'Comentado',dismissed:'Retirado',requested:'Pendiente'}
-export const statusNames={open:'Abierta',draft:'Borrador',closed:'Cerrada',merged:'Fusionada'}
-export const checkNames={passed:'Correcta',failed:'Falla',skipped:'Omitida',running:'En curso',none:'Sin comprobaciones'}
+export const methodNames:Record<Method,string>={'merge':'Merge','squash':'Squash','rebase':'Rebase','fast-forward':'Fast-forward'}
+export const eventNames:Record<ReviewEvent,string>={'approve':'Approve','request-changes':'Request changes','comment':'Comment'}
+export const states={approved:'Approved','changes-requested':'Changes requested',commented:'Commented',dismissed:'Dismissed',requested:'Pending'}
+export const statusNames={open:'Open',draft:'Draft',closed:'Closed',merged:'Merged'}
+export const checkNames={passed:'Passed',failed:'Failed',skipped:'Skipped',running:'In progress',none:'No checks'}
 export const noun=(r:Repository)=>r.provider==='gitlab'?'merge request':'pull request'
 export const codeOf=(r:Repository,n:number)=>(r.provider==='gitlab' || r.provider==='azure'?'!':'#')+n
 export const provider=(r:Repository)=>PROVIDER_NAMES[r.provider]
@@ -76,9 +76,9 @@ export function linksForCommit(repo:Repository,sha:string) {
 export const isOpen=(pr:Pull)=>pr.state==='open'||pr.state==='draft'
 export const source=(pr:Pull)=>pr.headFork?pr.headFork+':'+pr.headRef:pr.headRef
 export const owner=(r:Repository)=>[r.host,r.owner,r.name].join('/')
-export const account=(r:Repository)=>r.viewer || 'Cuenta sin identificar'
+export const account=(r:Repository)=>r.viewer || 'Account not identified'
 export const where=(repo:Repository)=>({viewer:repo.viewer,host:repo.host,owner:repo.owner,repo:repo.name,remote:repo.remote,provider:repo.provider})
-export const destination=({p,repo,pr}:ReviewTarget)=>shortProject(p)+' · '+provider(repo)+'\n'+owner(repo)+' '+codeOf(repo,pr.number)+'\nCuenta del Mac · '+account(repo)
+export const destination=({p,repo,pr}:ReviewTarget)=>shortProject(p)+' · '+provider(repo)+'\n'+owner(repo)+' '+codeOf(repo,pr.number)+'\nAccount on the Mac · '+account(repo)
 export const requestFor=({pr,repo}:ReviewTarget,review:Review)=>({...where(repo),number:pr.number,head:review.headSha,headRef:pr.headRef,
   headFork:pr.headFork,base:pr.baseRef,baseSha:review.baseSha || null})
 // A detached worktree still has its own persistent project identity.
@@ -100,18 +100,18 @@ export function otherVersion(note:Note,head:string,stamp?:string) {
 export function reference(note:DraftComment & {local?:Source;from?:string}) {
   const rev=note.local?.revision ?? (note.side==='LEFT'?note.from:note.commit)
   if (!rev) return ''
-  const which=rev==='INDEX'?'Índice':rev==='WORKTREE'?'Carpeta':rev
+  const which=rev==='INDEX'?'Index':rev==='WORKTREE'?'Working tree':rev
   const hash=note.local && which!==rev?' · diff '+note.local.version.slice(0,12):''
   const lines=note.quote??[]
   // The fragment is quoted data, not instructions. Exclude terminal controls
   // and cap each quote independently so a minified file cannot fill the draft.
   const text=lines.slice(0,16).map(s=>'> '+s.replace(/[\p{Cc}\p{Cf}]/gu,' ')).join('\n')
-  return (note.side==='LEFT'?'Anterior':'Nueva')+' · '+which+hash+(text?'\n'+text.slice(0,1200):'')+
+  return (note.side==='LEFT'?'Old':'New')+' · '+which+hash+(text?'\n'+text.slice(0,1200):'')+
     (text.length>1200 || lines.length>16?'\n> …':'')
 }
-const noteLine=(n:DraftComment)=>noteTitle(n)+(n.side==='LEFT'?' (antes)':'')+' · '+n.body
+const noteLine=(n:DraftComment)=>noteTitle(n)+(n.side==='LEFT'?' (before)':'')+' · '+n.body
 export function agentMessage(notes:(DraftComment & {local?:Source;from?:string})[],base:string) {
-  return ['He revisado los cambios frente a '+base+'.',...notes.map(n=>[
+  return ['I reviewed the changes compared with '+base+'.',...notes.map(n=>[
     noteLine(n),reference(n)
   ].filter(Boolean).join('\n'))].join('\n\n')
 }
@@ -143,28 +143,28 @@ export function activityOf(pr:Pull,seen?:Seen,follow?:boolean) {
   if (seen && (!marks.seen || seen.at>marks.seen.at)) marks.seen=seen
   if (follow!=null) { marks.followed=follow;marks.unfollowed=!follow }
   const news=pullNews(pr,marks)
-  const label=news.talk?news.talk.who+(news.talk.verdict==='approved'?' aprobó':news.talk.verdict==='changes-requested'?' solicitó cambios':' respondió'):
-    news.rewritten?'Historial reescrito':news.newCommits?pluralize(news.newCommits,'commit nuevo','commits nuevos'):
-    news.updated?'Cambios nuevos':news.baseMerged?'Base actualizada':''
+  const label=news.talk?news.talk.who+(news.talk.verdict==='approved'?' approved':news.talk.verdict==='changes-requested'?' requested changes':' replied'):
+    news.rewritten?'History rewritten':news.newCommits?pluralize(news.newCommits,'new commit'):
+    news.updated?'New changes':news.baseMerged?'Base updated':''
   return {...news,marks,label}
 }
 export function mergeReasons({repo,pr}:ReviewTarget,checks:Data['checks']|undefined) {
   const reasons=new Set<string>()
-  if (!repo.canMerge || !repo.mergeMethods.length) reasons.add('Tu cuenta no puede fusionar aquí.')
-  if (!isOpen(pr)) reasons.add('La solicitud ya está cerrada.')
-  if (pr.state==='draft') reasons.add('Está en borrador.')
-  if (repo.mergeChecks && !checks) reasons.add('Falta verificar las políticas del proveedor.')
-  if (pr.mergeable==='conflicts' || checks?.conflicts) reasons.add('Hay conflictos con '+pr.baseRef+'.')
+  if (!repo.canMerge || !repo.mergeMethods.length) reasons.add('Your account cannot merge here.')
+  if (!isOpen(pr)) reasons.add('The pull request is already closed.')
+  if (pr.state==='draft') reasons.add('It is a draft.')
+  if (repo.mergeChecks && !checks) reasons.add('The service’s policies still need checking.')
+  if (pr.mergeable==='conflicts' || checks?.conflicts) reasons.add('It conflicts with '+pr.baseRef+'.')
   if (checks?.blocked) for(const reason of checks.reasons) reasons.add(reason)
-  if ((pr.mergeBlocked || checks?.blocked) && !reasons.size) reasons.add('El proveedor impide la integración. Revisa las políticas.')
+  if ((pr.mergeBlocked || checks?.blocked) && !reasons.size) reasons.add('The service does not allow merging it. Check the policies.')
   return Array.from(reasons)
 }
 export function rangeLabel(range:Data['range']) {
-  if (range.sinceState==='same-changes') return 'Historial reescrito con los mismos cambios.'
-  if (range.sinceState==='rewritten') return 'El historial cambió. Revisa toda la comparación.'
-  if (range.sinceState==='missing') return 'La revisión anterior ya no está disponible en el Mac.'
-  if (range.onlyMerges) return 'Solo se integraron cambios de la base.'
-  if (range.since===range.head) return 'Sin cambios desde la revisión anterior.'
+  if (range.sinceState==='same-changes') return 'History rewritten with the same changes.'
+  if (range.sinceState==='rewritten') return 'The history changed. Review the whole comparison.'
+  if (range.sinceState==='missing') return 'The earlier review is no longer available on the Mac.'
+  if (range.onlyMerges) return 'Only changes from the base were brought in.'
+  if (range.since===range.head) return 'No changes since the earlier review.'
   return ''
 }
 export function commentIds(review:Review) {

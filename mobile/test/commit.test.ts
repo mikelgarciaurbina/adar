@@ -162,9 +162,9 @@ test('a change of diff never converts an old line selection to a whole file oper
   assert.deepEqual(selectionFor(selection,'v1'),{lost:false,picked:selection.picked})
   assert.deepEqual(selectionFor(selection,'v2'),{lost:true,picked:{}})
   assert.equal(selectionFor(undefined,'v2').lost,false)
-  assert.match(discardMessage('New','untracked'),/borrará el archivo/)
-  assert.match(discardMessage('Modified','modified'),/conservará lo preparado/)
-  assert.match(discardMessage('Path','modified',2),/2 líneas/)
+  assert.match(discardMessage('New','untracked'),/file will be deleted/)
+  assert.match(discardMessage('Modified','modified'),/staged is kept/)
+  assert.match(discardMessage('Path','modified',2),/2 selected lines/)
 })
 
 test('permissions cover reviewing, editing and publishing independently',()=>{
@@ -297,18 +297,18 @@ test('push separates the two addresses even if privacy hides their difference on
   const w=workspace()
   const r=w.remotes[0]
   r.sameDestination=false
-  r.fetchUrl=r.pushUrl='Destino local del Mac'
+  r.fetchUrl=r.pushUrl='Local destination on the Mac'
   const current=syncReview(w,'push')
   const hidden=syncState(w,current)
-  assert.equal(hidden.directions?.read,'Lectura · Destino local del Mac')
-  assert.equal(hidden.directions?.write,'Escritura · Destino local del Mac')
-  assert.match(hidden.directions!.notice,/Comprueba el destino en el Mac/)
+  assert.equal(hidden.directions?.read,'Fetch · Local destination on the Mac')
+  assert.equal(hidden.directions?.write,'Push · Local destination on the Mac')
+  assert.match(hidden.directions!.notice,/Check the destination on the Mac/)
   r.fetchUrl='https://git.example.test/public/project.git'
   r.pushUrl='git@git.example.test:team/project.git'
   const different=syncState(w,current)
-  assert.equal(different.directions?.read,'Lectura · '+r.fetchUrl)
-  assert.equal(different.directions?.write,'Escritura · '+r.pushUrl)
-  assert.match(different.directions!.notice,/referencia local/)
+  assert.equal(different.directions?.read,'Fetch · '+r.fetchUrl)
+  assert.equal(different.directions?.write,'Push · '+r.pushUrl)
+  assert.match(different.directions!.notice,/local reference/)
   for (const mode of ['fetch','pull'] as const) assert.equal(syncState(w,{...current,mode}).directions,undefined)
   r.pushUrl=r.fetchUrl
   r.sameDestination=true
@@ -318,15 +318,15 @@ test('push separates the two addresses even if privacy hides their difference on
 test('fetch labels come from the Mac and keep a fetch of all separate from one selected remote',()=>{
   const w=workspace()
   const origin=w.remotes[0]
-  assert.match(fetchLabel(w,origin),/Sin fetch/)
+  assert.match(fetchLabel(w,origin),/No fetch/)
   origin.lastFetch=1000
   assert.match(fetchLabel(w,origin),/origin/)
-  assert.match(fetchLabel(w),/Sin fetch/)
+  assert.match(fetchLabel(w),/No fetch/)
   w.lastFetchAll=2000
-  assert.match(fetchLabel(w,origin),/todos los remotos/)
+  assert.match(fetchLabel(w,origin),/all remotes/)
   origin.lastFetch=3000
   assert.match(fetchLabel(w,origin),/origin/)
-  assert.match(fetchLabel(w),/todos los remotos/)
+  assert.match(fetchLabel(w),/all remotes/)
 })
 
 test('conflicting remote spelling blocks only affected selections and fetch-all',()=>{
@@ -367,15 +367,15 @@ test('what only the Mac can add is shown apart, never counted, and enters a comm
 test('a new file is marked A, and only the counts that the Mac sent are said',()=>{
   assert.deepEqual(fileMarks.untracked,fileMarks.added)
   assert.equal(lineCounts({}),'')
-  assert.equal(lineCounts({additions:1,deletions:0}),'1 línea añadida')
-  assert.equal(lineCounts({additions:6,deletions:2}),'6 líneas añadidas, 2 líneas quitadas')
+  assert.equal(lineCounts({additions:1,deletions:0}),'1 added line')
+  assert.equal(lineCounts({additions:6,deletions:2}),'6 added lines, 2 deleted lines')
   assert.equal(lineCounts({binary:true}),'binario')
 })
 test('moving a branch says what it leaves behind, wherever it was asked from',()=>{
   const from={name:'topic',sha:a}
-  assert.equal(moveNote(from,{sha:b},1),'aaaaaaaa → bbbbbbbb\nSe perderá 1 commit que solo conserva esta rama.')
-  assert.equal(moveNote(from,{name:'main',sha:b},2),'topic → main\naaaaaaaa → bbbbbbbb\nSe perderán 2 commits que solo conserva esta rama.')
-  assert.match(moveNote(from,{sha:b},0),/Ningún commit/)
+  assert.equal(moveNote(from,{sha:b},1),'aaaaaaaa → bbbbbbbb\nLoses 1 commit that only this branch has.')
+  assert.equal(moveNote(from,{name:'main',sha:b},2),'topic → main\naaaaaaaa → bbbbbbbb\nLoses 2 commits that only this branch has.')
+  assert.match(moveNote(from,{sha:b},0),/No commit/)
 })
 test('a typed name loses the spaces a keyboard leaves around it, and no option is told by its Git flag',()=>{
   assert.equal(typedName(' feature/pagos '),'feature/pagos')

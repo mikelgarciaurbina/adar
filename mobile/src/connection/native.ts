@@ -30,9 +30,9 @@ export const native: Transport = {
       if (errorCode(e) === 'CERTIFICATE') throw outdated()
       if (errorCode(e) === 'VERSION') throw incompatible()
       // Both native modules return INVALID only before creating a request.
-      if (errorCode(e) === 'INVALID') throw new Problem('INVALID', 'Revisa el destino y el contenido antes de enviar.', 400)
+      if (errorCode(e) === 'INVALID') throw new Problem('INVALID', 'Review the destination and the content before sending.', 400)
       if (errorCode(e) === 'TOO_LARGE') {
-        throw new Problem('TOO_LARGE', 'Abre este contenido en el Mac.')
+        throw new Problem('TOO_LARGE', 'Open this content on the Mac.')
       }
       throw offline()
     } finally { signal.removeEventListener('abort', abort) }

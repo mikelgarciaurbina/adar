@@ -25,11 +25,11 @@ async function publish(c: WriteContext, a: Publication): Promise<Outcome> {
   if (a.kind === 'createPull') {
     const checkBranches = async (target:typeof repo) => {
       if (target.pulls.some(pr => !pr.headFork && pr.headRef===a.head && pr.baseRef===a.base &&
-          (pr.state==='open' || pr.state==='draft'))) throw new RemoteError('DUPLICATE', 'Ya existe una solicitud entre estas ramas.',409)
+          (pr.state==='open' || pr.state==='draft'))) throw new RemoteError('DUPLICATE', 'There is already a pull request between these branches.',409)
       const refs = await b.getRefs(p)
       const tracked = (name:string,sha:string) => refs.remotes.some(r=>r.name===repo.remote+'/'+name && !r.isSymbolic && r.sha===sha)
       if (refs.head.branch!==a.head || refs.head.sha!==a.expected || !tracked(a.head,a.expected)) {
-        throw new RemoteError('PUSH_FIRST', 'Sube esta rama y comprueba su destino antes de publicar.')
+        throw new RemoteError('PUSH_FIRST', 'Push this branch and check its destination before publishing.')
       }
       if (a.base===a.head || a.baseSha===a.expected || !tracked(a.base,a.baseSha)) throw stale()
       c.check()
@@ -39,15 +39,15 @@ async function publish(c: WriteContext, a: Publication): Promise<Outcome> {
     // changes the comparison, even if the source commit is still current.
     const remote = (await b.advertisedRefs(p, repo.remote)).split('\n')
     if (!remote.includes(a.expected+'\trefs/heads/'+a.head) || !remote.includes(a.baseSha+'\trefs/heads/'+a.base))
-      throw new RemoteError('STALE','El origen o la base cambió en el remoto. Haz Fetch y revisa la comparación.',409)
+      throw new RemoteError('STALE','The source or the base changed on the remote. Fetch and review the comparison.',409)
     await checkBranches(await destination())
     c.sending()
     const result = await b.createPullRequest(p, { head: a.head, base: a.base, title: a.title, body: a.body, draft: a.draft })
     if (a.draft && result.state!=='draft') return {number:result.number,code:'NOT_DRAFT',
-      message:'El proveedor creó la solicitud sin marcarla como borrador. Revisa su estado antes de continuar.'}
+      message:'The service created the pull request without marking it as a draft. Check its state before continuing.'}
     if (result.headRef!==a.head || result.baseRef!==a.base || (result.headSha && !sameCommit(result.headSha,a.expected)))
-      return {number:result.number,code:'CHANGED',message:'Solicitud creada. Las ramas cambiaron. Revisa la versión publicada.'}
-    return { number: result.number, message: 'Solicitud creada.' }
+      return {number:result.number,code:'CHANGED',message:'Pull request created. The branches changed. Review the published version.'}
+    return { number: result.number, message: 'Pull request created.' }
   }
   const pull = repo.pulls.find(pr => pr.number === a.number)
   const matches = (pr:NonNullable<typeof pull>)=>sameCommit(pr.headSha,a.head) && pr.headRef===a.headRef &&
@@ -82,9 +82,9 @@ async function publish(c: WriteContext, a: Publication): Promise<Outcome> {
       const refs=await b.getRefs(p)
       const existing=refs.branches.find(r=>r.name===branch)
       c.check()
-      if (a.worktree) return {sha:a.head,branch:existing?.sha===a.head ? branch:undefined,message:'Versión disponible en el Mac.'}
+      if (a.worktree) return {sha:a.head,branch:existing?.sha===a.head ? branch:undefined,message:'Version available on the Mac.'}
       if (existing && existing.sha!==a.head)
-        throw new RemoteError('LOCAL_BRANCH','La rama local tiene otra versión. Ábrela como worktree con una rama nueva.',409)
+        throw new RemoteError('LOCAL_BRANCH','The local branch has another version. Open it as a worktree with a new branch.',409)
       if (!existing) {
         await b.createBranch(p,branch,a.head)
         if (!a.headFork) {
@@ -95,17 +95,17 @@ async function publish(c: WriteContext, a: Publication): Promise<Outcome> {
           const ambiguous=!remote && [...refs.branches,...refs.tags].some(r=>r.name===upstream)
           c.check()
           const tracked=!ambiguous && !remote?.isSymbolic && await b.setUpstream(p,branch,remote?.fullName??upstream).then(()=>true,()=>false)
-          if (!tracked) return {branch,sha:a.head,code:'NO_UPSTREAM',message:'Rama preparada sin seguimiento. Revisa el upstream en Ramas.'}
+          if (!tracked) return {branch,sha:a.head,code:'NO_UPSTREAM',message:'Branch prepared without tracking. Check the upstream in Branches.'}
         }
       }
-      return {branch,sha:a.head,message:'Rama preparada.'}
+      return {branch,sha:a.head,message:'Branch prepared.'}
     })
   }
   if (a.kind === 'mergePull') {
     const checks = repo.mergeChecks ? await b.getPullRequestMergeChecks(p, a.number) : null
     if (!repo.canMerge || pull.state === 'draft' || !repo.mergeMethods.includes(a.method) || pull.mergeBlocked ||
         pull.mergeable === 'conflicts' || checks?.blocked || checks?.conflicts || (repo.mergeChecks && !checks)) {
-      throw new RemoteError('BLOCKED', 'Revisa los conflictos, las políticas y las comprobaciones en el proveedor.', 409)
+      throw new RemoteError('BLOCKED', 'Check the conflicts, the policies and the checks on the service.', 409)
     }
     await confirmDestination()
     c.sending()
@@ -113,9 +113,9 @@ async function publish(c: WriteContext, a: Publication): Promise<Outcome> {
     const after = await b.getPullRequests(p).catch(() => null)
     const merged = after?.pulls.find(item => item.number===a.number)
     if (!merged || !sameCommit(merged.headSha,a.head) || merged.baseRef!==a.base || merged.state!=='merged') {
-      throw new RemoteError('PENDING_MERGE','El proveedor recibió la solicitud. Comprueba el estado antes de continuar.',409)
+      throw new RemoteError('PENDING_MERGE','The service received the request. Check the state before continuing.',409)
     }
-    return { number: a.number, message: 'Integración confirmada.' }
+    return { number: a.number, message: 'Merge confirmed.' }
   }
   // parseReviewAction deliberately removes local draft metadata. Check
   // its source revision before reducing it to the provider's wire fields.
@@ -135,7 +135,7 @@ async function publish(c: WriteContext, a: Publication): Promise<Outcome> {
     if (action.kind === 'submit') {
       if (author && action.event !== 'comment') throw forbidden()
       if (!current.features.events.includes(action.event) || current.pendingOnService) {
-        throw new RemoteError('PENDING_REVIEW', 'Comprueba la revisión pendiente en el proveedor antes de publicar.')
+        throw new RemoteError('PENDING_REVIEW', 'Check the pending review on the service before publishing.')
       }
     }
     if (!current.features.multiLine && drafts.some(comment => comment.startLine && comment.startLine !== comment.line)) throw invalid()
@@ -173,5 +173,5 @@ async function publish(c: WriteContext, a: Publication): Promise<Outcome> {
   checkAction(review,target.viewerIsAuthor)
   c.sending()
   await b.pullReviewAction(p, a.number, action)
-  return { number: a.number, message: 'Cambio confirmado en el proveedor.' }
+  return { number: a.number, message: 'Change confirmed on the service.' }
 }

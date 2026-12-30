@@ -12,8 +12,8 @@
       "bundleIdentifier": "com.overlayon.adar",
       "supportsTablet": true,
       "infoPlist": {
-        "CFBundleDevelopmentRegion": "es",
-        "NSLocalNetworkUsageDescription": "Adar usa tu red privada para conectar con el Mac que vincules."
+        "CFBundleDevelopmentRegion": "en",
+        "NSLocalNetworkUsageDescription": "Adar uses your private network to connect to the Mac you link."
       }
     },
     "android": {
@@ -42,15 +42,15 @@
         "dark": { "image": "./assets/icon.png", "backgroundColor": "#0C0C0C" }
       }],
       "expo-font",
-      ["expo-secure-store", { "faceIDPermission": "Desbloquea Adar para acceder a tu Mac." }],
-      ["expo-local-authentication", { "faceIDPermission": "Desbloquea Adar para acceder a tu Mac." }],
+      ["expo-secure-store", { "faceIDPermission": "Unlock Adar to access your Mac." }],
+      ["expo-local-authentication", { "faceIDPermission": "Unlock Adar to access your Mac." }],
       ["expo-image-picker", {
-        "photosPermission": "Selecciona la imagen que quieres adjuntar al agente.",
-        "cameraPermission": "Escanea el código QR que aparece en Adar en tu Mac.",
+        "photosPermission": "Choose the image you want to attach for the agent.",
+        "cameraPermission": "Scan the QR code shown in Adar on your Mac.",
         "microphonePermission": false
       }],
       ["expo-camera", {
-        "cameraPermission": "Escanea el código QR que aparece en Adar en tu Mac.",
+        "cameraPermission": "Scan the QR code shown in Adar on your Mac.",
         "microphonePermission": false,
         "recordAudioAndroid": false
       }]

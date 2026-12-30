@@ -50,8 +50,8 @@ export function useDocument(p:Project,path:string,draft?:string) {
 // The confirmation names the path. The text is the one kept at that moment.
 export async function restoreFile(p:Project,b:BufferState) {
   const page=here()
-  if (b.merge) { notify('Termina o abandona antes la combinación de versiones.'); return }
-  if (!await confirm('Volver a guardar',projectLabel(p)+'\n'+b.path+'\nEl archivo se creará de nuevo en el Mac con tu texto.','Guardar')) return
+  if (b.merge) { notify('Finish or abandon combining the versions first.'); return }
+  if (!await confirm('Save again',projectLabel(p)+'\n'+b.path+'\nThe file will be created again on the Mac with your text.','Save')) return
   const latest=useBuffers.getState().all[b.key]
   if (latest && here()===page) await saveBuffer(latest,true)
 }
@@ -61,34 +61,34 @@ export async function saveCopy(p:Project,b:BufferState,text=b.text) {
     const active=useBuffers.getState().all[b.key]
     if (active && active.text===b.text && active.merge===b.merge && active.version===b.version && active.bom===b.bom)
       return false
-    notify('El documento cambió. Vuelve a revisar la copia.')
+    notify('The document changed. Review the copy again.')
     return true
   }
   if (changed()) return
   const initial=b.draft?draftFileName(draftTitle(text)):directory(b.path)+'copia-'+baseName(b.path)
-  const requested=await ask(b.draft?'Guardar como archivo':'Guardar una copia','Ruta en '+shortProject(p),initial,{mono:true,confirm:'Revisar'})
+  const requested=await ask(b.draft?'Save as file':'Save a copy','Path in '+shortProject(p),initial,{mono:true,confirm:'Review'})
   if (!requested) return
   const path=requested.trim()
   if (checkNewPath(path) || path.endsWith('/') || path===b.path && !b.draft) {
-    notify('Elige otra ruta válida dentro de '+shortProject(p)+'.'); return
+    notify('Choose another valid path inside '+shortProject(p)+'.'); return
   }
   const blocked=()=>{
     if (!pendingDestination(p.id,path)) return false
-    notify('Ese archivo ya tiene cambios pendientes en el móvil. Elige otra ruta.')
+    notify('That file already has pending changes on this device. Choose another path.')
     return true
   }
   if (blocked()) return
   let version:string|null=null
   try { version=(await read(p.id,{kind:'text',path})).version }
   catch(e) { if (!(e instanceof Problem) || e.code!=='NOT_FOUND') throw e }
-  if (!await confirm(version?'Reemplazar archivo':'Guardar archivo',projectLabel(p)+'\n'+path+
-    (version?'\nSe sustituirá todo el contenido actual en el Mac.':'')+(b.draft?'\nEl borrador seguirá disponible.':''),
-    version?'Reemplazar':'Guardar',!!version)) return
+  if (!await confirm(version?'Replace file':'Save file',projectLabel(p)+'\n'+path+
+    (version?'\nAll of its current content on the Mac will be replaced.':'')+(b.draft?'\nThe draft stays available.':''),
+    version?'Replace':'Save',!!version)) return
   if (here()!==page || blocked() || changed()) return
   const content=serialization({...b,text})
   if (new TextEncoder().encode(content).length>5_242_880)
-    throw new Problem('TOO_LARGE','Reduce la copia a 5 MB antes de guardar.')
+    throw new Problem('TOO_LARGE','Reduce the copy to 5 MB before saving.')
   await run(p.id,{kind:'save',path,version,text:content})
   if (here()===page) documentPage(p,path,{replace:false})
-  else notify('Copia guardada en el Mac.')
+  else notify('Copy saved on the Mac.')
 }

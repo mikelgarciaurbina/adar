@@ -16,6 +16,7 @@ import { documentPage } from './files'
 import { openTerminal } from './terminal'
 import { allRefs, join, openCommit, short } from './git'
 import { matchActions, matchingFiles } from './paletteModel'
+import { LOCALE } from '../components/dates'
 
 interface Command { label:string; note?:string; icon:Icon; run:() => unknown }
 export function Palette({ data,p }: { data:Snapshot; p?:Project }) {
@@ -39,7 +40,7 @@ export function Palette({ data,p }: { data:Snapshot; p?:Project }) {
   const searching=canSearch && (!active || log.isFetching)
   async function scope() {
     const page=here()
-    const target=await pickProject('Buscar en el proyecto',data.projects)
+    const target=await pickProject('Search the project',data.projects)
     if (target && here()===page && p?.id!==target.id)
       navigate({home:page.home,project:target.id,detail:{kind:'palette'}},true)
   }
@@ -52,40 +53,40 @@ export function Palette({ data,p }: { data:Snapshot; p?:Project }) {
   }
   if (p?.available) {
     if (git) {
-      add('Commit',GitCommitHorizontal,{kind:'commitForm'},pluralize(p.changes,'cambio') + ' · ' + branch(p))
-      add('Push de ' + branch(p),ArrowUp,{kind:'sync',mode:'push'},p.upstream ?? 'Elegir destino')
+      add('Commit',GitCommitHorizontal,{kind:'commitForm'},pluralize(p.changes,'change') + ' · ' + branch(p))
+      add('Push ' + branch(p),ArrowUp,{kind:'sync',mode:'push'},p.upstream ?? 'Choose destination')
       add('Pull',ArrowDown,{kind:'sync',mode:'pull'},p.upstream ?? '')
       add('Fetch',CloudDownload,{kind:'sync',mode:'fetch'})
-      add('Ramas y referencias',GitBranch,{kind:'refs'})
+      add('Branches and references',GitBranch,{kind:'refs'})
       add('Worktrees',Columns2,{kind:'refs',section:'worktrees'})
       add('Tags',Tags,{kind:'refs',section:'tags'})
       add('Stashes',FolderOpen,{kind:'refs',section:'stashes'})
-      add('Remotos',CloudDownload,{kind:'refs',section:'remotes'})
-      add('Recuperar commits y reflog',History,{kind:'rescue'})
-      add('Revisar el trabajo',FileDiff,{kind:'work'})
-      add('Crear solicitud de cambios',GitPullRequest,{kind:'newPull'})
-      section(p,'Grafo',GitFork,'graph')
-      section(p,'Cambios',FileDiff,'changes')
+      add('Remotes',CloudDownload,{kind:'refs',section:'remotes'})
+      add('Recover commits and reflog',History,{kind:'rescue'})
+      add('Review the work',FileDiff,{kind:'work'})
+      add('Create pull request',GitPullRequest,{kind:'newPull'})
+      section(p,'Graph',GitFork,'graph')
+      section(p,'Changes',FileDiff,'changes')
     }
-    section(p,'Terminales',SquareTerminal,'terminal')
-    if (!p.groupSession) section(p,'Archivos',FileCode,'files')
-    add('Nueva terminal',Plus,{kind:'launcher',shell:true})
-    add('Lanzar un agente',Bot,{kind:'launcher'})
-    if (!p.groupSession) add('Ajustes del proyecto',Settings,{kind:'repoSettings'})
-    add('Organizar grupo',Columns2,{kind:'organize'})
-    commands.push({ label:'Modo concentración',icon:Maximize,run:toggleFocus })
+    section(p,'Terminals',SquareTerminal,'terminal')
+    if (!p.groupSession) section(p,'Files',FileCode,'files')
+    add('New terminal',Plus,{kind:'launcher',shell:true})
+    add('Launch an agent',Bot,{kind:'launcher'})
+    if (!p.groupSession) add('Project settings',Settings,{kind:'repoSettings'})
+    add('Organize group',Columns2,{kind:'organize'})
+    commands.push({ label:'Focus mode',icon:Maximize,run:toggleFocus })
   }
-  add('Nuevo proyecto',FolderOpen,{kind:'newProject'})
-  add('Conexión y permisos',Laptop,{kind:'connection'},data.mac)
-  add('Actividad',Bell,{kind:'activity'})
-  add('Operaciones y resultados',Activity,{kind:'activityResult'})
-  add('Ajustes del dispositivo',Settings,{kind:'settings'})
-  commands.push({ label:'Revisiones',icon:GitPullRequest,run:() => home('reviews') })
+  add('New project',FolderOpen,{kind:'newProject'})
+  add('Connection and permissions',Laptop,{kind:'connection'},data.mac)
+  add('Activity',Bell,{kind:'activity'})
+  add('Operations and results',Activity,{kind:'activityResult'})
+  add('Device settings',Settings,{kind:'settings'})
+  commands.push({ label:'Reviews',icon:GitPullRequest,run:() => home('reviews') })
   const byId=new Map(data.projects.map(p=>[p.id,p]))
   function session(s:Snapshot['terminals'][number]):Command {
     const project=byId.get(s.project)
     return {label:sessionName(s),note:join(project && projectLabel(project),s.agent?s.name:'Terminal',
-      new Date(s.startedAt).toLocaleTimeString('es',{hour:'2-digit',minute:'2-digit'})),
+      new Date(s.startedAt).toLocaleTimeString(LOCALE,{hour:'2-digit',minute:'2-digit'})),
       icon:s.agent?agentIcon(s.agent):SquareTerminal,run:()=>s.agent?goAgent(s):openTerminal(s)}
   }
   const pending=agents(data).filter(t=>t.state==='needs-you').map(session)
@@ -96,7 +97,7 @@ export function Palette({ data,p }: { data:Snapshot; p?:Project }) {
   const entries:Command[]=[]
   if (p && git && w.data) {
     for (const ref of allRefs(w.data)) entries.push({
-      label:ref.name, note:join(ref.isHead && 'Rama actual',short(ref.sha),p.name),icon:GitBranch,
+      label:ref.name, note:join(ref.isHead && 'Current branch',short(ref.sha),p.name),icon:GitBranch,
       run:()=>openCommit(p,ref.sha)
     })
   }
@@ -104,11 +105,11 @@ export function Palette({ data,p }: { data:Snapshot; p?:Project }) {
     label:path,icon:FileCode,note:projectLabel(p),run:()=>documentPage(p,path)
   })):[]
   const commits:Command[]=p && active && log.data ? log.data.commits.map(c=>({
-    label:c.subject||'(sin mensaje)',note:join(short(c.sha),c.authorName,p.name),icon:GitCommitHorizontal,
+    label:c.subject||'(no message)',note:join(short(c.sha),c.authorName,p.name),icon:GitCommitHorizontal,
     run:()=>openCommit(p,c.sha)
   })):[]
   if (p && active && log.data?.hasMore) commits.push({
-    label:'Ver todos en el grafo',icon:GitFork,note:text,run(){
+    label:'View all in the graph',icon:GitFork,note:text,run(){
       const key='graph.'+p.id
       put('filters',key,text)
       put('filters',key+'.by','all')
@@ -119,9 +120,9 @@ export function Palette({ data,p }: { data:Snapshot; p?:Project }) {
     }
   })
   const groups:[string,Command[]][]=[
-    ['Te esperan',matchActions(pending,text)],['Acciones',matchActions(commands,text,false)],
-    ['Archivos y ramas',[...paths,...matchActions(entries,text).slice(0,20)]],
-    ['Commits',commits],['Terminales',matchActions(terminals,text)],['Proyectos',matchActions(projects,text)]
+    ['Waiting for you',matchActions(pending,text)],['Actions',matchActions(commands,text,false)],
+    ['Files and branches',[...paths,...matchActions(entries,text).slice(0,20)]],
+    ['Commits',commits],['Terminals',matchActions(terminals,text)],['Projects',matchActions(projects,text)]
   ]
   function execute(item:Command) {
     if (here().detail?.kind!=='palette' || !pop()) return
@@ -129,17 +130,17 @@ export function Palette({ data,p }: { data:Snapshot; p?:Project }) {
   }
   const first=groups.find(([,items])=>items.length)?.[1][0]
   return <>
-    <Title title="Buscar y ejecutar" subtitle={p?projectLabel(p):data.mac}
-      end={<Button small variant="link" label="Elegir proyecto de búsqueda" onPress={scope}>{p?'Cambiar':'Proyecto'}</Button>}/>
-    <Bar><Find autoFocus placeholder="Proyecto, sesión, archivo, rama o commit" value={query} set={set} onSubmit={()=>first && execute(first)}/></Bar>
-    {!p && !!text && <Button variant="link" small onPress={scope}>Elegir proyecto para buscar archivos, ramas y commits</Button>}
-    {!!searching && <Hint style={inset}>Buscando en el historial…</Hint>}
-    {active && log.isError && <Button small variant="link" onPress={()=>log.refetch()}>No se pudo buscar en el historial. Reintentar</Button>}
-    {!first && !searching && !files.isFetching ? <Empty icon={Search} title="Sin coincidencias" note={query}/> :
+    <Title title="Search and run" subtitle={p?projectLabel(p):data.mac}
+      end={<Button small variant="link" label="Choose the project to search" onPress={scope}>{p?'Change':'Project'}</Button>}/>
+    <Bar><Find autoFocus placeholder="Project, session, file, branch or commit" value={query} set={set} onSubmit={()=>first && execute(first)}/></Bar>
+    {!p && !!text && <Button variant="link" small onPress={scope}>Choose a project to search its files, branches and commits</Button>}
+    {!!searching && <Hint style={inset}>Searching the history…</Hint>}
+    {active && log.isError && <Button small variant="link" onPress={()=>log.refetch()}>Could not search the history. Retry</Button>}
+    {!first && !searching && !files.isFetching ? <Empty icon={Search} title="No matches" note={query}/> :
       <Scroll>{groups.map(([group,items])=>!!items.length && <View key={group}>
         <Section title={group}/>
         {items.map((item,i)=><Row key={i} title={item.label} icon={item.icon} note={item.note}
-          onPress={()=>execute(item)} end={group==='Te esperan'?<Dot halo/>:undefined}/>)}
+          onPress={()=>execute(item)} end={group==='Waiting for you'?<Dot halo/>:undefined}/>)}
       </View>)}</Scroll>}
   </>
 }

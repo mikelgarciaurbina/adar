@@ -49,12 +49,12 @@ export async function inside(f: Folder, relative: string, nested = false, seen?:
     })
     if (!stat) break
     if (stat.isSymbolicLink() || (!stat.isDirectory() && (!stat.isFile() || stat.nlink !== 1))) {
-      throw new RemoteError('LINK', 'Es un enlace o un archivo especial. Revísalo en el Mac.', 403)
+      throw new RemoteError('LINK', 'It is a link or a special file. Check it on the Mac.', 403)
     }
     const real = await fs.realpath(prefix)
     if (!real.startsWith(f.path + sep) || isGitInternal(real)) throw forbidden()
     if (stat.isDirectory() && !nested && await fs.lstat(join(real, '.git')).then(() => true, () => false)) {
-      throw new RemoteError('NESTED', 'Abre y comparte este repositorio por separado en el Mac.', 403)
+      throw new RemoteError('NESTED', 'Open and share this repository separately on the Mac.', 403)
     }
     if (stat.isDirectory()) seen?.add(prefix)
   }
@@ -66,13 +66,13 @@ const gone = (e:NodeJS.ErrnoException) => e.code==='ENOENT' || e.code==='ENOTDIR
 type Change = Workspace['status']['staged'][number]
 type MacOnly = NonNullable<Change['macOnly']>
 const reasons:Record<MacOnly,string> = {
-  repository:'es otro repositorio', submodule:'es un submódulo', link:'es un enlace o un archivo especial',
-  name:'tiene un nombre o un sitio que el móvil no puede usar'
+  repository:'is another repository', submodule:'is a submodule', link:'is a link or a special file',
+  name:'has a name or location that Adar Mobile cannot use'
 }
 // Names come from the disk. Never let one break a message into lines.
 export const quoted = (name:string) => {
   const line=name.replace(/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/gu,'\ufffd')
-  return '«'+(line.length>120?'…'+line.slice(-119):line)+'»'
+  return '“'+(line.length>120?'…'+line.slice(-119):line)+'”'
 }
 /** `brief` is what the receipt on disk keeps, which holds no file names. */
 export class FileError extends RemoteError {
@@ -114,7 +114,7 @@ export async function macOnly(f:Folder, files:Change[], submodules:{path:string}
 }
 export const macOnlyError = (name:string, reason:MacOnly) => new FileError(
   reason==='link'?'LINK':reason==='name'?'INVALID':'NESTED',
-  quoted(name)+' '+reasons[reason]+'. Inclúyelo desde el Mac.','Hay un elemento que solo se puede incluir desde el Mac.',403)
+  quoted(name)+' '+reasons[reason]+'. Include it from the Mac.','One item can only be included from the Mac.',403)
 
 export async function draftPath(backend: Backend, f: Folder, id: string) {
   const match = (await backend.listDrafts(f.path)).find(d => hash(d.path) === id)
@@ -128,7 +128,7 @@ export function publicUrl(raw: string): string {
     const url = new URL(raw)
     if (['https:', 'ssh:', 'http:'].includes(url.protocol)) return url.protocol + '//' + url.host + url.pathname
   } catch { /* local path or helper */ }
-  return 'Destino local del Mac'
+  return 'Local destination on the Mac'
 }
 
 function historyKey(refs: Awaited<ReturnType<Backend['getRefs']>>) {
@@ -282,10 +282,10 @@ export class Reader {
         const info=await b.getRewordInfo(p,q.sha)
         if (q.history && historyKey(await b.getRefs(p))!==q.history) throw stale()
         const reason=!info.reason ? null :
-          info.reason.includes('shallow')?'Este clon solo incluye parte del historial. Descarga el resto en el Mac.':
-          info.reason.includes('checked-out branch')?'Cambia a una rama que contenga este commit.':
-          info.reason.includes('no commits')?'Crea el primer commit en el Mac.':
-          'Termina o cancela la operación en curso antes de editar el mensaje.'
+          info.reason.includes('shallow')?'This clone only has part of the history. Download the rest on the Mac.':
+          info.reason.includes('checked-out branch')?'Switch to a branch that contains this commit.':
+          info.reason.includes('no commits')?'Make the first commit on the Mac.':
+          'Finish or cancel the operation in progress before editing the message.'
         return {...info,reason}
       }
       case 'todo': return rebasePlan(b,p,q.base)
@@ -320,8 +320,8 @@ export class Reader {
           return await b.readTextFile(target, { root: draft ? undefined : p, unless: q.kind === 'changedText' ? q.version : undefined })
         } catch (e) {
           if (e instanceof AdarError && e.code === 'INVALID_ARGUMENT') {
-            if (e.message.includes('too large to edit')) throw new RemoteError('TOO_LARGE','Este archivo es demasiado grande para editarlo. Ábrelo en el Mac.')
-            if (e.message.includes('not a text file') || e.message.includes('not UTF-8')) throw new RemoteError('BINARY','Es binario o tiene otra codificación. Ábrelo en el Mac.')
+            if (e.message.includes('too large to edit')) throw new RemoteError('TOO_LARGE','This file is too large to edit. Open it on the Mac.')
+            if (e.message.includes('not a text file') || e.message.includes('not UTF-8')) throw new RemoteError('BINARY','It is binary or in another encoding. Open it on the Mac.')
           }
           throw e
         }

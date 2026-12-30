@@ -52,15 +52,15 @@ export function FileAccess({p,path,draft,children}:{p:Project;path:string;draft?
   const opened=useBuffers(s=>!!s.all[bufferKey(p.id,path,draft)])
   if (!files) return <><Title title={baseName(path)} /><Denied grant="files" /></>
   if (draft) return children
-  if (isGitInternal(path)) return <><Title title={baseName(path)} /><Empty title="Ruta interna de Git" note="Esta ruta solo está disponible en el Mac."/></>
+  if (isGitInternal(path)) return <><Title title={baseName(path)} /><Empty title="Git internal path" note="This path is only available on the Mac."/></>
   if (!opened && !listing.data && !listing.isError) return <Wait title={baseName(path)} query={listing} />
   const ignored=listing.data?.ignored.includes(path) || listing.data?.folders.some(f=>path.startsWith(f.replace(/\/+$/,'')+'/'))
   if (!opened && !disclosed && (ignored || sensitive(path) || !listing.data)) return <>
     <Title title={baseName(path)} subtitle={projectLabel(p)}/>
-    <Empty icon={FileLock2} title={ignored?'Archivo ignorado por Git':'Puede contener datos sensibles'}
-      note={path+'\nRevisa el entorno antes de mostrarlo. No compartas secretos con un agente.'}>
-      <Button onPress={()=>disclose(true)}>Mostrar en este dispositivo</Button>
-      <Button variant="quiet" onPress={pop}>Volver</Button>
+    <Empty icon={FileLock2} title={ignored?'File ignored by Git':'It may contain sensitive data'}
+      note={path+'\nCheck who can see your screen before showing it. Do not share secrets with an agent.'}>
+      <Button onPress={()=>disclose(true)}>Show on this device</Button>
+      <Button variant="quiet" onPress={pop}>Back</Button>
     </Empty>
   </>
   return children
@@ -76,8 +76,8 @@ function Document({p,d,file,result}:Props & {file:BufferState;result:ReturnType<
   const allowed=permitted(p,'edit')
   const mixed=useMemo(()=>endings(file.text)==='mixed',[file.revision])
   const editable=allowed && !mixed
-  const title=draft ? draftTitle(file.text)||'Borrador sin título' : baseName(path)
-  const subtitle=join(draft?'Borrador en Adar':directory(path),projectLabel(p))
+  const title=draft ? draftTitle(file.text)||'Untitled draft' : baseName(path)
+  const subtitle=join(draft?'Draft in Adar':directory(path),projectLabel(p))
   const md=!draft && isMarkdownPath(path)
   const [arrival]=useState(()=>!visit(d).arrived)
   const startMode=arrival && (d.line || d.location)?'source':arrival && d.anchor?'preview':file.mode ?? (md && !dirty?'preview':'source')
@@ -132,8 +132,8 @@ function Document({p,d,file,result}:Props & {file:BufferState;result:ReturnType<
     if (target.current) {
       const line=relocate(b.text,target.current)
       initial.current={line,column:undefined}
-      if (!line) notify('No se pudo identificar la misma línea en la carpeta de trabajo. Se ha abierto el archivo sin saltar.')
-      else if (line!==target.current.line) notify('El fragmento está ahora en la línea '+line+'.')
+      if (!line) notify('Could not find the same line in the working tree. The file was opened without jumping to it.')
+      else if (line!==target.current.line) notify('The excerpt is now at line '+line+'.')
       target.current=undefined
     }
     const {revision,path,text,cursor,scroll,ranges,top,left,gap,undo}=b
@@ -168,16 +168,16 @@ function Document({p,d,file,result}:Props & {file:BufferState;result:ReturnType<
     if (!instance.current || source!==instance.current) return
     if (type==='state') { readState(value);return }
     if (type==='save' && editable) perform(save)
-    if (type==='found' && !value) notify('No se encontraron coincidencias.')
-    if (type==='limit') notify('El archivo es demasiado grande. No se ha aplicado el último cambio.')
-    if (type==='stale') notify('El texto cambió. Revisa las coincidencias de nuevo.')
+    if (type==='found' && !value) notify('No matches found.')
+    if (type==='limit') notify('The file is too large. The last change was not applied.')
+    if (type==='stale') notify('The text changed. Review the matches again.')
     if (type==='defer') defer(n=>n+1)
     if (!value || typeof value!=='object') return
     const {serial,revision,target,request,frozen,busy}=value as {serial:number;revision:number;target?:string;request?:number;frozen?:boolean;busy?:boolean}
     if (type==='counted' && request===requests.current) {
       const {n,large}=value as {n:number;large:boolean}
-      if (large) notify('Demasiados reemplazos. Acota la búsqueda.')
-      else if (!n) notify('No se encontraron coincidencias.')
+      if (large) notify('Too many replacements. Narrow the search.')
+      else if (!n) notify('No matches found.')
       else perform(()=>replaceAll(n,revision,serial,source))
     }
     if (type==='synced') {
@@ -202,7 +202,7 @@ function Document({p,d,file,result}:Props & {file:BufferState;result:ReturnType<
       pending.current={revision:file.revision,request,freeze,settle:ok=>{clearTimeout(timer);pending.current=null;resolve(ok)}}
       send('sync',{request,freeze})
     })
-    if (!synced) {send('unlock');notify('El editor está ocupado. Espera un momento.');return}
+    if (!synced) {send('unlock');notify('The editor is busy. Wait a moment.');return}
     return live()
   }
   async function save() {
@@ -228,8 +228,8 @@ function Document({p,d,file,result}:Props & {file:BufferState;result:ReturnType<
     const b=await flush(true)
     if (!b) return
     try {
-      if (!await confirm('Unificar saltos de línea',projectLabel(p)+'\n'+path+
-        '\nEste archivo mezcla varios finales de línea. Al editar, se convertirán todos a LF. Puedes revisar el resultado antes de guardar.','Convertir a LF')) return
+      if (!await confirm('Unify line endings',projectLabel(p)+'\n'+path+
+        '\nThis file mixes several line endings. Editing converts them all to LF. You can review the result before saving.','Convert to LF')) return
       const current=live()
       if (current && current.text===b.text && current.version===b.version)
         updateBuffer(b.key,{text:asLF(b.text),revision:b.revision+1,undo:undefined})
@@ -244,7 +244,7 @@ function Document({p,d,file,result}:Props & {file:BufferState;result:ReturnType<
     try {
       if (page!==here()) return
       if (!b) {
-        if (await confirm('El editor no responde','Si sales, se conservará en memoria la última edición recibida. Podrías perder las últimas teclas.','Salir',true)
+        if (await confirm('The editor is not responding','If you leave, the last edit received is kept in memory. You could lose the last keystrokes.','Leave',true)
           && page===here()) pop(true)
         return
       }
@@ -254,13 +254,13 @@ function Document({p,d,file,result}:Props & {file:BufferState;result:ReturnType<
   async function finish(b:BufferState,page:ReturnType<typeof here>,close:boolean) {
     if (b.text!==b.original || b.merge) {
       send('blur')
-      const choice=await choose('¿Guardar antes de salir?',[
-        {label:changed?'Comparar con el Mac':'Guardar',value:'save',icon:Save,disabled:changed?false:disabled},
-        ...(editable && online?[{label:'Guardar una copia',value:'copy'}]:[]),
-        {label:'Salir y conservar en memoria',value:'retain',note:'Vuelve a abrirlo en Archivos. Se perderá si se cierra la app.'},
-        {label:'Descartar',value:'discard',icon:Trash2,danger:true},
-        {label:'Seguir editando',value:'stay',icon:FilePenLine}
-      ],join(title,projectLabel(p))+(online?'':'\nTu texto solo está en memoria. Si sales de la app podrías perderlo.'))
+      const choice=await choose('Save before leaving?',[
+        {label:changed?'Compare with the Mac':'Save',value:'save',icon:Save,disabled:changed?false:disabled},
+        ...(editable && online?[{label:'Save a copy',value:'copy'}]:[]),
+        {label:'Leave and keep in memory',value:'retain',note:'Open it again in Files. It is lost if the app closes.'},
+        {label:'Discard',value:'discard',icon:Trash2,danger:true},
+        {label:'Keep editing',value:'stay',icon:FilePenLine}
+      ],join(title,projectLabel(p))+(online?'':'\nYour text is only in memory. If you leave the app you could lose it.'))
       if (page!==here() || !choice || choice==='stay') return
       if (choice==='retain') {pop(true);return}
       if (choice==='copy') return saveCopy(p,b)
@@ -307,10 +307,10 @@ function Document({p,d,file,result}:Props & {file:BufferState;result:ReturnType<
     replacementReview.current=null
     if (!options) return
     const {search,replace,caseSensitive,wholeWord}=options
-    const note=join(title,projectLabel(p))+'\n«'+search+'» → '+(replace?'«'+replace+'»':'Eliminar coincidencias')+'\n'+
-      join(caseSensitive?'Distinguir mayúsculas':'Ignorar mayúsculas',wholeWord && 'Palabras completas')
-    if (await confirm('Reemplazar '+n+(n===1?' coincidencia':' coincidencias'),note,'Reemplazar todo',true)) {
-      if (instance.current!==source) {notify('El documento cambió. Vuelve a buscar.');return}
+    const note=join(title,projectLabel(p))+'\n“'+search+'” → '+(replace?'“'+replace+'”':'Delete matches')+'\n'+
+      join(caseSensitive?'Match case':'Ignore case',wholeWord && 'Whole words')
+    if (await confirm('Replace '+n+(n===1?' match':' matches'),note,'Replace all',true)) {
+      if (instance.current!==source) {notify('The document changed. Search again.');return}
       send('replaceAll',{...options,serial,revision})
     }
   }
@@ -325,21 +325,21 @@ function Document({p,d,file,result}:Props & {file:BufferState;result:ReturnType<
     send('blur')
     const pick=await choose(title,[
       ...(!preview?[
-        {label:'Buscar'+(editable?' y reemplazar':''),value:'find',icon:Search},
-        {label:'Ir a línea',value:'goto',icon:Hash,note:join('Línea '+b.line,'Columna '+b.column)},
-        {label:'Seleccionar siguiente coincidencia',value:'next',icon:ChevronRight},
-        {label:'Ajustar líneas',value:'wrap',icon:WrapText,checked:wrap}]:[]),
-      ...(md?[{label:preview?'Ver código':'Vista previa',value:'preview',icon:Eye}]:[]),
+        {label:'Find'+(editable?' and replace':''),value:'find',icon:Search},
+        {label:'Go to line',value:'goto',icon:Hash,note:join('Line '+b.line,'Column '+b.column)},
+        {label:'Select next match',value:'next',icon:ChevronRight},
+        {label:'Wrap lines',value:'wrap',icon:WrapText,checked:wrap}]:[]),
+      ...(md?[{label:preview?'View code':'Preview',value:'preview',icon:Eye}]:[]),
       ...(!p.plain && !draft?[
-        {label:'Historial de archivo',value:'history',icon:FileClock},
-        {label:'Autoría por línea',value:'blame',icon:GitCommitHorizontal}]:[]),
-      ...(!draft?[{label:'Preguntar al agente',value:'agent',icon:Bot},
-        {label:'Copiar ruta',value:'path',icon:Copy}]:[]),
-      ...(editable?[{label:draft?'Guardar como archivo':'Guardar una copia',value:'copy',icon:Copy,disabled:!online},
-        {label:'Crear archivo o carpeta',value:'new',icon:FilePlus2,disabled:!online}]:[]),
-      ...(draft && editable?[{label:'Eliminar borrador',value:'delete',danger:true,icon:Trash2,disabled:!online}]:[]),
-      {label:'Cerrar documento',value:'close',icon:X}
-    ],join(draft?'Borrador del Mac':path,projectLabel(p),short(b.version),b.text!==b.original && 'Sin guardar'))
+        {label:'File history',value:'history',icon:FileClock},
+        {label:'Blame',value:'blame',icon:GitCommitHorizontal}]:[]),
+      ...(!draft?[{label:'Ask the agent',value:'agent',icon:Bot},
+        {label:'Copy path',value:'path',icon:Copy}]:[]),
+      ...(editable?[{label:draft?'Save as file':'Save a copy',value:'copy',icon:Copy,disabled:!online},
+        {label:'Create file or folder',value:'new',icon:FilePlus2,disabled:!online}]:[]),
+      ...(draft && editable?[{label:'Delete draft',value:'delete',danger:true,icon:Trash2,disabled:!online}]:[]),
+      {label:'Close document',value:'close',icon:X}
+    ],join(draft?'Draft on the Mac':path,projectLabel(p),short(b.version),b.text!==b.original && 'Unsaved'))
     switch (pick) {
       case 'history': case 'blame': return show({kind:pick,path},p.id)
       case 'preview': return toggle()
@@ -353,7 +353,7 @@ function Document({p,d,file,result}:Props & {file:BufferState;result:ReturnType<
       case 'next': return send('next')
       case 'find': return search()
       case 'goto': {
-        const pos=await ask('Ir a línea','Línea o línea:columna',String(b.line),{mono:true,confirm:'Ir'})
+        const pos=await ask('Go to line','Line or line:column',String(b.line),{mono:true,confirm:'Go'})
         if (!pos || !/^\d{1,9}(:\d{1,9})?$/.test(pos)) return
         const [line,column]=pos.split(':').map(Number)
         send('goto',{line,column})
@@ -361,61 +361,61 @@ function Document({p,d,file,result}:Props & {file:BufferState;result:ReturnType<
     }
   }
   if (comparing && changed && remote) return <Versions p={p} file={file} remote={remote} close={()=>{setMode(live()?.mode??mode);compare(false)}} />
-  const info=!editable && (small || preview) ? join('Solo lectura',subtitle) : subtitle
+  const info=!editable && (small || preview) ? join('Read only',subtitle) : subtitle
   return <>
     <Title title={(dirty?'● ':'')+title} subtitle={info} end={<View style={[row,{gap:0}]}>
-      {preview && <IconButton icon={ListTree} label="Índice del documento" onPress={()=>list(n=>n+1)} />}
-      {preview?<IconButton icon={FilePenLine} label="Ver código" onPress={toggle}/>:
+      {preview && <IconButton icon={ListTree} label="Document outline" onPress={()=>list(n=>n+1)} />}
+      {preview?<IconButton icon={FilePenLine} label="View code" onPress={toggle}/>:
         editable?<Button testID="save" small variant={dirty?'main':'normal'} disabled={disabled || !dirty} busy={saving}
-          onPress={save}>{changed?'Comparar':'Guardar'}</Button>:!small?<Hint>Solo lectura</Hint>:null}
-      <IconButton icon={Ellipsis} label="Opciones del documento" onPress={menu} />
+          onPress={save}>{changed?'Compare':'Save'}</Button>:!small?<Hint>Read only</Hint>:null}
+      <IconButton icon={Ellipsis} label="Document options" onPress={menu} />
     </View>}/>
-    {dirty && !changed && !problem && !keyboard && <Banner title={!online?'Sin conexión. El texto se perderá si se cierra la app.':'Sin guardar · solo en memoria'} color={online?t.dim:t.warn}>
-      {!online && <Button small onPress={()=>afterSync(b=>copy(b.text))}>Copiar mi texto</Button>}
+    {dirty && !changed && !problem && !keyboard && <Banner title={!online?'Offline. The text is lost if the app closes.':'Unsaved · only in memory'} color={online?t.dim:t.warn}>
+      {!online && <Button small onPress={()=>afterSync(b=>copy(b.text))}>Copy my text</Button>}
     </Banner>}
-    {mixed && !preview && <Banner title="El archivo mezcla saltos de línea. Está en modo lectura para conservar el formato.">
-      {allowed && <Button small onPress={normalize}>Convertir a LF y editar</Button>}
+    {mixed && !preview && <Banner title="The file mixes line endings. It is read only to keep the format.">
+      {allowed && <Button small onPress={normalize}>Convert to LF and edit</Button>}
     </Banner>}
-    {problem && <Banner title={gone?'Este archivo ya no existe en el Mac.':message(result.error)}
+    {problem && <Banner title={gone?'This file no longer exists on the Mac.':message(result.error)}
       onPress={()=>result.refetch()} action={editable && (gone && !draft ?
-        <Button small onPress={()=>afterSync(b=>restoreFile(p,b))}>Volver a guardar</Button> :
-        <Button small onPress={()=>afterSync(b=>saveCopy(p,b))}>Guardar copia</Button>)}/>}
-    {changed && <Banner title="El archivo cambió en el Mac" onPress={showComparison} action={<Button small onPress={showComparison}>Comparar</Button>}/>}
-    {!problem && !dirty && draft && <Banner color={t.info} icon={Save} title="Borrador guardado en Adar en el Mac">
-      {editable && <Button small disabled={!online} onPress={()=>afterSync(b=>saveCopy(p,b))}>Guardar como</Button>}
+        <Button small onPress={()=>afterSync(b=>restoreFile(p,b))}>Save again</Button> :
+        <Button small onPress={()=>afterSync(b=>saveCopy(p,b))}>Save copy</Button>)}/>}
+    {changed && <Banner title="The file changed on the Mac" onPress={showComparison} action={<Button small onPress={showComparison}>Compare</Button>}/>}
+    {!problem && !dirty && draft && <Banner color={t.info} icon={Save} title="Draft saved in Adar on the Mac">
+      {editable && <Button small disabled={!online} onPress={()=>afterSync(b=>saveCopy(p,b))}>Save as</Button>}
     </Banner>}
     {preview?<Markdown p={p} path={path} text={file.text} reading={file.reading} anchor={arrival && !visit(d).arrived?d.anchor:undefined} outline={outline}/>:
     <>
       {finding && <>
         <Bar panel style={{gap:0,paddingHorizontal:3}}>
-          <TextBox style={fill} autoFocus placeholder="Buscar" accessibilityLabel="Buscar texto" value={needle} onChangeText={setNeedle} onSubmitEditing={()=>find()} />
-          <IconButton icon={ArrowUp} label="Anterior" onPress={()=>find('find',true)}/>
-          <IconButton icon={ArrowDown} label="Siguiente" onPress={()=>find()}/>
-          {editable && <IconButton icon={Replace} label="Reemplazar" selected={replacing} onPress={()=>openReplace(!replacing)}/>}
-          <IconButton icon={X} label="Cerrar búsqueda" onPress={()=>openFind(false)}/>
+          <TextBox style={fill} autoFocus placeholder="Find" accessibilityLabel="Find text" value={needle} onChangeText={setNeedle} onSubmitEditing={()=>find()} />
+          <IconButton icon={ArrowUp} label="Previous" onPress={()=>find('find',true)}/>
+          <IconButton icon={ArrowDown} label="Next" onPress={()=>find()}/>
+          {editable && <IconButton icon={Replace} label="Replace" selected={replacing} onPress={()=>openReplace(!replacing)}/>}
+          <IconButton icon={X} label="Close search" onPress={()=>openFind(false)}/>
         </Bar>
         <Bar panel style={{gap:2,paddingHorizontal:3}}>
-          <IconButton icon={CaseSensitive} label="Distinguir mayúsculas" selected={caseSensitive} onPress={()=>matchCase(!caseSensitive)}/>
-          <IconButton icon={WholeWord} label="Palabras completas" selected={wholeWord} onPress={()=>matchWord(!wholeWord)}/>
-          <Hint size={12} style={fill}>{join(caseSensitive?'Distinguir mayúsculas':'Ignorar mayúsculas',wholeWord && 'Palabras completas')}</Hint>
+          <IconButton icon={CaseSensitive} label="Match case" selected={caseSensitive} onPress={()=>matchCase(!caseSensitive)}/>
+          <IconButton icon={WholeWord} label="Whole words" selected={wholeWord} onPress={()=>matchWord(!wholeWord)}/>
+          <Hint size={12} style={fill}>{join(caseSensitive?'Match case':'Ignore case',wholeWord && 'Whole words')}</Hint>
         </Bar>
         {editable && replacing && <Bar panel style={{gap:4,paddingHorizontal:3}}>
-          <TextBox style={fill} placeholder="Reemplazar por" value={replacement} onChangeText={substitute} accessibilityLabel="Reemplazar por"/>
-          <Button small disabled={!needle} onPress={()=>find('replace')}>Una</Button>
-          <Button small disabled={!needle} onPress={()=>find('count')}>Todas</Button>
+          <TextBox style={fill} placeholder="Replace with" value={replacement} onChangeText={substitute} accessibilityLabel="Replace with"/>
+          <Button small disabled={!needle} onPress={()=>find('replace')}>One</Button>
+          <Button small disabled={!needle} onPress={()=>find('count')}>All</Button>
         </Bar>}
       </>}
-      <LocalView html={html} port={port} label={'Editor de '+title} loading="Abriendo el editor…" onReady={connect}
+      <LocalView html={html} port={port} label={'Editor of '+title} loading="Opening the editor…" onReady={connect}
         onReset={()=>{instance.current=0;connect(null);pending.current?.settle(false)}}
         onMessage={receive}/>
       <Bar panel style={{paddingHorizontal:4,paddingVertical:1,gap:0}}>
         <View style={fill}>
           <Scroll horizontal style={[row,{gap:4}]}>
             {editable && <>
-              <IconButton icon={Undo2} label="Deshacer" onPress={()=>send('undo')} />
-              <IconButton icon={Redo2} label="Rehacer" onPress={()=>send('redo')} />
+              <IconButton icon={Undo2} label="Undo" onPress={()=>send('undo')} />
+              <IconButton icon={Redo2} label="Redo" onPress={()=>send('redo')} />
             </>}
-            <IconButton icon={Search} label="Buscar y reemplazar" onPress={search} selected={finding}/>
+            <IconButton icon={Search} label="Find and replace" onPress={search} selected={finding}/>
             {editable && <>
               <Button small onPress={()=>send('tab')}>Tab</Button>
               {['{}','()','\'\'','=','[]','=>',';',':','/','_','-'].map(text=><Button small key={text} onPress={()=>send('insert',{text})}>{text}</Button>)}
@@ -423,7 +423,7 @@ function Document({p,d,file,result}:Props & {file:BufferState;result:ReturnType<
             <Button small variant="quiet" onPress={menu}>{'L'+file.line+' C'+file.column+' · '+short(file.version)}</Button>
           </Scroll>
         </View>
-        {keyboard && <IconButton icon={KeyboardOff} label="Ocultar teclado" onPress={()=>{send('blur');Keyboard.dismiss()}}/>}
+        {keyboard && <IconButton icon={KeyboardOff} label="Hide keyboard" onPress={()=>{send('blur');Keyboard.dismiss()}}/>}
       </Bar>
     </>}
   </>

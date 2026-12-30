@@ -37,8 +37,8 @@ function Divider({ width, clamp, save }: {
   return <View pointerEvents="box-none" style={{width:touch,marginHorizontal:(1-touch)/2,zIndex:5,justifyContent:'center'}}>
     <View pointerEvents="none" style={{position:'absolute',top:0,bottom:0,width:1,left:(touch-1)/2+(drag??0),
       backgroundColor:active?t.accent:t.line}}/>
-    <View {...pan.panHandlers} onPointerEnter={()=>over(true)} onPointerLeave={()=>over(false)} accessible accessibilityRole="adjustable" accessibilityLabel="Ancho del panel"
-      accessibilityValue={{ text: Math.round(width) + ' puntos' }}
+    <View {...pan.panHandlers} onPointerEnter={()=>over(true)} onPointerLeave={()=>over(false)} accessible accessibilityRole="adjustable" accessibilityLabel="Panel width"
+      accessibilityValue={{ text: Math.round(width) + ' points' }}
       accessibilityActions={[{ name: 'increment' }, { name: 'decrement' }]}
       onAccessibilityAction={e => save(width + (e.nativeEvent.actionName === 'increment' ? 36 : -36))}
       style={{width:touch,height:touch+20,alignItems:'center',justifyContent:'center'}}>

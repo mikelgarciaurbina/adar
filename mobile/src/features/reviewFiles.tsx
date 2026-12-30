@@ -32,10 +32,10 @@ export function Notes({scope,head,locked,files,service,onlyNew,stamp}:{scope:str
   async function edit(note:Note) {
     const file=noteTarget(note)??(!stale(note)?files?.find(f=>f.path===note.path):undefined)
     const choice=await choose(noteTitle(note),[
-      ...(file?[{label:'Ver en el diff',value:'view',icon:FileDiff}]:[]),
-      ...(!service && note.prepared?[{label:'Incluir en el próximo mensaje',value:'include'}]:[]),
-      {label:'Editar borrador',value:'edit',disabled:locked},
-      {label:'Eliminar',value:'delete',danger:true,icon:Trash2,disabled:locked}
+      ...(file?[{label:'View in the diff',value:'view',icon:FileDiff}]:[]),
+      ...(!service && note.prepared?[{label:'Include in the next message',value:'include'}]:[]),
+      {label:'Edit draft',value:'edit',disabled:locked},
+      {label:'Delete',value:'delete',danger:true,icon:Trash2,disabled:locked}
     ],[note.body,reference(note)].filter(Boolean).join('\n\n'))
     if (choice==='view' && file) {
       const entries=file.kind==='compare' && files?.some(f=>f.kind==='compare' && f.from===file.from && f.to===file.to && f.path===file.path) ? files:undefined
@@ -46,16 +46,16 @@ export function Notes({scope,head,locked,files,service,onlyNew,stamp}:{scope:str
     }
     if (choice==='include') updateNote(scope,note,{...note,prepared:false})
     if (choice==='edit') {
-      const body=await ask('Editar borrador',noteTitle(note),note.body,{multiline:true,confirm:'Guardar'})
+      const body=await ask('Edit draft',noteTitle(note),note.body,{multiline:true,confirm:'Save'})
       if (body) updateNote(scope,note,service?{...note,body}:{...note,body,prepared:false})
     }
-    if (choice==='delete' && await confirm('Eliminar nota',noteTitle(note)+'\n'+note.body,'Eliminar',true)) updateNote(scope,note)
+    if (choice==='delete' && await confirm('Delete note',noteTitle(note)+'\n'+note.body,'Delete',true)) updateNote(scope,note)
   }
   if (!notes.length) return null
   return <>
-    <Section title={service?pluralize(notes.length,'nota pendiente','notas pendientes'):pluralize(notes.length,'nota privada','notas privadas')}/>
+    <Section title={service?pluralize(notes.length,'pending note'):pluralize(notes.length,'private note')}/>
     {notes.map(n=><Row key={n.id} title={n.body} icon={MessageSquare} lines={5} onPress={()=>edit(n)}
-      note={join(noteTitle(n),n.prepared && 'Preparada en la terminal',stale(n) && 'Otra versión · '+short(n.local?.version??n.commit??head))}
+      note={join(noteTitle(n),n.prepared && 'Prepared in the terminal',stale(n) && 'Another version · '+short(n.local?.version??n.commit??head))}
       color={stale(n)?t.warn:undefined} end={<Ellipsis size={18} color={t.dim}/>}/>)}
   </>
 }
@@ -63,8 +63,8 @@ export function Notes({scope,head,locked,files,service,onlyNew,stamp}:{scope:str
 export async function publishMark(service:Service,path:string,viewed:boolean) {
   const {ref,review}=service
   const page=here()
-  if (!await confirm(viewed?'Marcar como visto':'Quitar la marca de visto',destination(ref)+'\n'+path+
-      '\nSe actualiza la marca de tu cuenta en el proveedor.',viewed?'Marcar visto':'Quitar marca')) return
+  if (!await confirm(viewed?'Mark as viewed':'Mark as not viewed',destination(ref)+'\n'+path+
+      '\nThe mark of your account on the service will be updated.',viewed?'Mark viewed':'Remove mark')) return
   if (page!==here()) return false
   const result=await run(ref.p.id,{kind:'review',...requestFor(ref,review),action:{kind:'viewed',path,viewed}})
   notify(result.message)
@@ -130,14 +130,14 @@ export function ReviewFiles({p,scope,from,head,service,selected,empty,onlyNew,id
     const seen=state==='viewed'
     const count=notes.filter(n=>n.path===file.path).length
     return <View style={[row,{minHeight:54,paddingHorizontal:6,gap:4,backgroundColor:selected===file.path?t.selected:undefined}]}>
-      <IconButton label={(seen?'Quitar visto de ':'Marcar visto ')+file.path} icon={seen?CheckCheck:state==='changed'?RefreshCw:Circle}
+      <IconButton label={(seen?'Mark as not viewed: ':'Mark as viewed: ')+file.path} icon={seen?CheckCheck:state==='changed'?RefreshCw:Circle}
         color={seen?t.good:state==='changed'?t.warn:t.dim} onPress={()=>marks.toggle(file.path)} size={18}/>
       <Tap style={[row,fill,{minHeight:touch,paddingVertical:6},large && {flexWrap:'wrap',rowGap:2}]} onPress={()=>go(targets[i],!!selected)}
-        label={join('Ver diff de '+file.path,fileMarks[file.status][1],seen && 'Visto',state==='changed' && 'Cambió después de verlo',
-          !!count && pluralize(count,'nota'),lineCounts(file))}>
+        label={join('View diff of '+file.path,fileMarks[file.status][1],seen && 'Viewed',state==='changed' && 'Changed since you viewed it',
+          !!count && pluralize(count,'note'),lineCounts(file))}>
         <View style={[fill,{gap:3},large && {minWidth:'100%'}]}>
           <View style={row}><FileName file={file}/></View>
-          {state==='changed' && <Hint color={t.warn}>Cambió después de verlo</Hint>}
+          {state==='changed' && <Hint color={t.warn}>Changed since you viewed it</Hint>}
         </View>
         {count>0 && <Tag>{count+' ✎'}</Tag>}
         <Stats file={file}/>
@@ -146,14 +146,14 @@ export function ReviewFiles({p,scope,from,head,service,selected,empty,onlyNew,id
   }}))
   return <LongList id={id} rows={rows} header={<>
     {header}
-    <Section title={files.length?viewed+' de '+pluralize(files.length,'visto'):'Archivos'}
-      end={files.length?<Button small variant="link" onPress={()=>go(targets.find(f=>marks.state(f.path)!=='viewed') ?? targets[0],!!selected)}>Revisar</Button>:undefined}/>
-    {service && !marks.remote && !!files.length && <Hint style={[inset,{marginBottom:8}]}>Marcas de visto solo en este dispositivo.</Hint>}
-    {onlyNew && !!service && <Banner title="Para comentar elige el cambio completo de la solicitud." color={t.info}/>}
-    {!files.length && <Hint style={inset}>{empty ?? 'No hay diferencias en esta comparación.'}</Hint>}
+    <Section title={files.length?viewed+' of '+files.length+' viewed':'Files'}
+      end={files.length?<Button small variant="link" onPress={()=>go(targets.find(f=>marks.state(f.path)!=='viewed') ?? targets[0],!!selected)}>Review</Button>:undefined}/>
+    {service && !marks.remote && !!files.length && <Hint style={[inset,{marginBottom:8}]}>Viewed marks are on this device only.</Hint>}
+    {onlyNew && !!service && <Banner title="To comment, choose the pull request’s full change." color={t.info}/>}
+    {!files.length && <Hint style={inset}>{empty ?? 'There are no differences in this comparison.'}</Hint>}
   </>} footer={<>
     <Notes scope={scope} head={head} files={targets} service={service} onlyNew={onlyNew} stamp={work.data?.stamp}/>
-    {q.isError?<Banner title="No se pudo actualizar la comparación." action={<Button small onPress={()=>q.refetch()}>Reintentar</Button>}/>:children}
+    {q.isError?<Banner title="Could not refresh the comparison." action={<Button small onPress={()=>q.refetch()}>Retry</Button>}/>:children}
   </>}/>
 }
 
@@ -182,13 +182,13 @@ export function ReviewBar({p,d}:{p:Project;d:Extract<Detail,{kind:'diff'}>}) {
   const seen=marks.state(path)==='viewed'
   const count=notes.filter(n=>!n.prepared).length
   const changed=marks.state(path)==='changed'
-  if (d.pull && !service) return <Banner title={pending?'Comprobando versión…':'Actualiza la revisión antes de comentar.'} onPress={pop}/>
+  if (d.pull && !service) return <Banner title={pending?'Checking the version…':'Refresh the review before commenting.'} onPress={pop}/>
   return <Bar panel>
     <View style={fill}>
-      <Label medium color={t.info} size={13}>{d.pull?'Revisión · '+d.pull:'Solo tú · en privado'}</Label>
-      <Hint lines={1}>{changed?'Cambió después de verlo':pluralize(count,'nota pendiente','notas pendientes')}</Hint>
+      <Label medium color={t.info} size={13}>{d.pull?'Review · '+d.pull:'Only you · private'}</Label>
+      <Hint lines={1}>{changed?'Changed since you viewed it':pluralize(count,'pending note')}</Hint>
     </View>
-    <Button small onPress={()=>marks.toggle(path)} icon={seen?CheckCheck:Circle} variant={seen?'link':'normal'}>Visto</Button>
-    <Button small onPress={pop} variant="main">Volver</Button>
+    <Button small onPress={()=>marks.toggle(path)} icon={seen?CheckCheck:Circle} variant={seen?'link':'normal'}>Viewed</Button>
+    <Button small onPress={pop} variant="main">Back</Button>
   </Bar>
 }

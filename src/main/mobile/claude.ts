@@ -208,7 +208,7 @@ export class ClaudeRequests {
       this.finish(o,{behavior:'allow',updatedInput:{...o.input,answers:{[q.text]:reply.text}}})
     } else if (!q && reply.kind!=='answer') this.finish(o,{behavior:reply.kind})
     else throw stale()
-    return {message:'Respuesta enviada a Claude Code. Comprueba el resultado en la terminal.'}
+    return {message:'Answer sent to Claude Code. Check the result in the terminal.'}
   }
   state(t:TerminalInfo) {
     const o=this.offers.get(t.id)

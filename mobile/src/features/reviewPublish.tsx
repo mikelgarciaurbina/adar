@@ -34,14 +34,14 @@ function Interrupted({service,scope,attempt,job}:{service:Service;scope:string;a
     const repo=await read(ref.p.id,{kind:'pulls'})
     const fresh=await read(ref.p.id,{kind:'review',number:ref.pr.number})
     if (!repo || keyForPull(ref.p,repo,ref.pr.number)!==scope || fresh.viewer!==review.viewer) {
-      notify('Cambió el destino. Revisa los comentarios en el proveedor.');return
+      notify('The destination changed. Check the comments on the service.');return
     }
     const now=published(attempt,fresh)
-    if (now.done.length!==done.length || now.done.some((c,i)=>c.id!==done[i].id)) { invalidate(ref.p.id);notify('Hay actividad nueva. Revisa los comentarios.');return }
-    const choice=await choose('¿Qué has comprobado en el proveedor?',[
-      {label:'Llegó la revisión completa',value:'done',note:'Retirar el resumen y las notas enviadas de los pendientes.'},
-      {label:now.done.length?'Solo llegaron los comentarios identificados':'He comprobado que no se publicó nada',value:'partial',note:'Conservar el resto para revisarlo, sin publicar nada ahora.'},
-      {label:'Seguir comprobando',value:'cancel'}
+    if (now.done.length!==done.length || now.done.some((c,i)=>c.id!==done[i].id)) { invalidate(ref.p.id);notify('There is new activity. Check the comments.');return }
+    const choice=await choose('What did you see on the service?',[
+      {label:'The whole review arrived',value:'done',note:'Take the summary and the notes sent out of the pending ones.'},
+      {label:now.done.length?'Only the identified comments arrived':'I checked that nothing was published',value:'partial',note:'Keep the rest to look at it, without publishing anything now.'},
+      {label:'Keep checking',value:'cancel'}
     ],destination(ref))
     if (choice!=='done' && choice!=='partial') return
     if (useNavigation.getState().attempts[scope]!==attempt) return
@@ -52,22 +52,22 @@ function Interrupted({service,scope,attempt,job}:{service:Service;scope:string;a
     } finally {work(false)}
   }
   return <>
-    <Title title="Publicación sin confirmar" subtitle={join(provider(ref.repo),codeOf(ref.repo,ref.pr.number))}
-      end={<IconButton icon={RefreshCw} label="Comprobar el resultado" disabled={!online || busy} onPress={refresh}/>}/>
+    <Title title="Publication unconfirmed" subtitle={join(provider(ref.repo),codeOf(ref.repo,ref.pr.number))}
+      end={<IconButton icon={RefreshCw} label="Check the result" disabled={!online || busy} onPress={refresh}/>}/>
     <Scroll style={{gap:10}}>
       <Hint style={inset}>{destination(ref)}</Hint>
-      {review.headSha!==attempt.head && <Banner title={'Llegaron cambios. Comprueba los comentarios del commit '+short(attempt.head)+' en el proveedor.'}/>}
-      <Section title={'Identificados en el proveedor · '+done.length} />
+      {review.headSha!==attempt.head && <Banner title={'Changes arrived. Check the comments on commit '+short(attempt.head)+' on the service.'}/>}
+      <Section title={'Identified on the service · '+done.length} />
       {done.map((n,i)=><Row key={i} title={n.body} note={noteTitle(n)} icon={CheckCircle} color={t.good}/>)}
-      <Section title="Sin confirmar" />
-      <Row title={eventNames[attempt.event]} note={attempt.body || 'Sin resumen'} icon={Clock}/>
+      <Section title="Unconfirmed" />
+      <Row title={eventNames[attempt.event]} note={attempt.body || 'No summary'} icon={Clock}/>
       {uncertain.map((n,i)=><Row key={i} title={n.body} note={noteTitle(n)} icon={MessageSquare}/>)}
-      <Hint style={inset}>Compara los mensajes con la actividad de tu cuenta. Una respuesta pendiente o una edición externa pueden tardar en aparecer. Adar no repite el envío.</Hint>
-      <Button variant="link" onPress={()=>show({kind:'web',url:ref.pr.url},ref.p.id)}>Abrir en {provider(ref.repo)}</Button>
+      <Hint style={inset}>Compare the messages with your account’s activity. A pending reply or an edit made elsewhere can take a while to show. Adar does not send it again.</Hint>
+      <Button variant="link" onPress={()=>show({kind:'web',url:ref.pr.url},ref.p.id)}>Open on {provider(ref.repo)}</Button>
     </Scroll>
-    <Dock><Button onPress={pop} style={fill}>Dejar pendiente</Button>
+    <Dock><Button onPress={pop} style={fill}>Leave pending</Button>
       <Button style={fill} variant="main" disabled={!online || busy} onPress={state==='unknown'?reconcile:refresh}>
-        {state==='unknown'?'Ya lo comprobé':'Comprobar'}
+        {state==='unknown'?'I checked it':'Check'}
       </Button></Dock>
   </>
 }
@@ -98,9 +98,9 @@ export function SubmitReview({service}:{service:Service}) {
   async function submit() {
     if (!ready || busy || previous || !online) return
     const page=here()
-    if (!await confirm('Publicar revisión',destination(ref)+'\n'+source(pr)+' → '+pr.baseRef+' · '+short(review.headSha)+
-      '\n'+eventNames[event]+' · '+pluralize(notes.length,'comentario pendiente','comentarios pendientes')+'\n'+body+
-      (sequential?'\nLos comentarios se publican uno a uno.':'')+'\nSerá visible para quien tenga acceso a este repositorio.','Publicar revisión')) return
+    if (!await confirm('Publish review',destination(ref)+'\n'+source(pr)+' → '+pr.baseRef+' · '+short(review.headSha)+
+      '\n'+eventNames[event]+' · '+pluralize(notes.length,'pending comment')+'\n'+body+
+      (sequential?'\nComments are published one by one.':'')+'\nIt will be visible to anyone with access to this repository.','Publish review')) return
     const current=useNavigation.getState()
     if (page!==here() || (current.notes[scope] && current.notes[scope]!==notes) ||
         (event!=='comment' && !inspected(current.inspections[scope],pr,review))) return
@@ -118,33 +118,33 @@ export function SubmitReview({service}:{service:Service}) {
   if (attempt && !busy && job?.result?.status!=='failed' && job?.result?.status!=='done')
     return <Interrupted service={service} scope={scope} attempt={attempt} job={job}/>
   return <>
-    <Title title="Publicar revisión" subtitle={join(codeOf(repo,pr.number),pr.title)}/>
+    <Title title="Publish review" subtitle={join(codeOf(repo,pr.number),pr.title)}/>
     <Scroll style={{gap:10,paddingTop:12}}>
-      {needsReview && <Banner title={'Revisa '+short(review.headSha)+' y marca la versión como revisada en Archivos antes de emitir el veredicto.'}
-        action={<Button small onPress={()=>show({kind:'review',number:pr.number,scope,section:'files'},p.id,undefined,true)}>Volver al diff</Button>}/>}
+      {needsReview && <Banner title={'Review '+short(review.headSha)+' and mark the version as reviewed in Files before giving a verdict.'}
+        action={<Button small onPress={()=>show({kind:'review',number:pr.number,scope,section:'files'},p.id,undefined,true)}>Back to the diff</Button>}/>}
       <View style={[inset,{gap:10}]}>
-        <Hint>Destino <Label size={14}>{owner(repo)+' '+codeOf(repo,pr.number)}</Label></Hint>
-        <Hint>Cuenta <Label size={14}>{account(repo)+' · la del Mac'}</Label></Hint>
-        <Hint>Lo verá quien tenga acceso a {repo.name}.</Hint>
+        <Hint>Destination <Label size={14}>{owner(repo)+' '+codeOf(repo,pr.number)}</Label></Hint>
+        <Hint>Account <Label size={14}>{account(repo)+' · the Mac’s'}</Label></Hint>
+        <Hint>Visible to anyone with access to {repo.name}.</Hint>
         <Card>{review.features.events.map(option=>{
           const blocked=option!=='comment' && pr.viewerIsAuthor
           return <Row key={option} radio selected={event===option} title={eventNames[option]} onPress={()=>select(option)} disabled={blocked || busy}
             icon={event===option?CheckCircle:Circle} color={event===option?t.accent:t.text}
-            note={blocked?'Es tu propia solicitud.':option==='comment'?'Sin aprobar ni pedir cambios.':undefined} end={<View/>}/>
+            note={blocked?'It is your own pull request.':option==='comment'?'Without approving or requesting changes.':undefined} end={<View/>}/>
         })}</Card>
-        <TextBox multiline maxLength={60_000} value={body} onChangeText={edit} editable={!busy} placeholder="Resumen de la revisión"
-          style={{minHeight:108}} accessibilityLabel="Resumen de la revisión"/>
-        {event==='request-changes' && !body.trim() && <Hint>Para solicitar cambios, explica en el resumen qué hay que corregir.</Hint>}
+        <TextBox multiline maxLength={60_000} value={body} onChangeText={edit} editable={!busy} placeholder="Review summary"
+          style={{minHeight:108}} accessibilityLabel="Review summary"/>
+        {event==='request-changes' && !body.trim() && <Hint>To request changes, explain in the summary what needs fixing.</Hint>}
       </View>
-      {stale && <Banner title="Hay notas de otra versión. Vuelve al diff y anótalas en el último commit antes de publicar."/>}
-      {review.pendingOnService && <Banner title="Hay otra revisión pendiente en el proveedor. Termínala allí antes de publicar."/>}
+      {stale && <Banner title="There are notes from another version. Go back to the diff and add them to the latest commit before publishing."/>}
+      {review.pendingOnService && <Banner title="There is another pending review on the service. Finish it there before publishing."/>}
       {!enabled && !review.pendingOnService && <Banner icon={ShieldAlert} title={!permitted(p,'publish','files')
-        ? accessHelp(['publish','files'],p) : !isOpen(pr) ? 'La solicitud ya no está abierta.' : 'Comprueba la conexión del Mac con tu proveedor.'}/>}
-      {sequential && <Banner title="Este proveedor publica los comentarios uno a uno, antes del veredicto."/>}
+        ? accessHelp(['publish','files'],p) : !isOpen(pr) ? 'The pull request is no longer open.' : 'Check the connection between the Mac and your service.'}/>}
+      {sequential && <Banner title="This service publishes comments one by one, before the verdict."/>}
       <Notes scope={scope} head={review.headSha} locked={busy} service={service}/>
-      <Hint style={inset}>Las respuestas en hilos se publican por separado y no se repiten con esta revisión.</Hint>
+      <Hint style={inset}>Replies in threads are published separately and are not repeated with this review.</Hint>
     </Scroll>
-    <Dock><Button style={fill} variant="main" busy={busy} onPress={submit} disabled={!ready || !online || !!previous}>Publicar revisión</Button></Dock>
+    <Dock><Button style={fill} variant="main" busy={busy} onPress={submit} disabled={!ready || !online || !!previous}>Publish review</Button></Dock>
   </>
 }
 export function MergeReview({service,checks}:{service:Service;checks?:Data['checks']}) {
@@ -165,15 +165,15 @@ export function MergeReview({service,checks}:{service:Service;checks?:Data['chec
   const reviewed=inspected(inspection,pr,review)
   const ok=reviewed && permitted(p,'publish','files') && !reasons.length && method && repo.mergeMethods.includes(method) && !!repo.viewer
   const options=async()=>{
-    const pick=await choose('Método de integración',repo.mergeMethods.map(m=>({label:methodNames[m],value:m,checked:m===method})),destination(ref))
+    const pick=await choose('Merge method',repo.mergeMethods.map(m=>({label:methodNames[m],value:m,checked:m===method})),destination(ref))
     if (pick) chooseMethod(pick)
   }
   async function submit() {
     if (!ok || !online || busy || pending || !method) return
     const page=here()
-    if (!await confirm('Fusionar en '+target,destination(ref)+'\n'+source(pr)+' → '+target+' · '+methodNames[method]+'\n'+review.headSha+
-      (unresolved.length?'\nHilos abiertos · '+unresolved.length:'')+(repo.deleteBranchOnMerge?'\nEl proveedor puede borrar la rama de origen al fusionar.':'')+
-      '\nEl Mac volverá a comprobar este commit al solicitar la integración.','Fusionar en '+target,true)) return
+    if (!await confirm('Merge into '+target,destination(ref)+'\n'+source(pr)+' → '+target+' · '+methodNames[method]+'\n'+review.headSha+
+      (unresolved.length?'\nOpen threads · '+unresolved.length:'')+(repo.deleteBranchOnMerge?'\nThe service may delete the source branch when merging.':'')+
+      '\nThe Mac will check this commit again when it asks for the merge.','Merge into '+target,true)) return
     if (here()!==page || !inspected(useNavigation.getState().inspections[scope],pr,review)) return
     work(true)
     try {
@@ -182,30 +182,30 @@ export function MergeReview({service,checks}:{service:Service;checks?:Data['chec
     } finally {work(false)}
   }
   return <>
-    <Title title={'Fusionar '+codeOf(repo,pr.number)} subtitle={join(provider(repo),pr.title)}/>
-    {merged || pr.state==='merged'?<Empty icon={GitMerge} title={'Integrada en '+target} note={join(short(review.headSha),provider(repo))}>
-      <Button onPress={()=>show({kind:'refs',section:'worktrees'},p.id)}>Revisar y limpiar worktrees</Button>
-      <Button variant="link" onPress={pop}>Volver</Button>
+    <Title title={'Merge '+codeOf(repo,pr.number)} subtitle={join(provider(repo),pr.title)}/>
+    {merged || pr.state==='merged'?<Empty icon={GitMerge} title={'Merged into '+target} note={join(short(review.headSha),provider(repo))}>
+      <Button onPress={()=>show({kind:'refs',section:'worktrees'},p.id)}>Review and clean up worktrees</Button>
+      <Button variant="link" onPress={pop}>Back</Button>
     </Empty>:<>
       <Scroll style={{gap:10,paddingTop:12}}>
         <Card style={{marginHorizontal:16}}>
-          <Row title="Desde" note={source(pr)+' · '+owner(repo)}/>
-          <Row title="Commit que se va a fusionar" note={<Label mono size={13} selectable>{review.headSha}</Label>}/>
-          <Row title="Último commit revisado aquí" note={inspection?.head || 'Sin marcar'}/>
-          <Row title="En" note={pr.baseRef+' · '+provider(repo)}/>
-          <Row title="Método" note={method?methodNames[method]:'No disponible'} onPress={options}/>
-          <Row title="Cuenta" note={account(repo)}/>
+          <Row title="From" note={source(pr)+' · '+owner(repo)}/>
+          <Row title="Commit to be merged" note={<Label mono size={13} selectable>{review.headSha}</Label>}/>
+          <Row title="Latest commit reviewed here" note={inspection?.head || 'Not checked'}/>
+          <Row title="On" note={pr.baseRef+' · '+provider(repo)}/>
+          <Row title="Method" note={method?methodNames[method]:'Not available'} onPress={options}/>
+          <Row title="Account" note={account(repo)}/>
         </Card>
-        {!reviewed && <Banner title="Vuelve al diff y marca esta versión como revisada en Archivos antes de fusionar."/>}
+        {!reviewed && <Banner title="Go back to the diff and mark this version as reviewed in Files before merging."/>}
         {reasons.map(reason=><Banner key={reason} icon={TriangleAlert} title={reason}/>)}
-        {!!unresolved.length && <Row icon={MessageSquare} color={t.warn} title={'Hilos abiertos · '+unresolved.length} note="Ver conversación"
+        {!!unresolved.length && <Row icon={MessageSquare} color={t.warn} title={'Open threads · '+unresolved.length} note="View conversation"
           onPress={()=>show({kind:'review',scope,number:pr.number,section:'threads'},p.id,undefined,true)}/>}
-        <Hint style={inset}>Si llega otro commit, vuelve al diff y revisa la nueva versión antes de fusionar.</Hint>
-        {repo.deleteBranchOnMerge && <Banner title="El proveedor puede eliminar la rama de origen automáticamente."/>}
+        <Hint style={inset}>If another commit arrives, go back to the diff and review the new version before merging.</Hint>
+        {repo.deleteBranchOnMerge && <Banner title="The service may delete the source branch automatically."/>}
       </Scroll>
       <Dock>
-        <Button style={fill} onPress={()=>show({kind:'review',scope,number:pr.number,section:'files'},p.id,undefined,true)}>Volver al diff</Button>
-        <Button style={fill} busy={busy} variant="main" disabled={!ok || !online || !!pending} onPress={submit}>{'Fusionar en '+target}</Button>
+        <Button style={fill} onPress={()=>show({kind:'review',scope,number:pr.number,section:'files'},p.id,undefined,true)}>Back to the diff</Button>
+        <Button style={fill} busy={busy} variant="main" disabled={!ok || !online || !!pending} onPress={submit}>{'Merge into '+target}</Button>
       </Dock>
     </>}
   </>

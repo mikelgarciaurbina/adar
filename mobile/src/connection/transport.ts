@@ -27,16 +27,16 @@ export interface Transport {
 export class Problem extends Error {
   constructor(readonly code: string, message: string, readonly status = 0) { super(message) }
 }
-export const offline = () => new Problem('OFFLINE', 'No podemos contactar con tu Mac.')
-export const pinMismatch = () => new Problem('PIN', 'La huella de seguridad del Mac no coincide. Comprueba los datos en Settings → Mobile antes de volver a vincularlo.')
+export const offline = () => new Problem('OFFLINE', 'Your Mac cannot be reached.')
+export const pinMismatch = () => new Problem('PIN', 'The Mac’s security fingerprint does not match. Check the details in Settings → Mobile before linking it again.')
 // The fingerprint is the paired one, so it is that Mac.
-export const outdated = () => new Problem('PIN', 'El certificado del Mac ha caducado. En el Mac, abre Settings → Mobile, pulsa Reset identity y vuelve a vincular este dispositivo. Si acabas de vincularlo, comprueba la fecha y la hora de los dos equipos.')
-export const expired = () => new Problem('EXPIRED', 'Vuelve a generar el código en el Mac.')
-export const incompatible = () => new Problem('VERSION', 'Las versiones no son compatibles. Actualiza Adar en ambos equipos.')
-export const message = (e: unknown) => e instanceof Problem ? e.message : 'No se pudo completar. Vuelve a intentarlo.'
+export const outdated = () => new Problem('PIN', 'The Mac’s certificate has expired. On the Mac, open Settings → Mobile, press Reset identity and link this device again. If you have just linked it, check the date and time on both devices.')
+export const expired = () => new Problem('EXPIRED', 'Show a new code on the Mac.')
+export const incompatible = () => new Problem('VERSION', 'The versions are not compatible. Update Adar on both devices.')
+export const message = (e: unknown) => e instanceof Problem ? e.message : 'Could not finish. Try again.'
 
 const ok = z.object({ v: z.literal(VERSION) })
-const addressProblem = () => new Problem('ADDRESS', 'Usa la IP privada que muestra Adar en el Mac.')
+const addressProblem = () => new Problem('ADDRESS', 'Use the private IP that Adar shows on the Mac.')
 // How long the Mac lets a body of this size take, and then the usual time for
 // its answer. Neither native module limits a whole upload: Android gives 20
 // seconds to each 64 KB written and iOS none, so this is the limit of both.
@@ -55,7 +55,7 @@ async function post<T>(transport: Transport, url: string, pin: string, token: st
     if (controller.signal.aborted) throw offline()
     const json = await response.text()
     if (controller.signal.aborted) throw offline()
-    if (json.length > MAX_RESPONSE) throw new Problem('TOO_LARGE', 'Abre este contenido en el Mac.')
+    if (json.length > MAX_RESPONSE) throw new Problem('TOO_LARGE', 'Open this content on the Mac.')
     let raw: unknown
     try { raw = JSON.parse(json) } catch { throw incompatible() }
     if (!response.ok) {
@@ -131,7 +131,7 @@ export class Client {
   async claim(key: string, name: string, kind: 'ios' | 'android', signal?: AbortSignal) {
     const proof = await this.transport.hash(this.credential.token)
     const input = claim.safeParse({ key, name, kind, proof })
-    if (!input.success) throw new Problem('INVALID', 'Revisa el código y el nombre del dispositivo.')
+    if (!input.success) throw new Problem('INVALID', 'Check the code and the device name.')
     const compare = comparisonCode(await this.transport.hash(comparisonText(key, this.credential.url, proof, this.credential.pin)))
     if (signal?.aborted) throw offline()
     try {
@@ -151,7 +151,7 @@ export class Client {
   }
   async read<Q extends Query>(project: string, query: Q, signal?: AbortSignal): Promise<Data[Q['kind']]> {
     const read = readRequest.safeParse({ project, query })
-    if (!read.success) throw new Problem('INVALID', 'No se admite esta ruta o referencia.')
+    if (!read.success) throw new Problem('INVALID', 'This path or reference is not supported.')
     await this.slot(signal)
     try {
       return await this.request('read', read.data, responses[query.kind] as unknown as z.ZodType<Data[Q['kind']]>, signal, 90_000)
@@ -163,7 +163,7 @@ export class Client {
   }
   act(request: ActRequest, signal?: AbortSignal) {
     const parsed = actRequest.safeParse(request)
-    if (!parsed.success) throw new Problem('INVALID', 'Revisa la selección y los campos antes de continuar.')
+    if (!parsed.success) throw new Problem('INVALID', 'Check the selection and the fields before continuing.')
     return this.request('act', parsed.data, result, signal, uploadTime)
   }
   checked(project:string,id:string,outcome:'done'|'none'|'partial'|'verifyPush',signal?:AbortSignal,lastSnapshot?:number) {

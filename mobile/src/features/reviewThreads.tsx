@@ -19,7 +19,7 @@ type Props={service:Service;range?:Data['range']}
 
 async function publish({ref,review}:Service,action:Extract<ReviewAction,{kind:'conversation'|'reply'|'resolve'}>,title:string,note:string,key?:string) {
   const page=here()
-  if (!await confirm(title,destination(ref)+'\n'+note+'\nSe publicará ahora y será visible en el proveedor.',title)) return false
+  if (!await confirm(title,destination(ref)+'\n'+note+'\nIt will be published now and visible on the service.',title)) return false
   if (page!==here()) return false
   const result=await run(ref.p.id,{kind:'review',...requestFor(ref,review),action},undefined,id=>{
     if (key && 'body' in action) trackPublication(key,id,{[key]:action.body})
@@ -37,7 +37,7 @@ function Answer({service,thread}:{service:Service;thread?:Thread}) {
   const blocked=useLink(s=>s.jobs.some(j=>j.project===p.id && j.kind==='review' && (!j.result||['unknown','running'].includes(j.result.status))))
   const enabled=permitted(p,'publish','files') && isOpen(pr) && !!repo.viewer
   const first=thread?.comments[0]
-  const title=thread?'Publicar respuesta':'Publicar comentario'
+  const title=thread?'Publish reply':'Publish comment'
   const allowed=enabled && (!thread || !!first && thread.canReply)
   async function send() {
     if (!text.trim() || !allowed || blocked || busy) return
@@ -53,20 +53,20 @@ function Answer({service,thread}:{service:Service;thread?:Thread}) {
     const action:ReviewAction={kind:'resolve',threadId:thread.id,resolved:!thread.resolved}
     sending(true)
     try {
-      await publish(service,action,thread.resolved?'Reabrir hilo':'Resolver hilo',thread.path+' · '+(thread.line??thread.originalLine??''))
+      await publish(service,action,thread.resolved?'Reopen thread':'Resolve thread',thread.path+' · '+(thread.line??thread.originalLine??''))
     } finally {sending(false)}
   }
   if (!enabled) return null
   return <>
     {allowed && <TextBox multiline maxLength={60_000} value={text} onChangeText={change} style={{minHeight:66,maxHeight:170}}
-      accessibilityLabel={thread?'Responder al hilo de '+thread.path:'Comentar la solicitud'}
-      placeholder={thread?'Responder':'Añadir un comentario'}/>}
+      accessibilityLabel={thread?'Reply to the thread on '+thread.path:'Comment on the pull request'}
+      placeholder={thread?'Reply':'Add a comment'}/>}
     <View style={[row,{flexWrap:'wrap'}]}>
       {thread?.canResolve && <Button small variant="quiet" icon={thread.resolved?RotateCcw:CheckCircle} disabled={!online || busy || blocked}
-        onPress={resolve}>{thread.resolved?'Reabrir':'Resolver'}</Button>}
+        onPress={resolve}>{thread.resolved?'Reopen':'Resolve'}</Button>}
       {!!text.trim() && allowed && <Button small variant="main" disabled={!online || blocked} busy={busy} onPress={send}>{title}</Button>}
     </View>
-    {!!text.trim() && <Hint color={t.dim} size={12}>Se publica al instante como {repo.viewer}. No se añade a la revisión pendiente.</Hint>}
+    {!!text.trim() && <Hint color={t.dim} size={12}>Published right away as {repo.viewer}. Not added to the pending review.</Hint>}
   </>
 }
 function Comment({p,who,at,text,verdict}:{p:Project;who:string;at:string;text:string;verdict?:string}) {
@@ -90,19 +90,19 @@ export function Discussion({service,range,thread}:{thread:Thread}&Props) {
   const location=thread.path+(number?':'+(thread.startLine?thread.startLine+'–':'')+number:'')
   async function jump() {
     const page=here()
-    if (!range || outdated || !thread.line || range.head!==review.headSha) {notify('La línea ya no está en la última versión.');return}
+    if (!range || outdated || !thread.line || range.head!==review.headSha) {notify('The line is no longer in the latest version.');return}
     const files=await read(p.id,{kind:'compare',from:range.base,to:range.head})
     if (here()!==page) return
     const targets=files.map(f=>asTarget(range.base,range.head,f))
     const target=targets.find(t=>t.path===thread.path || ('oldPath' in t && t.oldPath===thread.path))
-    if (!target) {notify('Esta línea ya no está en el diff.');return}
+    if (!target) {notify('This line is no longer in the diff.');return}
     show({kind:'diff',target,entries:targets,pull:pr.number,reviewId:keyForPull(p,repo,pr.number),base:pr.baseRef,baseSha:review.baseSha || null,line:thread.line,side:thread.side},p.id)
   }
   return <Card style={{padding:13,gap:9}}>
     <Label mono size={13} selectable>{location}</Label>
     <View style={[row,{flexWrap:'wrap'}]}>
-      {thread.resolved && <Tag>Resuelto</Tag>}
-      {outdated?<Tag>Versión anterior</Tag>:thread.line && <Button small variant="link" disabled={!range} onPress={jump}>{'Ir a la línea '+thread.line}</Button>}
+      {thread.resolved && <Tag>Resolved</Tag>}
+      {outdated?<Tag>Outdated</Tag>:thread.line && <Button small variant="link" disabled={!range} onPress={jump}>{'Go to line '+thread.line}</Button>}
     </View>
     {thread.comments.map(c=><Comment key={c.id} p={p} who={c.author} at={c.createdAt} text={c.body}/>)}
     <Answer service={service} thread={thread}/>
@@ -112,9 +112,9 @@ function Timeline({p,events}:{p:Project;events:Review['timeline']}) {
   return events.map((e,i)=>{
     if (e.kind==='commits') return e.commits.map(c=><Row key={i+c.sha} title={c.subject} icon={GitCommitHorizontal}
       note={join(short(c.sha),e.author,when(e.at))} onPress={()=>openCommit(p,c.sha)}/>)
-    const label=e.kind==='force-push'?'reescribió la rama · '+short(e.before)+' → '+short(e.after):
-      e.kind==='review-requested'?'pidió revisión a '+e.reviewer:e.kind==='ready'?'la marcó lista':e.kind==='merged'?'la fusionó':
-        e.kind==='closed'?'la cerró':'la reabrió'
+    const label=e.kind==='force-push'?'rewrote the branch · '+short(e.before)+' → '+short(e.after):
+      e.kind==='review-requested'?'asked for a review from '+e.reviewer:e.kind==='ready'?'marked it as ready':e.kind==='merged'?'merged it':
+        e.kind==='closed'?'closed it':'reopened it'
     return <Row key={i} title={e.actor+' '+label} note={when(e.at)}/>
   })
 }
@@ -123,22 +123,22 @@ export function Threads({service,range}:Props) {
   const active=review.threads.filter(t=>!t.resolved)
   const old=review.threads.filter(t=>t.resolved)
   return <>
-    <Section title={'Hilos abiertos · '+active.length}/>
+    <Section title={'Open threads · '+active.length}/>
     <View style={[inset,{gap:13}]}>
       {active.map(thread=><Discussion key={thread.id} service={service} range={range} thread={thread}/>)}
-      {!!old.length && <Hint>{'Resueltos · '+old.length}</Hint>}
+      {!!old.length && <Hint>{'Resolved · '+old.length}</Hint>}
       {old.map(thread=><Discussion key={thread.id} service={service} range={range} thread={thread}/>)}
     </View>
-    <Section title="Conversación"/>
+    <Section title="Conversation"/>
     <View style={[inset,{gap:12}]}>
       {review.comments.map(c=><Comment key={c.id} p={p} who={c.author} at={c.createdAt} text={c.body}/>)}
       <Answer service={service}/>
     </View>
-    {!!review.reviews.length && <Section title="Revisiones publicadas"/>}
+    {!!review.reviews.length && <Section title="Published reviews"/>}
     <View style={[inset,{gap:12}]}>
       {review.reviews.map(r=><Comment key={r.id} p={p} who={r.author} at={r.submittedAt} text={r.body} verdict={states[r.verdict]}/>)}
     </View>
-    {!!review.timeline.length && <Section title="Actividad"/>}
+    {!!review.timeline.length && <Section title="Activity"/>}
     <Timeline p={p} events={review.timeline}/>
   </>
 }

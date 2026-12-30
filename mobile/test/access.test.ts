@@ -25,11 +25,11 @@ test('permission hints quote the missing desktop switches and count only applica
   assert.equal(groupGrants.length,4)
   const help=accessHelp(['agents','output','terminal','files'],b)
   assert.match(help,/Settings → Mobile → Access/)
-  assert.match(help,/«Direct agents», «Terminal output» y «Control terminals»/)
+  assert.match(help,/“Direct agents”, “Terminal output” and “Control terminals”/)
   assert.doesNotMatch(help,/Files and diffs/)
-  assert.doesNotMatch(accessHelp(['status']),/activa/)
-  assert.match(accessHelp(['terminal'],{...b,groupSession:true}),/este grupo/)
-  assert.doesNotMatch(accessHelp(['terminal'],{...b,available:false}),/activa/)
+  assert.doesNotMatch(accessHelp(['status']),/turn on/)
+  assert.match(accessHelp(['terminal'],{...b,groupSession:true}),/this group/)
+  assert.doesNotMatch(accessHelp(['terminal'],{...b,available:false}),/turn on/)
 })
 test('an absent or replaced agent launcher never falls back to a shell',()=>{
   const launchers=[{id:'one',agent:'codex',name:'Codex'},{id:'two',name:'Custom',agent:null}]

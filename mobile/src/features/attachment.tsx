@@ -54,30 +54,30 @@ export async function chooseImage(target:string,current:()=>boolean) {
   if (selection.canceled || !current()) return
   const asset=selection.assets[0]
   // Reading a larger one could take more memory than the app is given.
-  if (!asset || asset.width*asset.height>4*MAX_PIXELS) { notify('Elige una imagen de hasta 64 megapíxeles.');return }
+  if (!asset || asset.width*asset.height>4*MAX_PIXELS) { notify('Choose an image of up to 64 megapixels.');return }
   let data=await imageData(asset)
   if (!current()) return
   const large=!!data && (asset.width*asset.height>MAX_PIXELS || !fits(data))
   if (data && large) data=reduce(data)
-  if (!data || !fits(data)) { notify('No se pudo preparar la imagen. Elige otra.');return }
+  if (!data || !fits(data)) { notify('Could not prepare the image. Choose another one.');return }
   const format=data.startsWith('/9j/')?'JPEG':data.startsWith('iVBORw0KGgo')?'PNG':undefined
   const image=format && Skia.Image.MakeImageFromEncoded(Skia.Data.fromBase64(data))
-  if (!format || !image || image.width()*image.height()>MAX_PIXELS) { notify('No se pudo leer la imagen. Elige un PNG o JPEG.');return }
+  if (!format || !image || image.width()*image.height()>MAX_PIXELS) { notify('Could not read the image. Choose a PNG or JPEG.');return }
   const suggested=(asset.fileName??'').replace(/[\/\\\p{Cc}\p{Cf}]/gu,'-').trim()
   const file=!suggested || suggested.length>200 || checkNewPath(suggested) ? 'captura.'+(format==='PNG'?'png':'jpg'):suggested
   const meta=pictureLabel({format,bytes:byteLength(data)})
-  const approved=await transfer('Enviar una captura al Mac',<View style={[inset,{gap:14}]}>
+  const approved=await transfer('Send a screenshot to the Mac',<View style={[inset,{gap:14}]}>
     <View style={row}>
       <Canvas style={{width:84,height:84,backgroundColor:'#DFDFDF',borderRadius:10}}>
         <Picture image={image} x={2} y={2} width={80} height={80} fit="contain"/>
       </Canvas>
       <View style={fill}><Label medium>{file}</Label>
-        <Hint>De este dispositivo · {photoInfo({width:image.width(),height:image.height()})}{large && ', reducida de '+photoInfo(asset)}</Hint>
-        <Hint>Copia para el Mac · {meta}</Hint></View>
+        <Hint>From this device · {photoInfo({width:image.width(),height:image.height()})}{large && ', reduced from '+photoInfo(asset)}</Hint>
+        <Hint>Copy for the Mac · {meta}</Hint></View>
     </View>
-    <View><Hint>Sesión del agente</Hint><Label size={15}>{target}</Label></View>
-    <View><Hint>Destino en el Mac</Hint><Label size={15}>Adar / mobile / attachments · temporal</Label></View>
-    <Hint>Se añadirá la ruta al borrador. Podrás quitarla antes de preparar el mensaje. El agente puede pedir permiso para leerla cuando pulses Intro.</Hint>
-  </View>,'Añadir al borrador')
+    <View><Hint>Agent session</Hint><Label size={15}>{target}</Label></View>
+    <View><Hint>Destination on the Mac</Hint><Label size={15}>Adar / mobile / attachments · temporary</Label></View>
+    <Hint>Its path will be added to the draft. You can take it out before preparing the message. The agent may ask for permission to read it when you press Enter.</Hint>
+  </View>,'Add to the draft')
   if (approved && current()) return {file,data,meta}
 }

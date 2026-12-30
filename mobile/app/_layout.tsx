@@ -81,9 +81,9 @@ function Root() {
   return <AdarWindow workspace={workspace} hidden={hidden}><KeyboardFrame
     style={{ flex: 1, backgroundColor: t.panel, paddingLeft: insets.left, paddingRight: insets.right }}>
     <StatusBar style={t.dark ? 'light' : 'dark'} />
-    {drawn && failed && <Empty icon={LockKeyhole} title="Desbloquea el dispositivo"
-      note="No se ha podido leer el almacenamiento seguro donde Adar guarda tus ajustes y tus equipos.">
-      <Button variant="main" onPress={() => { setFailed(false); again(n => n + 1) }}>Volver a intentar</Button>
+    {drawn && failed && <Empty icon={LockKeyhole} title="Unlock your device"
+      note="Could not read the secure storage where Adar keeps your settings and your Macs.">
+      <Button variant="main" onPress={() => { setFailed(false); again(n => n + 1) }}>Try again</Button>
     </Empty>}
     {drawn && ready && <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: t.bg }, animation: reduceMotion ? 'none' : 'fade', gestureEnabled: false }} />}
     {/* Android covers itself, natively: in split screen a paused app can still be in view. */}

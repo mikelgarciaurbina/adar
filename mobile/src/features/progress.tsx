@@ -14,17 +14,17 @@ export function StopButton({p,job,small,target}:{p:Project;job:Job;small?:boolea
   const [busy,setBusy]=useState(false)
   const clone=job.kind==='clone'
   const modules=job.kind==='submodules'
-  const name=modules?'las próximas actualizaciones':clone?'la clonación':'el commit'
+  const name=modules?'the next updates':clone?'the clone':'the commit'
   async function stop() {
     if (busy || job.stopping || !online || job.result?.status!=='running') return
-    const note=modules?'Git terminará la carpeta actual en '+projectLabel(p)+'. Las carpetas ya actualizadas se conservan. Podrás revisar las pendientes por separado.':clone ? 'Git intentará detener la descarga en '+(target || projectLabel(p))+'. Puede quedar una carpeta parcial. Compruébala en el Mac antes de repetir.' :
-      'Git interrumpirá la operación y sus hooks en '+projectLabel(p)+'. Si ya se guardó, verás el commit en el resultado.'
-    if (!await confirm('Detener '+name,note,'Detener',true)) return
+    const note=modules?'Git will finish the current folder in '+projectLabel(p)+'. Folders already updated are kept. You can review the pending ones separately.':clone ? 'Git will try to stop the download in '+(target || projectLabel(p))+'. A partial folder may be left. Check it on the Mac before repeating.' :
+      'Git will interrupt the operation and its hooks in '+projectLabel(p)+'. If it was already saved, you will see the commit in the result.'
+    if (!await confirm('Stop '+name,note,'Stop',true)) return
     setBusy(true)
     try { await cancel(job) } finally { setBusy(false) }
   }
   return <Button small={small} variant="danger" busy={busy} disabled={!online || job.stopping || job.result?.status!=='running'}
-    onPress={stop}>{job.stopping?'Deteniendo…':modules?'Parar tras esta carpeta':small?'Detener':'Detener '+name}</Button>
+    onPress={stop}>{job.stopping?'Stopping…':modules?'Stop after this folder':small?'Stop':'Stop '+name}</Button>
 }
 
 export function CommitProgress({p,job,title}:{p:Project;job:Job;title?:string}) {
@@ -38,17 +38,17 @@ export function CommitProgress({p,job,title}:{p:Project;job:Job;title?:string}) 
     return ()=>clearInterval(timer)
   },[unknown])
   return <>
-    <Title title="Nuevo commit" subtitle={projectLabel(p)} />
-    {unknown ? <Empty icon={CircleAlert} title="Commit sin confirmar"
-      note="Tu borrador sigue aquí. Comprueba en el Mac si el commit se guardó antes de volver a intentarlo.">
-      <Button variant="main" onPress={()=>show({kind:'activityResult'})}>Comprobar resultado</Button>
+    <Title title="New commit" subtitle={projectLabel(p)} />
+    {unknown ? <Empty icon={CircleAlert} title="Commit unconfirmed"
+      note="Your draft is still here. Check on the Mac whether the commit was made before trying again.">
+      <Button variant="main" onPress={()=>show({kind:'activityResult'})}>Check result</Button>
     </Empty> :
     <Scroll style={[center,{flexGrow:1,padding:24,gap:16}]}>
       <ActivityIndicator size="large" color={t.accent} />
-      <Label strong size={21} style={{textAlign:'center'}}>{job.stopping?'Deteniendo el commit…':'Comprobando antes de guardar'}</Label>
+      <Label strong size={21} style={{textAlign:'center'}}>{job.stopping?'Stopping the commit…':'Checking before committing'}</Label>
       <Label size={15} color={t.mid} style={{maxWidth:410,textAlign:'center'}}>{job.stopping?
-        'Has pedido detenerlo. Esperamos a que el Mac confirme si llegó a guardarse.':
-        'Git prepara el commit en el Mac. Los hooks del proyecto pueden tardar.'}</Label>
+        'You asked to stop it. Waiting for the Mac to confirm whether it was made.':
+        'Git is preparing the commit on the Mac. The project’s hooks can take a while.'}</Label>
       <Card style={{alignSelf:'center',width:'100%',maxWidth:456}}>
         <View style={[row,{padding:14}]}>
           <GitCommitHorizontal color={t.mid} size={19}/>
@@ -57,7 +57,7 @@ export function CommitProgress({p,job,title}:{p:Project;job:Job;title?:string}) 
         </View>
       </Card>
       <StopButton p={p} job={job}/>
-      <Hint style={{maxWidth:394,textAlign:'center'}}>{job.stopping?'Verás el resultado aquí cuando termine.':'Si lo detienes a tiempo, conservarás el borrador.'}</Hint>
+      <Hint style={{maxWidth:394,textAlign:'center'}}>{job.stopping?'You will see the result here when it finishes.':'If you stop it in time, you keep the draft.'}</Hint>
     </Scroll>}
   </>
 }

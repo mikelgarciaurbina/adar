@@ -96,7 +96,7 @@ export function sides(target:Target,head:string|null,parent?:string,untracked?:s
   }
 }
 export function revision(label?:string|null) {
-  return label === 'INDEX' ? 'Preparado' : label === 'WORKTREE' ? 'Carpeta' : label?.slice(0,8) ?? 'Sin archivo'
+  return label === 'INDEX' ? 'Staged' : label === 'WORKTREE' ? 'Working tree' : label?.slice(0,8) ?? 'No file'
 }
 
 // In split mode an addition and a deletion may occupy the same row. The row
@@ -148,7 +148,6 @@ export function selectionFor(selection:Selection|undefined,version:string,contex
   return {lost, picked}
 }
 export function discardMessage(path:string,status:string,count=0) {
-  return path+'\n'+(count ? (count===1?'Se perderá ':'Se perderán ')+pluralize(count,'línea seleccionada','líneas seleccionadas')+'.' :
-    status==='untracked' ? 'Se borrará el archivo sin seguimiento en el Mac.' :
-    'Perderás los cambios sin preparar en el Mac. Se conservará lo preparado.')
+  return path+'\n'+(count ? 'This discards '+pluralize(count,'selected line')+'.' :
+    status==='untracked' ? 'The untracked file will be deleted on the Mac.' : 'You will lose the unstaged changes on the Mac. What is staged is kept.')
 }

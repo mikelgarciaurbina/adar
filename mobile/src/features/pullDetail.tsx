@@ -37,15 +37,15 @@ export function PullDetail({p,d,selected}:{p:Project;d:Page;selected?:string}) {
   const request=useRead(p.id,{kind:'pulls'})
   const repo=request.data
   const pr=repo?.pulls.find(item=>item.number===d.number)
-  if (repo===undefined) return <Wait title="Revisión" query={request}/>
+  if (repo===undefined) return <Wait title="Review" query={request}/>
   if (!repo) return <NoProvider p={p}/>
   const scope=keyForPull(p,repo,d.number)
   if (!pr || (d.scope && d.scope!==scope)) return <>
-    <Title title="Revisión" subtitle={shortProject(p)}/>
-    <Empty title={request.isFetching?'Actualizando…':'La solicitud ya no está en esta cuenta o proyecto.'}
-      note="Comprueba el destino y el acceso en Adar en el Mac.">
-      <Button busy={request.isFetching} onPress={()=>request.refetch()}>Actualizar</Button>
-      <Button variant="link" onPress={()=>show({kind:'activityResult'},p.id)}>Ver resultados</Button>
+    <Title title="Review" subtitle={shortProject(p)}/>
+    <Empty title={request.isFetching?'Refreshing…':'The pull request is no longer in this account or project.'}
+      note="Check the destination and the access in Adar on the Mac.">
+      <Button busy={request.isFetching} onPress={()=>request.refetch()}>Refresh</Button>
+      <Button variant="link" onPress={()=>show({kind:'activityResult'},p.id)}>View results</Button>
     </Empty>
   </>
   return <Pull key={scope} target={{p,repo,pr}} scope={scope} d={d} selected={selected}/>
@@ -55,9 +55,9 @@ async function prepareBranch(service:Service,tree:boolean) {
   const {p,repo,pr}=ref
   const page=here()
   const branch=pr.headFork?(repo.provider==='gitlab'?'mr/':'pr/')+pr.number:pr.headRef
-  if (!await confirm(tree?'Preparar worktree':'Preparar rama local',join(shortProject(p),codeOf(repo,pr.number),source(pr),short(review.headSha))+
-    (tree?'\nSe descargará el commit. A continuación podrás elegir la rama y la carpeta.':
-      '\nSe preparará '+branch+' en este commit sin mover ramas existentes. La carpeta no cambiará en este paso.'),tree?'Traer commit':'Preparar rama')) return
+  if (!await confirm(tree?'Prepare worktree':'Prepare local branch',join(shortProject(p),codeOf(repo,pr.number),source(pr),short(review.headSha))+
+    (tree?'\nThe commit will be downloaded. Then you can choose the branch and the folder.':
+      '\n'+branch+' will be prepared at this commit without moving existing branches. The folder does not change in this step.'),tree?'Fetch commit':'Prepare branch')) return
   if (page!==here()) return
   const result=await run(p.id,{kind:'pullBranch',...requestFor(ref,review),worktree:tree})
   if (result.code==='NO_UPSTREAM') notify(result.message)
@@ -66,8 +66,8 @@ async function prepareBranch(service:Service,tree:boolean) {
   if (page!==here()) return
   const local=w.refs.branches.find(b=>b.name===result.branch && b.sha===review.headSha)
   if (tree && result.sha===review.headSha) return makeTree(p,w,result.sha,local && !local.worktree && !local.isHead?local.name:undefined)
-  if (!local) {notify('La rama cambió. Comprueba el grafo.');return}
-  if (local.isHead) {notify('Ya estás en esta rama.');return}
+  if (!local) {notify('The branch changed. Check the graph.');return}
+  if (local.isHead) {notify('You are already on this branch.');return}
   return checkout(p,w,local)
 }
 function Pull({target,scope,d,selected}:{target:ReviewTarget;scope:string;d:Page;selected?:string}) {
@@ -130,15 +130,15 @@ function Pull({target,scope,d,selected}:{target:ReviewTarget;scope:string;d:Page
   async function menu() {
     const page=here()
     const choice=await choose(pr.title,[
-      {label:'Actualizar',value:'refresh',icon:RefreshCw,disabled:!online},
-      {label:'Abrir en '+provider(repo),value:'external',icon:ExternalLink},
-      {label:'Marcar como leída',value:'read',icon:Check},
-      ...(!pr.viewerIsAuthor?[{label:following?'Dejar de seguir aquí':'Seguir en la bandeja',value:'follow',icon:following?BellOff:Bell}]:[]),
-      {label:'Preparar y abrir rama local',value:'branch',icon:GitBranch,disabled:!online || !service || !permitted(p,'git') || !isOpen(pr)},
-      {label:'Abrir como worktree',value:'tree',icon:GitFork,disabled:!online || !service || !permitted(p,'git','edit') || !isOpen(pr)},
-      {label:'Nueva '+noun(repo),value:'new',icon:GitPullRequest},
-      {label:'Métodos y políticas de merge',value:'merge',icon:GitMerge,disabled:!service},
-      ...(pr.state==='merged'?[{label:'Finalizar worktree',value:'cleanup',icon:GitFork}]:[])
+      {label:'Refresh',value:'refresh',icon:RefreshCw,disabled:!online},
+      {label:'Open on '+provider(repo),value:'external',icon:ExternalLink},
+      {label:'Mark as read',value:'read',icon:Check},
+      ...(!pr.viewerIsAuthor?[{label:following?'Stop following here':'Follow in the inbox',value:'follow',icon:following?BellOff:Bell}]:[]),
+      {label:'Prepare and open local branch',value:'branch',icon:GitBranch,disabled:!online || !service || !permitted(p,'git') || !isOpen(pr)},
+      {label:'Open as worktree',value:'tree',icon:GitFork,disabled:!online || !service || !permitted(p,'git','edit') || !isOpen(pr)},
+      {label:'New '+noun(repo),value:'new',icon:GitPullRequest},
+      {label:'Merge methods and policies',value:'merge',icon:GitMerge,disabled:!service},
+      ...(pr.state==='merged'?[{label:'Finish worktree',value:'cleanup',icon:GitFork}]:[])
     ],join(id,account(repo),short(head)))
     if (here()!==page) return
     if (choice==='refresh') return refresh()
@@ -151,19 +151,19 @@ function Pull({target,scope,d,selected}:{target:ReviewTarget;scope:string;d:Page
     if (service && (choice==='tree'||choice==='branch')) return prepareBranch(service,choice==='tree')
   }
   const header=<Title title={pr.title} subtitle={join(shortProject(p),provider(repo),id)} end={<View style={[row,{gap:0}]}>
-    <IconButton icon={ExternalLink} label={'Abrir en '+provider(repo)} onPress={()=>show({kind:'web',url:pr.url},p.id)}/>
-    <IconButton icon={Ellipsis} label="Opciones de revisión" onPress={menu}/>
+    <IconButton icon={ExternalLink} label={'Open on '+provider(repo)} onPress={()=>show({kind:'web',url:pr.url},p.id)}/>
+    <IconButton icon={Ellipsis} label="Review options" onPress={menu}/>
   </View>}/>
   if (d.kind!=='review') {
     if (!mayRead) return <>{header}<Denied grant="files"/></>
     if (!review) return <Wait title={pr.title} query={detail}/>
     if (!service || (!(d.kind==='submitReview' && attempt) && (d.head!==head || d.base!==revision.base || d.baseSha!==revision.baseSha ||
-        d.comparison!==revision.comparison))) return <>{header}<Empty title="Llegaron cambios a la solicitud" note="Revisa la versión nueva antes de continuar.">
+        d.comparison!==revision.comparison))) return <>{header}<Empty title="The pull request changed" note="Review the new version before continuing.">
       <View style={{gap:6,maxWidth:440}}>
-        <Hint>Versión anterior · destino {d.base}</Hint>
+        <Hint>Earlier version · destination {d.base}</Hint>
         <Label selectable mono size={13}>{d.head}</Label>
         {d.baseSha!==revision.baseSha && !!d.baseSha && <Hint mono>{'Base · '+d.baseSha}</Hint>}
-        <Hint>Versión actual · destino {pr.baseRef}</Hint>
+        <Hint>Current version · destination {pr.baseRef}</Hint>
         <Label selectable mono size={13}>{valid?head:pr.headSha}</Label>
         {d.baseSha!==revision.baseSha && !!revision.baseSha && <Hint mono>{'Base · '+revision.baseSha}</Hint>}
       </View>
@@ -171,7 +171,7 @@ function Pull({target,scope,d,selected}:{target:ReviewTarget;scope:string;d:Page
         filter(since && !changedBase?'new':'all')
         invalidate(p.id)
         show({kind:'review',number:n,scope,section:'files'},p.id,undefined,true)
-      }}>Volver al diff</Button>
+      }}>Back to the diff</Button>
     </Empty></>
     if (d.kind==='mergeReview') return <MergeReview service={service} checks={checks.data}/>
     return <SubmitReview service={service}/>
@@ -181,44 +181,44 @@ function Pull({target,scope,d,selected}:{target:ReviewTarget;scope:string;d:Page
   return <>
     {header}
     <View style={{padding:7}}>
-      <Options value={section} values={[['overview','Resumen'],['threads','Hilos',openCount],
-        ['files','Archivos'],['commits','Commits',pr.commitCount]]}
+      <Options value={section} values={[['overview','Summary'],['threads','Threads',openCount],
+        ['files','Files'],['commits','Commits',pr.commitCount]]}
         onChange={value=>select(value as SectionId)}/>
     </View>
-    {changedBase ? <Banner title="Cambió la base. Revisa la comparación completa." onPress={inspectChanges}/> :
-      newHead && <Banner title="Llegó otro commit. Revisa las diferencias." onPress={inspectChanges}/>}
-    {mayRead && (detail.isError || (!!review && !valid)) && <Banner title={detail.isError?'Revisa la sesión del proveedor en el Mac.':'Cambió la cuenta o el último commit.'}>
-      <Button small busy={checking} onPress={refresh}>Actualizar</Button></Banner>}
+    {changedBase ? <Banner title="The base changed. Review the full comparison." onPress={inspectChanges}/> :
+      newHead && <Banner title="Another commit arrived. Review the differences." onPress={inspectChanges}/>}
+    {mayRead && (detail.isError || (!!review && !valid)) && <Banner title={detail.isError?'Check the service’s sign-in on the Mac.':'The account or the latest commit changed.'}>
+      <Button small busy={checking} onPress={refresh}>Refresh</Button></Banner>}
     {section==='files' && mayRead && service && range.data?<ReviewFiles key={mode} id={scope+'/files'+(onlyNew?'/new':'')} p={p} scope={scope} service={service}
       onlyNew={!!onlyNew} from={onlyNew?range.data.since!:range.data.base} head={range.data.head} selected={selected} header={<>
         <View style={[inset,{gap:10,paddingTop:6}]}>
           {!changedBase && range.data.since && range.data.sinceState==='ancestor' && range.data.since!==head &&
-            <Options value={mode} values={[['all','Todo'],['new','Solo lo nuevo']]} onChange={filter}/>}
+            <Options value={mode} values={[['all','All'],['new','Only what is new']]} onChange={filter}/>}
           <Hint mono>{short(onlyNew?range.data.since:range.data.base)+' → '+short(range.data.head)}</Hint>
         </View>
         {!changedBase && !!rangeLabel(range.data) && <Banner title={rangeLabel(range.data)} color={t.info}/>}
       </>}>
       <View style={[inset,{marginTop:16}]}><Button icon={Check} onPress={()=>mark(true)}
         disabled={inspected(inspection,pr,service.review) || detail.isError || range.isError || range.data.head!==head}>
-        {inspected(inspection,pr,service.review)?'Versión revisada · '+short(head):'Marcar versión como revisada'}
+        {inspected(inspection,pr,service.review)?'Reviewed version · '+short(head):'Mark version as reviewed'}
       </Button></View>
     </ReviewFiles>:<Scroll key={section} id={scope+'/'+section}>
       {section==='overview'?<Overview target={target} service={service} range={range.data} checks={checks.data} select={select}/>:
         section==='commits'?(!commits.data?<Wait query={commits}/>:<>
           {commits.data.map(c=><CommitRow key={c.sha} p={p} commit={c} note={c.author}/>)}
-          {!commits.data.length && <Empty title="No se han encontrado commits"/>}
-        </>):!mayRead?<Denied grant="files"/>:!review?<Wait query={detail}/>:!service?<Empty title="Actualiza la revisión"/>:
+          {!commits.data.length && <Empty title="No commits found"/>}
+        </>):!mayRead?<Denied grant="files"/>:!review?<Wait query={detail}/>:!service?<Empty title="Refresh the review"/>:
           section==='threads'?<Threads service={service} range={range.data}/>:<Wait query={range}/>}
     </Scroll>}
     {isOpen(pr)?<Dock>
       <Button style={fill} onPress={()=>show({kind:'mergeReview',...revision},p.id)}
-        disabled={!service} variant={blocked?'normal':'quiet'} icon={blocked?ShieldAlert:GitMerge}>{blocked?'Merge bloqueado':'Fusionar'}</Button>
-      {hasNew && !attempt?<Button style={fill} variant="main" onPress={inspectChanges}>Ver lo nuevo</Button>:
+        disabled={!service} variant={blocked?'normal':'quiet'} icon={blocked?ShieldAlert:GitMerge}>{blocked?'Merge blocked':'Merge'}</Button>
+      {hasNew && !attempt?<Button style={fill} variant="main" onPress={inspectChanges}>View what is new</Button>:
         <Button style={fill} variant="main" disabled={!service || (!mayPublish && !attempt)}
           onPress={()=>show({kind:'submitReview',...revision},p.id)}>
-          {attempt?'Ver resultado':notes.length?'Revisar · '+notes.length:'Revisar'}
+          {attempt?'View result':notes.length?'Review · '+notes.length:'Review'}
         </Button>}
-    </Dock>:pr.state==='merged'?<Dock><Button style={fill} onPress={()=>show({kind:'refs',section:'worktrees'},p.id)}>Revisar y limpiar worktrees</Button></Dock>:null}
+    </Dock>:pr.state==='merged'?<Dock><Button style={fill} onPress={()=>show({kind:'refs',section:'worktrees'},p.id)}>Review and clean up worktrees</Button></Dock>:null}
   </>
 }
 function Overview({target,service,range,checks,select}:Info) {
@@ -237,22 +237,22 @@ function Overview({target,service,range,checks,select}:Info) {
         <Stats file={pr}/>
       </View>
       {isOpen(pr) && !!reasons.length && <Card style={{padding:13,gap:6}}>
-        <View style={row}><CircleX color={t.bad} size={19}/><Label medium>Merge bloqueado</Label></View>
+        <View style={row}><CircleX color={t.bad} size={19}/><Label medium>Merge blocked</Label></View>
         {reasons.map(text=><Hint key={text} color={t.mid}>{'• '+text}</Hint>)}
       </Card>}
       {!permitted(p,'files')?<Banner title={accessHelp(['files'],p)}/>:
-        (service?.review.body || pr.body)?<Markdown p={p} embedded text={service?.review.body || pr.body}/>:<Hint>Sin descripción</Hint>}
+        (service?.review.body || pr.body)?<Markdown p={p} embedded text={service?.review.body || pr.body}/>:<Hint>No description</Hint>}
       {!permitted(p,'publish') && <Hint>{accessHelp(['publish'],p)}</Hint>}
     </View>
-    {!!pr.checkRuns.length && <Section title="Comprobaciones"/>}
+    {!!pr.checkRuns.length && <Section title="Checks"/>}
     {pr.checkRuns.map((check,i)=><Row key={i} title={check.name} lines={2}
       icon={check.state==='passed'?CheckCircle:check.state==='failed'?CircleX:check.state==='running'?Clock:Circle}
       color={check.state==='passed'?t.good:check.state==='failed'?t.bad:check.state==='running'?t.warn:t.dim}
       end={<Hint>{checkNames[check.state]}</Hint>}
       onPress={check.url?()=>show({kind:'web',url:check.url!},p.id):undefined}/>)}
     {service && !!threads.length && <>
-      <Section title={pluralize(threads.length,'hilo abierto','hilos abiertos')}
-        end={<Button small variant="link" onPress={()=>select('threads')}>Ver todos</Button>}/>
+      <Section title={pluralize(threads.length,'open thread')}
+        end={<Button small variant="link" onPress={()=>select('threads')}>View all</Button>}/>
       <View style={inset}><Discussion service={service} thread={threads[0]} range={range}/></View>
     </>}
     {service?.review.reviewers.map((r,i)=><Row key={i} title={r.login} note={states[r.verdict]}/>)}

@@ -132,11 +132,11 @@ test('A private draft keeps the exact revision and quote; its local stamp can ne
   assert.equal(otherVersion(note,head,'s1'),false)
   assert.equal(otherVersion(note,head,'s2'),true)
   const text=agentMessage([note],'main')
-  assert.match(text,/Nueva · Carpeta · diff v\n> const a = 1/)
+  assert.match(text,/New · Working tree · diff v\n> const a = 1/)
   assert.ok(!text.includes('\x1b'))
   const provider:Note={...note,local:undefined,oldPath:'src/old.ts',from:base,side:'LEFT'}
   assert.deepEqual(noteTarget(provider),{path:note.path,kind:'compare',oldPath:'src/old.ts',from:base,to:head})
-  assert.match(reference(provider),new RegExp('Anterior · '+base))
+  assert.match(reference(provider),new RegExp('Old · '+base))
   assert.equal(otherVersion(provider,head),false)
   assert.equal(otherVersion(provider,base),true)
 })

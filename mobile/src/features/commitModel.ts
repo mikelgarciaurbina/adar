@@ -2,6 +2,7 @@ import { pluralize } from '@adar/core/plural'
 import { splitRemoteRef } from '@adar/core/references'
 import type { Data, Workspace } from '@adar/mobile-protocol'
 import type { SyncKind } from '../stores/navigation'
+import { LOCALE } from '../components/dates'
 
 // Desktop 0.43.1 only accepts the reviewed SHA. Never probe for support
 // by retrying a mutation after it has already been sent.
@@ -40,10 +41,10 @@ export function commitState(review:CommitReview,project:string,w:Workspace,amend
 export function rewriteScope(data:Data['reword']) {
   const remote=[...(data.upstream?[data.upstream]:[]),...data.remoteBranches]
   const others=[...data.localBranches,...data.tags]
-  const changes=data.rewritten===1?'Se recreará este commit.':'Se recrearán '+data.rewritten+' commits.'
-  const published=remote.length?'Publicado en '+remote.join(', ')+'. El remoto conservará el historial original.'+
-    (data.upstream?' Para cambiarlo, revisa el push con lease.':''):''
-  const kept=others.length?'Conservarán el historial original · '+others.join(', '):''
+  const changes=data.rewritten===1?'This commit will be created again.':data.rewritten+' commits will be created again.'
+  const published=remote.length?'Pushed to '+remote.join(', ')+'. The remote will keep the original history.'+
+    (data.upstream?' To change it, review the push with lease.':''):''
+  const kept=others.length?'These keep the original history · '+others.join(', '):''
   return {changes,published,kept,note:[changes,published,kept].filter(Boolean).join('\n')}
 }
 
@@ -67,20 +68,20 @@ export const typedName=(text:string|null|undefined)=>text?.trim() || undefined
 // Moving a branch asks the same wherever it starts, with what it leaves behind.
 export function moveNote(from:{name:string;sha:string},to:{name?:string;sha:string},lost:number) {
   return [to.name && from.name+' → '+to.name,from.sha.slice(0,8)+' → '+to.sha.slice(0,8),
-    lost?(lost===1?'Se perderá ':'Se perderán ')+pluralize(lost,'commit')+' que solo conserva esta rama.':'Ningún commit quedará sin rama.'
+    lost?'Loses '+pluralize(lost,'commit')+' that only this branch has.':'No commit will be left without a branch.'
   ].filter(Boolean).join('\n')
 }
 export const mergeModes=[
-  {value:'normal',label:'Automático',note:'Avanza la rama sin crear un commit si se puede. Si no, crea un commit de merge.'},
-  {value:'ff-only',label:'Solo avance directo',note:'Avanza la rama sin crear un commit. Se detiene si las dos tienen commits propios.'},
-  {value:'no-ff',label:'Crear commit de merge',note:'Crea siempre un commit con dos padres.'},
-  {value:'squash',label:'Squash',note:'Deja los cambios preparados en un solo bloque, sin commit.'}
+  {value:'normal',label:'Automatic',note:'Fast-forwards the branch without a commit if it can. Otherwise it creates a merge commit.'},
+  {value:'ff-only',label:'Fast-forward only',note:'Fast-forwards the branch without a commit. Stops if both have commits of their own.'},
+  {value:'no-ff',label:'Create merge commit',note:'Always creates a commit with two parents.'},
+  {value:'squash',label:'Squash',note:'Leaves the changes staged together, without a commit.'}
 ] as const
 // What each way of a pull does, in the words of the form and the question.
 export const pullNames:Record<SyncReview['pull'],string>={
-  'ff-only':'Solo avanza tu rama. No hace nada si tiene commits propios.',
-  merge:'Une las dos historias con un commit más.',
-  rebase:'Pone tus commits encima de los que llegan.'
+  'ff-only':'Only moves your branch forward. Does nothing if it has commits of its own.',
+  merge:'Joins both histories with one more commit.',
+  rebase:'Puts your commits on top of the incoming ones.'
 }
 export function trackedRemote(w:Workspace) {
   const name=w.status.upstream
@@ -122,13 +123,13 @@ export function syncState(w:Workspace,review:SyncReview) {
   // URLs it cannot tell us what the write endpoint contains.
   const different=push && !!selected && !(selected.sameDestination??(selected.fetchUrl===selected.pushUrl))
   const directions=different ? {
-    read:'Lectura · '+selected.fetchUrl,
-    write:'Escritura · '+selected.pushUrl,
+    read:'Fetch · '+selected.fetchUrl,
+    write:'Push · '+selected.pushUrl,
     // Both endpoints can have the same redacted label. Keep the warning
     // without asking Desktop for credentials or absolute paths.
     notice:selected.fetchUrl===selected.pushUrl
-      ? 'Las direcciones se muestran abreviadas. Comprueba el destino en el Mac.'
-      : 'La comparación usa la referencia local. El destino puede tener otros commits.'
+      ? 'The addresses are shortened. Check the destination on the Mac.'
+      : 'The comparison uses the local reference. The destination may have other commits.'
   } : undefined
   const same=!different && !!remoteRef && remoteRef.sha===w.head.sha
   const force=!stale && !different && push && !!draft.lease && draft.lease===remoteRef?.sha && !same
@@ -141,9 +142,9 @@ export function fetchLabel(w:Workspace,selected?:Workspace['remotes'][number]) {
   const all=w.lastFetchAll??0
   const one=selected?.lastFetch??0
   const at=Math.max(one,all)
-  if (!at) return 'Sin fetch registrado para esta selección de remotos'
-  const scope=one>all?selected?.name:'todos los remotos'
-  return 'Último fetch en Adar · '+scope+' · '+new Date(at).toLocaleString('es')
+  if (!at) return 'No fetch recorded for these remotes'
+  const scope=one>all?selected?.name:'all remotes'
+  return 'Last fetch in Adar · '+scope+' · '+new Date(at).toLocaleString(LOCALE)
 }
 
 export function pushReady(state:ReturnType<typeof syncState>,needsFetch:boolean,incoming:boolean,rewritten:boolean,more:boolean) {
@@ -156,6 +157,6 @@ export function pushReady(state:ReturnType<typeof syncState>,needsFetch:boolean,
 export function stepTitle(w:Workspace) {
   const step=w.step
   if (!step) return ''
-  return [step.progress && (step.total?step.progress+' de '+step.total:'Paso '+step.progress),
+  return [step.progress && (step.total?step.progress+' of '+step.total:'Step '+step.progress),
     step.sha?.slice(0,8),step.subject].filter(Boolean).join(' · ')
 }

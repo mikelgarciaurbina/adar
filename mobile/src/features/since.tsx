@@ -15,7 +15,7 @@ import { codeOf, isOpen, statusNames } from './reviewModel'
 
 type Change = Data['recent']['entries'][number]
 const moves:Record<Change['kind'],string>={
-  commit:'Nuevo commit',amend:'Commit modificado','cherry-pick':'Cherry-pick',revert:'Reversión',merge:'Merge',pull:'Pull'
+  commit:'New commit',amend:'Commit amended','cherry-pick':'Cherry-pick',revert:'Revert',merge:'Merge',pull:'Pull'
 }
 const where=(p:Project)=>join(p.name,p.group,p.location)
 
@@ -23,7 +23,7 @@ function Turn({item:s,p}:{item:MobileTerminal;p:Project}) {
   const t=useTheme()
   const count=s.turn?.paths.length??0
   const waiting=s.state==='needs-you'
-  const detail=waiting?(s.message || 'Necesita respuesta'):s.state==='finished'?'Ha terminado':s.state==='working'?'En curso':'Actividad reciente'
+  const detail=waiting?(s.message || 'Needs an answer'):s.state==='finished'?'Finished':s.state==='working'?'In progress':'Recent activity'
   return <Tap style={[row,inset,{paddingVertical:11}]} onPress={()=>goAgent(s)}
     label={join(sessionName(s),where(p),detail,age(s.since))}>
     <AgentMark name={s.agent!}/>
@@ -34,7 +34,7 @@ function Turn({item:s,p}:{item:MobileTerminal;p:Project}) {
     </View>
     <View style={{alignItems:'flex-end',gap:6}}>
       <Hint>{age(s.since)}</Hint>
-      {!!count && <Hint>{s.turn?.truncated?count+'+ archivos':pluralize(count,'archivo')}</Hint>}
+      {!!count && <Hint>{s.turn?.truncated?count+'+ files':pluralize(count,'file')}</Hint>}
     </View>
   </Tap>
 }
@@ -65,26 +65,26 @@ export function Since({data,inbox}:{data:Snapshot;inbox:InboxData}) {
     return p && <Turn key={s.id} p={p} item={s}/>
   }
   return <>
-    {!!pending.length && <Section title="Te esperan"/>}
+    {!!pending.length && <Section title="Waiting for you"/>}
     {pending.map(turn)}
-    {some && <Section title="Ha cambiado"/>}
+    {some && <Section title="Changed"/>}
     {work.map(turn)}
     {commits.map(({p,item})=><Row key={p.id+item.sha} icon={GitCommitHorizontal}
       title={join(moves[item.kind],where(p))} lines={2}
       note={join(short(item.sha),item.author,item.subject)} end={<Hint>{age(item.at)}</Hint>}
       onPress={()=>openCommit(p,item.sha)}/>)}
-    {limited && <Hint style={inset}>Hasta 20 cambios por proyecto. El historial completo está en el grafo.</Hint>}
+    {limited && <Hint style={inset}>Up to 20 changes per project. The full history is in the graph.</Hint>}
     {reviews.map(e=>{
       const {p,repo,pr,news,key}=e
-      const status=!isOpen(pr)?statusNames[pr.state]:pr.reviewRequested?'Esperan tu revisión':news.label
+      const status=!isOpen(pr)?statusNames[pr.state]:pr.reviewRequested?'Waiting for your review':news.label
       return <Row key={key} icon={GitPullRequest} title={join(codeOf(repo,pr.number),pr.title)} lines={2}
-        note={join(where(p),status,pr.checks==='failed' && 'Fallan las comprobaciones')} onPress={()=>openPull(e)}/>
+        note={join(where(p),status,pr.checks==='failed' && 'Checks are failing')} onPress={()=>openPull(e)}/>
     })}
     {other.map((n,i)=><Row key={i} title={n.title} note={age(n.at)} onPress={()=>openNotice(n)}/>)}
-    {reading ? <Hint style={inset}>Comprobando la actividad…</Hint> :
-      !some && !pending.length && <Hint style={inset}>No hay novedades verificadas.</Hint>}
-    {partial && <Hint style={inset} color={t.warn}>Algunos proyectos no han respondido. Vuelve a comprobar la actividad.</Hint>}
-    <Hint style={[inset,{paddingVertical:12}]}>Solo se muestran novedades comprobadas en el Mac. Los avisos anteriores no se repiten.</Hint>
-    <View style={inset}><Button variant="link" onPress={()=>show({kind:'activityResult'})}>Operaciones y resultados</Button></View>
+    {reading ? <Hint style={inset}>Checking the activity…</Hint> :
+      !some && !pending.length && <Hint style={inset}>No confirmed news.</Hint>}
+    {partial && <Hint style={inset} color={t.warn}>Some projects did not answer. Check the activity again.</Hint>}
+    <Hint style={[inset,{paddingVertical:12}]}>Only news confirmed on the Mac is shown. Earlier alerts are not repeated.</Hint>
+    <View style={inset}><Button variant="link" onPress={()=>show({kind:'activityResult'})}>Operations and results</Button></View>
   </>
 }

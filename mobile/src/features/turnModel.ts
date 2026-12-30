@@ -14,8 +14,8 @@ export function promptLimit(expires:number, sample:{data?:{at:number};sampledAt?
 // cancellation or expiry. It does not establish a permission decision.
 export function retiredRequest(expires:number, at:number) {
   if (!expires || !at || at>expires+120_000) return
-  return at>=expires ? 'La solicitud caducó. Comprueba el estado en la terminal.' :
-    'La solicitud ya no está disponible en el Mac. No se envió tu respuesta.'
+  return at>=expires ? 'The request expired. Check the state in the terminal.' :
+    'The request is no longer available on the Mac. Your answer was not sent.'
 }
 
 type Change = Workspace['status']['staged'][number]

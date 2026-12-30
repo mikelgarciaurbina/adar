@@ -24,7 +24,7 @@ for (const name of ['terminal', 'editor']) {
   const hash = createHash('sha256').update(js).digest('base64')
   const policy = `default-src 'none'; script-src 'sha256-${hash}'; style-src 'unsafe-inline'; font-src data:; img-src data:; base-uri 'none'; form-action 'none'; connect-src 'none'; frame-src 'none'`
   const css = name === 'terminal' ? await readFile('../node_modules/@xterm/xterm/css/xterm.css', 'utf8') : ''
-  const html = `<!doctype html><html lang="es"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="${policy}"><meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no"><style>${base}\n${css}</style></head><body><main id="root"></main><script>${js}</script></body></html>`
+  const html = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="${policy}"><meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no"><style>${base}\n${css}</style></head><body><main id="root"></main><script>${js}</script></body></html>`
   await writeFile('src/generated/' + name + '.js', 'module.exports = ' + JSON.stringify(html) + '\n')
   await writeFile('src/generated/' + name + '.d.ts', 'declare const html: string\nexport default html\n')
 }

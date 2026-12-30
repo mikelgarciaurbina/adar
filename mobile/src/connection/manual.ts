@@ -5,9 +5,9 @@ import { PIN_PREFIX } from '@adar/mobile-protocol'
 export function manualFields(fingerprint: string, code: string) {
   const pin = fingerprint.replace(/[-:\s]/g, '').toLowerCase()
   const key = code.replace(/[\s-]/g, '')
-  const pinError = /[^a-f0-9]/.test(pin) ? 'Usa solo cifras del 0 al 9 y letras de la A a la F.'
-    : pin.length > PIN_PREFIX ? 'Sobran caracteres. Copia los seis grupos de cuatro que aparecen junto al QR.' : ''
-  const codeError = /\D/.test(key) || key.length > 8 ? 'Copia solo las ocho cifras del código del Mac.' : ''
+  const pinError = /[^a-f0-9]/.test(pin) ? 'Use only digits from 0 to 9 and letters from A to F.'
+    : pin.length > PIN_PREFIX ? 'Too many characters. Copy the six groups of four shown beside the QR code.' : ''
+  const codeError = /\D/.test(key) || key.length > 8 ? 'Copy only the eight digits of the Mac’s code.' : ''
   return {
     pin, key, pinError, codeError,
     canCheck: !pinError && pin.length === PIN_PREFIX,

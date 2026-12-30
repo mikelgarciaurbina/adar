@@ -16,6 +16,7 @@ import { Wait, join, short } from './git'
 import { projectLabel } from './projects'
 import { ReviewFiles, useNotes } from './reviewFiles'
 import { agentMessage, currentSource, privateKey, rangeLabel, otherVersion, workPair, type WorkMessage, type WorkSource } from './reviewModel'
+import { LOCALE } from '../components/dates'
 
 export function WorkReview({p,session,selected,finish}:{p:Project;session?:string;selected?:string;finish?:string}) {
   const scope=privateKey(p)
@@ -34,41 +35,41 @@ export function WorkReview({p,session,selected,finish}:{p:Project;session?:strin
     if (!range) return
     put('work',scope,{head:range.head,tip:range.tip})
     filter('new')
-    notify('Revisión privada marcada en este dispositivo.')
+    notify('Private review marked on this device.')
   }
   if (finish && range && allowed && p.sha && !p.conflicts) {
     const back=()=>show({kind:'work',session:target},p.id,undefined,true)
     if (finish!==workPair(scope,range)) return <>
-      <Title title="Revisar en privado" subtitle={projectLabel(p)} back={back}/>
-      <Empty title="El trabajo cambió en el Mac" note="Comprueba los cambios antes de terminar. Conservas tus notas privadas.">
-        <Button onPress={back}>Volver al diff</Button>
+      <Title title="Review privately" subtitle={projectLabel(p)} back={back}/>
+      <Empty title="The work changed on the Mac" note="Check the changes before finishing. Your private notes are kept.">
+        <Button onPress={back}>Back to the diff</Button>
       </Empty>
     </>
     return <FinishReview key={scope} p={p} scope={scope} range={range} id={target} mark={mark} back={back}/>
   }
   return <>
-    <Title title="Revisar en privado" subtitle={projectLabel(p)} end={<View style={row}>
-      <Tag>Solo tú</Tag><IconButton icon={RefreshCw} label="Actualizar comparación" onPress={()=>result.refetch()} disabled={!allowed || !p.sha || !!p.conflicts}/>
+    <Title title="Review privately" subtitle={projectLabel(p)} end={<View style={row}>
+      <Tag>Only you</Tag><IconButton icon={RefreshCw} label="Refresh comparison" onPress={()=>result.refetch()} disabled={!allowed || !p.sha || !!p.conflicts}/>
     </View>}/>
-    {!allowed?<Denied grant="files"/>:!p.sha?<Empty title="Crea primero un commit" note="Cuando haya un punto de partida podrás revisar incluso lo que siga sin commit."/>:
-      p.conflicts?<Empty title="Resuelve los conflictos para revisar el trabajo"><Button onPress={()=>selectProject(p.id,'changes')}>Ver conflictos</Button></Empty>:
+    {!allowed?<Denied grant="files"/>:!p.sha?<Empty title="Make a commit first" note="Once there is a starting point you can review even what is not committed yet."/>:
+      p.conflicts?<Empty title="Resolve the conflicts to review the work"><Button onPress={()=>selectProject(p.id,'changes')}>View conflicts</Button></Empty>:
       !range?<Wait query={result}/>:<>
         <ReviewFiles key={mode} id={scope+'/'+mode} p={p} scope={scope} from={onlyNew?range.since!:range.base} head={range.head} selected={selected} header={<>
           <View style={[inset,{gap:10,paddingTop:14,paddingBottom:6}]}>
             <View style={row}><LockKeyhole color={t.dim} size={16}/>
-              <Label style={fill} size={15}>{(range.baseRef || short(range.base))+' frente a tu carpeta en el Mac'}</Label></View>
-            <Hint mono>{join(short(range.base)+' → '+short(range.head),range.uncommitted+' sin commit')}</Hint>
-            {range.sinceState==='ancestor' && !!range.since && <Options value={mode} values={[['all','Todo'],['new','Desde mi revisión']]} onChange={filter}/>}
+              <Label style={fill} size={15}>{(range.baseRef || short(range.base))+' compared with your folder on the Mac'}</Label></View>
+            <Hint mono>{join(short(range.base)+' → '+short(range.head),range.uncommitted+' uncommitted')}</Hint>
+            {range.sinceState==='ancestor' && !!range.since && <Options value={mode} values={[['all','All'],['new','Since my review']]} onChange={filter}/>}
           </View>
-          {!!range.uncommittedLeftOut && <Banner title={pluralize(range.uncommittedLeftOut,'archivo sin commit se ha quedado fuera por su tamaño. Revísalo','archivos sin commit se han quedado fuera por su tamaño. Revísalos')+' en el Mac.'}/>}
+          {!!range.uncommittedLeftOut && <Banner title={pluralize(range.uncommittedLeftOut,'uncommitted file was left out because of its size. Review it','uncommitted files were left out because of their size. Review them')+' on the Mac.'}/>}
           {!!rangeLabel(range) && <Banner title={rangeLabel(range)} color={t.info}/>}
         </>}>
-          <Hint style={[inset,{paddingVertical:16}]}>Añade notas tocando una línea en el diff. Aquí solo las ves tú.</Hint>
+          <Hint style={[inset,{paddingVertical:16}]}>Add notes by tapping a line in the diff. Only you see them here.</Hint>
         </ReviewFiles>
         <Dock>
-          <Hint style={fill}>{pluralize(pending,'nota pendiente','notas pendientes')+
-            (pending<notes.length?' · '+(notes.length-pending)+' en terminal':'')}</Hint>
-          <Button variant="main" onPress={()=>show({kind:'work',session:target,finish:workPair(scope,range)},p.id,undefined,!selected)}>Terminar</Button>
+          <Hint style={fill}>{pluralize(pending,'pending note')+
+            (pending<notes.length?' · '+(notes.length-pending)+' in the terminal':'')}</Hint>
+          <Button variant="main" onPress={()=>show({kind:'work',session:target,finish:workPair(scope,range)},p.id,undefined,!selected)}>Finish</Button>
         </Dock>
       </>}
   </>
@@ -105,9 +106,9 @@ function FinishReview({p,range,scope,id,mark,back}:{
     const {epoch}=useLink.getState()
     const label=agent && sessionName(agent)
     const transfer:WorkMessage={...current,scope,draft,message,previous}
-    if (!launch && agent && !await confirm('Preparar para '+label,
-      join(projectLabel(p),short(range.head),new Date(agent.startedAt).toLocaleTimeString('es'))+'\n'+value+
-      '\n\nRevisa el borrador en la terminal. Solo se enviará al pulsar Intro con el control de esta sesión.','Ir al agente')) return
+    if (!launch && agent && !await confirm('Prepare for '+label,
+      join(projectLabel(p),short(range.head),new Date(agent.startedAt).toLocaleTimeString(LOCALE))+'\n'+value+
+      '\n\nReview the draft in the terminal. It is only sent when you press Enter with control of this session.','Go to the agent')) return
     if (page!==here() || epoch!==useLink.getState().epoch) return
     check(true)
     try {
@@ -120,13 +121,13 @@ function FinishReview({p,range,scope,id,mark,back}:{
       if (workPair(scope,range)!==workPair(privateKey(next),now) || !currentSource(current,{...now,notes:fresh}) ||
           (useBuffers.getState().messages[scope+'/message']??'')!==draft) {
         invalidate(p.id,true)
-        notify('El trabajo o las notas han cambiado. Revisa la comparación antes de preparar el mensaje.')
+        notify('The work or the notes changed. Review the comparison before preparing the message.')
         return
       }
       if (launch) return show({kind:'launcher',prompt:message,work:transfer},p.id)
       const recipient=eligibleAgent(live.data?.terminals??[],p.id,chosen)
       if (!recipient || recipient.agent!==agent?.agent) {
-        notify('La sesión elegida terminó o cambió de agente. El mensaje sigue aquí.')
+        notify('The chosen session ended or has another agent. The message is still here.')
         return
       }
       goAgent(recipient,message,transfer)
@@ -136,7 +137,7 @@ function FinishReview({p,range,scope,id,mark,back}:{
     if (checking || !online) return
     const page=here()
     const {epoch}=useLink.getState()
-    if (notes.length && !await confirm('Terminar en privado','Las notas siguen en este dispositivo y no se envía ningún mensaje.','Marcar como revisado')) return
+    if (notes.length && !await confirm('Finish privately','The notes stay on this device and no message is sent.','Mark as reviewed')) return
     if (here()!==page || epoch!==useLink.getState().epoch) return
     check(true)
     try {
@@ -146,7 +147,7 @@ function FinishReview({p,range,scope,id,mark,back}:{
       if (here()!==page || epoch!==live.epoch || live.status!=='online' || !next || !permitted(next,'files')) return
       if (workPair(scope,range)!==workPair(privateKey(next),now)) {
         invalidate(p.id,true)
-        notify('El trabajo ha cambiado. Revisa la nueva comparación antes de terminar.')
+        notify('The work changed. Review the new comparison before finishing.')
         return
       }
       mark()
@@ -154,29 +155,29 @@ function FinishReview({p,range,scope,id,mark,back}:{
     } finally {check(false)}
   }
   return <>
-    <Title title="Preparar mensaje" subtitle={projectLabel(p)} back={back}/>
+    <Title title="Prepare message" subtitle={projectLabel(p)} back={back}/>
     <Scroll style={[inset,{gap:12}]}>
-      <Section title="Quién lo recibe" style={{paddingHorizontal:0}}/>
+      <Section title="Who receives it" style={{paddingHorizontal:0}}/>
       <Card>
         {available.map(s=><Row key={s.id} title={<View style={row}><AgentMark name={s.agent!}/><Label medium style={fill}>{sessionName(s)}</Label></View>}
-          radio selected={s===agent} note={join(s.name,agentStatus(s),new Date(s.startedAt).toLocaleTimeString('es'))} onPress={()=>set(agentKey(s))} disabled={checking}
+          radio selected={s===agent} note={join(s.name,agentStatus(s),new Date(s.startedAt).toLocaleTimeString(LOCALE))} onPress={()=>set(agentKey(s))} disabled={checking}
           end={s===agent?<Check size={18} color={t.accent}/>:<ChevronRight size={16} color={t.dim}/>}/>)}
-        <Row title="Lanzar un agente" icon={Plus} disabled={!ready} onPress={()=>prepare(true)}/>
+        <Row title="Launch an agent" icon={Plus} disabled={!ready} onPress={()=>prepare(true)}/>
       </Card>
-      {!!chosen && !agent && <Banner title="La sesión elegida ya no está disponible. Elige otra para continuar."/>}
+      {!!chosen && !agent && <Banner title="The chosen session is no longer available. Choose another one to continue."/>}
       {!allowed && <Banner icon={Bot} title={accessHelp(['agents','output','terminal','files'],p)}/>}
-      {stale && <Banner title="Hay notas de otra versión. Comprueba las líneas antes de enviarlas."/>}
+      {stale && <Banner title="There are notes from another version. Check the lines before sending them."/>}
       {!!problem && <Banner title={problem}/>}
-      <Hint>Mensaje</Hint>
-      <TextBox multiline value={message} onChangeText={change} editable={!checking} style={{minHeight:170}} accessibilityLabel="Mensaje de revisión"/>
-      {changed && <Banner title="Cambió la comparación o editaste las notas. Revisa el texto antes de continuar."
-        action={<Button small onPress={()=>put('sources',scope,current)}>Conservar mi texto</Button>}/>}
-      {!!draft && <Button small variant="link" disabled={checking} onPress={()=>{edit('');put('sources',scope,undefined)}}>Regenerar desde las notas</Button>}
-      <View style={row}><LockKeyhole size={15} color={t.dim}/><Hint style={fill}>Solo lo recibirá la sesión elegida en tu Mac. No se publica en el proveedor.</Hint></View>
-      <Button onPress={done} disabled={checking || !online}>Terminar sin enviar</Button>
+      <Hint>Message</Hint>
+      <TextBox multiline value={message} onChangeText={change} editable={!checking} style={{minHeight:170}} accessibilityLabel="Review message"/>
+      {changed && <Banner title="The comparison changed or you edited the notes. Review the text before continuing."
+        action={<Button small onPress={()=>put('sources',scope,current)}>Keep my text</Button>}/>}
+      {!!draft && <Button small variant="link" disabled={checking} onPress={()=>{edit('');put('sources',scope,undefined)}}>Write it again from the notes</Button>}
+      <View style={row}><LockKeyhole size={15} color={t.dim}/><Hint style={fill}>Only the chosen session on your Mac receives it. It is not published on the service.</Hint></View>
+      <Button onPress={done} disabled={checking || !online}>Finish without sending</Button>
     </Scroll>
     <Dock><Button style={fill} variant="main" icon={MessageSquare} onPress={()=>prepare()} busy={checking} disabled={!agent || !ready}>
-      {agent?'Preparar para '+sessionName(agent):'Elige un agente'}
+      {agent?'Prepare for '+sessionName(agent):'Choose an agent'}
     </Button></Dock>
   </>
 }

@@ -2,7 +2,7 @@
 
 [Inicio](../README.md) · [Guía de desarrollo](DESARROLLO.md) · [Recorridos del PRD](PRD.md#19-recorridos-de-validación)
 
-**Cliente 0.1.0, protocolo v1.** Estas comprobaciones de desarrollo se hicieron en un Mac con Apple Silicon. Se usaron perfiles temporales, repositorios de prueba y terminales aisladas. Los datos no proceden de cuentas de clientes. Las sesiones y las operaciones de Git sí se ejecutaron en el Mac.
+**Cliente 0.1.0, protocolo v1.** Estas comprobaciones de desarrollo se hicieron en un Mac con Apple Silicon. Se usaron perfiles temporales, repositorios de prueba y terminales aisladas. Los datos no proceden de cuentas de clientes. Las sesiones y las operaciones de Git sí se ejecutaron en el Mac. Entonces la app estaba en español, y los textos citados son los de esa versión. Pasó a inglés el 30 de diciembre de 2026.
 
 ## Qué se ha probado
 

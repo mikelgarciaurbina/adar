@@ -17,7 +17,7 @@ export function sharedTree(catalog:Catalog, device:Paired, path:string, missing=
 }
 
 export const unsafePrune=()=>new RemoteError('PRUNE_BLOCKED',
-  'Comprueba los discos y las carpetas sin compartir en Adar en el Mac. Git limpia todos los registros a la vez.',409)
+  'Check the disks and the folders that are not shared in Adar on the Mac. Git forgets all of them at once.',409)
 
 export async function worktreeRows(catalog:Catalog, device:Paired, repo:Folder, target?:string):Promise<Data['worktrees']> {
   const b=catalog.backend

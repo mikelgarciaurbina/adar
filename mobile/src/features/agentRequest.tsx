@@ -14,6 +14,7 @@ import { projectLabel } from './projects'
 import { promptLimit, retiredRequest } from './turnModel'
 import { asked, elsewhere, fits, questionFits, settled, unread, type Asked } from './requestModel'
 import { copy } from './git'
+import { LOCALE } from '../components/dates'
 
 type Reply=Extract<Action,{kind:'agentDecision'}>['reply']
 function useAnnouncement(title:string|undefined,s:MobileTerminal,p:Project) {
@@ -22,7 +23,7 @@ function useAnnouncement(title:string|undefined,s:MobileTerminal,p:Project) {
     let active=true
     void AccessibilityInfo.isScreenReaderEnabled().then(on=>{
       if (on && active && AppState.currentState==='active')
-        AccessibilityInfo.announceForAccessibility(sessionName(s)+' en '+projectLabel(p)+'. '+title)
+        AccessibilityInfo.announceForAccessibility(sessionName(s)+' in '+projectLabel(p)+'. '+title)
     })
     return ()=>{active=false}
   },[title,s.id,p.id])
@@ -36,13 +37,13 @@ function RetiredAnswers({s}:{s:MobileTerminal}) {
   const text=useBuffers(state=>key && state.messages[key])
   if (!key || !text) return null
   return <>
-    <Button small variant="link" onPress={()=>view(true)}>Ver borrador de una pregunta anterior</Button>
-    {open && <Sheet title="Borrador de respuesta" onClose={()=>view(false)}>
+    <Button small variant="link" onPress={()=>view(true)}>View the draft of an earlier question</Button>
+    {open && <Sheet title="Draft answer" onClose={()=>view(false)}>
       <View style={[inset,{gap:12}]}>
-        <Hint>La pregunta ya no está disponible. Comprueba en la terminal si se respondió antes de reutilizar el texto.</Hint>
+        <Hint>The question is no longer available. Check in the terminal whether it was answered before using the text again.</Hint>
         <Label selectable>{text}</Label>
-        <Button onPress={()=>copy(text)}>Copiar texto</Button>
-        <Button variant="danger" onPress={()=>{view(false);rememberText(key,'')}}>Eliminar borrador</Button>
+        <Button onPress={()=>copy(text)}>Copy text</Button>
+        <Button variant="danger" onPress={()=>{view(false);rememberText(key,'')}}>Delete draft</Button>
       </View>
     </Sheet>}
   </>
@@ -65,7 +66,7 @@ export function AgentPrompt({s,p,inspect,short,typing}:{
   if (r) return <LiveRequest key={r.id} s={s} p={p} r={r} inspect={inspect} short={short} typing={typing} sending={()=>remember('')}/>
   return <>
     {notice && <Banner title={notice} color={t.info}>
-      <IconButton label="Cerrar aviso de la solicitud" icon={X} onPress={()=>remember('')}/>
+      <IconButton label="Dismiss the request" icon={X} onPress={()=>remember('')}/>
     </Banner>}
     <RetiredAnswers s={s}/>
   </>
@@ -90,9 +91,9 @@ function Decide({deny,allow,review,busy,what}:{
 }) {
   const guard=useGuard()
   return <View style={[row,{flexWrap:'wrap'}]}>
-    <Button style={grow} disabled={busy} onPress={guard(deny)}>Rechazar</Button>
-    {review ? <Button style={grow} variant="main" disabled={busy} onPress={guard(review)}>Ver completa</Button> :
-      <Button style={grow} variant="main" busy={busy} label={what && 'Permitir una vez, '+what} onPress={guard(allow)}>Permitir una vez</Button>}
+    <Button style={grow} disabled={busy} onPress={guard(deny)}>Reject</Button>
+    {review ? <Button style={grow} variant="main" disabled={busy} onPress={guard(review)}>View in full</Button> :
+      <Button style={grow} variant="main" busy={busy} label={what && 'Allow once, '+what} onPress={guard(allow)}>Allow once</Button>}
   </View>
 }
 function Options({q,option,pick,busy}:{
@@ -138,8 +139,8 @@ function LiveRequest({s,p,r,inspect,sending,short,typing}:{
   const q=r.question
   const a=useMemo(()=>asked(r),[r])
   const remaining=Math.ceil((limit-now)/1000)
-  useAnnouncement(sent ? 'Respuesta enviada.' : remaining<=0 ? 'La solicitud caducó.' :
-    remaining<=10 ? a.title+'. Quedan diez segundos o menos.' : a.title+'. Solicitud pendiente.',s,p)
+  useAnnouncement(sent ? 'Answer sent.' : remaining<=0 ? 'The request expired.' :
+    remaining<=10 ? a.title+'. Ten seconds or less left.' : a.title+'. Request pending.',s,p)
   function review() {terminals.release(s.id);view(true)}
   async function answer(reply:Reply) {
     if (submitting.current || sent) return
@@ -148,7 +149,7 @@ function LiveRequest({s,p,r,inspect,sending,short,typing}:{
     const live=state.data?.terminals.find(t=>t.id===s.id && t.startedAt===s.startedAt && t.project===p.id)
     if (performance.now()>=limit || state.status!=='online' || live?.request?.id!==r.id) {
       view(false)
-      return notify('Esta solicitud ya no está disponible.')
+      return notify('This request is no longer available.')
     }
     submitting.current=true
     sending()
@@ -162,18 +163,18 @@ function LiveRequest({s,p,r,inspect,sending,short,typing}:{
     } finally {sendingFinished();void sync()}
   }
   function sendingFinished() {send(false);submitting.current=false}
-  if (sent || remaining<=0) return <Banner title={sent?'Respuesta enviada. Comprueba el resultado en la terminal.':'La solicitud ha caducado. Continúa en el Mac.'}/>
+  if (sent || remaining<=0) return <Banner title={sent?'Answer sent. Check the result in the terminal.':'The request has expired. Continue on the Mac.'}/>
   const icon=q?MessageCircleQuestion:ShieldCheck
   // Close the keyboard first. There is no room to read what is asked above it.
   if (typing && !open) return <Banner title={a.title} icon={icon} color={t.accent}>
-    <Button small onPress={()=>{terminals.release(s.id);Keyboard.dismiss()}}>Ver</Button>
+    <Button small onPress={()=>{terminals.release(s.id);Keyboard.dismiss()}}>View</Button>
   </Banner>
   const beside=short && width>=560*scale
   const columns=(width-58-(beside?290*scale:0))/(8.4*scale)
   const room={columns,rows:short?2:Math.min(9,Math.floor(h*.28/(19*scale)))}
   const whole=q?questionFits(q,{columns,rows:short?3:Math.floor(h*.4/(21*scale))}):fits(a,room)
   const allow=()=>answer({kind:'allow'}), deny=()=>answer({kind:'deny'})
-  const time=<Hint color={remaining<=10?t.warn:t.dim} accessibilityLabel={'Caduca en '+remaining+(remaining===1?' segundo':' segundos')}>
+  const time=<Hint color={remaining<=10?t.warn:t.dim} accessibilityLabel={'Expires in '+remaining+(remaining===1?' second':' seconds')}>
     {(remaining>10?Math.ceil(remaining/5)*5:remaining)+' s'}
   </Hint>
   const heading=<View style={row}>
@@ -181,11 +182,11 @@ function LiveRequest({s,p,r,inspect,sending,short,typing}:{
     <Label accessibilityRole="header" strong size={15} style={fill}>{a.title}</Label>
     {time}
   </View>
-  const place=elsewhere(r.cwd,p.name) && <Hint color={t.warn} selectable>{'Carpeta: '+r.cwd}</Hint>
-  const changes=!p.plain && <Button small variant="link" onPress={()=>{view(false);inspect()}}>Ver cambios del turno</Button>
+  const place=elsewhere(r.cwd,p.name) && <Hint color={t.warn} selectable>{'Folder: '+r.cwd}</Hint>
+  const changes=!p.plain && <Button small variant="link" onPress={()=>{view(false);inspect()}}>View the changes of the turn</Button>
   return <>
     <AskDock beside={beside} actions={q ? <View style={[row,{flexWrap:'wrap'}]}>
-      <Button style={grow} disabled={busy} onPress={review}>{whole?'Otra respuesta':'Responder'}</Button>
+      <Button style={grow} disabled={busy} onPress={review}>{whole?'Another answer':'Answer'}</Button>
       {whole && <Send answer={option} busy={busy} send={value=>answer({kind:'answer',text:value})}/>}
     </View> : <Decide key={String(whole)} deny={deny} allow={allow} review={whole?undefined:review} busy={busy} what={a.main}/>}>
       {heading}
@@ -203,13 +204,13 @@ function LiveRequest({s,p,r,inspect,sending,short,typing}:{
       <View style={[inset,{gap:8,paddingBottom:12}]}>
         <Label medium>{projectLabel(p)}</Label>
         {sessionName(s)!=='Claude Code' && <Label lines={2}>{sessionName(s)}</Label>}
-        <View style={row}><Hint style={fill}>{'Claude Code · '+new Date(s.startedAt).toLocaleTimeString('es')}</Hint>{time}</View>
+        <View style={row}><Hint style={fill}>{'Claude Code · '+new Date(s.startedAt).toLocaleTimeString(LOCALE)}</Hint>{time}</View>
         <Hint mono selectable>{r.cwd}</Hint>
         {q?<Label medium>{q.text}</Label>:<>
-          <Hint color={t.warn}>Esta acción usa los permisos de tu cuenta en el Mac. Puede afectar a otras carpetas.</Hint>
+          <Hint color={t.warn}>This action runs with your account’s permissions on the Mac. It can affect other folders.</Hint>
           <Source>{a.main}</Source>
           {a.details.map(d=>d.code && d.value ? <View key={d.key} style={{gap:5}}><Hint>{d.label}</Hint><Source>{d.value}</Source></View> :
-            <Details key={d.key} a={{...a,details:[{...d,value:d.value || 'nada'}]}}/>)}
+            <Details key={d.key} a={{...a,details:[{...d,value:d.value || 'nothing'}]}}/>)}
         </>}
         {changes}
       </View>
@@ -217,9 +218,9 @@ function LiveRequest({s,p,r,inspect,sending,short,typing}:{
       {q ? <>
         <Options q={q} option={option} pick={pick} busy={busy}/>
         <View style={[inset,{gap:12,marginTop:10}]}>
-          <TextBox accessibilityLabel="Respuesta a Claude Code" placeholder="O escribe tu respuesta" value={text}
+          <TextBox accessibilityLabel="Answer to Claude Code" placeholder="Or write your answer" value={text}
             onFocus={()=>pick(undefined)} onChangeText={value=>{pick(undefined);write(value)}} maxLength={4000}/>
-          {!!option && !!text && <Hint>Se usará la opción seleccionada. Toca tu texto para elegirlo.</Hint>}
+          {!!option && !!text && <Hint>The selected option will be used. Tap your text to choose it instead.</Hint>}
           <Send answer={option??text.trim()} busy={busy} send={value=>answer({kind:'answer',text:value})}/>
         </View>
       </> : <View style={[inset,{paddingTop:14}]}><Decide deny={deny} allow={allow} busy={busy}/></View>}
@@ -228,7 +229,7 @@ function LiveRequest({s,p,r,inspect,sending,short,typing}:{
 }
 function Send({answer,busy,send}:{answer?:string;busy:boolean;send:(text:string)=>unknown}) {
   const guard=useGuard()
-  return <Button style={grow} variant="main" disabled={!answer} busy={busy} onPress={guard(()=>answer && send(answer))}>Enviar respuesta</Button>
+  return <Button style={grow} variant="main" disabled={!answer} busy={busy} onPress={guard(()=>answer && send(answer))}>Send answer</Button>
 }
 function Glyph({icon:Icon}:{icon:typeof ShieldCheck}) {
   const t=useTheme()

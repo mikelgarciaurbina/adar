@@ -105,7 +105,7 @@ export function liveEntries(entries:Target[]|undefined,target:Target,status?:Pic
 }
 export function modeChange(diff:Diff) {
   return diff.oldMode && diff.newMode && diff.oldMode!==diff.newMode ?
-    'Cambio de permisos · '+diff.oldMode+' → '+diff.newMode : ''
+    'Mode change · '+diff.oldMode+' → '+diff.newMode : ''
 }
 
 // These numbers are only for reading after a new revision. Never use a

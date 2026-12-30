@@ -4,17 +4,17 @@ import type { Change } from './git'
 
 // The letter in a list, and what a screen reader says for it.
 export const fileMarks:Record<Change['status'],readonly [letter:string,name:string]>={
-  added:['A','Nuevo'],untracked:['A','Nuevo'],modified:['M','Modificado'],deleted:['D','Eliminado'],renamed:['R','Renombrado'],
-  copied:['C','Copiado'],typechange:['T','Cambió de tipo'],conflicted:['!','En conflicto']
+  added:['A','New'],untracked:['A','New'],modified:['M','Modified'],deleted:['D','Deleted'],renamed:['R','Renamed'],
+  copied:['C','Copied'],typechange:['T','Type changed'],conflicted:['!','Conflicted']
 }
 export function lineCounts({additions,deletions,binary}:Pick<Change,'additions'|'deletions'|'binary'>) {
   if (binary) return 'binario'
-  return [additions && pluralize(additions,'línea añadida','líneas añadidas'),
-    deletions && pluralize(deletions,'línea quitada','líneas quitadas')].filter(Boolean).join(', ')
+  return [additions && pluralize(additions,'added line'),
+    deletions && pluralize(deletions,'deleted line')].filter(Boolean).join(', ')
 }
 // Git lists these, but the Mac takes no order about them from a phone.
 export const macReasons:Record<NonNullable<Change['macOnly']>,string>={
-  repository:'Es otro repositorio',submodule:'Es un submódulo',link:'Es un enlace',name:'El móvil no puede usar su nombre o su sitio'
+  repository:'It is another repository',submodule:'It is a submodule',link:'It is a link',name:'Adar Mobile cannot use its name or location'
 }
 export const selectable=(file:Pick<Change,'path'|'macOnly'>)=>!file.macOnly
 
@@ -31,7 +31,7 @@ export function localFiles({status}:Pick<Workspace,'status'>,split:boolean) {
   return { rest,ready,outside:[...outside.values()],count:new Set([...rest,...ready].map(e=>e.file.path)).size }
 }
 
-// What a commit takes, and what stays out. «Todo» leaves out what only the
+// What a commit takes, and what stays out. “All” leaves out what only the
 // Mac can add. A commit of the index has whatever is in it already.
 export function commitFiles({status}:Pick<Workspace,'status'>,all:boolean,paths?:string[]) {
   const staged:Change[]=status.staged,unstaged:Change[]=status.unstaged

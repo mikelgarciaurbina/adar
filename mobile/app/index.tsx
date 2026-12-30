@@ -23,8 +23,8 @@ export default function Index() {
     }, () => {if (current) fail(true)})
     return () => { current = false }
   }, [reason,picker,retry])
-  if (failed) return <Empty title="Desbloquea el dispositivo" note="No se ha podido acceder a las claves de tus equipos.">
-    <Button onPress={() => {fail(false);again(i=>i+1)}}>Volver a intentar</Button></Empty>
+  if (failed) return <Empty title="Unlock your device" note="Could not access the keys of your Macs.">
+    <Button onPress={() => {fail(false);again(i=>i+1)}}>Try again</Button></Empty>
   if (!list) return <Busy />
   return <View style={{ flex: 1 }}><Accounts list={list} set={set} reason={reason} /></View>
 }

@@ -34,16 +34,16 @@ export interface WriteContext {
   workspace(): Promise<Workspace>
   checkRemoval(other:Folder): Promise<void>
 }
-const markers = () => new RemoteError('MARKERS','Quedan marcadores de conflicto. Revisa el resultado antes de continuar.',409)
+const markers = () => new RemoteError('MARKERS','Some conflict markers are left. Check the result before continuing.',409)
 function moved(r:OperationResult):Outcome {
   const head=r.moved?{previous:r.moved.from,sha:r.moved.to,branch:r.moved.branch}:{}
-  if (r.conflicts.length) return {...head,conflicts:r.conflicts,message:'Hay conflictos por resolver.'}
+  if (r.conflicts.length) return {...head,conflicts:r.conflicts,message:'There are conflicts to resolve.'}
   if (r.state!=='none') return {...head,code:'PAUSED',message:
     /nothing left to commit|previous cherry-pick is now empty/i.test(r.message) ?
-      'No quedan cambios que guardar en este paso. Revisa si quieres saltarlo.' :
-      r.commitRefused ? 'Git no aceptó el commit. Revisa los hooks y la firma en el Mac. El paso sigue pendiente.' :
-      'Git está en pausa. Revisa el paso y los cambios pendientes en el Mac.'}
-  if (!r.ok) throw new RemoteError('NOT_APPLIED','Git no pudo aplicar el cambio. Revisa el estado del proyecto.',409)
+      'This step has no changes left to commit. You can skip it.' :
+      r.commitRefused ? 'Git did not accept the commit. Check the hooks and signing on the Mac. The step is still pending.' :
+      'Git is paused. Review the step and the pending changes on the Mac.'}
+  if (!r.ok) throw new RemoteError('NOT_APPLIED','Git could not apply the change. Check the state of the project.',409)
   return head
 }
 
@@ -51,17 +51,17 @@ function moved(r:OperationResult):Outcome {
  * caller can also see which relative submodule needs attention. */
 export class ModuleFailure extends RemoteError {
   constructor(readonly modules:NonNullable<Result['modules']>,done:number,total:number,code:string) {
-    super(code, (total>1?'Actualizados '+done+' de '+total+'. ':'')+
-      (modules.length===1?modules[0].message:'Hay '+modules.length+' carpetas por revisar.'),409)
+    super(code, (total>1?'Updated '+done+' of '+total+'. ':'')+
+      (modules.length===1?modules[0].message:'There are '+modules.length+' folders to check.'),409)
   }
 }
 function moduleError(err:unknown) {
   const code=err instanceof AdarError||err instanceof RemoteError?err.code:'UNKNOWN'
-  if (code==='STALE') return {code,message:'Cambió el origen, el índice o el commit. Revisa la actualización.'}
-  if (code==='AUTH_FAILED'||code==='CANCELLED') return {code,message:'Revisa el acceso al remoto en el Mac.'}
-  if (code==='NETWORK') return {code,message:'No se pudo contactar con el remoto desde el Mac.'}
-  if (code==='FORBIDDEN') return {code,message:'La carpeta no está permitida. Revísala en el Mac.'}
-  return {code:'SUBMODULE',message:'No se pudo actualizar. Revisa la carpeta y el acceso al remoto en el Mac.'}
+  if (code==='STALE') return {code,message:'The source, the index or the commit changed. Review the update.'}
+  if (code==='AUTH_FAILED'||code==='CANCELLED') return {code,message:'Check access to the remote on the Mac.'}
+  if (code==='NETWORK') return {code,message:'The Mac could not reach the remote.'}
+  if (code==='FORBIDDEN') return {code,message:'The folder is not allowed. Check it on the Mac.'}
+  return {code:'SUBMODULE',message:'Could not update. Check the folder and access to the remote on the Mac.'}
 }
 
 export async function git(c: WriteContext, a: Action, w: Workspace): Promise<Outcome> {
@@ -78,7 +78,7 @@ export async function git(c: WriteContext, a: Action, w: Workspace): Promise<Out
     (a.kind === 'branch' && a.checkout) || (a.kind === 'partial' && a.mode === 'discard') ||
     (a.kind === 'removeWorktree' && a.finish) ||
     (a.kind === 'commit' && (w.state !== 'merge' || !!conflicted.length || a.amend || a.all || a.paths))
-  )) throw new RemoteError('IN_PROGRESS','Hay una operación en curso. Revísala en Cambios.',409)
+  )) throw new RemoteError('IN_PROGRESS','An operation is in progress. Check it in Changes.',409)
   if (a.kind==='stash' && a.staged && (a.paths || a.untracked || a.keepIndex)) throw invalid()
   const changed = new Set([...staged, ...unstaged, ...conflicted].map(x => x.path))
   const dirty = new Set(unstaged.map(x=>x.path))
@@ -88,20 +88,20 @@ export async function git(c: WriteContext, a: Action, w: Workspace): Promise<Out
     // git add and git reset can both remove unmerged index entries. Only
     // resolve/mark resolved may make that choice on behalf of the phone.
     const paths = a.kind==='partial' ? [a.path] : a.paths
-    if (paths.some(path=>unresolved.has(path))) throw new RemoteError('IN_PROGRESS','Resuelve el conflicto antes de preparar este archivo.',409)
+    if (paths.some(path=>unresolved.has(path))) throw new RemoteError('IN_PROGRESS','Resolve the conflict before staging this file.',409)
   }
   if ('remote' in a && a.remote && a.kind !== 'addRemote' && !w.remotes.some(r => r.name === a.remote)) throw stale()
   if (a.kind==='addRemote' || a.kind==='renameRemote') {
     const name=a.kind==='addRemote'?a.remote:a.name
     if ((a.kind==='renameRemote' && remoteCaseClash(name,a.remote)) ||
         w.remotes.some(r=>(a.kind==='addRemote' || r.name!==a.remote) && overlapsRemote(name,r.name)))
-      throw new RemoteError('AMBIGUOUS_REMOTE','El nombre se solapa con otro remoto. Elige un nombre distinto.',409)
+      throw new RemoteError('AMBIGUOUS_REMOTE','The name overlaps with another remote. Choose a different name.',409)
   }
   if (w.remotes.some(r=>r.caseConflict && (
     a.kind==='fetch' && !a.remote ||
     'remote' in a && r.name===a.remote ||
     a.kind==='upstream' && a.upstream?.startsWith(r.name+'/')
-  ))) throw new RemoteError('AMBIGUOUS_REMOTE','Hay remotos cuyo nombre solo se distingue por mayúsculas. Revísalos en el Mac.',409)
+  ))) throw new RemoteError('AMBIGUOUS_REMOTE','Some remotes have names that differ only in upper and lower case. Check them on the Mac.',409)
   // A rename is one row in the review, two literal paths in Git. Copies
   // leave the source alone. Do not let a path naming an old file include
   // a replacement directory and every new file in it.
@@ -126,8 +126,8 @@ export async function git(c: WriteContext, a: Action, w: Workspace): Promise<Out
     const old=f.status==='deleted' ? f.path : f.status==='renamed' ? f.oldPath : undefined
     if (!old || !selected.has(f.path) || dirty.has(old)) continue
     if (await fs.lstat(join(p,old)).then(s=>!s.isDirectory(),()=>false)) throw new FileError('STAGED_ONLY',
-      quoted(old)+' ya no está en lo preparado, pero sigue en el disco. Prepara el resto y guarda solo lo preparado.',
-      'Un archivo ya no está en lo preparado, pero sigue en el disco. Prepara el resto y guarda solo lo preparado.')
+      quoted(old)+' is no longer staged, but it is still on disk. Stage the rest and commit only what is staged.',
+      'A file is no longer staged, but it is still on disk. Stage the rest and commit only what is staged.')
   }
   if (selected) {
     const available=a.kind==='unstage' ? prepared : a.kind==='stage' || a.kind==='discard' ? dirty : changed
@@ -159,14 +159,14 @@ export async function git(c: WriteContext, a: Action, w: Workspace): Promise<Out
     const target=a.kind==='pull' ? w.status.upstream : a.remote+'/'+(a.kind==='push'?a.target:a.branch)
     if (!target || (target===w.status.upstream && w.ambiguousUpstream) ||
         (a.kind!=='pull' && splitRemoteRef(target,w.remotes.map(r=>r.name))?.remote!==a.remote))
-      throw new RemoteError('AMBIGUOUS_REMOTE','El nombre puede pertenecer a otra rama o remoto. Comprueba el seguimiento y el destino en el Mac.',409)
+      throw new RemoteError('AMBIGUOUS_REMOTE','The name may belong to another branch or remote. Check the upstream and the destination on the Mac.',409)
   }
   if (publication) {
     const remote=await singleDestination(b,p,a.remote,endpoint)
     if (a.kind==='push' && a.lease && remote.fetchUrl!==remote.pushUrl)
-      throw new RemoteError('DIFFERENT_DESTINATION','El remoto usa otra dirección de escritura. Revisa el destino en el Mac antes de forzar el push.',409)
+      throw new RemoteError('DIFFERENT_DESTINATION','The remote pushes to a different address. Check the destination on the Mac before force pushing.',409)
     if ((a.kind==='deleteRemoteTag'||a.kind==='deleteRemoteBranch') && remote.fetchUrl!==remote.pushUrl)
-      throw new RemoteError('DIFFERENT_DESTINATION','El remoto usa otra dirección de escritura. Verifica el destino y borra la referencia desde el Mac.',409)
+      throw new RemoteError('DIFFERENT_DESTINATION','The remote pushes to a different address. Check the destination and delete the reference from the Mac.',409)
   }
   // Git's --no-overwrite-ignore flag alone doesn't cover a three-way
   // merge. Check the incoming tree before Git updates this checkout.
@@ -199,8 +199,8 @@ export async function git(c: WriteContext, a: Action, w: Workspace): Promise<Out
     case 'commit': {
       if (!a.message.trim() || conflicted.length || (a.paths && (a.all || a.amend || w.state !== 'none'))) throw invalid()
       const partial=paths?.find(path => prepared.has(path) && dirty.has(path))
-      if (partial!==undefined) throw new FileError('STALE',quoted(partial)+' está preparado solo en parte. Prepáralo entero o guarda solo lo preparado.',
-        'Hay un archivo preparado solo en parte. Prepáralo entero o guarda solo lo preparado.')
+      if (partial!==undefined) throw new FileError('STALE',quoted(partial)+' is only partly staged. Stage all of it or commit only what is staged.',
+        'A file is only partly staged. Stage all of it or commit only what is staged.')
       // --only uses exactly the reviewed paths, including new files, and
       // preserves unrelated index entries even if a hook fails or is cancelled.
       if (a.all && (w.state !== 'none' || a.amend || !changed.size)) throw stale()
@@ -210,25 +210,25 @@ export async function git(c: WriteContext, a: Action, w: Workspace): Promise<Out
       const sha = await b.commit(p, { message: a.message, expect, amend: a.amend, paths, signoff: a.signoff })
       const names=paths ?? staged.flatMap(f=>f.status==='renamed' && f.oldPath ? [f.path,f.oldPath] : [f.path])
       if (!await b.confirmedCommit(p,expect.sha,expect.branch,sha,!!a.amend,{message:a.message,names}).catch(()=>false)) {
-        throw new RemoteError('CHECK_COMMIT','Comprueba el grafo antes de repetir. No se pudo identificar con certeza el commit guardado.',409)
+        throw new RemoteError('CHECK_COMMIT','Check the graph before repeating. Could not tell for certain which commit was made.',409)
       }
       // Only a path-limited commit updates the index itself. If a separate
       // process staged more while a regular commit ran, keep the old proof.
       const indexStamp=paths ? await b.indexVersion(p).catch(()=>undefined) : w.indexStamp
-      const saved='Commit guardado en el Mac.'
+      const saved='Commit made on the Mac.'
       const notes:string[]=[]
       if (left.size) {
         const [first]=left.keys()
-        notes.push(left.size===1 ? 'Quedó fuera '+quoted(first)+', que solo se puede incluir desde el Mac.' :
-          'Quedaron fuera '+left.size+' elementos que solo se pueden incluir desde el Mac. El primero es '+quoted(first)+'.')
+        notes.push(left.size===1 ? quoted(first)+' was left out. It can only be included from the Mac.' :
+          left.size+' items were left out. They can only be included from the Mac. The first is '+quoted(first)+'.')
       }
       // Git reads the index once more by itself, and a hook can change it.
       const reviewed=new Set(names)
       const extra=(await b.committedNames(p,expect.sha,sha).catch(()=>[])).filter(name=>!reviewed.has(name))
-      if (extra.length) notes.push(extra.length===1 ? 'Incluye también '+quoted(extra[0])+', que se preparó mientras se guardaba.' :
-        'Incluye también '+extra.length+' archivos que se prepararon mientras se guardaba. El primero es '+quoted(extra[0])+'.')
+      if (extra.length) notes.push(extra.length===1 ? 'It also includes '+quoted(extra[0])+', which was staged while committing.' :
+        'It also includes '+extra.length+' files that were staged while committing. The first is '+quoted(extra[0])+'.')
       return { sha, previous:expect.sha??undefined, branch: expect.branch ?? undefined, indexStamp,
-        message:[saved,...notes].join(' '), brief:notes.length?saved+' Revisa en el grafo qué archivos contiene.':undefined }
+        message:[saved,...notes].join(' '), brief:notes.length?saved+' Check in the graph which files it contains.':undefined }
     }
     case 'identity': await b.setIdentity(p, a.name, a.email, 'local'); break
     case 'branch': await b.createBranch(p, a.name, a.from, { checkout: a.checkout }); break
@@ -236,10 +236,10 @@ export async function git(c: WriteContext, a: Action, w: Workspace): Promise<Out
       const local=w.refs.branches.find(r=>r.name===a.branch)
       const ref=a.remote?w.refs.remotes.find(r=>!r.isSymbolic && r.remote===a.remote && r.name===a.remote+'/'+a.branch):local
       if (!ref || a.expected && ref.sha!==a.expected) throw stale()
-      if (a.remote && local) throw new RemoteError('LOCAL_EXISTS','Ya hay una rama local con ese nombre. Compara los commits antes de cambiar.',409)
-      if (ref.worktree) throw new RemoteError('IN_USE','La rama está en uso en otro worktree.',409)
+      if (a.remote && local) throw new RemoteError('LOCAL_EXISTS','There is already a local branch with that name. Compare the commits before switching.',409)
+      if (ref.worktree) throw new RemoteError('IN_USE','The branch is in use in another worktree.',409)
       await b.checkoutKnown(p,{sha:ref.sha,branch:a.branch,remote:a.remote},c.check)
-      return {sha:ref.sha,previous:expect.sha??undefined,branch:a.branch,message:'Rama cambiada.'}
+      return {sha:ref.sha,previous:expect.sha??undefined,branch:a.branch,message:'Switched branch.'}
     }
     case 'detach': await b.checkoutKnown(p,{sha:a.sha},c.check); break
     case 'rename': await b.renameBranch(p, a.branch, a.name); break
@@ -290,14 +290,14 @@ export async function git(c: WriteContext, a: Action, w: Workspace): Promise<Out
       const result=await b.cherryPick(p, a.shas, { noCommit: a.noCommit, selectionOrder: true, mainline: a.mainline })
       const status=moved(result)
       if (!result.ok || result.conflicts.length || result.state!=='none') return status
-      if (a.noCommit) return await b.indexVersion(p)===w.indexStamp ? {...status,code:'NOTHING',message:'No había nada que aplicar. Esos cambios ya estaban en la rama.'} : status
+      if (a.noCommit) return await b.indexVersion(p)===w.indexStamp ? {...status,code:'NOTHING',message:'There was nothing to apply. Those changes were already in the branch.'} : status
       const {sha}=(await b.getRepoInfo(p)).head
       const made=sha!==w.head.sha ? (await b.getRebaseCommits(p,w.head.sha ?? 'ROOT')).length : 0
       if (!made) return {...status,code:'NOTHING',message:a.shas.length===1 ?
-        'Ese cambio ya estaba en la rama. No se creó ningún commit.' : 'Esos cambios ya estaban en la rama. No se creó ningún commit.'}
+        'That change was already in the branch. No commit was created.' : 'Those changes were already in the branch. No commit was created.'}
       const already=a.shas.length-made
-      return already>0 ? {...status,message:(made===1?'1 commit aplicado. ':made+' commits aplicados. ')+
-        (already===1?'El otro ya estaba en la rama.':'Los otros '+already+' ya estaban en la rama.')} : status
+      return already>0 ? {...status,message:(made===1?'1 commit applied. ':made+' commits applied. ')+
+      (already===1?'The other one was already in the branch.':'The other '+already+' were already in the branch.')} : status
     }
     case 'revert': return moved(await b.revert(p, a.sha, { noCommit: a.noCommit, mainline: a.mainline }))
     case 'reset': {
@@ -339,7 +339,7 @@ export async function git(c: WriteContext, a: Action, w: Workspace): Promise<Out
       if (w.state==='none' || w.state==='bisect' || conflicted.length || (a.message!==undefined &&
         (w.state==='am' || !w.step?.message || !a.message.trim()))) throw invalid()
       if (w.step?.edit && unstaged.some(f=>f.status!=='untracked'))
-        throw new RemoteError('UNSTAGED','Prepara los cambios pendientes en los archivos seguidos antes de continuar el rebase.',409)
+        throw new RemoteError('UNSTAGED','Stage the pending changes in tracked files before continuing the rebase.',409)
       return moved(await b.continueOperation(p, { message: a.message }))
     case 'abort': await b.abortOperation(p); break
     case 'skip':
@@ -362,7 +362,7 @@ export async function git(c: WriteContext, a: Action, w: Workspace): Promise<Out
       await b.deleteRemoteTag(p, a.remote, a.name, a.expected)
       break
     case 'stash': {
-      if (!w.head.sha) throw new RemoteError('UNBORN','Crea el primer commit antes de guardar en stash.',409)
+      if (!w.head.sha) throw new RemoteError('UNBORN','Make the first commit before stashing.',409)
       if (paths) {
         const subset=paths
         const untracked=unstaged.filter(f=>f.status==='untracked' && selected?.has(f.path)).map(f=>f.path)
@@ -375,11 +375,11 @@ export async function git(c: WriteContext, a: Action, w: Workspace): Promise<Out
             c.check()
           }})
         if (!result.cleaned) return {code:'STASH_KEPT',
-          message:'Se guardó el stash. Revisa los archivos y el índice en el Mac, porque la limpieza no terminó.'}
+          message:'The stash was saved. Check the files and the index on the Mac, because the cleanup did not finish.'}
       } else {
         await b.stashSave(p, { includeUntracked: a.untracked, keepIndex: a.keepIndex, staged: a.staged, message: a.message })
       }
-      return {message:'Cambios guardados en stash.'}
+      return {message:'Changes stashed.'}
     }
     case 'applyStash': {
       const current=w.refs.stashes.find(s=>s.sha===a.sha)
@@ -394,7 +394,7 @@ export async function git(c: WriteContext, a: Action, w: Workspace): Promise<Out
         return false
       }
       if (extra.length && (await occupied() || details.files.some(f=>dirty.has(f.path) || f.oldPath && dirty.has(f.oldPath))))
-        throw new RemoteError('DIRTY_WORKTREE','Hay cambios o archivos nuevos en las mismas rutas. Revísalos antes de aplicar el stash.',409)
+        throw new RemoteError('DIRTY_WORKTREE','There are changes or new files at the same paths. Review them before applying the stash.',409)
       // A plain apply restores the working version, but it can strand an
       // earlier, staged version. Keep its only copy when falling back.
       let separate=false
@@ -409,7 +409,7 @@ export async function git(c: WriteContext, a: Action, w: Workspace): Promise<Out
       c.check()
       const applied=await b.stashApply(p,a.index,{pop:false,restoreIndex:a.restoreIndex,sha:a.sha}).catch(async error=>{
         if (extra.length && await occupied()) throw new RemoteError('STASH_PARTIAL',
-          'El stash se conserva. Git no terminó y hay archivos nuevos en esas rutas. Revísalos en Cambios.',409)
+          'The stash is kept. Git did not finish and there are new files at those paths. Review them in Changes.',409)
         throw error
       })
       const status=moved(applied)
@@ -418,18 +418,18 @@ export async function git(c: WriteContext, a: Action, w: Workspace): Promise<Out
       const fallback=kept||applied.message.startsWith(NO_INDEX_NOTE)
       if (a.pop) {
         if (separate && (!a.restoreIndex || fallback)) return {code:'STASH_KEPT',
-          message:'Cambios aplicados sin preparar. Conservamos el stash porque también contiene otra versión preparada.'}
+          message:'Changes applied, unstaged. The stash is kept because it also contains another staged version.'}
         try {
           c.check()
           await b.stashDrop(p,a.index,a.sha)
         } catch {
-          return {code:'STASH_KEPT',message:'Cambios aplicados. Comprueba en el Mac si se retiró la entrada antes de continuar.'}
+          return {code:'STASH_KEPT',message:'Changes applied. Check on the Mac whether the stash was removed before continuing.'}
         }
       }
       if (fallback) return {code:'STASH_PLAIN',message:kept?
-        'Conservamos lo que ya estaba preparado. Los cambios se aplicaron sin preparar.':
-        'Git no pudo recuperar el índice por separado. Los cambios se aplicaron sin preparar.'}
-      return {message:a.pop?'Stash aplicado y retirado.':'Stash aplicado.'}
+        'What was already staged is kept. The changes were applied unstaged.':
+        'Git could not restore the index separately. The changes were applied unstaged.'}
+      return {message:a.pop?'Stash applied and removed.':'Stash applied.'}
     }
     case 'dropStash': await b.stashDrop(p, a.index, a.sha); break
     case 'fetch': await b.fetch(p, { all: !a.remote, remote: a.remote, prune: a.prune, opId }); break
@@ -448,13 +448,13 @@ export async function git(c: WriteContext, a: Action, w: Workspace): Promise<Out
           s.refs.branches.find(r=>r.fullName===current.fullName),s.refs.remotes.find(r=>r.fullName===upstream.fullName)?.sha,
           s.remotes.find(r=>r.name===upstream.remote)?.endpoint])
         if (used(fresh)!==used(w)) throw new RemoteError('STALE',
-          'Las referencias cambiaron. Compara los nuevos commits antes de hacer pull.',409)
+          'The references changed. Compare the new commits before pulling.',409)
         if (a.mode==='rebase' && fresh.filesStamp!==w.filesStamp) throw new RemoteError('STALE',
-          'Han cambiado los archivos durante el fetch. Revísalos antes de reescribir los commits.',409)
+          'The files changed during the fetch. Review them before rewriting the commits.',409)
         c.check()
         if (a.mode==='ff-only' && fresh.status.ahead && fresh.status.behind) throw new RemoteError('DIVERGED',
-          'Las ramas han divergido. Revisa si prefieres merge o rebase.',409)
-        if (!fresh.status.behind) return {message:'La rama ya está al día.'}
+          'The branches have diverged. Decide whether to merge or rebase.',409)
+        if (!fresh.status.behind) return {message:'The branch is already up to date.'}
         await b.protectUntracked(p,upstream.sha,a.mode!=='rebase')
         const message=a.mode==='merge' ? await b.mergeTitle(p,upstream.fullName,upstream.sha) : undefined
         c.check()
@@ -473,9 +473,9 @@ export async function git(c: WriteContext, a: Action, w: Workspace): Promise<Out
           b.trackedBranch(p,a.branch).catch(()=>null)
         ])
         if (tracking!==a.remote+'/'+a.target || configured?.remote!==a.remote || configured.merge!=='refs/heads/'+a.target) return {sha:w.head.sha, branch:a.target, code:'UPSTREAM',
-          message:'Push confirmado. Comprueba el seguimiento de la rama en el Mac.'}
+          message:'Push confirmed. Check the branch’s upstream on the Mac.'}
       }
-      return { sha: w.head.sha, branch: a.target, message: 'Push confirmado.' }
+      return { sha: w.head.sha, branch: a.target, message: 'Push confirmed.' }
     }
     case 'deleteRemoteBranch':
       c.sending({endpoint:endpoint!,sha:a.expected,destination:hash('refs/heads/'+a.branch),kind:a.kind})
@@ -510,7 +510,7 @@ export async function git(c: WriteContext, a: Action, w: Workspace): Promise<Out
         }
       }
       if (failures.length) throw new ModuleFailure(failures,done,selected.length,'SUBMODULE')
-      return {message:selected.length===1?'Submódulo actualizado.':selected.length+' submódulos actualizados.'}
+      return {message:selected.length===1?'Submodule updated.':selected.length+' submodules updated.'}
     }
     case 'addWorktree': {
       const target = catalog.require(device, a.location, 'edit','git')
@@ -528,7 +528,7 @@ export async function git(c: WriteContext, a: Action, w: Workspace): Promise<Out
         verify()
         if (await fs.lstat(dir).catch(()=>undefined) ||
           a.from && (await b.getRefs(p)).branches.some(r=>r.name===a.branch)) {
-          throw new RemoteError('WORKTREE_CHECK','Comprueba en el Mac la carpeta y la rama antes de repetir. Git pudo completar parte de la creación.',409)
+          throw new RemoteError('WORKTREE_CHECK','Check the folder and the branch on the Mac before repeating. Git may have completed part of it.',409)
         }
         throw error
       }
@@ -536,8 +536,8 @@ export async function git(c: WriteContext, a: Action, w: Workspace): Promise<Out
         verify()
         return catalog.admit(info)
       }).catch(() => undefined)
-      return { createdProject:admitted?.id, message: admitted ? 'Worktree creado. Comparte la nueva carpeta en Settings → Mobile en el Mac.' :
-        'Worktree creado. Abre la nueva carpeta en Adar en el Mac para compartirla.' }
+      return { createdProject:admitted?.id, message: admitted ? 'Worktree created. Share the new folder in Settings → Mobile on the Mac.' :
+        'Worktree created. Open the new folder in Adar on the Mac to share it.' }
     }
     case 'lockWorktree': case 'removeWorktree': {
       const other = catalog.require(device, a.project, ...a.kind === 'removeWorktree' ? ['git','edit'] as const : ['git'] as const)
@@ -546,7 +546,7 @@ export async function git(c: WriteContext, a: Action, w: Workspace): Promise<Out
         c.check()
         catalog.verify(other)
         const info=await b.getRepoInfo(other.path)
-        if (info.state!=='none') throw new RemoteError('IN_PROGRESS','Hay una operación de Git en curso en ese worktree.',409)
+        if (info.state!=='none') throw new RemoteError('IN_PROGRESS','A Git operation is in progress in that worktree.',409)
       }
       const tree=(await worktreeRows(catalog,device,folder,other.id)).find(t=>t.project===other.id)
       if (!tree || tree.isCurrent || tree.isMain || tree.missing) throw forbidden()
@@ -582,7 +582,7 @@ export async function git(c: WriteContext, a: Action, w: Workspace): Promise<Out
           const still=await b.scopedWorktrees(p,()=>false)
           if (still.length && !still.some(t=>t.path===other.path)) {
             catalog.retired(other)
-            return {code:'PARTIAL',message:'Git retiró el registro. Comprueba en el Mac si quedaron archivos en la carpeta.'}
+            return {code:'PARTIAL',message:'Git removed the worktree’s record. Check on the Mac whether files were left in the folder.'}
           }
           throw error
         }
@@ -599,9 +599,9 @@ export async function git(c: WriteContext, a: Action, w: Workspace): Promise<Out
                 finishedWorktreePull(c.mergedPulls ?? null,ref,current.keptBranches)?.number!==finish.number) throw stale()
             c.check()
             await b.deleteBranch(p,ref.name,{expect:a.sha,force:true})
-            return {message:'Worktree retirado y rama local eliminada.'}
+            return {message:'Worktree removed and local branch deleted.'}
           } catch {
-            return {code:'PARTIAL',message:'Worktree retirado. No se pudo confirmar el borrado de la rama local. Revísala en Ramas.'}
+            return {code:'PARTIAL',message:'Worktree removed. Could not confirm that the local branch was deleted. Check it in Branches.'}
           }
         }
       }
@@ -634,7 +634,7 @@ export async function git(c: WriteContext, a: Action, w: Workspace): Promise<Out
       break
     }
     case 'pullBranch': case 'createPull': case 'mergePull': case 'review': return publishReview(c, a)
-    default: throw new RemoteError('INVALID', 'Acción desconocida.')
+    default: throw new RemoteError('INVALID', 'Unknown action.')
   }
   return {}
 }

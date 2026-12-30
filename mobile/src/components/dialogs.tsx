@@ -94,7 +94,7 @@ export const inform = (title:string,content:ReactNode,label:string) =>
 export const transfer = async (title:string,content:ReactNode,label:string) =>
   (await open({title,content,confirm:label,onlineOnly:true})) !== null
 export const ask = (title: string, placeholder: string, value = '', options?: Partial<NonNullable<Options['input']>> & { note?: string; confirm?: string }) =>
-  open({ title, note: options?.note, input: { placeholder, value, ...options }, confirm: options?.confirm ?? 'Continuar' })
+  open({ title, note: options?.note, input: { placeholder, value, ...options }, confirm: options?.confirm ?? 'Continue' })
 
 export function Sheet({ onClose, title, note, children, list, actions }: {
   onClose: () => void; title: string; note?: string; children: ReactNode; list?:boolean; actions?: ReactNode
@@ -132,7 +132,7 @@ export function Sheet({ onClose, title, note, children, list, actions }: {
           <View onLayout={actions ? e=>measureHeader(e.nativeEvent.layout.height) : undefined}
             style={[row, { paddingLeft: 18, paddingRight: 6, paddingVertical: 6 }]}>
             <Label style={fill} size={19} strong>{title}</Label>
-            <IconButton target={close} label="Cerrar" icon={X} onPress={onClose} />
+            <IconButton target={close} label="Close" icon={X} onPress={onClose} />
           </View>
           {list?children:<ScrollView keyboardShouldPersistTaps="handled" style={{ flexGrow: 0, flexShrink: 1 }}>
             {!!note && <Label size={15} color={t.mid} style={[inset, { marginBottom: 15 }]}>{note}</Label>}
@@ -158,10 +158,10 @@ function Multiple({ d, list }: {d:Dialog;list:NonNullable<Options['multiple']>})
   }
   return <Sheet title={d.title} onClose={()=>closeDialog()} list>
     {!!d.note && <Hint style={inset} lines={2}>{d.note}</Hint>}
-    <Bar><Find value={search} set={filter} placeholder="Filtrar por ruta"/></Bar>
+    <Bar><Find value={search} set={filter} placeholder="Filter by path"/></Bar>
     <FlatList keyboardShouldPersistTaps="handled" style={{flexShrink:1,flexGrow:0,height:Math.min(h*.48,430)}}
       data={choices} extraData={picked} keyExtractor={c=>c.value}
-      ListEmptyComponent={<Hint style={inset}>Sin coincidencias.</Hint>}
+      ListEmptyComponent={<Hint style={inset}>No matches.</Hint>}
       renderItem={({item:c})=>{
         const on=picked.has(c.value)
         return <Row title={c.label} note={c.note} mono divider label={c.label}
@@ -174,9 +174,9 @@ function Multiple({ d, list }: {d:Dialog;list:NonNullable<Options['multiple']>})
           })}/>
       }}/>
     <View style={[row,inset,{marginTop:10}]}>
-      <Button variant="quiet" onPress={()=>closeDialog()}>Cancelar</Button>
+      <Button variant="quiet" onPress={()=>closeDialog()}>Cancel</Button>
       <Button style={fill} variant="main" disabled={!picked.size} onPress={accept}>
-        {picked.size?'Continuar · '+picked.size:'Elige archivos'}
+        {picked.size?'Continue · '+picked.size:'Choose files'}
       </Button>
     </View>
   </Sheet>
@@ -192,7 +192,7 @@ function Searchable({d}:{d:Dialog}) {
     <Bar><Find value={query} set={filter} placeholder={d.filterLabel!}/></Bar>
     <FlatList keyboardShouldPersistTaps="handled" style={{flexShrink:1,flexGrow:0,height:Math.min(h*.5,460)}}
       data={choices} keyExtractor={c=>c.value}
-      ListEmptyComponent={<Hint style={inset}>Sin coincidencias.</Hint>}
+      ListEmptyComponent={<Hint style={inset}>No matches.</Hint>}
       renderItem={({item:c})=><Row title={c.label} note={c.note} label={c.label.trim()} icon={c.icon} disabled={c.disabled}
         radio={c.checked!==undefined} selected={c.checked} divider end={false} onPress={()=>closeDialog(c.value)}/>}/>
   </Sheet>
@@ -206,7 +206,7 @@ function DialogBody({ dialog: d }: { dialog: Dialog }) {
   if (d.filterLabel) return <Searchable d={d}/>
   const disabled = !!error || (d.onlineOnly && !online) || (!!d.input && !d.input.allowEmpty && !text.trim())
   const actions = d.confirm && <View style={[row, inset, { marginTop: 16, flexWrap: 'wrap' }]}>
-    {!d.dismissOnly && <Button variant="quiet" onPress={() => closeDialog()}>Cancelar</Button>}
+    {!d.dismissOnly && <Button variant="quiet" onPress={() => closeDialog()}>Cancel</Button>}
     <Button style={{flexGrow:1,flexBasis:142,flexShrink:1}} variant={d.danger ? 'danger' : 'main'}
       disabled={disabled} onPress={() => closeDialog(text)}>{d.confirm}</Button>
   </View>
@@ -224,7 +224,7 @@ function DialogBody({ dialog: d }: { dialog: Dialog }) {
         style={d.input.multiline ? { minHeight: 112, maxHeight: 300 } : {}} />
       {error && <Label size={14} color={t.bad} accessibilityLiveRegion="polite">{error}</Label>}
     </View>}
-    {d.onlineOnly && !online && <Hint style={[inset,{marginTop:10}]} color={t.warn}>Esperando a que se restablezca la conexión con el Mac.</Hint>}
+    {d.onlineOnly && !online && <Hint style={[inset,{marginTop:10}]} color={t.warn}>Waiting for the connection to the Mac to come back.</Hint>}
   </Sheet>
 }
 export function DialogHost() {

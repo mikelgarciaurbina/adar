@@ -131,7 +131,7 @@ export class Terminals {
       case 'stream':
         if (w.expected!==undefined && w.expected!==e.startedAt) {
           this.unwatch(w.session)
-          w.sink.error('El proceso cambió en el Mac. Vuelve a abrir la sesión actual.','watch')
+          w.sink.error('The process changed on the Mac. Open the current session again.','watch')
           return
         }
         if (e.reset) w.sink.reset(e.cols, e.rows, e.gap, e.from, e.temporary, e.initial)
@@ -163,7 +163,7 @@ export class Terminals {
         this.release(e.id)
         if (e.type === 'end' || e.op !== 'take') w.channel = 0
         if (e.type === 'error') w.sink.error(e.message, e.op)
-        else w.sink.error(e.gap ? 'La sesión terminó en el Mac. Falta parte de la salida final.' : 'Esta sesión ha terminado en el Mac.')
+        else w.sink.error(e.gap ? 'The session ended on the Mac. Part of the final output is missing.' : 'This session has ended on the Mac.')
         break
     }
   }

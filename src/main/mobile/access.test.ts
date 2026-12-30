@@ -97,7 +97,7 @@ describe('device pairing', () => {
     const secret = mode === 'manual' ? offer.code : offer.data.key
     pair.request({ ...data, key: secret },peer)
     expect(() => pair.request({ ...data, key: secret },peer)).toThrow()
-    expect(() => pair.authenticate(header,peer,true)).toThrow(/Compara/)
+    expect(() => pair.authenticate(header,peer,true)).toThrow(/Compare/)
     expect(() => pair.authenticate(header,peer)).toThrow()
     const pending = inspect().pending!
     expect(pending.compare).toBe(comparisonCode(hash(comparisonText(secret, url, proof,pin))))

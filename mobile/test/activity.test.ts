@@ -41,7 +41,7 @@ test('One return notice uses the Mac clock for verified turns, includes open que
     terminal('5',504,'needs-you','muted'),{...terminal('6',505),known:false},terminal('7',506,'working'),
     terminal('8',507),{...terminal('9',508),agent:null}]
   assert.equal(onReturn(rows,undefined,[]),undefined)
-  assert.equal(onReturn(rows,visit,['muted'],'8'),'Desde tu última visita · 1 respuesta pendiente · 2 turnos terminados')
+  assert.equal(onReturn(rows,visit,['muted'],'8'),'Since your last visit · 1 answer pending · 2 turns finished')
   assert.equal(onReturn(rows,visit,['one','muted']),undefined)
   assert.equal(onReturn(rows,600,['muted'],'1'),undefined)
   assert.equal(recentAgent(rows[1],visit),false)
@@ -53,7 +53,7 @@ test('return summaries respect each alert type independently of the visible acti
   const question={agent:'claude',id:'1',project:'a',state:'needs-you',since:9,known:true} as MobileTerminal
   const completed={...question,id:'2',state:'finished'} as MobileTerminal
   const alerts={needs:false,finished:true,reviews:true}
-  assert.equal(onReturn([question,completed],8,[],undefined,alerts),'Desde tu última visita · 1 turno terminado')
+  assert.equal(onReturn([question,completed],8,[],undefined,alerts),'Since your last visit · 1 turn finished')
   assert.equal(onReturn([question,completed],8,[],undefined,{...alerts,finished:false}),undefined)
   assert.ok(recentAgent(question,8))
 })

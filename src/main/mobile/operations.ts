@@ -20,19 +20,19 @@ import type { DesktopTabs } from './tabs'
 import type { Streams } from './streams'
 
 const reasons: Record<AdarErrorCode, string> = {
-  AUTH_FAILED: 'Completa el acceso en Adar en tu Mac.',
-  CANCELLED: 'Operación cancelada en el Mac.',
-  CONFLICT: 'Cambió en el Mac. Compara las versiones antes de guardar.',
-  DIRTY_WORKTREE: 'Revisa o guarda los cambios en un stash antes de continuar.',
-  GIT_FAILED: 'Git no pudo completar la operación. Revisa el repositorio en el Mac.',
-  GIT_NOT_INSTALLED: 'Instala Git en el Mac.',
-  HEAD_MOVED: 'La referencia cambió en el Mac. Vuelve a revisar el destino.',
-  INVALID_ARGUMENT: 'No se puede usar este valor o tipo de archivo. Revísalo en el Mac.',
-  NETWORK: 'No se pudo contactar con el proveedor desde el Mac.',
-  NOT_A_REPO: 'Esta carpeta ya no contiene el repositorio.',
-  NOT_FOUND: 'Ya no está disponible en el Mac.',
-  UNKNOWN: 'No se pudo completar la operación en el Mac.',
-  UNTRUSTED_REPO: 'Abre la carpeta en el Mac para revisar su configuración y decidir si confías en ella.'
+  AUTH_FAILED: 'Sign in in Adar on your Mac.',
+  CANCELLED: 'Operation cancelled on the Mac.',
+  CONFLICT: 'It changed on the Mac. Compare the versions before saving.',
+  DIRTY_WORKTREE: 'Review or stash the changes before continuing.',
+  GIT_FAILED: 'Git could not complete the operation. Check the repository on the Mac.',
+  GIT_NOT_INSTALLED: 'Install Git on the Mac.',
+  HEAD_MOVED: 'The reference changed on the Mac. Review the destination again.',
+  INVALID_ARGUMENT: 'This value or type of file cannot be used. Check it on the Mac.',
+  NETWORK: 'The Mac could not reach the service.',
+  NOT_A_REPO: 'This folder no longer contains the repository.',
+  NOT_FOUND: 'It is no longer available on the Mac.',
+  UNKNOWN: 'Could not complete the operation on the Mac.',
+  UNTRUSTED_REPO: 'Open the folder on the Mac to review its configuration and decide whether you trust it.'
 }
 function sanitize(error: unknown) {
   if (error instanceof RemoteError) return error
@@ -40,7 +40,7 @@ function sanitize(error: unknown) {
   return new RemoteError(code, reasons[code], code === 'CONFLICT' || code === 'HEAD_MOVED' ? 409 : 400)
 }
 const unknown = (id: string): Result => ({
-  id, status: 'unknown', message: 'Sin confirmar. Comprueba el resultado en el Mac o en el proveedor antes de repetir.'
+  id, status: 'unknown', message: 'Unconfirmed. Check the result on the Mac or on the service before repeating.'
 })
 
 const record = z.object({
@@ -91,7 +91,7 @@ class Receipts {
     } catch (e) {
       if ((e as NodeJS.ErrnoException).code === 'ENOENT') return undefined
       if (lookup) return null
-      throw new RemoteError('RECEIPT', 'Sin confirmar. El Mac no puede leer el resultado anterior. No repitas esta operación.', 409)
+      throw new RemoteError('RECEIPT', 'Unconfirmed. The Mac cannot read the earlier result. Do not repeat this operation.', 409)
     }
   }
 
@@ -208,7 +208,7 @@ export class Operations {
         if (old && (receiptProject(d,old.project)!==project || !allows(d,project,...old.required))) throw forbidden()
         if (old && old.value.status!=='unknown') return old.value
         const key=keyOf(d.id,id)
-        if (this.checking.has(key)) throw new RemoteError('BUSY','Ya se está comprobando este resultado.',409)
+        if (this.checking.has(key)) throw new RemoteError('BUSY','This result is already being checked.',409)
         if (outcome==='verifyPush') {
           if (!allows(d,project,'publish')) throw forbidden()
           if (!old?.push) {
@@ -220,12 +220,12 @@ export class Operations {
             if (old===null || (old && !old.publishing) || !at || at>now || at<=now-RETENTION)
               return {...unknown(id),code:'PUSH_MANUAL'}
             const value:Result={id,status:'failed',code:'PUSH_NOT_SENT',
-              message:'El Mac no llegó a enviar el cambio al remoto. Puedes revisar el destino de nuevo.'}
+              message:'The Mac did not get to send the change to the remote. You can review the destination again.'}
             this.jobs.checked({device:d.id,project,created:now,required:['publish'],
               fingerprint:old?.fingerprint??hash('checked:'+id),value},old===undefined)
             return value
           }
-          if (this.checking.size>=6) throw new RemoteError('BUSY','Espera a que termine la comprobación.',429)
+          if (this.checking.size>=6) throw new RemoteError('BUSY','Wait for the check to finish.',429)
           this.checking.add(key)
           try {
             const folder=this.catalog.require(d,project,'publish')
@@ -236,10 +236,10 @@ export class Operations {
             return value
           } finally { this.checking.delete(key) }
         }
-        if (old?.push && old.value.code!=='PUSH_MANUAL') throw new RemoteError('VERIFY_PUSH','Comprueba el destino en el remoto desde el Mac.',409)
+        if (old?.push && old.value.code!=='PUSH_MANUAL') throw new RemoteError('VERIFY_PUSH','Check the destination on the remote from the Mac.',409)
         const value: Result={id,status:outcome==='none'?'failed':'done',code:outcome==='partial'?'PARTIAL':'CHECKED',
-          message:outcome==='partial'?'Comprobado por ti · publicación parcial.':
-            outcome==='done'?'Comprobado por ti · completado.':'Comprobado por ti · sin ejecutar.'}
+          message:outcome==='partial'?'Checked by you · partly published.':
+            outcome==='done'?'Checked by you · completed.':'Checked by you · did not run.'}
         this.jobs.checked({device:d.id,project,created:Date.now(),required:old?.required ?? [],
           fingerprint:old?.fingerprint ?? hash('checked:'+id),value},old===undefined)
         return value
@@ -256,7 +256,7 @@ export class Operations {
         const active = this.running.get(key)
         if (active?.device === d && active.cancel) {
           active.cancel.abort()
-          return { ...row.value, code:'CANCEL_REQUESTED', message: 'Cancelación solicitada. Esperando a Git.' }
+          return { ...row.value, code:'CANCEL_REQUESTED', message: 'Cancellation requested. Waiting for Git.' }
         }
       }
       return row.value
@@ -276,11 +276,11 @@ export class Operations {
     }
     const folder = this.catalog.require(device, project, ...required)
     if (this.running.size >= 24 || [...this.running.values()].filter(r => r.device === device).length >= 6) {
-      throw new RemoteError('BUSY', 'El Mac está ocupado. Espera un momento.', 429)
+      throw new RemoteError('BUSY', 'The Mac is busy. Wait a moment.', 429)
     }
     const job: RecordEntry = { device: device.id, project, fingerprint, required, created: Date.now(),
       ...(['push','pushTag','deleteRemoteTag','deleteRemoteBranch'].includes(action.kind)?{publishing:true}:{}),
-      value: { id, status: 'running', message: 'En curso en el Mac.' } }
+      value: { id, status: 'running', message: 'In progress on the Mac.' } }
     this.jobs.begin(job)
     // A group of submodules stops between gitlinks only. Never pass an
     // abort signal to Git while it may be changing an existing checkout. A
@@ -301,7 +301,7 @@ export class Operations {
       checkRemoval:async other=>{
         const tab=await this.tabs.preview(device,other)
         if (tab.open || tab.sessions.length || tab.busy || tab.edited || tab.commitDraft) {
-          throw new RemoteError('IN_USE','Guarda tu trabajo y cierra las sesiones y la pestaña de este worktree en el Mac antes de retirarlo.',409)
+          throw new RemoteError('IN_USE','Save your work and close this worktree’s sessions and tab on the Mac before removing it.',409)
         }
       },
       sending: push => {
@@ -363,22 +363,22 @@ export class Operations {
     const task = session || network ? perform() : locked()
     void task.then(({brief,...value}:Outcome) => {
       job.brief = brief
-      job.value = { id, status: 'code' in value && value.code==='PAUSED' ? 'paused' : 'done', message: 'Listo en el Mac.', ...value }
+      job.value = { id, status: 'code' in value && value.code==='PAUSED' ? 'paused' : 'done', message: 'Done on the Mac.', ...value }
     }, err => {
       if (err instanceof FileError) job.brief = err.brief
       const { code, message: detail } = sanitize(err)
       const message = sending && job.publishing && code==='HEAD_MOVED'
-        ? 'El remoto rechazó el cambio porque la referencia es distinta. Haz Fetch y revisa el destino.'
+        ? 'The remote rejected the change because the reference is different. Fetch and review the destination.'
         : sending && job.publishing && code==='INVALID_ARGUMENT'
-        ? 'El remoto rechazó el cambio. Comprueba los permisos y las reglas de protección.'
+        ? 'The remote rejected the change. Check the permissions and the protection rules.'
         : sending && action.kind==='createPull' && code==='INVALID_ARGUMENT'
-        ? 'El proveedor rechazó la solicitud. Comprueba las ramas, los permisos y las opciones de publicación.'
+        ? 'The service rejected the pull request. Check the branches, the permissions and the publishing options.'
         : sending && action.kind==='mergePull' && (code==='INVALID_ARGUMENT' || code==='HEAD_MOVED')
-        ? 'El proveedor rechazó la integración. Revisa la versión, el método y las políticas de la rama.'
+        ? 'The service rejected the merge. Check the version, the method and the branch’s policies.'
         : action.kind==='submodules' && code==='CANCELLED'
-        ? 'Actualización detenida. Las carpetas ya actualizadas se conservan. Revisa cuáles quedan pendientes.'
+        ? 'Update stopped. Folders already updated are kept. Check which ones are pending.'
         : action.kind === 'clone' && code === 'CANCELLED'
-        ? 'Clonación cancelada. Revisa si quedó una carpeta parcial en el Mac.' : detail
+        ? 'Clone cancelled. Check whether a partial folder was left on the Mac.' : detail
       // A provider can publish comments one by one. Even a rejection (e.g.
       // invalid third line) doesn't prove the first two were rolled back.
       // Some providers poll the status of an accepted merge. A rejection

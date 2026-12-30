@@ -9,8 +9,8 @@ test('A stash offers a partially staged path only once, a rename as one path and
   const result=stashChoices(status)
   assert.deepEqual(result.map(c=>c.value),['new','partial','test/a'])
   assert.match(result[0].note,/old/)
-  assert.match(result[1].note,/Parcialmente/)
-  assert.equal(result[2].note,'Nuevo')
+  assert.match(result[1].note,/Partly/)
+  assert.equal(result[2].note,'New')
 })
 test('Stack positions never define the stash version or grant permission to remove it',()=>{
   const stash={message:'On feature/a: Resumen',branch:'feature/a'} as Workspace['refs']['stashes'][number]

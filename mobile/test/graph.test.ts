@@ -72,21 +72,21 @@ test('A narrow row wraps the current branch and identifies both sides of a merge
   assert.ok(small.offset(sha(61))!>wide.offset(sha(61))!)
   const merge=small.rows[small.index.get(sha(0))!]
   const label=graphDescription(merge,small.rows,small.index,'Integrar')
-  assert.equal(label,'Integrar · Merge de 2 padres · Cambio 1 · Cambio 30')
+  assert.equal(label,'Integrar · Merge with 2 parents · Cambio 1 · Cambio 30')
 })
 
 test('A linear reading identifies the node, parent and names even at the boundary of a page',()=>{
   const rows=list(120)
   const m=graphModel(rows,workspace,1,false,false)
   const describe=(i:number)=>graphDescription(m.rows[m.index.get(sha(i))!],m.rows,m.index,'Resumen')
-  assert.equal(describe(1),'Commit · Resumen · Padre Cambio 2')
-  assert.equal(describe(119),'Commit inicial · Resumen')
+  assert.equal(describe(1),'Commit · Resumen · Parent Cambio 2')
+  assert.equal(describe(119),'Initial commit · Resumen')
   const missing=graphDescription(m.rows[m.index.get(sha(1))!],[],new Map(),'Resumen')
-  assert.equal(missing,'Commit · Resumen · Padre '+sha(2).slice(0,8))
+  assert.equal(missing,'Commit · Resumen · Parent '+sha(2).slice(0,8))
   const stash=m.rows.find(r=>r.kind==='stash')!
   assert.equal(graphDescription(stash,m.rows,m.index,'Guardar'),'Stash · Guardar · Base Cambio 55')
   const refs=workspace.refs.branches
-  assert.equal(referenceDescription([...refs,{...refs[0],isHead:false,type:'tag',name:'v2'}]),'Rama actual main, Tag v2')
+  assert.equal(referenceDescription([...refs,{...refs[0],isHead:false,type:'tag',name:'v2'}]),'Current branch main, Tag v2')
 })
 
 test('Opening a distant commit reveals it without displacing an already visible selection',()=>{

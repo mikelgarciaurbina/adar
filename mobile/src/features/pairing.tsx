@@ -19,14 +19,14 @@ export function Accounts({ list, set, reason }: { list: Identity[]; set: (l: Ide
   const t = useTheme()
   const { insets } = useSize()
   const [busy,working]=useState(false)
-  const failure=()=>Alert.alert('No se pudo cambiar el vínculo','Desbloquea el dispositivo y comprueba el almacenamiento seguro.')
+  const failure=()=>Alert.alert('Could not change the link','Unlock your device and check its secure storage.')
   async function remove(mac:Identity) {
     let warning=''
     try { warning=forgetWarning((await vault.load('receipts.'+mac.id,savedJob.array(),[],true)).length) }
-    catch { warning='Puede haber operaciones sin confirmar. Revisa el Mac antes de repetirlas. ' }
-    Alert.alert('¿Olvidar '+mac.mac+'?',warning+'Tendrás que vincularlo de nuevo. Para revocar el permiso también en el Mac, abre Settings → Mobile.',[
-      {text:'Cancelar',style:'cancel'},
-      {text:'Olvidar',style:'destructive',onPress:()=>{
+    catch { warning='There may be unconfirmed operations. Look at the Mac before repeating them. ' }
+    Alert.alert('Forget '+mac.mac+'?',warning+'You will have to link it again. To revoke the permission on the Mac too, open Settings → Mobile.',[
+      {text:'Cancel',style:'cancel'},
+      {text:'Forget',style:'destructive',onPress:()=>{
         working(true)
         void vault.forget(mac.id).then(()=>set(list.filter(item=>item.id!==mac.id)),failure).finally(()=>working(false))
       }}
@@ -34,7 +34,7 @@ export function Accounts({ list, set, reason }: { list: Identity[]; set: (l: Ide
   }
   return <ScrollView contentContainerStyle={[inset, { paddingTop: insets.top + 32, paddingBottom: 42, gap: 18, maxWidth: 560, width: '100%', alignSelf: 'center' }]}>
     <Mark size={52} />
-    <Label strong size={25}>Tus equipos</Label>
+    <Label strong size={25}>Your Macs</Label>
     {reason && <Label color={t.warn}>{reason}</Label>}
     {!!list.length && <Card>{list.map(mac => <View key={mac.id} style={row}>
       <Row style={fill} icon={Laptop} title={mac.mac} disabled={busy}
@@ -44,9 +44,9 @@ export function Accounts({ list, set, reason }: { list: Identity[]; set: (l: Ide
           try { await vault.last(mac.id); router.replace('/mac/' + mac.id) }
           catch { working(false); failure() }
         }} />
-      <IconButton label={'Olvidar ' + mac.mac} disabled={busy} icon={Trash2} onPress={()=>remove(mac)} />
+      <IconButton label={'Forget ' + mac.mac} disabled={busy} icon={Trash2} onPress={()=>remove(mac)} />
     </View>)}</Card>}
-    <Button disabled={busy} icon={Plus} variant="main" onPress={() => router.replace('/link')}>Vincular otro Mac</Button>
+    <Button disabled={busy} icon={Plus} variant="main" onPress={() => router.replace('/link')}>Link another Mac</Button>
   </ScrollView>
 }
 export function GrantList({ project }: { project: Project }) {
@@ -57,10 +57,10 @@ export function GrantList({ project }: { project: Project }) {
       const ok = project.grants.includes(g)
       const Glyph = ok ? Check : Lock
       return <View key={g}>
-        {(i === 0 || i === (project.groupSession ? 2 : 3)) && <Hint medium style={{ marginVertical: 8 }}>{i ? 'Puedes hacer cambios' : 'Puedes ver'}</Hint>}
+        {(i === 0 || i === (project.groupSession ? 2 : 3)) && <Hint medium style={{ marginVertical: 8 }}>{i ? 'You can make changes' : 'You can view'}</Hint>}
         <View style={[row, { minHeight: 31 }]}>
           <Glyph size={16} color={ok ? t.accent : t.dim} />
-          <Label size={15} style={fill} color={ok ? t.text : t.dim} accessibilityLabel={grantNames[g] + (ok ? ', permitido' : ', bloqueado')}>{grantNames[g]}</Label>
+          <Label size={15} style={fill} color={ok ? t.text : t.dim} accessibilityLabel={grantNames[g] + (ok ? ', allowed' : ', blocked')}>{grantNames[g]}</Label>
         </View>
       </View>
     })}
@@ -71,8 +71,8 @@ export function GrantList({ project }: { project: Project }) {
 // device off its list when it is told, whether or not its answer had arrived.
 async function cancel(client: { withdraw(): Promise<boolean> }, stored?: string) {
   if (stored) await vault.forget(stored).catch(() => {})
-  if (!await client.withdraw()) Alert.alert('No se pudo confirmar la cancelación',
-    'Si ya habías aceptado allí, quita este dispositivo en Settings → Mobile.')
+  if (!await client.withdraw()) Alert.alert('Could not confirm the cancellation',
+    'If you had already accepted there, remove this device in Settings → Mobile.')
 }
 type Step = 'intro' | 'help' | 'camera' | 'manual' | 'match' | 'success' | 'error'
 export function Pairing() {
@@ -83,7 +83,7 @@ export function Pairing() {
   const [fingerprint, setFingerprint] = useState('')
   const [typedCode, setKey] = useState('')
   const { pin: prefix, key, pinError, codeError, canCheck, hasCode } = manualFields(fingerprint, typedCode)
-  const [name, setName] = useState((Constants.deviceName || (Platform.OS === 'ios' ? 'Mi iPhone' : 'Mi Android')).slice(0, 80))
+  const [name, setName] = useState((Constants.deviceName || (Platform.OS === 'ios' ? 'My iPhone' : 'My Android')).slice(0, 80))
   const [code, setCode] = useState('')
   const [error, fail] = useState('')
   const [busy, setBusy] = useState(false)
@@ -92,7 +92,7 @@ export function Pairing() {
   const [checked, setChecked] = useState(false)
   const inFlight = useRef<AbortController | null>(null)
   useEffect(() => {
-    void vault.profiles().then(p => setPrevious(p.list),()=>fail('Desbloquea el almacenamiento del dispositivo.'))
+    void vault.profiles().then(p => setPrevious(p.list),()=>fail('Unlock your device’s storage.'))
     return () => inFlight.current?.abort()
   }, [])
   const back = () => {
@@ -122,7 +122,7 @@ export function Pairing() {
   }
   function address() {
     const data = manualUrl(host)
-    if (!data.success) throw new Problem('ADDRESS', 'Copia la IP de Tailscale que aparece en Adar en el Mac.')
+    if (!data.success) throw new Problem('ADDRESS', 'Copy the Tailscale IP shown in Adar on the Mac.')
     return data.data
   }
   async function check() {
@@ -173,7 +173,7 @@ export function Pairing() {
           const data = await client.snapshot(ac.signal)
           if (ac.signal.aborted) return
           try { await vault.remember({ id: data.deviceId, device: data.device, mac: data.mac, url }, client.credential);stored = data.deviceId }
-          catch { throw new Problem('STORAGE','No se pudo guardar el vínculo. Revoca esta entrada en Settings → Mobile del Mac y comprueba el almacenamiento de este dispositivo.') }
+          catch { throw new Problem('STORAGE','Could not save the link. Revoke this entry in Settings → Mobile on the Mac and check this device’s storage.') }
           if (ac.signal.aborted) return
           // Until here the user can still say no, even if the Mac said yes.
           pending = undefined
@@ -183,14 +183,14 @@ export function Pairing() {
           return
         } catch (e) {
           if (!(e instanceof Problem) || !['PENDING','OFFLINE'].includes(e.code)) throw e
-          fail(e.code === 'OFFLINE' ? 'Esperando a que vuelva la conexión…' : '')
+          fail(e.code === 'OFFLINE' ? 'Waiting for the connection to come back…' : '')
           await new Promise(resolve => setTimeout(resolve, 1250))
         }
       }
     } catch (e) {
       if (ac.signal.aborted) return
       if (e instanceof Problem && e.code === 'REJECTED') pending = undefined
-      fail(e instanceof SyntaxError ? 'Este QR no pertenece a Adar.' : message(e))
+      fail(e instanceof SyntaxError ? 'This QR code is not from Adar.' : message(e))
       setStep('error')
     } finally {
       if (pending) void cancel(pending, stored)
@@ -202,83 +202,83 @@ export function Pairing() {
   if (step === 'intro') return <ScrollView style={fill} keyboardShouldPersistTaps="handled" contentContainerStyle={[safe, {
     flexGrow: 1, paddingHorizontal: 24, width: '100%', maxWidth: 500, alignSelf: 'center', gap: 14
   }]}>
-    {previous.length > 0 && <Button variant="link" onPress={back}>Tus equipos</Button>}
+    {previous.length > 0 && <Button variant="link" onPress={back}>Your Macs</Button>}
     <View style={[center, fill, { minHeight: h > 600 ? 155 : 74 }]}><Mark size={h > 600 ? 92 : 56} /></View>
-    <Label strong size={22} style={{ maxWidth: 320 }}>Sigue desde aquí lo que está corriendo en tu Mac</Label>
-    <Label size={15} color={t.mid}>Abre las mismas terminales, mira el grafo y contesta a tus agentes. El trabajo sigue en el Mac.</Label>
+    <Label strong size={22} style={{ maxWidth: 320 }}>Follow what is running on your Mac from here</Label>
+    <Label size={15} color={t.mid}>Open the same terminals, look at the graph and answer your agents. The work stays on the Mac.</Label>
     <Card>
-      <Row icon={CircleCheck} title="Conecta Tailscale" note="Aquí y en tu Mac, en la misma red privada." end={false} onPress={() => setStep('help')} />
+      <Row icon={CircleCheck} title="Connect Tailscale" note="Here and on your Mac, on the same private network." end={false} onPress={() => setStep('help')} />
       <Line />
-      <Row icon={Laptop} title="Deja Adar abierto en el Mac" note="En Settings → Mobile, elige Show QR code." end={false} />
+      <Row icon={Laptop} title="Leave Adar open on the Mac" note="In Settings → Mobile, choose Show QR code." end={false} />
     </Card>
-    <Button icon={ScanLine} variant="main" onPress={camera}>Escanear el QR</Button>
+    <Button icon={ScanLine} variant="main" onPress={camera}>Scan the QR code</Button>
     <View style={[row, { justifyContent: 'space-between', flexWrap: 'wrap', gap: 0 }]}>
-      <Button variant="quiet" small onPress={manual}>Usar código</Button>
-      <Button variant="quiet" small onPress={() => setStep('help')}>Configurar Tailscale</Button>
+      <Button variant="quiet" small onPress={manual}>Use code</Button>
+      <Button variant="quiet" small onPress={() => setStep('help')}>Set up Tailscale</Button>
     </View>
   </ScrollView>
   if (step === 'success' && linked) return <View style={[fill, { paddingTop: insets.top }]}>
     <ScrollView contentContainerStyle={[inset, { gap: 12, paddingVertical: 20, maxWidth: 640, width: '100%', alignSelf: 'center' }]}>
       <CircleCheck size={26} color={t.good} />
-      <Label size={23} strong>Vinculado con {linked.mac}</Label>
-      <Label size={15} color={t.mid}>Es el mismo alcance que has aceptado en el Mac.</Label>
+      <Label size={23} strong>Linked with {linked.mac}</Label>
+      <Label size={15} color={t.mid}>It is the same access you accepted on the Mac.</Label>
       {linked.projects.map(p => <View key={p.id}><Line /><GrantList project={p} /></View>)}
-      {!linked.projects.length && <Label>Tu Mac aún no comparte proyectos.</Label>}
-      <Hint>Puedes cambiar los permisos en Settings → Mobile → Access en el Mac.</Hint>
+      {!linked.projects.length && <Label>Your Mac does not share any projects yet.</Label>}
+      <Hint>You can change the permissions in Settings → Mobile → Access on the Mac.</Hint>
     </ScrollView>
-    <Dock style={{ paddingBottom: Math.max(12, insets.bottom) }}><Button variant="main" style={fill} onPress={back}>Entrar</Button></Dock>
+    <Dock style={{ paddingBottom: Math.max(12, insets.bottom) }}><Button variant="main" style={fill} onPress={back}>Open</Button></Dock>
   </View>
   if (step === 'match') return <View style={[fill, center, safe, { padding: 32, gap: 20 }]}>
-    <Label size={22} strong style={{ maxWidth: 245, textAlign: 'center' }}>¿Sale el mismo código en el Mac?</Label>
+    <Label size={22} strong style={{ maxWidth: 245, textAlign: 'center' }}>Is it the same code on the Mac?</Label>
     <Card style={[center, { padding: 22, gap: 12, maxWidth: 460, width: '100%' }]}>
       <Label mono strong size={34} selectable={false}>{code}</Label>
       <View style={[row, { flexWrap: 'wrap', justifyContent: 'center' }]}><Smartphone color={t.mid} size={16} />
         <Hint>{name}</Hint><ArrowLeftRight size={15} color={t.dim} /><Laptop color={t.mid} size={16} /><Hint>{host}</Hint></View>
     </Card>
-    <Label size={15} color={t.mid}>Acepta en el Mac y elige qué compartes</Label>
+    <Label size={15} color={t.mid}>Accept on the Mac and choose what to share</Label>
     {!!error && <Hint color={t.warn}>{error}</Hint>}
-    <Button style={{ width: '100%', maxWidth: 460 }} onPress={back}>No coincide</Button>
+    <Button style={{ width: '100%', maxWidth: 460 }} onPress={back}>It does not match</Button>
   </View>
   if (step === 'camera') return <PairingScanner manual={manual} cancel={back} busy={busy} read={begin} />
   return <View style={[fill, safe]}>
-    <View style={{paddingLeft:controls}}><Title title="Vincular" back={back} /></View>
+    <View style={{paddingLeft:controls}}><Title title="Link" back={back} /></View>
     {step === 'error' ?
-      <Empty title="No se pudo vincular" note={error}>
-        <Button variant="main" onPress={back}>Generar otro código en el Mac</Button>
-        <Button variant="quiet" onPress={() => setStep('help')}>Revisar la conexión</Button></Empty> :
+      <Empty title="Could not link" note={error}>
+        <Button variant="main" onPress={back}>Show another code on the Mac</Button>
+        <Button variant="quiet" onPress={() => setStep('help')}>Review the connection</Button></Empty> :
       <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={[inset, { paddingVertical: 20, gap: 14, width: '100%', maxWidth: 540, alignSelf: 'center' }]}>
         {step === 'help' ? <>
-          <Label strong size={23}>Conecta tus dos dispositivos</Label>
-          <Label>1. Abre Tailscale en el Mac y en este dispositivo. Usa la misma red privada y comprueba que los dos aparecen conectados.</Label>
-          <Label>2. En Adar para Mac, activa Settings → Mobile. Escanea el QR con esta app o copia la IP privada, la huella y el código temporal.</Label>
-          <Label>3. Compara los códigos y acepta en el Mac. Deja Adar abierto y el Mac despierto. Puedes cerrar la ventana y bloquear la pantalla.</Label>
-          <Button onPress={() => Linking.openURL('https://tailscale.com/download')}>Cómo instalar Tailscale</Button>
-          <Button variant="main" onPress={manual}>Comprobar conexión</Button>
-          <Button variant="quiet" onPress={camera}>Escanear QR</Button>
+          <Label strong size={23}>Connect your two devices</Label>
+          <Label>1. Open Tailscale on the Mac and on this device. Use the same private network and check that both show as connected.</Label>
+          <Label>2. In Adar for Mac, turn on Settings → Mobile. Scan the QR code with this app, or copy the private IP, the fingerprint and the one-time code.</Label>
+          <Label>3. Compare the codes and accept on the Mac. Leave Adar open and the Mac awake. You can close the window and lock the screen.</Label>
+          <Button onPress={() => Linking.openURL('https://tailscale.com/download')}>How to install Tailscale</Button>
+          <Button variant="main" onPress={manual}>Check connection</Button>
+          <Button variant="quiet" onPress={camera}>Scan QR code</Button>
         </> : <>
-          <Label strong size={23}>Escribe el código del Mac</Label>
-          <Label size={15} color={t.mid}>En Settings → Mobile, copia los tres campos que aparecen junto al QR. La huella comprueba que conectas con el Mac correcto.</Label>
+          <Label strong size={23}>Type the Mac’s code</Label>
+          <Label size={15} color={t.mid}>In Settings → Mobile, copy the three fields shown beside the QR code. The fingerprint checks that you are connecting to the right Mac.</Label>
           {previous.map(item => <Row key={item.id} icon={Laptop} title={item.mac} note={new URL(item.url).hostname} onPress={() => {
             if (!busy) { setHost(new URL(item.url).hostname); setChecked(false); setFingerprint(''); setKey(''); fail('') }
           }} />)}
-          <Hint accessible={false}>IP de Tailscale del Mac</Hint>
-          <TextBox accessibilityLabel="IP de Tailscale del Mac" placeholder="100.64.0.1" value={host} editable={!busy} maxLength={40}
+          <Hint accessible={false}>Tailscale IP of the Mac</Hint>
+          <TextBox accessibilityLabel="Tailscale IP of the Mac" placeholder="100.64.0.1" value={host} editable={!busy} maxLength={40}
             onChangeText={value => { setHost(value); setChecked(false); fail('') }} keyboardType={Platform.OS === 'ios' ? 'numbers-and-punctuation' : 'url'} />
-          <Hint>Huella de seguridad · {prefix.length} de {PIN_PREFIX}</Hint>
-          <TextBox accessibilityLabel="Huella de seguridad" mono placeholder="6 grupos de 4 caracteres" value={fingerprint} editable={!busy}
+          <Hint>Security fingerprint · {prefix.length} of {PIN_PREFIX}</Hint>
+          <TextBox accessibilityLabel="Security fingerprint" mono placeholder="6 groups of 4 characters" value={fingerprint} editable={!busy}
             maxLength={128} autoComplete="off" spellCheck={false} keyboardType={Platform.OS === 'ios' ? 'ascii-capable' : 'visible-password'}
             onChangeText={value => { setFingerprint(value); setChecked(false); fail('') }} />
           {!!pinError && <Label accessibilityLiveRegion="polite" color={t.warn} size={14}>{pinError}</Label>}
-          <Button small onPress={check} disabled={!host.trim() || !canCheck} busy={busy} icon={checked ? Check : Laptop}>{checked ? 'Adar está disponible' : 'Comprobar conexión'}</Button>
+          <Button small onPress={check} disabled={!host.trim() || !canCheck} busy={busy} icon={checked ? Check : Laptop}>{checked ? 'Adar is available' : 'Check connection'}</Button>
           {!!error && <Label color={t.warn} size={14}>{error}</Label>}
-          <Hint accessible={false}>Código de un solo uso · 8 cifras</Hint>
-          <TextBox accessibilityLabel="Código de un solo uso" mono value={typedCode} editable={!busy} onChangeText={setKey} maxLength={32} autoComplete="off"
+          <Hint accessible={false}>One-time code · 8 digits</Hint>
+          <TextBox accessibilityLabel="One-time code" mono value={typedCode} editable={!busy} onChangeText={setKey} maxLength={32} autoComplete="off"
             keyboardType="number-pad" placeholder="00000000" style={{ fontSize: 24, letterSpacing: 7, textAlign: 'center' }} />
           {!!codeError && <Label accessibilityLiveRegion="polite" color={t.warn} size={14}>{codeError}</Label>}
-          <Hint>Este dispositivo</Hint>
-          <TextBox accessibilityLabel="Nombre de este dispositivo" value={name} editable={!busy} onChangeText={setName} maxLength={80} />
-          <Hint>Después compararás un segundo código en las dos pantallas.</Hint>
-          <Button variant="main" disabled={!host.trim() || !canCheck || !name.trim() || !hasCode} busy={busy} onPress={() => begin()}>Continuar</Button>
+          <Hint>This device</Hint>
+          <TextBox accessibilityLabel="Name of this device" value={name} editable={!busy} onChangeText={setName} maxLength={80} />
+          <Hint>Next you will compare a second code on both screens.</Hint>
+          <Button variant="main" disabled={!host.trim() || !canCheck || !name.trim() || !hasCode} busy={busy} onPress={() => begin()}>Continue</Button>
         </>}
       </ScrollView>}
   </View>

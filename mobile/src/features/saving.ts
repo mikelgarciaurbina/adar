@@ -17,11 +17,11 @@ export async function saveBuffer(b:BufferState,deleted=false) {
   })
   if (current && (deleted || current.version!==version)) {
     cache.setQueryData(opts.queryKey,current)
-    throw new Problem('CONFLICT',deleted?'Vuelve a haber un archivo en esa ruta. Revísalo antes de guardar.':
-      'El archivo cambió en el Mac. Compara las versiones antes de guardar.')
+    throw new Problem('CONFLICT',deleted?'There is a file at that path again. Review it before saving.':
+      'The file changed on the Mac. Compare the versions before saving.')
   }
   const text=serialization(b)
-  if (new TextEncoder().encode(text).length>5_242_880) throw new Problem('TOO_LARGE','Reduce el archivo a 5 MB antes de guardar.')
+  if (new TextEncoder().encode(text).length>5_242_880) throw new Problem('TOO_LARGE','Reduce the file to 5 MB before saving.')
   const active=useBuffers.getState().all[b.key]
   if (!active || active.version!==version || active.merge) return false
   updateBuffer(b.key,{submitted:{text:b.text,version}})
@@ -30,10 +30,10 @@ export async function saveBuffer(b:BufferState,deleted=false) {
       if (e instanceof Problem && e.code!=='UNKNOWN' && useBuffers.getState().all[b.key]?.submitted?.version===version)
         updateBuffer(b.key,{submitted:undefined})
       if (deleted && e instanceof Problem && e.code==='NOT_FOUND')
-        throw new Problem(e.code,'Su carpeta tampoco existe en el Mac. Guarda una copia en otra ruta.')
+        throw new Problem(e.code,'Its folder no longer exists on the Mac either. Save a copy at another path.')
       throw e
     })
-  if (!result.version) throw new Problem('UNKNOWN','Comprueba la versión en el Mac.')
+  if (!result.version) throw new Problem('UNKNOWN','Check the version on the Mac.')
   const fresh=useBuffers.getState().all[b.key]
   if (!fresh || fresh.version!==version) return fresh?.version===result.version && fresh.original===b.text && fresh.text===b.text
   // Input can continue while the Mac writes. Only acknowledge the exact
@@ -42,6 +42,6 @@ export async function saveBuffer(b:BufferState,deleted=false) {
   const value:Data['text']={text:b.text,version:result.version,bom:b.bom,size:new TextEncoder().encode(text).length}
   void cache.cancelQueries({queryKey:opts.queryKey},{revert:false})
   cache.setQueryData(opts.queryKey,value)
-  notify(draft?'Borrador guardado en Adar en el Mac.':'Guardado en el Mac.')
+  notify(draft?'Draft saved in Adar on the Mac.':'Saved on the Mac.')
   return fresh.text===b.text
 }

@@ -19,18 +19,18 @@ function Preview({data,cells}:{data:Diff;cells:Cell[]}) {
   const clipped=lines.length>20 || lines.some(l=>l.content.length>180)
   return <View style={[inset,{gap:3}]}>
     {!cells.length && !!modeChange(data) && <Hint color={t.warn}>{modeChange(data)}</Hint>}
-    {limited ? <Hint color={t.warn}>No se puede mostrar todo el contenido. Compruébalo en el Mac antes de descartar.</Hint> : <>
-      {!!lines.length && <Hint>Se quitarán las líneas con + y se recuperarán las líneas con −.</Hint>}
+    {limited ? <Hint color={t.warn}>Not all of the content can be shown. Check it on the Mac before discarding.</Hint> : <>
+      {!!lines.length && <Hint>Lines with + will be removed and lines with − will be brought back.</Hint>}
       {lines.slice(0,20).map((line,i)=><Label key={i} size={13} mono color={line.type==='del'?t.good:t.bad}>
         {(line.type==='del'?'− '+line.oldLine:'+ '+line.newLine)+'  '+line.content.slice(0,180)+(line.content.length>180?'…':'')+
-          (line.noNewline?' · sin salto final':line.crlf?' · CRLF':'')}
+          (line.noNewline?' · no newline at end':line.crlf?' · CRLF':'')}
       </Label>)}
-      {!lines.length && <Hint>El cambio afecta al archivo completo.</Hint>}
-      {clipped && <Hint color={t.warn}>Vista previa parcial. El cambio afectará a toda la selección indicada.</Hint>}
+      {!lines.length && <Hint>The change affects the whole file.</Hint>}
+      {clipped && <Hint color={t.warn}>Partial preview. The change will affect the whole selection.</Hint>}
     </>}
   </View>
 }
 export function reviewDiscard(p:Project,data:Diff,cells:Cell[]=[]) {
-  return confirm('Descartar cambios',projectLabel(p)+'\n'+discardMessage(data.path,data.status,cells.length),
-    'Descartar',true,<Preview data={data} cells={cells}/>)
+  return confirm('Discard changes',projectLabel(p)+'\n'+discardMessage(data.path,data.status,cells.length),
+    'Discard',true,<Preview data={data} cells={cells}/>)
 }

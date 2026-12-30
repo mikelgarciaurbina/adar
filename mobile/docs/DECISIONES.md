@@ -26,7 +26,7 @@ La [arquitectura](ARQUITECTURA.md) detalla las bibliotecas elegidas, el reparto 
 | --- | --- |
 | **El Mac es el primer anfitrión.** | El móvil se conecta a Adar Desktop y usa los mismos repositorios, worktrees, procesos y cuentas. Git y los agentes se ejecutan en el Mac. Cada dispositivo navega por su cuenta. Quedan fuera el escritorio remoto y la copia local del repositorio. |
 | **El acceso vive dentro de Adar Desktop.** | Basta con tener Adar en ejecución. Cerrar la ventana o bloquear la pantalla permite seguir conectado. Salir con ⌘Q termina el acceso y las terminales. Prescindimos de un daemon independiente. |
-| **El Mac debe estar despierto.** | El usuario puede activar «Evitar el reposo por inactividad» y limitarlo con «Solo con corriente». Mostrar el efecto actual y el consumo [con batería](../design/mac/M01-bateria-despierto.html). La pantalla puede apagarse. Cerrar la tapa o elegir Reposo puede cortar la sesión. Despertar el Mac a distancia queda fuera. |
+| **El Mac debe estar despierto.** | El usuario puede activar «Prevent idle sleep while sharing» y limitarlo con «Only on power adapter». Mostrar el efecto actual y el consumo [con batería](../design/mac/M01-bateria-despierto.html). La pantalla puede apagarse. Cerrar la tapa o elegir Reposo puede cortar la sesión. Despertar el Mac a distancia queda fuera. |
 | **Tailscale es obligatorio en ambos extremos.** | El acceso se activa expresamente en [Settings → Mobile](../design/mac/M01-apagado.html) y solo funciona por la red privada. Si deja de estar disponible, interrumpir el acceso. Sin alternativa por LAN, puertos públicos ni servidores o cuentas de Adar. |
 | **Los avisos se muestran dentro de la app.** | Con la app visible y conectada, los eventos actualizan listas, contadores y avisos. Al volver, consultar el estado y resumir [lo ocurrido desde la última visita](../design/movil/M06-ultima-visita.html). Se aplazan el push y las notificaciones locales del sistema. Evitar pedir permiso de notificaciones. |
 
@@ -40,11 +40,11 @@ Tailscale proporciona conectividad. **El Mac comprueba el vínculo, la carpeta y
 2. En el Mac se [eligen carpetas y permisos](../design/mac/M01-verificar.html) y se acepta o rechaza el dispositivo. Hasta la aceptación, el móvil solo muestra los datos necesarios para verificar el vínculo.
 3. Cada dispositivo tiene su propia clave y se puede revocar por separado. Desconectar mantiene el vínculo. Olvidar el equipo lo retira del móvil. Desactivar el acceso en el Mac corta todas las conexiones.
 
-La vinculación empieza sin proyectos marcados. En **All projects**, **Select all projects** selecciona los proyectos disponibles y las terminales de grupo. En **By group** se puede elegir cada grupo por separado, incluidos los proyectos sin grupo. Al añadir una carpeta solo se propone **Estado e historial**. Un proyecto que aparezca después queda fuera hasta que lo elijas. Los permisos de un dispositivo ya vinculado se conservan al abrir el editor.
+La vinculación empieza sin proyectos marcados. En **All projects**, **Select all projects** selecciona los proyectos disponibles y las terminales de grupo. En **By group** se puede elegir cada grupo por separado, incluidos los proyectos sin grupo. Al añadir una carpeta solo se propone **Status and history**. Un proyecto que aparezca después queda fuera hasta que lo elijas. Los permisos de un dispositivo ya vinculado se conservan al abrir el editor.
 
 Los tres controles rápidos afectan solo a los elementos seleccionados. Una raya indica que el permiso se aplica en parte.
 
-- **Read** incluye archivos, diffs y salida de terminal. Al quitarlo se vuelve a **Estado e historial**.
+- **Read** incluye archivos, diffs y salida de terminal. Al quitarlo se vuelve a **Status and history**.
 - **Edit** permite editar y añade la lectura de archivos necesaria.
 - **Run & publish** incluye Git, publicación con la cuenta del Mac, agentes, control de terminales y su salida. Antes de activarlo, el Mac pide una confirmación para toda la selección afectada. Cancelarla conserva los permisos anteriores.
 
@@ -61,7 +61,7 @@ En **Custom** se ajustan los ocho permisos por carpeta. Cambiar de vista conserv
 | Dirigir agentes | Direct agents | Iniciar agentes con las herramientas y los permisos que tienen en el Mac. |
 | Controlar terminales | Control terminals | Abrir una shell y, con permiso de salida, tomar el control y escribir. [Advertir del riesgo](../design/mac/M01-control.html) de acceder a lo que alcanza el usuario del Mac, incluso fuera de la carpeta compartida. |
 
-Para responder a un agente se necesitan **Dirigir agentes**, **Salida de terminal** y **Controlar terminales**. Compartir código de un archivo o del diff requiere también **Archivos y diffs**. Para enviar una imagen al Mac hace falta **Editar archivos**. Si falta un permiso, el móvil muestra el nombre del interruptor del Mac. Cada grupo de terminales tiene cuatro permisos posibles, los de estado, salida, agentes y control. Los permisos del grupo y los de sus carpetas son independientes.
+Para responder a un agente se necesitan **Direct agents**, **Terminal output** y **Control terminals**. Compartir código de un archivo o del diff requiere también **Files and diffs**. Para enviar una imagen al Mac hace falta **Edit files**. Si falta un permiso, el móvil muestra el nombre del interruptor del Mac. Cada grupo de terminales tiene cuatro permisos posibles, los de estado, salida, agentes y control. Los permisos del grupo y los de sus carpetas son independientes.
 
 Al retirar la escritura, pasar a lectura mientras siga permitida. Al retirar la lectura de un contenido o carpeta, borrar también su copia en memoria y sus ediciones pendientes. Al [revocar el dispositivo](../design/movil/M05-revocado.html), retirar todos los datos de ese Mac e invalidar el vínculo. Una operación ya aceptada en el Mac puede terminar allí.
 
@@ -72,22 +72,22 @@ La confianza en repositorios, la configuración de credenciales, los secretos y 
 | Situación | Comportamiento acordado |
 | --- | --- |
 | Se pierde la conexión o la app pasa a segundo plano | Soltar el control de entrada. Sin conexión, identificar la última lectura autorizada por su hora. Al volver, actualizar equipo, permisos, sesión y operaciones antes de actuar. Nunca poner teclas, órdenes ni decisiones en cola para reenviarlas. |
-| El Mac recupera el teclado | La terminal empieza en lectura. «Tomar control» habilita un único emisor. El Mac tiene prioridad. Tras perderlo, hay que pedirlo otra vez. Salir de la vista deja vivo el proceso. Cerrar la terminal en el Mac requiere confirmación. |
+| El Mac recupera el teclado | La terminal empieza en lectura. «Take control» habilita un único emisor. El Mac tiene prioridad. Tras perderlo, hay que pedirlo otra vez. Salir de la vista deja vivo el proceso. Cerrar la terminal en el Mac requiere confirmación. |
 | Dos personas responden a un agente | Solo vale la primera respuesta a la solicitud vigente. Una señal de espera o texto impreso por la terminal no permite aprobar nada. Sin solicitud verificable, ofrecer la terminal si hay permiso o continuar en el Mac. |
 | Cambia un archivo, el índice o una referencia | Comprobar la versión o el SHA observado antes de escribir. Ante cambios concurrentes, comparar y volver a confirmar. Conservar en memoria las ediciones pendientes mientras siga autorizado leerlas. |
-| Se corta la red al publicar | [«Sin confirmar»](../design/recorridos.html#t6) se mantiene en todas las vistas. «Reconectar» recupera la red. Comprobar el resultado de la operación en el Mac y el proveedor antes de ofrecer repetir. Conservar el commit y [excluir lo ya publicado](../design/recorridos.html#t7). |
+| Se corta la red al publicar | [«Unconfirmed»](../design/recorridos.html#t6) se mantiene en todas las vistas. «Reconnect» recupera la red. Comprobar el resultado de la operación en el Mac y el proveedor antes de ofrecer repetir. Conservar el commit y [excluir lo ya publicado](../design/recorridos.html#t7). |
 | Llega otro commit antes del merge | Bloquear la fusión. [Mostrar los dos SHA y los bloques nuevos](../design/recorridos.html#t8). Una comprobación obligatoria fallida sigue bloqueando el merge. |
 
 ### Revisar y publicar
 
 - **Revisión privada.** La comparación incluye archivos sin commit. El Mac vuelve a leerla al terminar. Si la rama, la base, el commit o los cambios locales se movieron, vuelve al diff. Las notas y el texto preparado se mantienen en memoria y separados por proyecto y rama.
-- **Mensaje al agente.** Elige la sesión, revisa el texto y toma el control. «Preparar en la terminal» coloca una sola línea en el proceso elegido. Comprueba el resultado y pulsa Intro para enviarla. Una nota preparada sigue siendo privada. El estado «preparada» confirma que el Mac colocó esa nota en la terminal. Adar no deduce si el agente la leyó.
-- **Revisión en el proveedor.** «Marcar como leída» afecta a la bandeja. «Visto» se refiere a un archivo. Solo «Marcar versión como revisada» en Archivos habilita aprobar, solicitar cambios o fusionar esa comparación. «Solo lo nuevo» parte de la última comparación revisada en esta sesión, siempre que se mantengan el origen y la base y que el commit anterior sea un antepasado.
+- **Mensaje al agente.** Elige la sesión, revisa el texto y toma el control. «Prepare in the terminal» coloca una sola línea en el proceso elegido. Comprueba el resultado y pulsa Intro para enviarla. Una nota preparada sigue siendo privada. El estado «preparada» confirma que el Mac colocó esa nota en la terminal. Adar no deduce si el agente la leyó.
+- **Revisión en el proveedor.** «Mark as read» afecta a la bandeja. «Viewed» se refiere a un archivo. Solo «Mark version as reviewed» en Archivos habilita aprobar, solicitar cambios o fusionar esa comparación. «Only what is new» parte de la última comparación revisada en esta sesión, siempre que se mantengan el origen y la base y que el commit anterior sea un antepasado.
 - **Destino.** Comprueba el repositorio, el proveedor, la cuenta del Mac y el número de solicitud al publicar. Adar comprueba también la rama, el fork y las versiones de origen y destino. Los comentarios en hilos se envían por separado. Tras una publicación parcial comprueba qué recibió el proveedor. Las notas ya identificadas allí salen de la lista de pendientes.
 
 ## Cómo se adapta la interfaz
 
-- **Español y Basoa** en iOS, iPadOS y Android. Mismas tareas según permisos en teléfono, iPhone Duo, plegables Android, iPad y tabletas Android.
+- **Inglés y Basoa** en iOS, iPadOS y Android, desde el 30 de diciembre de 2026. La interfaz usa el mismo idioma y los mismos términos que Desktop. Las maquetas conservan sus textos en español. Mismas tareas según permisos en teléfono, iPhone Duo, plegables Android, iPad y tabletas Android.
 - **Dos niveles de navegación.** En el equipo, Agentes, Proyectos y Revisiones. En el proyecto, Terminal, Grafo, Cambios y Archivos. [Atrás](../design/mapa.html) conserva el origen, la posición y el borrador.
 - **Uno, dos o hasta tres paneles** según espacio útil, teclado, escala del texto y pliegue. Al reducir espacio se conserva el último panel activo. Al ampliarlo se recuperan los demás sin abrir otra sesión ni repetir acciones. Cubrir tacto, teclado físico, puntero y lector de pantalla.
 

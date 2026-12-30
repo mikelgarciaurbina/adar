@@ -17,7 +17,7 @@ type Failure = 'failed' | 'denied'
 
 function Opening() {
   return <View pointerEvents="none" style={[center, { position: 'absolute', inset: 0, backgroundColor: night.panel }]}>
-    <ActivityIndicator color={night.accent} accessibilityLabel="Abriendo la cámara" />
+    <ActivityIndicator color={night.accent} accessibilityLabel="Opening the camera" />
   </View>
 }
 
@@ -81,16 +81,16 @@ export function PairingScanner({ read, manual, busy, cancel }: ScannerProps) {
   const { size, sideBySide } = scannerFrame(w, h, scale, fold)
   const safe = { paddingTop: insets.top, paddingBottom: insets.bottom }
   const close = <View style={{ minHeight: 56, paddingLeft: controls + 4, justifyContent: 'center' }}>
-    <IconButton label="Cancelar" icon={X} onPress={cancel} color={busy || failed ? undefined : night.mid} />
+    <IconButton label="Cancel" icon={X} onPress={cancel} color={busy || failed ? undefined : night.mid} />
   </View>
   if (busy || failed) return <View style={[fill, safe]}>
     {close}
-    {busy ? <Busy label="Conectando con el Mac…" /> :
-      <Empty icon={CameraOff} title={denied ? 'Adar no puede usar la cámara' : 'No se pudo iniciar la cámara'}
-        note={denied ? 'Solo la necesita para leer el QR. Puedes permitirla en Ajustes o escribir el código.' : 'Comprueba que la cámara trasera esté disponible. También puedes vincular el Mac con el código.'}>
-        {denied && <Button onPress={() => Linking.openSettings()}>Abrir Ajustes</Button>}
-        <Button onPress={() => setAccess('asking')}>{denied ? 'Volver a comprobar' : 'Reintentar'}</Button>
-        <Button variant="main" onPress={manual}>Escribir el código a mano</Button>
+    {busy ? <Busy label="Connecting to the Mac…" /> :
+      <Empty icon={CameraOff} title={denied ? 'Adar cannot use the camera' : 'Could not start the camera'}
+        note={denied ? 'It only needs it to read the QR code. You can allow it in Settings or type the code.' : 'Check that the rear camera is available. You can also link the Mac with the code.'}>
+        {denied && <Button onPress={() => Linking.openSettings()}>Open Settings</Button>}
+        <Button onPress={() => setAccess('asking')}>{denied ? 'Check again' : 'Retry'}</Button>
+        <Button variant="main" onPress={manual}>Type the code by hand</Button>
       </Empty>}
   </View>
 
@@ -108,16 +108,16 @@ export function PairingScanner({ read, manual, busy, cancel }: ScannerProps) {
         {access === 'allowed' && active ? <Preview key={session} read={read} fail={setAccess} /> : <Opening />}
       </View>
       <View style={[center, { gap: 22, maxWidth: 380, flexShrink: sideBySide ? 1 : 0 }]}>
-        <Label strong size={20} color={night.text} accessibilityRole="header" style={{ textAlign: 'center' }}>Apunta al QR de tu Mac</Label>
-        <Label size={15} color={night.mid} style={{ textAlign: 'center' }}>Está en Adar, en Settings → Mobile. Caduca a los 2 minutos.</Label>
+        <Label strong size={20} color={night.text} accessibilityRole="header" style={{ textAlign: 'center' }}>Point at the QR code on your Mac</Label>
+        <Label size={15} color={night.mid} style={{ textAlign: 'center' }}>It is in Adar, in Settings → Mobile. It expires after 2 minutes.</Label>
       </View>
     </ScrollView>
     <View style={[inset, { paddingTop: 14, paddingBottom: 18, width: '100%', maxWidth: 500, alignSelf: 'center' }]}>
-      <Tap onPress={manual} label="Escribir el código a mano" style={[center, {
+      <Tap onPress={manual} label="Type the code by hand" style={[center, {
         minHeight: touch, paddingVertical: 6, paddingHorizontal: 15, backgroundColor: night.hover,
         borderColor: '#444', borderWidth: 1, borderRadius: 12
       }]}>
-        <Label medium color={night.text} size={15} style={{ textAlign: 'center' }}>Escribir el código a mano</Label>
+        <Label medium color={night.text} size={15} style={{ textAlign: 'center' }}>Type the code by hand</Label>
       </Tap>
     </View>
   </View>

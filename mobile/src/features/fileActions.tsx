@@ -33,10 +33,10 @@ export function FileActions({p,w,target,data,context,blocked,selected=[],partial
     if (here()===page) pop()
   }
   return <Dock>
-    {!prepared && <Button variant="danger" disabled={!mayDiscard} onPress={()=>apply('discard')}>Descartar</Button>}
+    {!prepared && <Button variant="danger" disabled={!mayDiscard} onPress={()=>apply('discard')}>Discard</Button>}
     <Button style={fill} variant="main" disabled={!writable} onPress={()=>apply(prepared?'unstage':'stage')}>
-      {count ? (prepared?'Quitar ':'Preparar ')+pluralize(count,'línea')+(prepared?' de preparados':'') :
-        prepared?'Quitar de preparados':'Preparar archivo'}
+      {count ? (prepared?'Unstage ':'Stage ')+pluralize(count,'line') :
+        prepared?'Unstage':'Stage file'}
     </Button>
   </Dock>
 }

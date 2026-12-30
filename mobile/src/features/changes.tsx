@@ -28,14 +28,14 @@ export async function fileMenu(p:Project,w:Workspace,{file,partial,target}:Entry
   const gitAllowed=permitted(p,...required.stage)
   const files=permitted(p,'files')
   const choice = await choose(path,[
-    { value:'diff', disabled:!files,label:staged ? 'Ver lo preparado' : 'Ver cambios sin preparar' },
-    ...(partial ? [{ value:'other', disabled:!files,label:staged ? 'Ver cambios sin preparar' : 'Ver lo preparado' }] : []),
-    { value:'toggle',disabled:!gitAllowed,label:staged ? 'Quitar de preparados' : 'Preparar archivo',icon:staged ? Minus : Plus },
-    { value:'edit',label:'Abrir archivo',icon:FilePenLine,disabled:!files || file.status === 'deleted' },
-    { value:'history',label:'Historial' },
-    { value:'stash',label:'Guardar en stash',disabled:!gitAllowed || w.state!=='none' },
-    { value:'ignore',label:'Ignorar…',disabled:!permitted(p,...required.ignore) || file.status !== 'untracked' },
-    { value:'discard',label:'Descartar cambios sin preparar',icon:Trash2,danger:true,disabled:staged || !permitted(p,...required.discard) || w.state!=='none' }
+    { value:'diff', disabled:!files,label:staged ? 'View what is staged' : 'View unstaged changes' },
+    ...(partial ? [{ value:'other', disabled:!files,label:staged ? 'View unstaged changes' : 'View what is staged' }] : []),
+    { value:'toggle',disabled:!gitAllowed,label:staged ? 'Unstage' : 'Stage file',icon:staged ? Minus : Plus },
+    { value:'edit',label:'Open file',icon:FilePenLine,disabled:!files || file.status === 'deleted' },
+    { value:'history',label:'History' },
+    { value:'stash',label:'Stash',disabled:!gitAllowed || w.state!=='none' },
+    { value:'ignore',label:'Ignore…',disabled:!permitted(p,...required.ignore) || file.status !== 'untracked' },
+    { value:'discard',label:'Discard unstaged changes',icon:Trash2,danger:true,disabled:staged || !permitted(p,...required.discard) || w.state!=='none' }
   ])
   switch (choice) {
     case 'diff': show({kind:'diff',target},p.id); break
@@ -45,8 +45,8 @@ export async function fileMenu(p:Project,w:Workspace,{file,partial,target}:Entry
     case 'history': show({kind:'history',path},p.id); break
     case 'stash': await stashChanges(p,w,[path]); break
     case 'ignore': {
-      const pattern = await askName('Ignorar archivo','Regla en .gitignore del proyecto','/' + path.replace(/([*?[\]\\])/g,'\\$1'),{mono:true})
-      if (pattern) await confirmGit(p,w,{kind:'ignore',pattern},'Añadir regla',pattern + '\nAfectará a todos los archivos sin seguimiento que coincidan con esta regla.')
+      const pattern = await askName('Ignore file','Rule in the project’s .gitignore','/' + path.replace(/([*?[\]\\])/g,'\\$1'),{mono:true})
+      if (pattern) await confirmGit(p,w,{kind:'ignore',pattern},'Add rule',pattern + '\nIt will apply to every untracked file that matches this rule.')
       break
     }
     case 'discard': {
@@ -100,14 +100,14 @@ function ChangesList({ p,w,selected }: { p:Project;w:Workspace;selected?:Target 
   // The place to come back to must be in the first drawing of the list.
   const [start] = useState(() => useNavigation.getState().positions[position] ?? 0)
   async function options() {
-    const action = await choose('Cambios en ' + p.name,[
-      { label:'Preparar todo',value:'stage',icon:CheckCheck,disabled:!mayCommit || !rest.length },
-      { label:'Quitar todo de preparados',value:'unstage',icon:Minus,disabled:!mayCommit || !staged.some(selectable) },
-      { label:'Preparar todo y hacer commit',value:'all',icon:GitCommitHorizontal,disabled:!mayCommit || !count || w.state !== 'none' },
-      { label:'Modificar el último commit',value:'amend',disabled:!mayCommit || !w.head.sha || w.state !== 'none' },
-      { label:'Guardar en stash',value:'stash',disabled:!mayCommit || w.state!=='none' || !count },
-      { label:'Ver ramas y referencias',value:'refs' },
-      { label:'Historial y recuperación',value:'rescue' }
+    const action = await choose('Changes in ' + p.name,[
+      { label:'Stage all',value:'stage',icon:CheckCheck,disabled:!mayCommit || !rest.length },
+      { label:'Unstage all',value:'unstage',icon:Minus,disabled:!mayCommit || !staged.some(selectable) },
+      { label:'Stage all and commit',value:'all',icon:GitCommitHorizontal,disabled:!mayCommit || !count || w.state !== 'none' },
+      { label:'Amend the last commit',value:'amend',disabled:!mayCommit || !w.head.sha || w.state !== 'none' },
+      { label:'Stash',value:'stash',disabled:!mayCommit || w.state!=='none' || !count },
+      { label:'View branches and references',value:'refs' },
+      { label:'History and recovery',value:'rescue' }
     ],projectLabel(p))
     switch (action) {
       case 'stage': case 'unstage':
@@ -121,8 +121,8 @@ function ChangesList({ p,w,selected }: { p:Project;w:Workspace;selected?:Target 
   async function change(entry:Entry) {
     const prepared = entry.target.kind === 'staged'
     if (entry.partial && !split) {
-      const choice = await choose(entry.file.path,[{ label:'Preparar el resto',value:'stage' },{label:'Quitar lo preparado',value:'unstage'},{label:'Ver ambas versiones',value:'versions'}],
-        'Este archivo está parcialmente preparado.')
+      const choice = await choose(entry.file.path,[{ label:'Stage the rest',value:'stage' },{label:'Unstage what is staged',value:'unstage'},{label:'View both versions',value:'versions'}],
+        'This file is partly staged.')
       if (choice === 'versions') return prefer({twoLists:true})
       if (choice) await git(p,w,{kind:choice,paths:[entry.file.path]},{quiet:true})
       return
@@ -131,17 +131,17 @@ function ChangesList({ p,w,selected }: { p:Project;w:Workspace;selected?:Target 
   }
   return <>
     <Bar>
-      <View style={fill}><Options value={split ? 'two' : 'one'} values={[['one','Una lista'],['two','Dos listas']]} onChange={v => prefer({twoLists:v === 'two'})} /></View>
-      <IconButton icon={Filter} selected={filter} label="Filtrar por ruta" onPress={() => { if (filter) set(''); toggle(!filter) }} />
-      <IconButton icon={Ellipsis} label="Más acciones de cambios" onPress={options} />
+      <View style={fill}><Options value={split ? 'two' : 'one'} values={[['one','One list'],['two','Two lists']]} onChange={v => prefer({twoLists:v === 'two'})} /></View>
+      <IconButton icon={Filter} selected={filter} label="Filter by path" onPress={() => { if (filter) set(''); toggle(!filter) }} />
+      <IconButton icon={Ellipsis} label="More actions for changes" onPress={options} />
     </Bar>
     {!mayCommit ? <AccessNote grant="git"/> : !mayRead && <AccessNote grant="files"/>}
-    {filter && <Bar><Find value={query} set={set} placeholder="Filtrar por ruta" autoFocus /></Bar>}
+    {filter && <Bar><Find value={query} set={set} placeholder="Filter by path" autoFocus /></Bar>}
     {empty && mayCommit && <Undo p={p} w={w}/>}
-    {empty ? <Empty icon={CheckCheck} title={w.head.unborn ? 'Prepara tu primer commit' : 'Todo al día en esta carpeta'}
-      note={w.head.unborn ? 'Crea o edita un archivo en este proyecto.' : 'No hay cambios sin guardar en Git.'}>
-      {!!p.ahead && <Button onPress={() => show({kind:'sync',mode:'push'},p.id)}>Revisar push</Button>}
-      {mayCommit && w.state==='none' && !!w.head.sha && <Button onPress={() => show({kind:'commitForm',amend:true,draft:commitReview(p.id,w,true)},p.id)}>Modificar último commit</Button>}
+    {empty ? <Empty icon={CheckCheck} title={w.head.unborn ? 'Make your first commit' : 'All clear in this folder'}
+      note={w.head.unborn ? 'Create or edit a file in this project.' : 'There is nothing to commit.'}>
+      {!!p.ahead && <Button onPress={() => show({kind:'sync',mode:'push'},p.id)}>Review push</Button>}
+      {mayCommit && w.state==='none' && !!w.head.sha && <Button onPress={() => show({kind:'commitForm',amend:true,draft:commitReview(p.id,w,true)},p.id)}>Amend last commit</Button>}
     </Empty> :
       <FlatList data={files} keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag"
         contentOffset={{x:0,y:start}} initialNumToRender={Math.ceil((start+h)/56)} windowSize={9}
@@ -149,13 +149,13 @@ function ChangesList({ p,w,selected }: { p:Project;w:Workspace;selected?:Target 
         keyExtractor={e => e.target.kind + '/' + e.file.path}
         ListHeaderComponent={<>
           {mayCommit && <Undo p={p} w={w} />}
-          {!!conflicted.length && <Section title={'Conflictos · ' + conflicted.length} />}
+          {!!conflicted.length && <Section title={'Conflicts · ' + conflicted.length} />}
           {conflicted.filter(c => visible(c.path)).map(c => <Row key={c.path} title={c.path} color={t.bad} mono onPress={() => show({ kind:'conflict',path:c.path },p.id)} />)}
-          {!split && !!files.length && <Section title={pluralize(files.length,'archivo')} />}
+          {!split && !!files.length && <Section title={pluralize(files.length,'file')} />}
         </>}
-        ListEmptyComponent={query && !left.length ? <Row icon={Search} title="Ningún archivo coincide" /> : undefined}
+        ListEmptyComponent={query && !left.length ? <Row icon={Search} title="No files match" /> : undefined}
         ListFooterComponent={left.length ? <>
-          <Section title={'Se quedan fuera · ' + left.length} />
+          <Section title={'Left out · ' + left.length} />
           {left.map(e => <OutsideRow key={e.file.path} {...e} />)}
         </> : undefined}
         renderItem={({item,index}) => {
@@ -163,35 +163,35 @@ function ChangesList({ p,w,selected }: { p:Project;w:Workspace;selected?:Target 
           const isSelected = selected?.path === item.file.path && selected.kind === item.target.kind
           return <>
             {split && (!index || files[index-1].target.kind !== item.target.kind) &&
-              <Section title={prepared ? 'Preparados · ' + ready.length : 'Cambios · ' + rest.length} />}
+              <Section title={prepared ? 'Staged · ' + ready.length : 'Changes · ' + rest.length} />}
             <View style={[row,{ minHeight:56,paddingLeft:5,gap:5, backgroundColor:isSelected ? t.selected : undefined }]}>
               {mayCommit && <Checkbox active={prepared} partial={item.partial && !split} onPress={() => change(item)} disabled={!online}
-                label={(prepared ? 'Quitar de preparados ' : 'Preparar ') + item.file.path} />}
-              <Tap style={[row,fill,{ minHeight:touch },large && { flexWrap:'wrap',rowGap:2 }]} longPressLabel="Opciones de archivo" onLongPress={() => fileMenu(p,w,item)} label={join((mayRead?'Abrir diff de ':'Opciones de ') + item.file.path,fileMarks[item.file.status][1],lineCounts(item.file))}
+                label={(prepared ? 'Unstage ' : 'Stage ') + item.file.path} />}
+              <Tap style={[row,fill,{ minHeight:touch },large && { flexWrap:'wrap',rowGap:2 }]} longPressLabel="File options" onLongPress={() => fileMenu(p,w,item)} label={join((mayRead?'Open diff of ':'Options for ') + item.file.path,fileMarks[item.file.status][1],lineCounts(item.file))}
                 onPress={() => !mayRead?fileMenu(p,w,item):show({kind:'diff',target:item.target,entries},p.id,'changes',!!selected)}>
                 {prepared && prior?.seen.includes(item.file.path) ?
                   <View style={[fill,{gap:3}]}><FileName file={item.file} stacked/>
-                    <Hint color={t.good} size={12}>{prior.local.includes(item.file.path)?'Resolución enviada desde aquí':'Resuelto en el Mac'}</Hint>
+                    <Hint color={t.good} size={12}>{prior.local.includes(item.file.path)?'Resolution sent from here':'Resolved on the Mac'}</Hint>
                   </View> : <FileName file={item.file} />}
-                {item.partial && split && <Tag color={t.warn}>Parcial</Tag>}
+                {item.partial && split && <Tag color={t.warn}>Partial</Tag>}
                 <Stats file={item.file} />
               </Tap>
-              <IconButton icon={Ellipsis} label={'Opciones de ' + item.file.path} onPress={() => fileMenu(p,w,item)} />
+              <IconButton icon={Ellipsis} label={'Options for ' + item.file.path} onPress={() => fileMenu(p,w,item)} />
             </View>
           </>
         }} />}
     {continuing && <Dock>
       <Button style={fill} variant="main" disabled={!online || blockedEdit(w)}
         onPress={()=>w.state==='merge'?show({kind:'commitForm',draft:commitReview(p.id,w)},p.id):operationMenu(p,w)}>
-        {w.state==='merge'?'Revisar y continuar el merge':'Revisar y continuar'}
+        {w.state==='merge'?'Review and continue the merge':'Review and continue'}
       </Button>
     </Dock>}
     {mayCommit && !conflicted.length && (count>0 || !!staged.length) && w.state==='none' && <Dock style={{ alignItems:'stretch', flexDirection:'column' }}>
-      <TextBox placeholder="Resumen del commit" value={summary} onChangeText={edit} />
+      <TextBox placeholder="Commit summary" value={summary} onChangeText={edit} />
       <View style={row}>
-        <Hint style={fill} lines={2}>{staged.length === 1 ? 'Solo ' + baseName(staged[0].path) :
-          staged.length ? pluralize(staged.length,'preparado') : 'Nada preparado'}</Hint>
-        <Button variant="main" onPress={() => show({kind:'commitForm',draft:{...commitReview(p.id,w),all:!staged.length && w.state === 'none'}},p.id)}>Revisar commit</Button>
+        <Hint style={fill} lines={2}>{staged.length === 1 ? 'Only ' + baseName(staged[0].path) :
+          staged.length ? staged.length+' staged' : 'Nothing staged'}</Hint>
+        <Button variant="main" onPress={() => show({kind:'commitForm',draft:{...commitReview(p.id,w),all:!staged.length && w.state === 'none'}},p.id)}>Review commit</Button>
       </View>
     </Dock>}
   </>

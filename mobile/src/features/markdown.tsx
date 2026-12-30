@@ -50,16 +50,16 @@ export function Markdown({p,text,path,anchor,outline=0,embedded=false,reading}:P
   const scheduled=useRef(0)
   const generation=useRef(0)
   function jump(id:string) {
-    if (!index?.parents.has(id)) {notify('No se encontró ese apartado.');return}
+    if (!index?.parents.has(id)) {notify('That section was not found.');return}
     pending.current=id
     refresh(n=>n+1)
   }
   useEffect(()=>{
     if (outline===lastOutline.current) return
     lastOutline.current=outline
-    if (!doc?.headings.length) {notify('El documento no tiene títulos.');return}
-    void choose('Índice',doc.headings.map(h=>({label:'  '.repeat(Math.min(4,h.level-1))+h.text,value:h.id})),path,
-      doc.headings.length>10?'Buscar en el índice':undefined).then(id=>{if(id!==null) jump(id)})
+    if (!doc?.headings.length) {notify('The document has no headings.');return}
+    void choose('Outline',doc.headings.map(h=>({label:'  '.repeat(Math.min(4,h.level-1))+h.text,value:h.id})),path,
+      doc.headings.length>10?'Search the outline':undefined).then(id=>{if(id!==null) jump(id)})
   },[outline])
 
   function record(y:number) { if (index && !arranging.current) recordPosition(mark,index.order,positions.current,y) }
@@ -86,7 +86,7 @@ export function Markdown({p,text,path,anchor,outline=0,embedded=false,reading}:P
       const restore=()=>move(readingY(mark,positions.current))
       if (target===undefined) return restore()
       const heading=titles.current.get(target)
-      if (!heading || !surface.current) {notify('No se encontró ese apartado.');restore();return}
+      if (!heading || !surface.current) {notify('That section was not found.');restore();return}
       // A heading in a quote, list or disclosure is not a direct child of
       // the scroll surface. Its own onLayout.y is relative to that parent.
       heading.measureLayout(surface.current,(_,y)=>move(y-8),restore)
@@ -107,11 +107,11 @@ export function Markdown({p,text,path,anchor,outline=0,embedded=false,reading}:P
   function open(href:string) {
     if (/^https?:\/\//i.test(href)) return show({kind:'web',url:href},p.id)
     if (href.startsWith('#') && !embedded) {
-      try {jump(decodeURIComponent(href.slice(1)))} catch {notify('Enlace no válido.')}
+      try {jump(decodeURIComponent(href.slice(1)))} catch {notify('Link not valid.')}
       return
     }
     const local=path && localLink(path,href)
-    if (!local) { notify('Enlace externo o fuera del proyecto.');return }
+    if (!local) { notify('The link is external or outside the project.');return }
     if (local.path===path && local.anchor) return jump(local.anchor)
     documentPage(p,local.path,{anchor:local.anchor,replace:false})
   }
@@ -124,7 +124,7 @@ export function Markdown({p,text,path,anchor,outline=0,embedded=false,reading}:P
         case 'image': case 'link': {
           const image=node.t==='image'
           return <Text key={i} style={{color:t.info,textDecorationLine:'underline'}} accessibilityRole="link"
-            onPress={()=>open(image?node.src:node.href)}>{image?'▧ '+(node.alt||node.title||'Ver imagen'):inlines(node.children,level+1)}</Text>
+            onPress={()=>open(image?node.src:node.href)}>{image?'▧ '+(node.alt||node.title||'View image'):inlines(node.children,level+1)}</Text>
         }
         case 'code': return <Text key={i} style={{fontFamily:fonts.mono,backgroundColor:t.hover,color:t.text}}>{node.text}</Text>
         default:return <Text key={i} style={{
@@ -137,7 +137,7 @@ export function Markdown({p,text,path,anchor,outline=0,embedded=false,reading}:P
     })
   }
   function blocks(nodes:Block[],level=0):ReactNode {
-    if (level>14) return <Hint>Consulta el código para ver el resto.</Hint>
+    if (level>14) return <Hint>Open the code to see the rest.</Hint>
     return nodes.map((node,i)=>{
       const key=index!.keys.get(node)!
       const body=block(node,i,level,key)
@@ -187,7 +187,7 @@ export function Markdown({p,text,path,anchor,outline=0,embedded=false,reading}:P
         </View>
       }
   }
-  const body=doc?blocks(doc.blocks):embedded?<Label selectable>{text}</Label>:<Banner title="Documento demasiado complejo. Ábrelo en el editor para leer el texto."/>
+  const body=doc?blocks(doc.blocks):embedded?<Label selectable>{text}</Label>:<Banner title="Document too complex. Open it in the editor to read the text."/>
   return embedded?<View style={{gap:12}}>{body}</View>:<ScrollView ref={list} style={fill} contentOffset={initial}
     onContentSizeChange={arrange} onScrollBeginDrag={cancel} scrollEventThrottle={48}
     onScroll={e=>record(e.nativeEvent.contentOffset.y)}>

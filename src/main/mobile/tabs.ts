@@ -11,12 +11,12 @@ type Mode=Request['mode']
 type TabAction=Extract<Action,{kind:'desktopTab'}>
 export interface TabWindow { present():boolean; show():void }
 const idle=():TabState=>({open:false,busy:false,edits:[],commitDraft:false})
-const unavailable=()=>new RemoteError('WINDOW','La ventana de Adar no responde. Ábrela en el Mac y vuelve a comprobar la pestaña.',409)
+const unavailable=()=>new RemoteError('WINDOW','Adar’s window is not responding. Open it on the Mac and check the tab again.',409)
 
 export class DesktopTabs {
   private changing=new Set<string>()
   async withOwner<T>(owner:string,run:()=>Promise<T>) {
-    if (this.changing.has(owner)) throw new RemoteError('BUSY','Ya se está cambiando esta pestaña o una sesión. Espera y actualiza.',409)
+    if (this.changing.has(owner)) throw new RemoteError('BUSY','This tab or a session is already changing. Wait and refresh.',409)
     this.changing.add(owner)
     try { return await run() } finally { this.changing.delete(owner) }
   }
@@ -55,7 +55,7 @@ export class DesktopTabs {
         }
         if (value.type==='result' && mode!=='inspect') {
           finish(approved && value.done ? undefined : approved ?
-            new RemoteError('UNCONFIRMED','El estado de la pestaña cambió. Compruébala en el Mac.',409) : stale())
+            new RemoteError('UNCONFIRMED','The state of the tab changed. Check it on the Mac.',409) : stale())
           return true
         }
         return false
@@ -96,7 +96,7 @@ export class DesktopTabs {
     if (a.mode==='window') {
       if (window || this.window.present()) throw stale()
       this.window.show()
-      return {message:'Abriendo la ventana de Adar en el Mac. Comprueba la pestaña cuando termine de cargar.'}
+      return {message:'Opening Adar’s window on the Mac. Check the tab when it finishes loading.'}
     }
     const closing=a.mode==='close'
     if (!window || state.busy || state.open!==closing || (closing && (state.edits.length || state.commitDraft))) throw stale()
@@ -105,6 +105,6 @@ export class DesktopTabs {
       if (stamp!==this.stamp(f,state,true)) throw stale()
       c.sending()
     },c.device.name)
-    return {message:closing?'Pestaña cerrada en el Mac.':'Pestaña abierta en el Mac.'}
+    return {message:closing?'Tab closed on the Mac.':'Tab opened on the Mac.'}
   }
 }

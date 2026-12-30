@@ -51,8 +51,8 @@ type Screen = {
   lastSession?:{id:string;startedAt:number}; second?:boolean;active?:string;graph?:GraphChoice
 }
 function Missing() {
-  return <Empty title="Esta vista ya no está disponible">
-    <Button onPress={() => home('projects')}>Volver a proyectos</Button>
+  return <Empty title="This view is no longer available">
+    <Button onPress={() => home('projects')}>Back to projects</Button>
   </Empty>
 }
 function globalDetail(data: Snapshot, d: Detail, inbox:InboxData, p?: Project) {
@@ -92,7 +92,7 @@ function projectDetail(data: Snapshot, d: Detail, p: Project) {
     case 'session': return <Terminal p={p} data={data} id={d.session} startedAt={d.startedAt} split={!!d.other} />
     case 'turn': {
       const s=data.terminals.find(t=>t.id===d.session && t.project===p.id && t.startedAt===d.startedAt && (!d.agentRun || t.agentRun===d.agentRun) && t.agent)
-      return s ? <AgentInfo key={s.id} s={s} p={p} close={pop}/> : <><Title title="Cambios durante este turno"/><Missing/></>
+      return s ? <AgentInfo key={s.id} s={s} p={p} close={pop}/> : <><Title title="Changes during this turn"/><Missing/></>
     }
     case 'agent': return <Terminal p={p} data={data} id={d.session} startedAt={d.startedAt} agentRun={d.agentRun} agent />
     default: return <Missing />
@@ -326,13 +326,13 @@ export function WorkspaceApp({ data: raw }: { data: Snapshot }) {
         const waiting = agents(data).filter(t=>t.state==='needs-you')
         const index = d?.kind==='agent' ? waiting.findIndex(t=>t.id===d.session) : -1
         if (waiting.length) goAgent(waiting[(index+1)%waiting.length])
-        else notify('Ningún agente está esperando una respuesta.')
+        else notify('No agent is waiting for an answer.')
         break
       }
       case 'terminal': case 'files': case 'graph': {
         if (!p) { home('projects');break }
         if (!p.available || command==='files' && p.groupSession || command==='graph' && p.plain) {
-          notify('Esta vista no está disponible en esta carpeta.')
+          notify('This view is not available in this folder.')
           break
         }
         selectProject(p.id,command)
@@ -343,7 +343,7 @@ export function WorkspaceApp({ data: raw }: { data: Snapshot }) {
           (under || !content.some(c=>c!==active && localShortcut(command,c.id))) && route.detail?.kind!=='palette') show({kind:'palette'})
         break
       case 'split':
-        if (!localShortcut(command,active.id)) notify('Para dividir, abre dos sesiones del mismo proyecto en una ventana amplia.')
+        if (!localShortcut(command,active.id)) notify('To split, open two sessions of the same project in a wide window.')
         break
     }
   }
@@ -357,7 +357,7 @@ export function WorkspaceApp({ data: raw }: { data: Snapshot }) {
   const top = <Top data={shown} page={page} project={project} pullCount={pullCount}/>
   const bar = <Bar panel style={{ minHeight:42,paddingVertical:0,paddingLeft:controls || 12 }}>
     <Label style={fill} medium size={14} lines={1}>{[data.mac,p?.name,p?.branch].filter(Boolean).join(' · ')}</Label>
-    <IconButton icon={Minimize} label="Mostrar barras" onPress={toggleFocus} />
+    <IconButton icon={Minimize} label="Show bars" onPress={toggleFocus} />
   </Bar>
   const oneSide = book && { width: Math.max(book.before,book.after),alignSelf:book.after>book.before?'flex-end' as const:'flex-start' as const }
   return <View onLayout={e=>{ const {height}=e.nativeEvent.layout;measure(f=>measured(f,w+'x'+h,height)) }}
@@ -372,7 +372,7 @@ export function WorkspaceApp({ data: raw }: { data: Snapshot }) {
           <Header data={data}/>}</View> : top)}
       {focused && !tiny && <View style={oneSide}>{bar}</View>}
       {alternate && <View style={oneSide}>
-        <Button variant="link" small icon={ArrowLeft} onPress={restore}>Volver al panel principal</Button>
+        <Button variant="link" small icon={ArrowLeft} onPress={restore}>Back to the main panel</Button>
       </View>}
       <Connectivity covered={!!under}>
         {p?.available && !p.plain && (p.operation!=='none' || !!p.conflicts || d?.kind==='conflict') &&
@@ -390,10 +390,10 @@ export function WorkspaceApp({ data: raw }: { data: Snapshot }) {
       {header}
       {tabs}
       <View style={{padding:14,flexDirection:'row',gap:10,flexWrap:'wrap'}}>
-        <Button onPress={()=>handle.current('palette')}>Buscar y ejecutar</Button>
-        <Button onPress={()=>handle.current('waiting')}>Siguiente agente</Button>
-        <Button onPress={()=>handle.current('find')}>Buscar en la vista</Button>
-        <Button onPress={alternate ? restore : pop} icon={ArrowLeft}>Atrás</Button>
+        <Button onPress={()=>handle.current('palette')}>Search and run</Button>
+        <Button onPress={()=>handle.current('waiting')}>Next agent</Button>
+        <Button onPress={()=>handle.current('find')}>Find in the view</Button>
+        <Button onPress={alternate ? restore : pop} icon={ArrowLeft}>Back</Button>
       </View>
     </ScrollView>}
     {under && <PageSheet page={route} available={frame.height}>

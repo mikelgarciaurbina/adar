@@ -32,7 +32,7 @@ export async function initializeGroups(device: string) {
   // reach. What cannot be read of it goes back to the Mac's own groups.
   const values = await recover('groups.' + device, fieldByField(settings,initial()), initial(), initial())
   if (generation !== serial) return
-  // Older clients could save a style for the empty ID. "Sin grupo" must
+  // Older clients could save a style for the empty ID. "No group" must
   // always use each project's own name, color and icon.
   saved = { ...values, groups: values.groups.filter(g => g.id) }
   useGroups.setState({ ...saved, device })
@@ -72,9 +72,9 @@ export function migrateGroups(moves: ReadonlyMap<string,string>) {
 export function groupList(state: State, projects: Project[], includeEmpty = false) {
   const groups = new Map(state.groups.filter(g => g.id).map(g => [g.id,g]))
   for (const p of projects) {
-    if (!groups.has(p.groupId)) groups.set(p.groupId, { id: p.groupId, name: p.group || 'Sin grupo', color: p.color, icon: p.groupIcon ?? 'folder' })
+    if (!groups.has(p.groupId)) groups.set(p.groupId, { id: p.groupId, name: p.group || 'No group', color: p.color, icon: p.groupIcon ?? 'folder' })
   }
-  if (includeEmpty && !groups.has('')) groups.set('', { id:'', name:'Sin grupo', color:'mist', icon:'folder' })
+  if (includeEmpty && !groups.has('')) groups.set('', { id:'', name:'No group', color:'mist', icon:'folder' })
   const position = (id: string) => state.order.includes(id) ? state.order.indexOf(id) : state.order.length
   return [...groups.values()].sort((a,b) => position(a.id) - position(b.id))
 }
@@ -96,7 +96,7 @@ export function displayProjects(state:State,projects:Project[]) {
   for (const indices of byName.values()) {
     if (indices.length===1) continue
     const origins=indices.map(i=>projects[i].name===rows[i].name && projects[i].group
-      ? 'Grupo '+projects[i].group : shortProject(projects[i]))
+      ? 'Group '+projects[i].group : shortProject(projects[i]))
     const distinct=new Set(origins.map(s=>s.normalize('NFC').toLocaleLowerCase())).size===indices.length
     let length=6
     while (!distinct && length<32 && new Set(indices.map(i=>rows[i].id.slice(0,length))).size<indices.length) length++
@@ -114,7 +114,7 @@ export function displayProject(state: State, project: Project, current?:Map<stri
   const g = id ? current?.get(id) ?? state.groups.find(g => g.id === id) : undefined
   const name = state.aliases[project.id] || project.name
   const location=project.parent ? project.location : project.location?.replace(/^· /,'')
-  return { ...project, name, location, groupId: id, group: g?.name ?? (!id ? '' : id===project.groupId ? project.group : 'Grupo del Mac'),
+  return { ...project, name, location, groupId: id, group: g?.name ?? (!id ? '' : id===project.groupId ? project.group : 'The Mac’s group'),
     groupIcon: g?.icon ?? (id && id===project.groupId ? project.groupIcon : undefined), color: g?.color ?? project.color }
 }
 

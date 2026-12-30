@@ -10,15 +10,15 @@ const request=(tool:AgentRequest['tool'],input:unknown)=>asked({tool,cwd,args:JS
 test('one tap may allow a short command, with every other argument beside it',()=>{
   const a=request('Bash',{command:'npm test -- payments',description:'Ejecutar las pruebas',timeout:120000,
     run_in_background:false,dangerouslyDisableSandbox:true})
-  assert.equal(a.title,'Claude Code pide permiso')
+  assert.equal(a.title,'Claude Code asks for permission')
   assert.equal(a.main,'npm test -- payments')
-  assert.deepEqual(a.details.map(d=>[d.label,d.value]),[['Explicación de Claude','Ejecutar las pruebas'],['Tiempo máximo','120 s'],
-    ['En segundo plano','no'],['Sin el aislamiento de Claude Code','sí']])
+  assert.deepEqual(a.details.map(d=>[d.label,d.value]),[['Explanation from Claude','Ejecutar las pruebas'],['Time limit','120 s'],
+    ['In the background','no'],['Without Claude Code’s sandbox','yes']])
   assert.equal(a.details[3].risky,true)
   assert.ok(fits(a,phone))
   // The same request needs its sheet where there is no room for all of it.
   assert.ok(!fits(a,{columns:39,rows:4}))
-  assert.equal(unread(a),'Incluye también explicación de Claude, tiempo máximo, en segundo plano, sin el aislamiento de Claude Code. Léela completa antes de permitirla.')
+  assert.equal(unread(a),'It also includes explanation from Claude, time limit, in the background, without Claude Code’s sandbox. Read it in full before allowing it.')
 })
 test('an argument Adar does not know is never missed',()=>{
   const a=request('Bash',{command:'ls',env:{TOKEN:'x'},retries:3})
@@ -45,7 +45,7 @@ test('a file says its path, and an edit its two texts',()=>{
   assert.equal(read.main,'src/payments.ts')
   assert.ok(fits(read,phone))
   const edit=request('Edit',{file_path:cwd+'/src/payments.ts',old_string:'const a = 1\nconst b = 2',new_string:'',replace_all:false})
-  assert.deepEqual(edit.details.map(d=>d.label),['Texto que quita','Texto que pone','En todo el archivo'])
+  assert.deepEqual(edit.details.map(d=>d.label),['Text it removes','Text it puts in','In the whole file'])
   assert.ok(!fits(edit,phone))
   assert.ok(fits(request('Edit',{file_path:cwd+'/a.ts',old_string:'uno',new_string:'dos'}),phone))
   assert.ok(!fits(request('Write',{file_path:cwd+'/a.ts',content:'uno\ndos\n'}),phone))

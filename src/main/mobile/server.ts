@@ -18,8 +18,8 @@ export interface Service {
   handle(device: Paired, route: Route, body: unknown): Promise<unknown>
 }
 
-const busy = () => new RemoteError('BUSY', 'El Mac está ocupado. Espera un momento.', 429)
-const tooBig = () => new RemoteError('TOO_LARGE', 'Se supera el límite. Abre este contenido en el Mac.', 413)
+const busy = () => new RemoteError('BUSY', 'The Mac is busy. Wait a moment.', 429)
+const tooBig = () => new RemoteError('TOO_LARGE', 'It is over the limit. Open this content on the Mac.', 413)
 
 function send(res: ServerResponse, status: number, body: unknown) {
   const json = JSON.stringify(body)
@@ -102,7 +102,7 @@ export class MobileServer {
       req.once('close', () => clearTimeout(deadlines.get(req)))
       void this.process(req, res).catch(err => {
         if (res.headersSent) { res.destroy(); return }
-        const e = err instanceof RemoteError ? err : new RemoteError('MAC', 'No se pudo completar la petición en el Mac.', 500)
+        const e = err instanceof RemoteError ? err : new RemoteError('MAC', 'Could not complete the request on the Mac.', 500)
         send(res, e.status, { code: e.code, message: e.message })
       })
     })
@@ -140,7 +140,7 @@ export class MobileServer {
     const peer=await this.check(req)
     const current=()=>this.enabled && this.network.current(req.socket.remoteAddress ?? '',peer)
     const route = /^\/v1\/(ping|claim|link|snapshot|read|act|result|cancel|checked)$/.exec(req.url ?? '')?.[1]
-    if (!route) throw new RemoteError('VERSION', 'Actualiza Adar en ambos equipos.', 426)
+    if (!route) throw new RemoteError('VERSION', 'Update Adar on both devices.', 426)
     const { pairing } = this.service
     if (route === 'claim' || route === 'ping') {
       const body = await parse(req, 2048)

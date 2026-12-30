@@ -9,7 +9,7 @@ import type { Commit, Ref } from './git'
 export type Log = Extract<Query,{kind:'log'}>
 export type LogMode = NonNullable<Log['search']>['mode']
 export const modes:Record<LogMode,string> = {
-  all:'Mensaje, autor o SHA', message:'Mensaje', author:'Autor', sha:'SHA', path:'Archivo', content:'Código cambiado'
+  all:'Message, author or SHA', message:'Message', author:'Author', sha:'SHA', path:'File', content:'Changed code'
 }
 export const chunk = 10
 
@@ -112,7 +112,7 @@ export function authorBadge(name:string) {
   const words=name.trim().split(/\s+/u)
   let seed=0
   for (const x of name) seed=(seed*31+x.codePointAt(0)!)>>>0
-  const letters=words.slice(0,2).map(s=>Array.from(s)[0]??'').join('').toLocaleUpperCase('es')
+  const letters=words.slice(0,2).map(s=>Array.from(s)[0]??'').join('').toUpperCase()
   return {letters,colour:seed%6}
 }
 
@@ -124,14 +124,14 @@ export function graphDescription(row:DisplayRow,rows:DisplayRow[],indices:Map<st
   }
   if (row.kind==='stash') return 'Stash · '+subject+' · Base '+parent(row.stash.baseSha)
   const parents=row.commit.parents.map(parent)
-  if (!parents.length) return 'Commit inicial · '+subject
-  if (parents.length===1) return 'Commit · '+subject+' · Padre '+parents[0]
-  return [subject,'Merge de '+parents.length+' padres',...parents].join(' · ')
+  if (!parents.length) return 'Initial commit · '+subject
+  if (parents.length===1) return 'Commit · '+subject+' · Parent '+parents[0]
+  return [subject,'Merge with '+parents.length+' parents',...parents].join(' · ')
 }
 
 export function referenceDescription(refs:Ref[]) {
   return refs.map(r=>{
-    const type=r.type==='tag'?'Tag':r.type==='remote'?'Rama remota':r.worktree?'Worktree':r.isHead?'Rama actual':'Rama'
+    const type=r.type==='tag'?'Tag':r.type==='remote'?'Remote branch':r.worktree?'Worktree':r.isHead?'Current branch':'Branch'
     return r.fullName ? type+' '+r.name : r.name
   }).join(', ')
 }

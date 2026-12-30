@@ -76,7 +76,7 @@ export function buildTree(data:Data['files'],status?:Workspace['status']) {
   }
   return {root,byPath}
 }
-export const compareNodes=(a:Node,b:Node)=>Number(b.kind==='folder')-Number(a.kind==='folder') || a.name.localeCompare(b.name,'es',{numeric:true})
+export const compareNodes=(a:Node,b:Node)=>Number(b.kind==='folder')-Number(a.kind==='folder') || a.name.localeCompare(b.name,'en',{numeric:true})
 export function visibleTree(data:ReturnType<typeof buildTree>,at:string,expanded:Set<string>,needle:string) {
   const results:Node[]=[]
   if (needle) {
@@ -169,7 +169,7 @@ function sameRun(lines:string[],first:Edit,next:Edit) {
   })
 }
 
-function plan(original:string,local:string,remote:string,left='Tu versión',right='En el Mac') {
+function plan(original:string,local:string,remote:string,left='Your version',right='On the Mac') {
   if (local===remote || remote===original) return {text:local,conflict:false}
   if (local===original) return {text:remote,conflict:false}
   const split=(s:string)=>s.match(/[^\r\n]*(?:\r\n?|\n)|[^\r\n]+$/g) ?? []
@@ -241,12 +241,12 @@ export function unresolved(text:string) {
 
 // Keep both sides of an overlap in the working copy. A bare ======= can
 // be an ordinary Markdown heading underline and never blocks adoption.
-export function conflictDraft(local:string,remote:string,left='Tu versión',right='En el Mac') {
+export function conflictDraft(local:string,remote:string,left='Your version',right='On the Mac') {
   const lines=asLF(local).split('\n')
   const {start,end,replacement}=span(lines,asLF(remote).split('\n'))
   const result=[
     ...lines.slice(0,start),'<<<<<<< Adar · '+left,...lines.slice(start,end),
-    '======= Adar · '+right,...replacement,'>>>>>>> Adar · Fin',...lines.slice(end)
+    '======= Adar · '+right,...replacement,'>>>>>>> Adar · End',...lines.slice(end)
   ].join('\n')
   return withEndings(result,endings(remote))
 }
@@ -258,9 +258,9 @@ export function updateCombination(merge:Combination,local:string,remote:Data['te
   if (original!==undefined && merge.text===plan(original,merge.local,merge.remote).text)
     return beginCombination(original,local,remote)
   const include=(base:string,previous:string,current:string,side:string)=>
-    plan(base,previous,current,'Combinación anterior',side).text
-  const next=include(merge.local,merge.text,local,'Última versión del móvil')
-  const text=include(merge.remote,next,remote.text,'Última versión del Mac')
+    plan(base,previous,current,'Earlier merge',side).text
+  const next=include(merge.local,merge.text,local,'Latest version on this device')
+  const text=include(merge.remote,next,remote.text,'Latest version on the Mac')
   return {text,local,remote:remote.text,version:remote.version}
 }
 

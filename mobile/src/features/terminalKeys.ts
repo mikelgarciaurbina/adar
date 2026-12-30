@@ -235,7 +235,7 @@ export function needsPasteReview(text: string) {
 export const shortcuts = [
   ['Esc','\x1b'],['Tab','\t'],['Ctrl','ctrl'],['Alt','alt'],['Ctrl+C','\x03'],
   ['←','\x1b[D'],['↑','\x1b[A'],['↓','\x1b[B'],['→','\x1b[C'],
-  ['Intro','\r'],['Inicio','\x1b[H'],['Fin','\x1b[F'],['Supr','\x1b[3~']
+  ['Enter','\r'],['Home','\x1b[H'],['End','\x1b[F'],['Del','\x1b[3~']
 ] as const
 export function combine(text: string, modifier?: Modifier) {
   if (!modifier || !text) return text

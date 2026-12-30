@@ -20,7 +20,7 @@ import { projectLabel } from './projects'
 export type Change = Data['details']['files'][number] & { macOnly?:'repository'|'submodule'|'link'|'name' }
 export type Ref = Workspace['refs']['branches'][number]
 export type Commit = Data['details']['commit']
-export const short = (sha?: string | null) => sha?.slice(0,8) ?? 'Sin commits'
+export const short = (sha?: string | null) => sha?.slice(0,8) ?? 'No commits'
 export const commitCount = (n:number,more=false) => more?n+'+ commits':pluralize(n,'commit')
 export const join = (...strings:(string | null | undefined | false)[]) => strings.filter(Boolean).join(' · ')
 export const baseName = (path:string) => path.substring(path.lastIndexOf('/') + 1)
@@ -37,10 +37,10 @@ export function Wait({ query, title, back, label }: {
   return <>
     {title && <Title title={title} back={back ?? pop} />}
     {query.isError ? <Failure error={query.error} retry={online ? query.refetch : undefined} /> :
-      online ? <Busy label={label} /> : <Busy label="Esperando a que vuelva la conexión…" />}
+      online ? <Busy label={label} /> : <Busy label="Waiting for the connection to come back…" />}
   </>
 }
-export async function copy(text:string) { await Clipboard.setStringAsync(text); notify('Copiado') }
+export async function copy(text:string) { await Clipboard.setStringAsync(text); notify('Copied') }
 export function openCommit(p:Project, sha:string, replace=false, stash?:number) {
   show({ kind:'commit',sha,stash },p.id,'graph',replace)
 }
@@ -66,7 +66,7 @@ export function FileName({ file,stacked }: { file:Change; stacked?:boolean }) {
 }
 export function Stats({ file }: { file:{ additions?:number;deletions?:number;binary?:boolean } }) {
   const t = useTheme()
-  if (file.binary) return <Hint>Binario</Hint>
+  if (file.binary) return <Hint>Binary</Hint>
   // A side with nothing says nothing.
   if (!file.additions && !file.deletions) return null
   return <View style={[row,{ gap:4 }]}>
@@ -81,7 +81,7 @@ function DiffRow({ p,file,target,entries,selected,note }: {
   p:Project;file:Change;target:Target;entries:Target[];selected?:string;note?:string
 }) {
   return <Row selected={selected===file.path} title={<FileName file={file} />} note={note}
-    label={join('Ver diff de ' + file.path,fileMarks[file.status][1],lineCounts(file),note)} end={<Stats file={file} />}
+    label={join('View diff of ' + file.path,fileMarks[file.status][1],lineCounts(file),note)} end={<Stats file={file} />}
     onPress={() => show({ kind:'diff',target,entries },p.id,undefined,selected!==undefined)} />
 }
 // The same rows for a LongList, which only draws those near the screen.
@@ -96,7 +96,7 @@ export function DiffRows(props:FileRows) {
 // A file Git shows here which only the Mac can add, with the reason.
 export function OutsideRow({ file,prepared }: { file:Change;prepared?:boolean }) {
   const reason = file.macOnly && macReasons[file.macOnly]
-  return <Row title={<FileName file={file} />} note={join('Solo desde el Mac',reason,prepared && 'ya preparado')} />
+  return <Row title={<FileName file={file} />} note={join('Only from the Mac',reason,prepared && 'already staged')} />
 }
 export function CommitRow({ p,commit,note,choose }: {
   p:Project;commit:Pick<Commit,'sha'|'subject'>;note?:string;choose?:()=>unknown
@@ -140,48 +140,48 @@ export async function askName(...question:Parameters<typeof ask>) { return typed
 // A long list of names has a field to find one, a short one just shows them.
 export const finder = (list:{length:number},words:string) => list.length>10 ? words : undefined
 export async function pickRef(title:string,refs:Ref[],note?:string) {
-  if (!refs.length) { notify('No hay referencias disponibles.'); return }
+  if (!refs.length) { notify('No references available.'); return }
   const value = await choose(title,refs.map(r => ({
     label:r.name,value:r.fullName,note:join(r.type === 'tag' && 'Tag',r.isHead && 'HEAD',short(r.sha),r.upstream),icon:r.type === 'tag' ? TagIcon : GitBranch
-  })),note,finder(refs,'Buscar rama o tag'))
+  })),note,finder(refs,'Find a branch or tag'))
   return refs.find(r => r.fullName === value)
 }
 export async function newBranch(p:Project,w:Workspace,sha?:string) {
-  const name = await askName('Crear rama','Nombre de la nueva rama','',{ mono:true })
+  const name = await askName('Create branch','Name of the new branch','',{ mono:true })
   if (!name) return
   const choice = await choose(name,[
-    { value:'checkout',label:'Crear y cambiar a la rama' },{ value:'branch',label:'Crear sin cambiar de rama' }
-  ],projectLabel(p) + '\nDesde ' + short(sha ?? w.head.sha))
+    { value:'checkout',label:'Create and switch to the branch' },{ value:'branch',label:'Create without switching branch' }
+  ],projectLabel(p) + '\nFrom ' + short(sha ?? w.head.sha))
   if (choice) return git(p,w,{kind:'branch',name,from:sha,checkout:choice === 'checkout'})
 }
 export async function newTag(p:Project,w:Workspace,sha:string) {
-  const name = await askName('Crear tag','Nombre del tag','',{mono:true})
+  const name = await askName('Create tag','Tag name','',{mono:true})
   if (!name) return
-  const message = await ask('Anotación','Déjalo vacío para crear un tag ligero','',{multiline:true,allowEmpty:true,note:name + ' · ' + sha})
+  const message = await ask('Annotation','Leave empty to create a lightweight tag','',{multiline:true,allowEmpty:true,note:name + ' · ' + sha})
   if (message !== null) await git(p,w,{kind:'tag', name,sha,message:message || undefined})
 }
 export async function stashChanges(p:Project,w:Workspace,initial?:string[]) {
-  if (!w.head.sha) return notify('Crea el primer commit antes de guardar en stash.')
-  if (w.state!=='none' || w.status.conflicted.length) return notify('Termina la operación en curso en Cambios.')
-  if (!w.status.staged.length && !w.status.unstaged.length) return notify('No hay cambios para guardar.')
+  if (!w.head.sha) return notify('Make the first commit before stashing.')
+  if (w.state!=='none' || w.status.conflicted.length) return notify('Finish the operation in progress in Changes.')
+  if (!w.status.staged.length && !w.status.unstaged.length) return notify('There are no changes to stash.')
   const live=currentSession(useLink.getState().data?.deviceId??'')
   const where=projectLabel(p)
-  const choice = initial?'selected':await choose('Guardar en stash',[
-    { label:'Todos los cambios', value:'all', note:'Incluye archivos nuevos' },
-    { label:'Elegir archivos', value:'selected',note:'Cambios completos de cada archivo elegido' },
-    { label:'Conservar preparados', value:'keep',note:'Guarda todo y deja lo preparado en el Mac',disabled:!w.status.staged.length },
-    { label:'Solo lo preparado',value:'staged',disabled:!w.status.staged.length }
+  const choice = initial?'selected':await choose('Stash',[
+    { label:'All changes', value:'all', note:'Includes new files' },
+    { label:'Choose files', value:'selected',note:'All the changes of each chosen file' },
+    { label:'Keep staged', value:'keep',note:'Stashes everything and leaves what is staged on the Mac',disabled:!w.status.staged.length },
+    { label:'Only what is staged',value:'staged',disabled:!w.status.staged.length }
   ],where)
   if (!choice) return
-  const paths=choice==='selected'?initial??await chooseMany('Elegir archivos',stashChoices(w.status),where):undefined
+  const paths=choice==='selected'?initial??await chooseMany('Choose files',stashChoices(w.status),where):undefined
   if (choice==='selected' && !paths?.length) return
-  if (paths && paths.length>5000) return notify('Elige como máximo 5.000 archivos a la vez.')
-  const detail=paths ? [paths.length===1?'Se guarda el archivo completo.':'Se guardan '+paths.length+' archivos completos.',
-    ...paths.slice(0,8),...(paths.length>8?['Y '+(paths.length-8)+' más.']:[])].join('\n') :
-    choice==='staged'?'Solo lo preparado en '+pluralize(w.status.staged.length,'archivo')+'.':
-    choice==='keep'?'Se guardará todo y se conservará lo preparado en el Mac.':'Se guardarán todos los cambios, incluidos los archivos nuevos.'
-  const message = await ask('Guardar en stash','Mensaje opcional','',{allowEmpty:true,confirm:'Guardar',note:where+'\n'+detail})
+  if (paths && paths.length>5000) return notify('Choose at most 5,000 files at a time.')
+  const detail=paths ? [paths.length===1?'The whole file is stashed.':'These '+paths.length+' files are stashed whole.',
+    ...paths.slice(0,8),...(paths.length>8?['And '+(paths.length-8)+' more.']:[])].join('\n') :
+    choice==='staged'?'Only what is staged in '+pluralize(w.status.staged.length,'file')+'.':
+    choice==='keep'?'Everything will be stashed, and what is staged stays on the Mac.':'All changes will be stashed, including new files.'
+  const message = await ask('Stash','Message, optional','',{allowEmpty:true,confirm:'Stash',note:where+'\n'+detail})
   if (message === null) return
-  if (!live()) return notify('Cambió la conexión. Comprueba los archivos antes de guardarlos.')
+  if (!live()) return notify('The connection changed. Check the files before stashing them.')
   return git(p,w,{kind:'stash',paths:paths??undefined,untracked:choice !== 'staged',staged:choice === 'staged',keepIndex:choice === 'keep',message:message.trim() || undefined})
 }

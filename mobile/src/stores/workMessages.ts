@@ -14,8 +14,8 @@ export function launchedAgent(current:MobileTerminal|undefined,launch:Result,age
 // other end. Confirm and validate exactly the single line the Mac will paste.
 export function composerText(text:string,reference='') {
   const value=[reference,text.trim()].filter(Boolean).join(' ').replace(/\t/g,' ').replace(/(?:\r?\n)+/g,' · ').trim()
-  const problem=value.length>MAX_AGENT_TEXT?'Acorta el mensaje a 20.000 caracteres, incluidas las referencias.':
-    value && !agentText.safeParse(value).success?'Evita comandos al inicio y caracteres de control en el mensaje.':''
+  const problem=value.length>MAX_AGENT_TEXT?'Shorten the message to 20,000 characters, references included.':
+    value && !agentText.safeParse(value).success?'Avoid commands at the start and control characters in the message.':''
   return {value,problem}
 }
 
