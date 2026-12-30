@@ -1,0 +1,35 @@
+---
+// The privacy policy of the app for phones and tablets: text to read, in any of the site's languages.
+import Base from '../layouts/Base.astro';
+import { formatDateIn, type Locale } from '../i18n/config';
+import { privacy, updated } from '../i18n/privacy';
+import '../styles/privacy.css';
+
+interface Props { lang: Locale }
+const { lang } = Astro.props;
+const t = privacy[lang];
+---
+<Base {lang} page="privacy" title={t.meta.title} description={t.meta.description}>
+  <main id="main" class="policy" tabindex="-1">
+    <article class="wrap">
+      <header>
+        <h1>{t.heading}</h1>
+        <p>{t.intro}</p>
+        <p class="policy__date">{t.updated}: <time datetime={updated}>{formatDateIn(updated, lang)}</time></p>
+      </header>
+      <section class="policy__short">
+        <h2>{t.short.title}</h2>
+        <ul>{t.short.items.map((item) => <li>{item}</li>)}</ul>
+      </section>
+      {t.sections.map(([title, text]) => (
+        <section>
+          <h2>{title}</h2>
+          {text.map((paragraph) => <p set:html={paragraph} />)}
+        </section>
+      ))}
+    </article>
+  </main>
+</Base>
+<script>
+  import '../scripts/site.js';
+</script>

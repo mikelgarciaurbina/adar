@@ -17,7 +17,7 @@ export type Edition = (typeof EDITIONS)[number];
 export function isTutorial(key: Edition): key is TutorialKey {
   return TUTORIAL_KEYS.some(page => page === key);
 }
-export type PageKey = 'home' | 'roadmap' | 'design' | Edition;
+export type PageKey = 'home' | 'roadmap' | 'design' | 'privacy' | Edition;
 export const ROUTES: Record<PageKey, Record<Locale, string>> = {
   home: { en: '', es: 'es', eu: 'eu' },
   pricing: { en: 'pricing', es: 'es/precios', eu: 'eu/prezioak' },
@@ -49,6 +49,7 @@ export const ROUTES: Record<PageKey, Record<Locale, string>> = {
   recovery: { en: 'recover-lost-commits', es: 'es/recuperar-commits-perdidos', eu: 'eu/berreskuratu-galdutako-commitak' },
   roadmap: { en: 'roadmap', es: 'es/hoja-de-ruta', eu: 'eu/bide-orria' },
   design: { en: 'design', es: 'es/diseno', eu: 'eu/diseinua' },
+  privacy: { en: 'privacy', es: 'es/privacidad', eu: 'eu/pribatutasuna' },
 };
 
 export const MOVED: Record<string, string> = {

@@ -13,6 +13,18 @@ test('only the metrics endpoint invokes Pages Functions', () => {
   assert.deepEqual(JSON.parse(output('_routes.json')), { version: 1, include: ['/metrics'], exclude: [] });
 });
 
+test('the privacy policy the app stores ask for says the same in every language, and the security page leads to it', () => {
+  const shape = LOCALES.map((lang) => {
+    const html = output(ROUTES.privacy[lang] + '.html');
+    const main = html.match(/<main\b.*?<\/main>/s)[0];
+    assert.match(main, /<time datetime="\d{4}-\d\d-\d\d">/);
+    assert.ok(main.includes('https://developers.google.com/ml-kit/android-data-disclosure'));
+    assert.ok(output(ROUTES.security[lang] + '.html').includes('href="' + new URL(ROUTES.privacy[lang], site).pathname + '"'));
+    return ['h2', 'li', 'p', 'a'].map((tag) => main.split('<' + tag).length);
+  });
+  for (const counts of shape) assert.deepEqual(counts, shape[0]);
+});
+
 test('all pages are discoverable and link to translations and guides in their own language', () => {
   const locs = Array.from(sitemap.matchAll(/<loc>(.*?)<\/loc>/g), (match) => match[1]);
   assert.equal(locs.length, Object.keys(ROUTES).length * LOCALES.length);

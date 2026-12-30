@@ -7,9 +7,10 @@ import { agents } from '../i18n/agents';
 import { library, tutorials } from '../i18n/tutorials';
 import { roadmap } from '../i18n/roadmap';
 import { design } from '../i18n/design';
+import { privacy } from '../i18n/privacy';
 import { REPO_URL } from '../lib/url';
 
-const pages = { home, roadmap, design };
+const pages = { home, roadmap, design, privacy };
 const link = (name: string, href: string, note: string) => `- [${name}](${href}): ${note}`;
 
 export function GET() {

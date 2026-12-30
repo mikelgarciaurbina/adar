@@ -5,6 +5,7 @@ import type { Destination } from '../i18n/product/types';
 import { library, topicInfo } from '../i18n/tutorials';
 import { ui } from '../i18n/ui';
 import { home } from '../i18n/home';
+import { privacy } from '../i18n/privacy';
 import { REPO_URL, SITE_URL } from './url';
 
 export const advisory = REPO_URL + '/security/advisories/new';
@@ -55,7 +56,7 @@ export function productData(page: ProductKey, lang: Locale) {
   const sources: Record<ProductKey, [string, string][]> = {
     pricing: [[l.terms, license], ['Open Source Initiative · MIT', 'https://opensource.org/license/mit'], [l.code, REPO_URL]],
     features: [[l.support, REPO_URL + '#download'], [l.version, latestReleaseUrl], [ui[lang].nav.roadmap, pageUrl('roadmap', lang)]],
-    security: [[l.policy, source + 'SECURITY.md'], [l.settings, source + 'src/shared/types.ts'],
+    security: [[privacy[lang].heading, pageUrl('privacy', lang)], [l.policy, source + 'SECURITY.md'], [l.settings, source + 'src/shared/types.ts'],
       [l.safety, source + 'src/main/hosting/auth.ts'], ['Electron · safeStorage', 'https://www.electronjs.org/docs/latest/api/safe-storage'],
       ['Git · gitcredentials', 'https://git-scm.com/docs/gitcredentials'], [l.website, source + 'site/README.md#what-the-website-counts']],
     about: [[l.author + ' · ' + author.name, creator], [l.code, REPO_URL], [l.terms, license], [l.contribute, contributing]],

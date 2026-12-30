@@ -1,0 +1,18 @@
+/* The app's privacy policy: one column of text. */
+.nav.is-scrolled:has(~ .policy) { background: var(--bg); }
+.policy {
+  overflow-wrap: anywhere; padding: calc(var(--nav-h) + clamp(48px, 7vw, 96px)) 0 var(--space-9);
+  background: radial-gradient(ellipse 52% 420px at 50% 200px, color-mix(in srgb, var(--lane-2) 7%, transparent), transparent);
+}
+.policy article { max-width: calc(68ch + 2 * var(--gutter)); }
+.policy h1 { font-size: clamp(2.3rem, 4.6vw, 3.6rem); line-height: 1.05; letter-spacing: -.042em; text-wrap: balance; }
+.policy h2 { font-size: var(--text-xl); letter-spacing: -.025em; }
+.policy p, .policy li { line-height: 1.72; }
+.policy header p { margin-top: 20px; font-size: var(--text-lg); }
+.policy header .policy__date { margin-top: 10px; font-size: var(--text-sm); color: var(--text-3); }
+.policy section { margin-top: 44px; }
+.policy section p { margin-top: 12px; }
+.policy a { color: var(--accent); text-decoration: underline; text-underline-offset: 4px; }
+.policy__short { padding: clamp(22px, 3vw, 34px); border: 1px solid var(--line-strong); border-radius: 20px; background: var(--surface); }
+.policy__short ul { display: grid; gap: 12px; margin-top: 16px; padding-left: 20px; list-style: disc; }
+.policy__short li::marker { color: var(--accent); }

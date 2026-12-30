@@ -577,7 +577,8 @@ private hosts). Clean-room implementation: never copy GitKraken code, assets or 
   landing's cards are — `.tmx` — with the app's own words), `Roadmap.astro` (renders the repository's `ROADMAP.md`, what
   comes next first, and the GitHub Releases at build time, folded but the last — `src/lib/roadmap.ts`,
   `src/lib/releases.ts`) and
-  `Design.astro` (the Basoa design system; `src/lib/appTokens.ts` reads the app's own tokens from its `theme.css`); `src/pages/404.astro` is the trilingual not-found page. Shared layout/nav/footer/icon in `src/layouts` and
+  `Design.astro` (the Basoa design system; `src/lib/appTokens.ts` reads the app's own tokens from its `theme.css`) and `Privacy.astro` (Adar Mobile's
+  privacy policy, which the stores and the app link to: change it with what the app handles, and its date); `src/pages/404.astro` is the trilingual not-found page. Shared layout/nav/footer/icon in `src/layouts` and
   `src/components`; tokens in `src/styles/tokens.css` (also published as `/tokens.css`); fonts self-hosted; build
   telemetry off; a page makes no request to anyone else. The website counts views and download clicks
   without cookies (`site/src/scripts/metrics.js`, `site/functions/metrics.js`, production-only Analytics Engine binding,
@@ -587,7 +588,7 @@ private hosts). Clean-room implementation: never copy GitKraken code, assets or 
   Always link with `url()` from `src/lib/url.ts` (respects the base).
   The site is in English (root), Spanish (`/es`) and Basque (`/eu`) with localized slugs and anchors (`src/i18n/config.ts`:
   routes from `routes.ts`, anchors, `pageUrl()`). Pages in `src/pages/` are thin wrappers around the templates in `src/views/`; all copy lives
-  in `src/i18n/` (`ui.ts` shared, `home.ts`, `agents.ts`, `guides.ts`, `alternatives.ts`, `comparisons.ts`, `clients.ts`, `platforms.ts`, `roadmap.ts`, `design.ts`).
+  in `src/i18n/` (`ui.ts` shared, `home.ts`, `agents.ts`, `guides.ts`, `alternatives.ts`, `comparisons.ts`, `clients.ts`, `platforms.ts`, `roadmap.ts`, `design.ts`, `privacy.ts`).
   An address that goes away is redirected: `MOVED` in `routes.ts` and `public/_redirects` say the same.
   Adar is presented as a terminal for working with AI agents with a Git client and a file editor inside, in that order;
   only the pages people reach looking for a Git client keep that name for it. Do not say that other terminals lack what
