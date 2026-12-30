@@ -2346,7 +2346,13 @@ describe('Mobile worktrees',()=>{
     const row=async()=>(await f.read({kind:'worktrees'})).find(t=>t.project===other.id)!
     const apply=async(action:Action)=>f.act(action,(await f.read({kind:'workspace'})).stamp)
     const remove=(review:string)=>apply({kind:'removeWorktree',project:other.id,sha:f.base,review})
-    return {...f,target,other,grant,row,apply,remove}
+    // Simulate an external move. Windows may briefly keep a watcher handle
+    // after closeRepo. Keep the mobile grant and the Git record intact.
+    const moveAway=async(path:string,destination:string)=>{
+      await f.backend.closeRepo(path)
+      await vi.waitFor(()=>renameSync(path,destination),{timeout:5000})
+    }
+    return {...f,target,other,grant,row,apply,remove,moveAway}
   }
 
   async function finished() {
@@ -2419,7 +2425,7 @@ describe('Mobile worktrees',()=>{
     const before=await f.row()
     expect(await f.remove(before.review)).toMatchObject({status:'failed',code:'FORBIDDEN'})
     f.grant()
-    renameSync(f.target,join(tempDir(),'old'))
+    await f.moveAway(f.target,join(tempDir(),'old'))
     initTestRepo(f.target)
     write(f.target,'no-compartido.txt','unrelated')
     expect(await f.row()).toBeUndefined()
@@ -2488,7 +2494,7 @@ describe('Mobile worktrees',()=>{
     const hidden=join(tempDir(),'unshared')
     git(f.repo,['worktree','add','-b','private',hidden,f.base])
     const moved=join(tempDir(),'backup')
-    renameSync(f.target,join(tempDir(),'first'))
+    await f.moveAway(f.target,join(tempDir(),'first'))
     renameSync(hidden,moved)
     const {project,sha,review,missing}=await f.row()
     expect(missing).toBe(true)
@@ -2505,11 +2511,8 @@ describe('Mobile worktrees',()=>{
     const f=await linked()
     f.grant()
     const parent=dirname(f.target)
-    // Move the child separately. Windows can keep the watched child open
-    // briefly after closeRepo, preventing a rename of its parent.
-    await f.backend.closeRepo(f.target)
     const backup=tempDir()
-    await vi.waitFor(()=>renameSync(f.target,join(backup,'child')),{timeout:5000})
+    await f.moveAway(f.target,join(backup,'child'))
     await vi.waitFor(()=>renameSync(parent,join(backup,'parent')),{timeout:5000})
     expect(existsSync(parent)).toBe(false)
     const {project,sha,review,prunable}=await f.row()
@@ -2530,8 +2533,8 @@ describe('Mobile worktrees',()=>{
     const two=f.mobile.catalog.admit(await f.backend.openRepo(second))!
     f.mobile.pairing.change(f.device,[f.project,f.other.id,two.id].map(project=>({project,grants:grants.slice()})))
     expect((await f.row()).own).toBe(0)
-    renameSync(f.target,join(tempDir(),'one'))
-    renameSync(second,join(tempDir(),'two'))
+    await f.moveAway(f.target,join(tempDir(),'one'))
+    await f.moveAway(second,join(tempDir(),'two'))
     const missing=(await f.read({kind:'worktrees'})).filter(t=>t.missing)
     expect(missing.map(t=>t.own)).toEqual([1,1])
     expect(missing.every(t=>t.prunable)).toBe(true)

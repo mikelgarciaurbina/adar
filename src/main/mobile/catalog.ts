@@ -54,14 +54,26 @@ function identity(path: string, gitDir: string, groupId?:string, justInitialized
     if (!git.isDirectory()) throw forbidden()
     repo = { entry, git }
   } else if (!groupId && !justInitialized && existsSync(join(path, '.git'))) throw forbidden()
-  const id = (length: number, dev: number[] = [], gitDev: number[] = []) => hash(JSON.stringify([
-    path, ...dev, stat.ino, stat.birthtimeMs, ...own, ...(repo ? [gitDir, ...dev, repo.entry.ino, ...gitDev, repo.git.ino] : [])
-  ])).slice(0, length)
+  // A freshly initialized repository can reuse the inode of the .git
+  // directory that was just deleted. Check creation times too, including
+  // both the pointer file and its target in a linked worktree. The older
+  // on-disk format only recorded device and inode for those two entries.
+  const id = (legacy?: { dev: number; gitDev: number }) => {
+    const parts: (number | string)[] = [path]
+    if (legacy) parts.push(legacy.dev)
+    parts.push(stat.ino, stat.birthtimeMs, ...own)
+    if (repo) {
+      parts.push(gitDir)
+      if (legacy) parts.push(legacy.dev, repo.entry.ino, legacy.gitDev, repo.git.ino)
+      else parts.push(repo.entry.ino, repo.entry.birthtimeMs, repo.git.ino, repo.git.birthtimeMs)
+    }
+    return hash(JSON.stringify(parts)).slice(0, legacy ? EARLIER_LENGTH : ID_LENGTH)
+  }
   return {
-    id: id(ID_LENGTH), dev: stat.dev, gitDev: repo?.git.dev ?? stat.dev,
+    id: id(), dev: stat.dev, gitDev: repo?.git.dev ?? stat.dev,
     disk: [stat.dev, repo?.entry.dev, repo?.git.dev].join(),
     // As Adar 0.43 and before made it, with the numbers of that boot.
-    earlier: (dev: number, gitDev: number) => id(EARLIER_LENGTH, [dev], [gitDev])
+    earlier: (dev: number, gitDev: number) => id({ dev, gitDev })
   }
 }
 type Seen = ReturnType<typeof identity>
