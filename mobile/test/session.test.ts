@@ -243,7 +243,7 @@ for (const closeFirst of [true,false]) test('read-only keeps the terminal open, 
   n.show({kind:'session',session:'pty',startedAt:22},a,'terminal')
   const route=n.here()
   n.put('lastSession',a,{id:'pty',startedAt:22})
-  n.put('agentDrafts',key,{id:'fake',key:'agent/'+a+'/pty',text:'private',reference:'',attachment:''})
+  n.put('agentDrafts',key,{id:'fake',key:'agent/'+a+'/pty',reference:'private'})
   n.show({kind:'launcher',prompt:'private'},a)
   const change=async(grants:Project['grants'])=>{
     const previous=state().contentEpoch

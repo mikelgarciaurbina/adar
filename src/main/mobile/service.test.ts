@@ -11,7 +11,7 @@ import { WebSocket } from 'ws'
 import { afterAll, afterEach, describe, expect, it, vi } from 'vitest'
 import { hosting } from '../../../packages/mobile-protocol/test/hosting'
 import { AdarError } from '@shared/errors'
-import type { TerminalInfo } from '@shared/terminal'
+import { typedPaths, type TerminalInfo } from '@shared/terminal'
 import { createBackend } from '../backend'
 import { cleanupTempDirs, commitAll, fakePlatform, git, initTestRepo, isolateGitConfig, PNG_1X1, tempDir, waitFor, write } from '../git/read/__tests__/helpers'
 import { decode, frame, grants, outbound, responses, result, snapshot, type Action, type Grant, type Outbound, type Query, type Result } from '@shared/mobile'
@@ -367,7 +367,7 @@ describe('Mobile with Desktop', () => {
     const put=vi.spyOn(f.backend.terminals!,'putRemote').mockReturnValue('put')
     const attach=(data=PNG_1X1.toString('base64'))=>f.act({kind:'attach',...session,file:'a.png',data})
     const pending=async()=>snapshot.parse(await f.send('snapshot',{})).terminals.find(s=>s.id===t.id)?.pendingImages
-    const draft=(attachment:string)=>f.act({kind:'agentDraft',...session,epoch:1,attachment,text:'Look here'})
+    const draft=(attachment:string)=>f.act({kind:'agentDraft',...session,epoch:1,attachment})
     const remove=(id:string)=>f.act({kind:'removeAttachment',...session,id})
     try {
       // A shell after an agent exits keeps its launcher label but is no
@@ -380,6 +380,7 @@ describe('Mobile with Desktop', () => {
       expect((await attach()).code).toBe('UNSUPPORTED')
       t.name='Codex'
       t.process='codex'
+      expect((await f.act({kind:'agentDraft',...session,epoch:1})).status).toBe('failed')
       for (const state of ['working','needs-you'] as const) {
         t.state=state
         expect((await f.act({kind:'agentDraft',...session,epoch:1,text:'1. Continue'})).code).toBe('STALE')
@@ -426,11 +427,14 @@ describe('Mobile with Desktop', () => {
       expect((await draft(name.split('.')[0])).status).toBe('done')
       expect((await attach()).status).toBe('done')
       expect(readdirSync(dir)).toHaveLength(33)
-      expect(put).toHaveBeenCalledWith(t.id,'Look here · Image on the Mac '+JSON.stringify(join(dir,name)),session.agentRun)
+      // Its path as a file dropped on the terminal types it, and room to go on writing.
+      expect(put).toHaveBeenLastCalledWith(t.id,typedPaths([join(dir,name)],{shell:'posix'}).text,session.agentRun)
       expect((await pending())?.some(item=>item.id===name.split('.')[0])).toBe(false)
       expect((await draft(name.split('.')[0])).code).toBe('FORBIDDEN')
       expect((await remove(name.split('.')[0])).code).toBe('FORBIDDEN')
       expect(put).toHaveBeenCalledTimes(1)
+      expect((await f.act({kind:'agentDraft',...session,epoch:1,text:'src/a.ts:12'})).status).toBe('done')
+      expect(put).toHaveBeenLastCalledWith(t.id,'src/a.ts:12 ',session.agentRun)
       f.mobile.event({type:'terminal-exit',id:t.id,signal:0,code:0})
       expect(await waitFor(()=>!readdirSync(dir).length)).toBe(true)
     } finally { list.mockRestore(); control.mockRestore(); put.mockRestore() }

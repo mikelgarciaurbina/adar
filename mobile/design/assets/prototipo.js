@@ -20,7 +20,6 @@
     var pk = stage.querySelector('[data-pane="diff"] .pick, [data-pane="cdiff"] .cl.at'); if (pk && opt.reveal) pk.scrollIntoView({ block: 'center' })
     if (inp && (inp.k || inp.d)) { var el = stage.querySelector(inp.k ? '[data-in="' + inp.k + '"]' : '[data-do="' + CSS.escape(inp.d) + '"]'); if (el) { el.focus({ preventScroll: true }); if (inp.k) try { el.setSelectionRange(inp.a, inp.b) } catch (e) {} } }
     var sh = stage.querySelector('.sheet'); if (sh && !hadSheet) { var x = sh.querySelector('[aria-label="Cerrar"]') || sh.querySelector('button'); if (x) x.focus({ preventScroll: true }) }
-    if (opt.type) { var t = stage.querySelector('[data-in]'); if (t && !sh) { t.focus({ preventScroll: true }); t.setSelectionRange(t.value.length, t.value.length) } }
     document.body.classList.toggle('real', dev === 'real'); sayEl.textContent = log[0] || ''
     poses()
   }
@@ -34,7 +33,7 @@
     clearTimeout(later); var from = S.v
     S = A.mark(A.act(S, D(), v), v); if (S.say) log.unshift(S.say)
     if (v.indexOf('theme:') === 0) { Tema.paint(S.theme); try { localStorage.setItem('adar-diseno-tema', S.theme) } catch (e) {} }
-    draw({ type: /^msg:/.test(v), reveal: from !== S.v && /^c?diff$/.test(S.v) }); advance()
+    draw({ reveal: from !== S.v && /^c?diff$/.test(S.v) }); advance()
     if (S.later) { var n = S.later; later = setTimeout(function () { run(n[1]) }, n[0]) }
   }
   function side() {
@@ -44,24 +43,24 @@
   }
   function start(i, keep) { clearTimeout(later); jr = i; step = 0; log = []; pos = {}; focus = ''; S = fresh(i < 0 ? {} : A.JR[i].s); if (i >= 0 && !keep) dev = A.JR[i].dev; else if (i < 0 && !keep && dev !== 'real') dev = dev || 'iphone'; visited = norm(dev).slice(); side(); draw({ nosave: 1 }); if (i >= 0) try { history.replaceState(null, '', '#r=' + (i + 1)) } catch (e) {} }
   // Entrada
-  var target = function () { return S.v === 'editor' && S.kb ? 'l42' : S.ctl && S.kb ? 'typed' : S.v === 'terminal' && S.kb ? 'dr_' + S.ses : '' }
+  var target = function () { return !S.kb || S.sheet ? '' : S.v === 'editor' ? 'l42' : S.v !== 'terminal' && S.v !== 'agents' ? '' : A.S[S.ses].a === 'zsh' ? 'typed' : 'dr_' + S.ses }
   function type(ch) { var k = target(); if (!k) return false; var v = S[k] || ''
     if (ch === 'enter') { if (k === 'typed') { run('enter'); return true } if (k === 'l42') return true; v += '\n' } else v = ch === 'back' ? v.slice(0, -1) : v + ch
-    S = Object.assign({}, S); S[k] = v; if (k === 'l42') S.dirty = v !== (S.s42 || 'order.id') ? 1 : 0; S.mod = ''; draw({ type: k.indexOf('dr_') === 0 }); advance(); return true }
+    S = Object.assign({}, S); S[k] = v; if (k === 'l42') S.dirty = v !== (S.s42 || 'order.id') ? 1 : 0; S.mod = ''; draw(); advance(); return true }
   stage.addEventListener('pointerdown', function (e) { var p = e.target.closest('[data-pane]'); if (p) focus = p.dataset.pane; if (e.target.closest('.kb i')) e.preventDefault() })
   stage.addEventListener('click', function (e) {
     var b = e.target.closest('[data-do]'); if (b && !b.disabled) { e.preventDefault(); run(b.dataset.do); return }
     var i = e.target.closest('.kb .kr i'); if (i) { var t = i.textContent.trim(), c = i.classList; type(c.contains('sp') ? ' ' : c.contains('w') ? (t === '123' ? '' : i.innerHTML.indexOf('M18 6 6 18') >= 0 ? 'back' : i.parentElement.lastElementChild === i && i.parentElement.querySelector('.sp') ? 'enter' : '') : t); return }
     var a = e.target.closest('.acr button'); if (a && S.v === 'editor') { log.unshift('Esta tecla está dibujada, pero no responde en el prototipo'); sayEl.textContent = log[0] }
   })
-  stage.addEventListener('focusin', function (e) { var k = e.target.dataset && e.target.dataset.in; if (k && k.indexOf('dr_') === 0 && !S.kb && D().form === 'compact') { S = Object.assign({}, S, { kb: 1 }); draw({ type: 1 }) } })
   stage.addEventListener('input', function (e) { var k = e.target.dataset.in; if (!k) return; S = Object.assign({}, S); S[k] = e.target.value; S.need = 0; draw(); advance() })
   addEventListener('keydown', function (e) {
+    if (e.key === 'Enter' && (e.metaKey || e.ctrlKey) && target().indexOf('dr_') === 0) { e.preventDefault(); run('send:' + S.ses); return }
     if (e.metaKey || e.ctrlKey || e.altKey || !stage.contains(document.activeElement) && document.activeElement !== document.body) return
     if (e.key === 'Escape') { if (S.sheet) { e.preventDefault(); run('close') } return }
     if (/INPUT|TEXTAREA/.test((document.activeElement || {}).tagName || '')) return
     if ((e.key === 'Enter' || e.key === ' ') && document.activeElement !== document.body && !target()) return
-    if (e.key.length === 1 || e.key === 'Backspace' || e.key === 'Enter') if (target() && target().indexOf('dr_') < 0 && type(e.key === 'Backspace' ? 'back' : e.key === 'Enter' ? 'enter' : e.key)) e.preventDefault()
+    if (e.key.length === 1 || e.key === 'Backspace' || e.key === 'Enter') if (target() && type(e.key === 'Backspace' ? 'back' : e.key === 'Enter' ? 'enter' : e.key)) e.preventDefault()
   })
   document.addEventListener('click', function (e) { var j = e.target.closest('[data-j]'), v = e.target.closest('[data-ev]')
     if (j) { if (j.dataset.j === 'list') { jr = -1; side(); return } start(+j.dataset.j); var h = panel.querySelector('h2'); if (h) { h.tabIndex = -1; h.focus({ preventScroll: true }) } return }

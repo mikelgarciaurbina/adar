@@ -71,7 +71,7 @@ export function reconcileAgents(terminals:MobileTerminal[]) {
   })
 }
 // A sheet, a window resize or a temporary switch to another terminal can
-// remount the composer. Own the pending action by session, not by component.
+// remount the terminal. Own the pending action by session, not by component.
 export async function composing(key:string,task:(current:()=>boolean)=>Promise<void>) {
   if (useBuffers.getState().preparing[key]) return
   const token=Symbol()
@@ -86,17 +86,8 @@ export async function composing(key:string,task:(current:()=>boolean)=>Promise<v
     }
   }
 }
-export function clearPrepared(key:string,text:string,reference:string,attachment:string) {
-  const previous=useBuffers.getState().messages
-  const same=(field:string,value:string)=>(previous[key+field]??'')===value
-  if (!same('',text) || !same('/reference',reference) || !same('/attachment',attachment)) return false
-  const messages={...previous}
-  for (const suffix of ['','/reference','/attachment','/filename','/format']) delete messages[key+suffix]
-  useBuffers.setState({messages})
-  return true
-}
-// Only an explicit navigation with a new reference seeds the composer.
-// Re-render, remount, return from a diff or fold never reset its contents.
+// Only an explicit navigation adds something for the agent's prompt.
+// Re-render, remount, return from a diff or fold never repeat it.
 export function referenceAt(text:string,part:string) {
   return part ? ('\n'+text+'\n').indexOf('\n'+part+'\n') : -1
 }
@@ -195,7 +186,6 @@ export function restrictBuffers(projects: Scope[]) {
       if (!agent) return !(key.startsWith(project+'/pr/') || key.startsWith(project+'/private/')) || row.grants.includes('files')
       if (!row.grants.includes('output') || !row.grants.includes('agents')) return false
       if (key.includes('/answer/')) return row.grants.includes('terminal')
-      if (/\/(attachment|filename|format)$/.test(key)) return row.grants.includes('files') && row.grants.includes('edit')
       return !key.endsWith('/reference') || row.grants.includes('files')
     }))
   }))

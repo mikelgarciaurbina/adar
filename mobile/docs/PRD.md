@@ -199,17 +199,17 @@ La persona debe poder retomar la sesión que dejó abierta, con su proceso real 
 
 ### T01 · Sesiones y control · A
 
-Mostrar sesiones por proyecto o grupo con nombre, ubicación, proceso, actividad y estado de acceso. Distinguir «Volver a la lista», «Dejar de controlar» y «Cerrar terminal en el Mac». Antes de cerrar, mostrar el proceso y los recordatorios que terminarían.
+Mostrar sesiones por proyecto o grupo con nombre, ubicación, proceso, actividad y estado de acceso. Distinguir «Volver a la lista» y «Cerrar terminal en el Mac». Antes de cerrar, mostrar el proceso y los recordatorios que terminarían.
 
-Entrar en modo lectura. Salir de la app móvil deja el proceso vivo en el Mac. Con permiso, tocar «Tomar control» para escribir en esa sesión. Mostrar quién controla el teclado. La interacción local en el Mac tiene prioridad. Al perder control, conexión o foco de la app, dejar de enviar teclas y requerir una nueva toma de control.
+Con permiso, un toque en la terminal basta para escribir en ella. Salir de la app móvil deja el proceso vivo en el Mac. Solo un teclado escribe a la vez y la interacción local en el Mac tiene prioridad. Al empezar a escribir allí, o al perder conexión o foco de la app, dejar de enviar teclas y seguir con otro toque.
 
 ### T02 · Leer y escribir · A
 
 | Situación | Comportamiento esperado |
 | --- | --- |
 | Teclado abierto | Cursor y última línea visibles. Fila accesoria para Esc, Tab, Ctrl, Alt, flechas y combinaciones como Ctrl+C para interrumpir. Indicador de modificador activo y forma de cancelarlo. |
-| Entrada directa | Teclas al programa enfocado, sin autocorrección. Separar visualmente la redacción de un mensaje a un agente de la escritura directa en una shell. Probar acentos y teclado físico. |
-| Pegar y copiar | Selección táctil y copia explícita. Previsualizar pegados de varias líneas, saltos finales o controles antes de enviarlos. Advertir si pueden ejecutar comandos. |
+| Entrada directa | Teclas al programa enfocado, sin autocorrección. El mensaje a un agente se escribe en su propia terminal. Allí el Intro del teclado añade una línea y un botón en pantalla envía. En una shell, Intro ejecuta. Probar acentos y teclado físico. |
+| Pegar y copiar | Selección táctil y copia explícita. En una shell, previsualizar pegados de varias líneas o con saltos finales y advertir si pueden ejecutar comandos. En el mensaje de un agente entran sin preguntar. Rechazar los caracteres de control. |
 | Salida continua | Leer hacia atrás sin saltos. Botón «Ir al final» y marca de nueva salida. Señalar si falta historial. Reconectar sin duplicar texto ni bloquear el proceso del Mac. |
 
 ### T03 · Espacio y herramientas · B
@@ -343,7 +343,7 @@ Los archivos viven en el Mac. Cada vista debe identificar proyecto, ruta y versi
 | --- | --- |
 | Borradores | Crear y nombrar por la primera línea. Diferenciar un borrador guardado en Adar en el Mac de texto que sigue solo en memoria. Elegir destino, confirmar reemplazo o eliminar. |
 | Markdown e imágenes | Leer el índice, tablas, tareas y código. Seguir cambios del agente sin perder posición. Abrir imágenes autorizadas con zoom y volver al documento. |
-| Código e historial | Selecciones múltiples, ir a línea, historial y autoría por línea con salto al commit. «Preguntar al agente» prepara una referencia editable y espera un envío explícito. |
+| Código e historial | Selecciones múltiples, ir a línea, historial y autoría por línea con salto al commit. «Preguntar al agente» pone la referencia en su mensaje y espera un envío explícito. |
 | Acceso restringido | Diferenciar archivo binario, ignorado, sensible, enlace fuera del proyecto, ruta interna de Git y archivo eliminado. Mostrar solo contenido autorizado y una salida útil. |
 
 > **Prueba.** Guardar una corrección en el móvil mientras un agente modifica el mismo archivo. Deben poder leerse ambas propuestas antes de decidir qué conservar.
@@ -380,7 +380,7 @@ Una ruta, una página o una imagen pueden pertenecer al Mac o al dispositivo mó
 - Tocar una ruta autorizada para abrir el archivo en la línea indicada, una imagen con zoom o un documento Markdown con su índice. Un enlace se abre por acción expresa. Tratar el texto impreso por la terminal como contenido sin privilegios.
 - Ofrecer una vista web con dirección visible, Atrás, Adelante, Recargar y «Volver a la terminal». Indicar si la página se abrirá en el navegador del dispositivo. Mantener el contenido web aislado de los controles de Adar.
 - Una URL con localhost en la terminal se refiere al Mac. Si el servicio privado ya está disponible para el móvil, ofrecer su destino verificado. En otro caso, explicar «Esta página solo está disponible en el Mac». No publicar puertos ni reenviar direcciones arbitrarias.
-- Para compartir una captura con un agente, mostrar sesión, archivo y destino en el Mac antes de transferirlo. Permitir cancelar y retirar el adjunto. Añadirlo al borrador solo si la integración lo admite. Esperar confirmación para enviarlo.
+- Para compartir una captura con un agente, mostrar sesión, archivo y destino en el Mac antes de transferirlo. Permitir cancelar y retirar el adjunto. Añadirlo al mensaje solo si la integración lo admite. Esperar confirmación para enviarlo.
 
 ### P03 · Preferencias · B
 
@@ -447,7 +447,7 @@ El prototipo debe permitir tomar decisiones y ver sus efectos. Validar los recor
 | --- | --- |
 | 1 · Vincular | El QR caduca. Generar otro, comprobar el equipo en las dos pantallas y conceder solo lectura. En la app se entiende por qué no se puede escribir. |
 | 2 · Responder | Llegar desde Agentes a una solicitud de Claude Code, inspeccionar el cambio y volver. Resolverla en el Mac mientras sigue abierta en el móvil. La segunda respuesta queda bloqueada. |
-| 3 · Usar la terminal | Tomar control, ejecutar pruebas, ocultar el teclado, buscar un error y abrir la línea 42. Al volver, el proceso sigue vivo. Recuperar control desde el Mac detiene la entrada móvil. |
+| 3 · Usar la terminal | Tocar la terminal, ejecutar pruebas, ocultar el teclado, buscar un error y abrir la línea 42. Al volver, el proceso sigue vivo. Escribir en el Mac detiene la entrada móvil. |
 | 4 · Seguir una rama | Encontrar el merge, abrir su segundo padre y compararlo con HEAD. Volver a la fila original con las mismas referencias visibles. El checkout permanece intacto. |
 | 5 · Editar y publicar | Corregir la línea 42. Retirar el archivo de pruebas de la preparación, preparar tres líneas de payments.ts y hacer commit. Se corta la red al hacer push. Comprobar el resultado sin repetirlo. |
 | 6 · Resolver un conflicto | Abrir una operación en curso, comparar versiones, editar el resultado y continuar. Probar también el camino de cancelar la confirmación de Abortar. |
@@ -474,6 +474,6 @@ Entregar un archivo de diseño navegable y un prototipo por plataforma. Organiza
 
 - Comparar entrada por tarea pendiente con recuperación de la última vista. Probar con una persona que trabaje solo con Git y otra con varios agentes simultáneos.
 - Evaluar cuánto grafo conservar en vertical antes de ofrecer expansión. Verificar que se puede seguir un merge sin necesitar abreviaturas ambiguas de las ramas.
-- Probar que «Tomar control» y «Cerrar terminal» se entienden con el teclado abierto. Verificar que salir de una vista no se confunde con terminar un proceso.
+- Probar que escribir a un agente, añadir una línea y enviar se entienden sin explicación, y que «Cerrar terminal» se distingue con el teclado abierto. Verificar que salir de una vista no se confunde con terminar un proceso.
 
 > **Listo para desarrollar.** Cada flujo tiene entrada, destino, permiso, resultado y recuperación explícitos. Las variantes bloqueadas indican cómo continuar. El prototipo demuestra que al plegar, girar o redimensionar se mantiene la tarea activa. El diseño no depende de que haya un servidor de Adar ni de que el dispositivo permanezca activo en segundo plano.

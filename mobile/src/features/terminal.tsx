@@ -1,16 +1,16 @@
-import { useContext, useEffect, useRef, useState } from 'react'
+import { useContext, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { AccessibilityInfo, AppState, Platform, View } from 'react-native'
 import * as Clipboard from 'expo-clipboard'
 import {
   ArrowDown, ArrowDownToLine, ArrowUp, Bot, ChevronDown, ClipboardPaste, Clock, Columns2, Copy, Ellipsis,
-  Eye, FileDiff, GitPullRequest, Keyboard as KeyboardIcon, Link, Lock, MessageSquare, Minus, Plus, Search, Settings,
+  CornerDownLeft, FileDiff, GitPullRequest, Image, Keyboard as KeyboardIcon, KeyboardOff, Link, Lock, Minus, Plus, Search, Settings,
   SquareTerminal, Trash2, WrapText, X
 } from '../components/icons'
 import { isPicturePath } from '@adar/core'
 import { pluralize } from '@adar/core/plural'
 import type { MobileTerminal, Project, Snapshot } from '@adar/mobile-protocol'
 import { Banner, Bar, Button, Denied, Dock, Dot, Empty, Find, Hint, IconButton, Label, Row, Scroll, Section,
-  Tag, Tap, Title, age, center, fill, inset, perform, row } from '../components/ui'
+  Tag, Tap, Title, age, center, fill, inset, perform, row, useLarge } from '../components/ui'
 import { LocalView, type LocalPort } from '../components/localView'
 import { FocusButton, toggleFocus } from '../components/navigation'
 import { choose, closeControlDialog, confirm, inform } from '../components/dialogs'
@@ -23,17 +23,19 @@ import { WindowRef } from '../components/windowView'
 import { usePanel } from '../components/panels'
 import { notify, permitted, run, sessionName, sync, terminals, useLink, useOnline, useRead, useSession } from '../connection/session'
 import { here, isSheet, pop, put, selectProject, show, useFilter, useNavigation } from '../stores/navigation'
-import { agentKey, composerKey } from '../stores/buffers'
+import { agentKey } from '../stores/buffers'
 import { usePreferences, prefer } from '../stores/preferences'
 import { touch, useTheme } from '../theme'
 import { projectLabel, shortProject } from './projectModel'
 import { MAX_INPUT } from '@adar/mobile-protocol'
-import { formatPaste, combine, InputGate, needsPasteReview, pasteSummary, pathLocation, shortcuts, type Modifier } from './terminalKeys'
-import { AgentComposer, AgentMark, agents, agentStatus, goAgent } from './agents'
+import { barKeys, closesMenu, combine, formatPaste, inMenu, InputGate, needsPasteReview, pasteSummary, pathLocation, shortcuts, typedKey, type Modifier } from './terminalKeys'
+import { settled } from './requestModel'
+import { AgentMark, agents, agentStatus, goAgent } from './agents'
 import { AgentPrompt } from './agentRequest'
+import { PromptStrip, usePrompt } from './agentPrompt'
 import { Stats } from './git'
 import { readClipboard } from './pastePrompt'
-import { turnSize } from './turnModel'
+import { requestKey, turnSize } from './turnModel'
 import { afterClosing, replacePane, splitSelection, terminalTarget } from './sessionModel'
 import { bookmarkKey, reading, splitAt, terminalFit, type Reading } from './terminalPosition'
 import terminalHTML from '../generated/terminal'
@@ -76,7 +78,7 @@ export function Sessions({ data, p, selected, split, second, cancel }: {
       {list.map(s => <Row key={s.id} selected={selected === s.id} disabled={split ? selected===s.id : other===s.id}
         title={<View style={row}><SessionState session={s} /><Label medium lines={1} style={fill}>{sessionName(s)}</Label><Hint>{age(s.since)}</Hint></View>}
         note={[s.reopened ? 'Reopened' : null, s.agent || s.process || s.name, s.agent && agentStatus(s),
-          s.controller ? 'Controlled by ' + s.controller : !s.agent && (s.busy ? 'In progress' : 'Open'),
+          s.controller && !terminals.lease(s.id) ? 'In use from ' + s.controller : !s.agent && (s.busy ? 'In progress' : 'Open'),
           new Date(s.startedAt).toLocaleTimeString(LOCALE,{ hour: '2-digit', minute: '2-digit' })].filter(Boolean).join(' · ')}
         onPress={() => select(s)} />)}
     </Scroll>}
@@ -103,28 +105,44 @@ async function close(s: MobileTerminal,p: Project) {
   notify(result.message)
   await sync()
 }
-function TerminalKeys({ modifier, input, dismiss }: {
-  modifier?: Modifier; input: (s: string) => void; dismiss: () => void
+// One bar whatever happens, so that nothing has to be turned on to write: the
+// keyboard, the keys a phone does not have and, under the thumb, what sends.
+function TerminalKeys({ agent, menu, ready, open, modifier, press, keyboard, hide, attach, busy, fit }: {
+  agent: boolean; menu: boolean; ready: boolean; open: boolean; modifier?: Modifier
+  press: (key: string) => void; keyboard: () => void; hide: () => void
+  attach?: () => unknown; busy: boolean; fit?: { on: boolean; toggle: () => void }
 }) {
   const t = useTheme()
+  const large = useLarge()
+  // The menu can come up under a finger that was going to Send.
+  const shown = useRef(-Infinity)
+  useLayoutEffect(()=>{ shown.current = menu ? performance.now() : -Infinity },[menu])
+  const enter = () => { if (settled(shown.current,performance.now())) press('\r') }
   function key([title, code]: typeof shortcuts[number]) {
     const active = modifier === code
     // Keep the entire cell tappable, including the space between keycaps.
-    return <Tap key={code} label={title} selected={active} onPress={() => input(code)}
+    return <Tap key={code} label={title} selected={active} disabled={!ready} onPress={() => press(code)}
       style={{ minWidth:touch, minHeight:touch, padding:2, borderRadius:9 }}>
       <View style={[center,{flexGrow:1, backgroundColor:active ? t.fill : t.hover,
         borderColor:active ? t.accent : t.edge, borderWidth:1, borderRadius:8, paddingHorizontal:5 }]}>
-        <Label size={15} medium color={active ? t.ink : t.text}>{title==='Ctrl+C' ? '^C' : title}</Label>
+        <Label cap={2} size={15} medium color={active ? t.ink : t.text}>{title==='Ctrl+C' ? '^C' : title}</Label>
       </View>
     </Tap>
   }
-  return <View style={[row, { backgroundColor: t.panel, borderTopColor: t.line, borderTopWidth: 1, gap: 2, paddingVertical:2 }]}>
-    <Scroll horizontal keepKeyboard style={{ alignItems: 'center', paddingHorizontal: 4 }}>
-      {shortcuts.filter(([,code])=>code!=='\r').map(key)}
-      <IconButton icon={ClipboardPaste} label="Paste" onPress={()=>input('paste')} />
-    </Scroll>
-    {key(['Enter','\r'])}
-    <IconButton icon={KeyboardIcon} label="Hide the keyboard and stop controlling" onPress={dismiss} />
+  return <View style={[row, { backgroundColor: t.panel, borderTopColor: t.edge, borderTopWidth: 1, gap: 4, paddingVertical:4, paddingHorizontal:6 }]}>
+    {open ? <IconButton icon={KeyboardOff} label="Hide the keyboard" onPress={hide} /> :
+      large ? <IconButton icon={KeyboardIcon} label={agent ? 'Write' : 'Type'} disabled={!ready} onPress={keyboard} /> : <Button icon={KeyboardIcon} disabled={!ready} onPress={keyboard} cap={1.4} style={{ paddingHorizontal:11 }}>{agent ? 'Write' : 'Type'}</Button>}
+    {attach && <IconButton icon={Image} label="Attach a picture from this device" disabled={!ready || busy} onPress={attach} />}
+    <View style={fill}>
+      <Scroll horizontal keepKeyboard style={{ alignItems: 'center', gap: 2 }}>
+        {barKeys(agent).map(key)}
+        <IconButton icon={ClipboardPaste} label="Paste" disabled={!ready} onPress={() => press('paste')} />
+        {fit && <IconButton icon={WrapText} selected={fit.on} onPress={fit.toggle}
+          label={fit.on ? 'Back to the usual text size' : 'Fit to width, on this device only'} />}
+      </Scroll>
+    </View>
+    {agent && !menu ? <Button variant="main" icon={ArrowUp} disabled={!ready} onPress={() => press('\r')} cap={1.4} style={{ paddingHorizontal:13 }}>Send</Button> :
+      <Button icon={CornerDownLeft} disabled={!ready} onPress={enter} cap={1.4} style={{ paddingHorizontal:11 }}>Enter</Button>}
   </View>
 }
 export function Terminal({ data, p, id, agent, second, split, startedAt, agentRun, activity }: {
@@ -159,8 +177,8 @@ export function Terminal({ data, p, id, agent, second, split, startedAt, agentRu
   if (s && s.project===p.id && agent && !s.agent) return <>
     <Title title="The agent ended" subtitle={projectLabel(p)} />
     <Empty icon={SquareTerminal} title="Its terminal is still open on the Mac"
-      note="You can read the output again. You need to take control to write to the terminal.">
-      {permitted(p,'output') && <Button onPress={()=>openTerminal(s)}>View terminal, read only</Button>}
+      note="You can go back to what it did and go on in its shell.">
+      {permitted(p,'output') && <Button onPress={()=>openTerminal(s)}>View terminal</Button>}
       <Button variant="link" onPress={()=>pick('list')}>View other sessions</Button>
     </Empty>
   </>
@@ -176,7 +194,7 @@ export function Terminal({ data, p, id, agent, second, split, startedAt, agentRu
     <Denied grant="output" />
     {s.agent && <Dock><Button style={fill} icon={Clock} onPress={()=>show({kind:'turn',session:s.id,startedAt:s.startedAt,agentRun:s.agentRun},p.id)}>View the turn’s activity</Button></Dock>}
   </>
-  return <Surface key={s.id + s.startedAt} s={s} p={p} agent={agent} device={data.device}
+  return <Surface key={s.id + s.startedAt} s={s} p={p} agent={agent}
     second={second} sessions={() => pick('list')} info={activity ?? (() => show({kind:'turn',session:s.id,startedAt:s.startedAt,agentRun:s.agentRun},p.id))}
     split={compact || second || list.length < 2 ? undefined : () => split ? openTerminal(s) : pick('split')} divided={split} />
 }
@@ -211,8 +229,8 @@ function TurnButton({s,p,info}:{s:MobileTerminal;p:Project;info:()=>void}) {
   </Tap>
 }
 
-function Surface({ s, p, agent, second, sessions, info, split, divided, device }: {
-  s: MobileTerminal; p: Project; agent?: boolean; second?: boolean; device: string
+function Surface({ s, p, agent, second, sessions, info, split, divided }: {
+  s: MobileTerminal; p: Project; agent?: boolean; second?: boolean
   sessions: () => void; info: () => void; split?: () => void; divided?: boolean
 }) {
   const t = useTheme()
@@ -224,7 +242,6 @@ function Surface({ s, p, agent, second, sessions, info, split, divided, device }
   const [ready, setReady] = useState<LocalPort|null>(null)
   const [live, setLive] = useState(false)
   const [control, setControl] = useState(false)
-  const [by, setBy] = useState(s.controller ?? '')
   const [away, setAway] = useState(false)
   const [unread, setUnread] = useState(false)
   const [selecting, setSelecting] = useState(false)
@@ -242,19 +259,12 @@ function Surface({ s, p, agent, second, sessions, info, split, divided, device }
   const [error,setError] = useState('')
   const [modifier, modify] = useState<Modifier>()
   const [search, setSearch] = useState<string>()
-  const [editor,setEditor] = useFilter(composerKey(s))
-  const compose = editor==='open' && !!s.agent && !!s.agentRun
-  function setCompose(value:boolean) {
-    if (value && search!==undefined) { find('');setSearch(undefined) }
-    setEditor(value ? 'open' : '')
-  }
-  useEffect(()=>{ if (!s.agent && editor==='open') setEditor('') },[s.agent,editor])
   useShortcut('find',search === undefined ? () => { release();setSearch('') } : undefined)
   useShortcut('split',split ? () => { release();split() } : undefined)
   useEffect(()=>{
-    terminalKeys(s.id,control && !compose && search===undefined)
+    terminalKeys(s.id,control && search===undefined)
     return () => terminalKeys(s.id,false)
-  },[s.id,control,compose,search])
+  },[s.id,control,search])
   const font = usePreferences(s => s.font)
   const layout=terminalFit(width,grid?.cols??80,font)
   const displayFont=fitted ? layout.local : font
@@ -270,6 +280,9 @@ function Surface({ s, p, agent, second, sessions, info, split, divided, device }
   const sticky = useRef<Modifier | undefined>(undefined)
   function setModifier(value?: Modifier) { sticky.current = value; modify(value) }
   const active = useRef(false)
+  const writing = useRef(false)
+  const shown = useRef(false)
+  useEffect(()=>{ shown.current = true; return ()=>{ shown.current = false } },[])
   const [keyboardReady, setKeyboardReady] = useState(false)
   const native = useContext(WindowRef)
   function showKeyboard() {
@@ -277,20 +290,31 @@ function Surface({ s, p, agent, second, sessions, info, split, divided, device }
       void native.current.showTerminalKeyboard?.().catch(() => undefined)
     }
   }
-  // Honour Back until the user explicitly taps the dock or starts a
-  // new turn. A hardware keyboard can keep focus with the IME hidden.
+  // Honour Back until the user explicitly taps the terminal or Write. A
+  // hardware keyboard can keep focus with the IME hidden.
   useEffect(()=>{
     if (control && keyboardReady) showKeyboard()
   },[control,keyboardReady])
   const gate = useRef(new InputGate())
   const typing = useRef(false)
-  typing.current = !compose && search===undefined
+  typing.current = search===undefined
   const [screenReader, setScreenReader] = useState(false)
   const announce = useRef(false)
   announce.current = screenReader
   const target = projectLabel(p) + '\n' + sessionName(s) + ' · ' + new Date(s.startedAt).toLocaleTimeString(LOCALE)
-  const controlLabel = 'Take control'
   const canWrite = permitted(p,'terminal')
+  const usable = online && live
+  const { attach,strip,busy } = usePrompt(s,p,usable && !!ready,hold,write)
+  const [left,leave] = useFilter(mark+'/menu')
+  const menu = !!s.agent && inMenu(s,!!left)
+  useEffect(()=>{ if (left && !menu) leave('') },[left,menu])
+  // Text or an arrow leaves the menu up, though the Mac takes it for answered.
+  // It withdraws the card's request too, and whoever typed needs no notice.
+  function typedIn(code: string) {
+    if (useNavigation.getState().filters[requestKey(s)]) put('filters',requestKey(s),'')
+    const next = menu && !closesMenu(code) ? 'open' : ''
+    if (next!==left) leave(next)
+  }
   function send(type: string, props: Record<string,unknown> = {}) {
     port.current?.send({ type, ...props })
   }
@@ -313,14 +337,8 @@ function Surface({ s, p, agent, second, sessions, info, split, divided, device }
   },[displayFont,family,alt,cursor,t,ready,screenReader])
   useEffect(()=>{
     if (!typing.current) setKeyboardReady(false)
-    if (ready && active.current) {
-      send('control',{ticket:ticket()})
-      if (inputAllowed()) {
-        port.current?.focus()
-        send('focus')
-      }
-    }
-  },[ready,compose,search])
+    if (ready && active.current) send('control',{ticket:ticket()})
+  },[ready,search])
   useEffect(() => {
     if (!ready) return
     pending.current = 0
@@ -357,24 +375,20 @@ function Surface({ s, p, agent, second, sessions, info, split, divided, device }
         send('write',{ data:first, end:point?.offset ?? end, point, generation:generation.current })
         if (more) send('write',{ data:more, end, generation:generation.current })
       },
-      control(value,who) {
+      control(value,who,taken) {
+        const interrupts = active.current && taken && writing.current
         const previous = active.current
         active.current = value
         setControl(value)
-        setBy(who)
         send('control',{ ticket: ticket() })
         if (!value) {
+          writing.current = false
           setKeyboardReady(false)
           setModifier()
           // Only the WebView that lost control blurs its own input. Another
-          // pane may already have a different composer or editor focused.
-          if (previous) {
-            closeControlDialog(s.id)
-            notify(who ? 'Now controlled by ' + who : 'Control returned to the Mac')
-          }
-        } else if (!previous && typing.current && AppState.currentState==='active' && !covered()) {
-          port.current?.focus()
-          send('focus')
+          // pane may already have a different editor focused.
+          if (previous) closeControlDialog(s.id)
+          if (interrupts) notify('Someone is typing ' + (who ? 'from ' + who : 'on the Mac') + '. Tap the terminal to go on.')
         }
       },
       error(reason, action) {
@@ -385,37 +399,50 @@ function Surface({ s, p, agent, second, sessions, info, split, divided, device }
     },s.startedAt)
   },[ready,p.id,s.id,s.startedAt,attempt,mark])
   function release() { terminals.release(s.id) }
-  async function take() {
-    if (!permitted(p,'terminal')) {
-      await inform('The terminal is read only', <View style={[inset,{gap:10}]}>
-        <Label medium>{target}</Label>
-        <Label>{accessHelp(['terminal'],p)}</Label>
-        <Hint>With this permission you can run commands with the Mac’s account, even outside the shared folder.</Hint>
-      </View>, 'Back to the terminal')
-      return
-    }
-    const version = terminals.version(s.id)
-    if (by && !await confirm('Take control', by + ' has the keyboard. It will go to ' + device + '.\n' + target, 'Take control')) return
-    if (AppState.currentState!=='active') return
-    if (search!==undefined) { find('');setSearch(undefined) }
-    if (!terminals.take(s.id,version)) notify('Wait until the session is live.')
+  async function explain() {
+    await inform('You can only read this terminal', <View style={[inset,{gap:10}]}>
+      <Label medium>{target}</Label>
+      <Label>{accessHelp(['terminal'],p)}</Label>
+      <Hint>With this permission you can run commands with the Mac’s account, even outside the shared folder.</Hint>
+    </View>, 'Back to the terminal')
+  }
+  // Everything that types starts here. The Mac listens to one keyboard at a
+  // time and it is asked for this one now, without a step for the user. What
+  // is typed on the Mac takes it back, and the next tap here asks again.
+  async function hold() {
+    if (!canWrite) { await explain(); return }
+    if (!online || !live) { notify('Wait until the terminal is up to date.'); return }
+    if (search!==undefined) { find('');setSearch(undefined);typing.current=true }
+    const epoch = await terminals.acquire(s.id)
+    if (epoch && inputAllowed()) return epoch
+    if (shown.current && AppState.currentState==='active' && !covered()) notify('The terminal did not answer. Nothing was typed.')
+  }
+  async function write() {
+    if (!await hold()) return
+    port.current?.focus()
+    send('focus')
+    if (keyboardReady) showKeyboard()
+  }
+  async function press(key: string) {
+    if (await hold()) send('shortcut',{ data:key,ticket:ticket() })
   }
   function inputAllowed() {
     return active.current && AppState.currentState==='active' && !covered() && typing.current
   }
   function interrupted() {
     release()
-    notify('Input interrupted. Check what was typed before taking control again.')
+    notify('Some of what you typed may be missing. Check it before you go on.')
   }
   function input(value: string) {
     if (!inputAllowed()) { interrupted(); return }
     const code = combine(value, sticky.current)
     setModifier()
-    if (!terminals.type(s.id,code)) interrupted()
+    if (terminals.type(s.id,code)) typedIn(code)
+    else interrupted()
   }
   async function paste(value?: string) {
-    const lease = terminals.lease(s.id)
-    if (!lease) { notify('Take control to paste.'); return }
+    const lease = value===undefined ? await hold() : terminals.lease(s.id)
+    if (!lease) return
     const pending = gate.current.beginPaste(lease)
     if (!pending) { interrupted(); return }
     const current = () => pending.current() && terminals.lease(s.id) === lease && AppState.currentState === 'active'
@@ -428,11 +455,15 @@ function Surface({ s, p, agent, second, sessions, info, split, divided, device }
       if (new TextEncoder().encode(valueToPaste).length > MAX_INPUT) { release(); notify('The text is over 64 KB.'); return }
       const summary = pasteSummary(text)
       if (summary.controls) { release(); notify('The text contains hidden control characters. Remove them before pasting.'); return }
+      // An agent takes a paste as text: nothing leaves until Send. A shell can
+      // run every line of it.
+      const plain = !!s.agent && mode
       const warning = summary.multiline ? 'Line breaks can run commands.' : 'It will be typed in the active terminal.'
-      if (!await confirm('Review before pasting', target + '\n' + warning + (summary.trailing ? ' It ends with a line break.' : ''),
+      if (!plain && !await confirm('Review before pasting', target + '\n' + warning + (summary.trailing ? ' It ends with a line break.' : ''),
         'Paste',summary.multiline,<Label mono selectable size={13} style={inset}>{summary.preview}</Label>,s.id)) return
       if (!current()) return
-      if (bracketed.current !== mode || !terminals.type(s.id,valueToPaste)) interrupted()
+      if (bracketed.current === mode && terminals.type(s.id,valueToPaste)) typedIn(valueToPaste)
+      else interrupted()
     } catch { if (current()) { release(); notify('Could not paste. Check the terminal before continuing.') } }
     finally { pending.finish() }
   }
@@ -472,14 +503,15 @@ function Surface({ s, p, agent, second, sessions, info, split, divided, device }
         break
       case 'keyboard':
         if (value && typeof value==='object' && 'ticket' in value && gate.current.matches(value.ticket,terminals.lease(s.id))) {
-          setKeyboardReady('focused' in value && value.focused===true)
+          writing.current='focused' in value && value.focused===true
+          setKeyboardReady(writing.current)
         }
         break
       case 'input': case 'paste': case 'shortcut': case 'refused': {
         const text=gate.current.read(value,terminals.lease(s.id))
         if (text === undefined) {
-          // A delayed edit from before opening the composer could leave
-          // a partial command. Never let a fresh Return complete it.
+          // A delayed edit from before losing the keyboard could leave a
+          // partial command. Never let a fresh Return complete it.
           if (gate.current.fromEarlierTurn(value)) interrupted()
           return
         }
@@ -490,9 +522,15 @@ function Surface({ s, p, agent, second, sessions, info, split, divided, device }
           else if (text==='ctrl' || text==='alt') setModifier(sticky.current===text ? undefined : text)
           else if (shortcuts.some(([,code])=>code===text)) input(text)
         } else if (type==='paste' || needsPasteReview(text)) perform(() => paste(text))
-        else input(text)
+        else input(typedKey(text,!!s.agent))
         break
       }
+      case 'tap':
+        // With the keyboard up already, a tap is only a tap: do not leave what
+        // they are reading.
+        if (keyboardReady) showKeyboard()
+        else if (canWrite && usable) perform(write)
+        break
       case 'selecting':
         if (value) release()
         setSelecting(value===true)
@@ -535,16 +573,16 @@ function Surface({ s, p, agent, second, sessions, info, split, divided, device }
     }
   }
   async function sharedWidth() {
-    const epoch=terminals.lease(s.id)
-    if (!epoch || !grid) { notify('Take control of this terminal to change its width.');return }
+    const epoch=await hold()
+    if (!epoch || !grid) return
     const {cols,temporary}=grid
     const next=temporary ? null : layout.shared
     if (next!=null && next>=cols) return
     if (next!=null && !await confirm('Change the width on the Mac',target+'\nFrom '+cols+' to '+next+
-      ' columns. The programs in this terminal will adjust for everyone until you release control. You can fit the text only here from the menu.',
+      ' columns. The programs in this terminal will adjust for everyone until you leave this terminal. You can fit the text only here from the menu.',
       'Change on the Mac',false,undefined,s.id)) return
     if (AppState.currentState!=='active' || !terminals.width(s.id,epoch,cols,next))
-      notify('Control changed. Check the terminal’s current size.')
+      notify('The terminal changed on the Mac. Check its current size.')
     else fit('')
   }
   async function options() {
@@ -553,15 +591,15 @@ function Surface({ s, p, agent, second, sessions, info, split, divided, device }
       { label: 'Visible paths and links', value:'links', icon:Link },
       { label: 'Select text', value:'select', icon: Copy },
       { label: 'Copy selection', value:'copy', icon: Copy },
-      { label: 'Paste from the clipboard', value:'paste', icon: ClipboardPaste, disabled: !control || compose || search!==undefined },
+      { label: 'Paste from the clipboard', value:'paste', icon: ClipboardPaste, disabled: !canWrite },
       { label: 'Previous command', value:'previous', icon: ArrowUp },
       { label: 'Next command', value:'next', icon: ArrowDown },
       { label: 'Clear only this view', value:'clear' },
       { label: fitted?'Back to the usual text size':'Fit to width',value:'fit',icon:WrapText,checked:!!fitted,
         note:'On this device only'+(grid?' · '+grid.cols+' columns on the Mac':'') },
       ...(grid && permitted(p,'terminal') && (grid.temporary || layout.shared<grid.cols) ? [{
-        label:grid.temporary?'Restore the Mac’s width':'Reduce columns on the Mac',value:'width',disabled:!control,
-        note:!control?'Needs you to take control':grid.temporary?'End the shared adjustment':'From '+grid.cols+' to '+layout.shared+' until you release control'
+        label:grid.temporary?'Restore the Mac’s width':'Reduce columns on the Mac',value:'width',
+        note:grid.temporary?'End the shared adjustment':'From '+grid.cols+' to '+layout.shared+' until you leave this terminal'
       }] : []),
       { label: 'Larger text', value:'larger', icon:Plus, disabled:font >= 24 },
       { label: 'Smaller text', value:'smaller', icon:Minus, disabled:font <= 8 },
@@ -570,13 +608,12 @@ function Surface({ s, p, agent, second, sessions, info, split, divided, device }
       { label: 'New terminal', value:'new', icon: Plus },
       { label: 'View the project’s sessions', value:'list', icon: SquareTerminal },
       ...(s.agent ? [
-        { label: 'Write to the agent', value:'draft', icon: MessageSquare },
         { label: 'Activity and reminders', value:'info', icon: Clock },
         { label: 'Review the work', value:'work', icon: GitPullRequest }
       ] : []),
       { label: 'Preferences', value:'settings', icon:Settings },
       { label: 'Close terminal on the Mac', value:'close', danger:true, icon: Trash2 }
-    ],target,undefined,control ? s.id : undefined)
+    ],target)
     switch (action) {
       case 'list': sessions(); break
       case 'links': release(); send('links'); break
@@ -592,26 +629,24 @@ function Surface({ s, p, agent, second, sessions, info, split, divided, device }
       case 'focus': toggleFocus(); break
       case 'split': split?.(); break
       case 'work': show({ kind:'work',session:s.agent?agentKey(s):undefined },p.id); break
-      case 'draft': setCompose(true); break
       case 'info': info(); break
       case 'new': show({ kind:'launcher', shell:true },p.id); break
       case 'settings': show({ kind:'settings' }); break
       case 'close': await close(s,p); break
     }
   }
-  return <View onLayout={e=>setShort(e.nativeEvent.layout.height<310*scale)} style={[fill, control && (divided || squeezed) && {
+  return <View onLayout={e=>setShort(e.nativeEvent.layout.height<310*scale)} style={[fill, control && divided && {
     outlineColor:t.accent, outlineWidth:1, outlineOffset:-1
   }]}>
     <Bar style={[{ gap:4, paddingLeft:agent ? 4 : 12, paddingRight:4 },squeezed && {minHeight:touch,paddingVertical:0}]}>
       {agent && <IconButton icon={X} label="Back to the list" onPress={pop} />}
       <Tap onPress={sessions} style={[row,fill,{ gap:6,minHeight:touch }]}
-        label={[sessionName(s),shortProject(p),s.agent && agentStatus(s),control && 'You have control',
-          (grid?.temporary || fitted) && grid && grid.cols+' columns','Switch session'].filter(Boolean).join(', ')}>
+        label={[sessionName(s),shortProject(p),s.agent && agentStatus(s),(grid?.temporary || fitted) && grid && grid.cols+' columns','Switch session'].filter(Boolean).join(', ')}>
         <SessionState session={s} />
         {s.agent ? <AgentMark name={s.agent} size={19} /> : <SquareTerminal size={18} color={t.dim} />}
         <View style={fill}>
           <Label size={15} medium lines={1}>{sessionName(s)}</Label>
-          {(agent || focused || divided || second || control || grid?.temporary || fitted) ? <Hint size={12} lines={1}>
+          {(agent || focused || divided || second || grid?.temporary || fitted) ? <Hint size={12} lines={1}>
             {grid?.temporary ? 'Shared width · '+grid.cols+' columns' :
               fitted ? 'Fitted here · '+(grid?.cols??'…')+' columns' : p.name + ' · ' + (p.branch ?? s.process ?? 'Mac')}
           </Hint>:null}
@@ -649,39 +684,14 @@ function Surface({ s, p, agent, second, sessions, info, split, divided, device }
     </Bar> : <>
     {s.agent==='claude' && online && <AgentPrompt s={s} p={p} short={short} typing={keyboard}
       inspect={()=>show({kind:'turn',session:s.id,startedAt:s.startedAt,agentRun:s.agentRun},p.id)}/>}
-    {!!agent && !s.request && !control && !compose && (s.state === 'needs-you' ?
-      <Banner title="The agent is waiting. Review the request in its terminal or continue on the Mac." color={t.accent} /> :
-      !s.known && <Banner title="This session does not say its state. Check the terminal before answering." color={t.mid} />)}
-    {compose && s.agent ?
-      <AgentComposer key={s.agentRun} squeezed={squeezed} s={s} p={p} control={control} take={take} close={() => setCompose(false)} /> :
-      control ? <>
-        <Dock style={[{ paddingVertical:2, paddingHorizontal:12, gap:4, borderTopColor:t.accent, borderTopWidth:2 },squeezed && {display:'none'}]}>
-          <Tap style={[fill,row,{ minHeight:touch,gap:8 }]} onPress={() => {
-            port.current?.focus()
-            send('focus')
-            if (keyboardReady) showKeyboard()
-          }}>
-            <KeyboardIcon size={18} color={t.accent} />
-            <View style={fill}>
-              <Label size={13} medium lines={1}>{(keyboardReady ? 'You are typing in ' : 'Tap to type in ') + sessionName(s)}</Label>
-              <Hint size={12} lines={1}>{(modifier ? (modifier==='ctrl' ? 'Ctrl' : 'Alt') + ' on · ' : '') + shortProject(p)}</Hint>
-            </View>
-          </Tap>
-          {!!grid && layout.local<font && <IconButton icon={WrapText} selected={!!fitted} onPress={()=>fit(fitted?'':'fit')}
-            label={fitted?'Back to the usual text size':'Fit to width, on this device only'}/>}
-          {s.agent && <IconButton icon={MessageSquare} label="Write to the agent" onPress={() => setCompose(true)} />}
-          <Button small onPress={release}>Release</Button>
-        </Dock>
-        <TerminalKeys modifier={modifier} input={data=>send('shortcut',{ data,ticket:ticket() })} dismiss={release} />
-      </> : !(short && online && s.request) && <Dock style={{ gap:7 }}>
-        <Eye color={t.dim} size={19} />
-        <View style={fill}>
-          <Label size={13} medium>{!online ? 'Offline' : live ? 'You are reading' : 'Recovering…'}</Label>
-          <Hint size={12} lines={2}>{(by || 'The Mac') + ' has the keyboard'}</Hint>
-        </View>
-        {s.agent && <IconButton label="Write to the agent" icon={MessageSquare} onPress={() => setCompose(true)} />}
-        <Button small disabled={!online || !live} icon={!canWrite ? Lock : undefined} onPress={take}
-          label={canWrite ? undefined : controlLabel + ', permission missing. See how to allow it on the Mac.'}>{controlLabel}</Button>
+    {strip && !squeezed && <PromptStrip strip={strip} ready={usable}/>}
+    {canWrite ? !(short && online && s.request) && <TerminalKeys agent={!!s.agent} menu={menu} ready={usable}
+      open={keyboard && keyboardReady} modifier={modifier} press={key=>perform(()=>press(key))} keyboard={()=>perform(write)} hide={()=>send('blur')}
+      attach={attach} busy={busy} fit={grid && layout.local<font ? {on:!!fitted,toggle:()=>fit(fitted?'':'fit')} : undefined} /> :
+      <Dock style={{ gap:7 }}>
+        <Lock color={t.dim} size={18} />
+        <Label size={13} medium style={fill}>You can only read this terminal</Label>
+        <Button small onPress={explain}>How to write here</Button>
       </Dock>}
     </>}
     </FoldActions>

@@ -11,7 +11,7 @@ import { useFilter, useNavigation } from '../stores/navigation'
 import { useWindowState } from '../stores/window'
 import { agentKey, rememberText, useBuffers, useText } from '../stores/buffers'
 import { projectLabel } from './projects'
-import { promptLimit, retiredRequest } from './turnModel'
+import { promptLimit, requestKey, retiredRequest } from './turnModel'
 import { asked, elsewhere, fits, questionFits, settled, unread, type Asked } from './requestModel'
 import { copy } from './git'
 import { LOCALE } from '../components/dates'
@@ -55,7 +55,7 @@ export function AgentPrompt({s,p,inspect,short,typing}:{
   const t=useTheme()
   // Keep only an expiry across a visit to a diff. The next request always
   // has its own form, and neither its arguments nor a decision are retained.
-  const [expires,remember]=useFilter(p.id+'/prompt/'+s.id+'/'+s.startedAt)
+  const [expires,remember]=useFilter(requestKey(s))
   const at=useLink(state=>state.data?.at)
   const r=s.request
   useEffect(()=>{

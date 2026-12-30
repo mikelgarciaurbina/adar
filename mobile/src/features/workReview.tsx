@@ -8,7 +8,7 @@ import { Banner, Button, Card, Denied, Dock, Empty, Hint, IconButton, Label, Opt
 import { confirm } from '../components/dialogs'
 import { invalidate, notify, permitted, read, sessionName, useLink, useOnline, useRead } from '../connection/session'
 import { agentKey, useBuffers, useText } from '../stores/buffers'
-import { composerText, eligibleAgent } from '../stores/workMessages'
+import { eligibleAgent, promptText } from '../stores/workMessages'
 import { here, pop, put, selectProject, show, useFilter, useNavigation } from '../stores/navigation'
 import { useTheme } from '../theme'
 import { AgentMark, agentStatus, goAgent } from './agents'
@@ -94,7 +94,7 @@ function FinishReview({p,range,scope,id,mark,back}:{
   const t=useTheme()
   const workspace=useRead(p.id,{kind:'workspace'})
   const stale=pending.some(n=>otherVersion(n,range.head,workspace.data?.stamp))
-  const {value,problem}=composerText('',message)
+  const {value,problem}=promptText(message)
   const ready=!checking && !changed && online && allowed && !!value && !problem
   function change(text:string) {
     if (!draft) put('sources',scope,current)
@@ -104,12 +104,7 @@ function FinishReview({p,range,scope,id,mark,back}:{
     if (!ready || (!agent && !launch)) return
     const page=here()
     const {epoch}=useLink.getState()
-    const label=agent && sessionName(agent)
     const transfer:WorkMessage={...current,scope,draft,message,previous}
-    if (!launch && agent && !await confirm('Prepare for '+label,
-      join(projectLabel(p),short(range.head),new Date(agent.startedAt).toLocaleTimeString(LOCALE))+'\n'+value+
-      '\n\nReview the draft in the terminal. It is only sent when you press Enter with control of this session.','Go to the agent')) return
-    if (page!==here() || epoch!==useLink.getState().epoch) return
     check(true)
     try {
       const now=await read(p.id,{kind:'work'})
@@ -121,7 +116,7 @@ function FinishReview({p,range,scope,id,mark,back}:{
       if (workPair(scope,range)!==workPair(privateKey(next),now) || !currentSource(current,{...now,notes:fresh}) ||
           (useBuffers.getState().messages[scope+'/message']??'')!==draft) {
         invalidate(p.id,true)
-        notify('The work or the notes changed. Review the comparison before preparing the message.')
+        notify('The work or the notes changed. Review the comparison before going on.')
         return
       }
       if (launch) return show({kind:'launcher',prompt:message,work:transfer},p.id)
@@ -155,7 +150,7 @@ function FinishReview({p,range,scope,id,mark,back}:{
     } finally {check(false)}
   }
   return <>
-    <Title title="Prepare message" subtitle={projectLabel(p)} back={back}/>
+    <Title title="Message for the agent" subtitle={projectLabel(p)} back={back}/>
     <Scroll style={[inset,{gap:12}]}>
       <Section title="Who receives it" style={{paddingHorizontal:0}}/>
       <Card>
@@ -173,11 +168,11 @@ function FinishReview({p,range,scope,id,mark,back}:{
       {changed && <Banner title="The comparison changed or you edited the notes. Review the text before continuing."
         action={<Button small onPress={()=>put('sources',scope,current)}>Keep my text</Button>}/>}
       {!!draft && <Button small variant="link" disabled={checking} onPress={()=>{edit('');put('sources',scope,undefined)}}>Write it again from the notes</Button>}
-      <View style={row}><LockKeyhole size={15} color={t.dim}/><Hint style={fill}>Only the chosen session on your Mac receives it. It is not published on the service.</Hint></View>
+      <View style={row}><LockKeyhole size={15} color={t.dim}/><Hint style={fill}>Only the chosen session on your Mac receives it. It is not published on the service, and nothing is sent until you tap Send there.</Hint></View>
       <Button onPress={done} disabled={checking || !online}>Finish without sending</Button>
     </Scroll>
     <Dock><Button style={fill} variant="main" icon={MessageSquare} onPress={()=>prepare()} busy={checking} disabled={!agent || !ready}>
-      {agent?'Prepare for '+sessionName(agent):'Choose an agent'}
+      {agent?'Add to '+sessionName(agent):'Choose an agent'}
     </Button></Dock>
   </>
 }

@@ -158,7 +158,7 @@ export class Streams implements TerminalObserver {
           try { this.command(peer, message) }
           catch { send(peer, { type: 'error', ...('id' in message ? { id: message.id } : {}),
             op: message.type === 'take' || message.type === 'watch' || message.type === 'width' ? message.type : undefined,
-            message:message.type==='width'?'The size or the control of the terminal changed. Check the session.':'This session is no longer available or permission is missing on the Mac.' }) }
+            message:message.type==='width'?'The terminal changed on the Mac. Check the session.':'This session is no longer available or permission is missing on the Mac.' }) }
         }
       } catch { this.disconnect(peer) }
     })
@@ -219,7 +219,7 @@ export class Streams implements TerminalObserver {
     }
     if (m.version !== (this.versions.get(id) ?? 0)) {
       this.tellControl(p,id)
-      send(p, { type: 'error', op: 'take', id, message: 'Control changed. Check who has the keyboard.' })
+      send(p, { type: 'error', op: 'take', id, message: 'Someone else started typing here. Try again.' })
       return
     }
     if (this.leases.has(id)) this.manager.restoreDesktopGrid(id)
@@ -295,7 +295,7 @@ export class Streams implements TerminalObserver {
     const { id, startedAt, project } = stream
     // Never retain rejected keys or send them back to a later lease.
     const refuse = () => send(p, { type: 'error', id, op: 'input',
-      message: 'The Mac did not accept the last input. Check the output and the control before going on.' })
+      message: 'The Mac did not accept the last input. Check the output before going on.' })
     const lease = this.leases.get(id)
     const count = lease?.epoch === input.epoch ? lease : lease?.before.find(c => c.epoch === input.epoch)
     if (!lease || !count || lease.peer !== p || input.seq !== count.sequence + 1) {

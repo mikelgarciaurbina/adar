@@ -230,13 +230,31 @@ export function isTerminalReply(text: string, key: string) {
   return /^\x1b(?:\[[?>=]?[\d;]*\$?[Rcnty]|\[\?\d+u|\[[IO]|\[<\d+;|[\]P][\s\S])/.test(text)
 }
 export function needsPasteReview(text: string) {
-  return text.length > 1 && text !== '\x1b\r' && /[\r\n]/.test(text)
+  return text.length > 1 && text !== NEW_LINE && /[\r\n]/.test(text)
 }
 export const shortcuts = [
   ['Esc','\x1b'],['Tab','\t'],['Ctrl','ctrl'],['Alt','alt'],['Ctrl+C','\x03'],
   ['←','\x1b[D'],['↑','\x1b[A'],['↓','\x1b[B'],['→','\x1b[C'],
   ['Enter','\r'],['Home','\x1b[H'],['End','\x1b[F'],['Del','\x1b[3~']
 ] as const
+// On a phone the keyboard's Return is easy to touch halfway through a message.
+// In an agent's prompt it starts a line, as Shift+Return does on the Mac, and
+// only Send sends. A shell has no message to finish: there it runs the command.
+export const NEW_LINE = '\x1b\r'
+export const typedKey = (text: string, agent: boolean) => agent && text === '\r' ? NEW_LINE : text
+// While an agent shows a menu, Return takes the option that is marked, even
+// with a message typed before it: there it is no Send. A Mac that Claude Code
+// does not tell its state, or an older Adar, hears any key as the answer, an
+// arrow too: what was typed here says if the menu is still up.
+export const inMenu = (s: { state: string | null; request?: object }, left: boolean) =>
+  s.state === 'needs-you' || !!s.request || left && s.state === 'working'
+export const closesMenu = (code: string) => /^[\r\x1b\d]$/.test(code)
+// An agent's questions are answered with the arrows, so they go first.
+const first = ['Esc','↑','↓','Tab','Ctrl+C']
+export function barKeys(agent: boolean) {
+  const keys = shortcuts.filter(([,code]) => code !== '\r')
+  return agent ? [...first.map(name => keys.find(([title]) => title === name)!), ...keys.filter(([title]) => !first.includes(title))] : keys
+}
 export function combine(text: string, modifier?: Modifier) {
   if (!modifier || !text) return text
   if (modifier === 'alt') return text.length === 1 || text.startsWith('\x1b') ? '\x1b' + text : text

@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { InputGate, TerminalInput } from '../src/features/terminalKeys'
+import { barKeys, closesMenu, InputGate, inMenu, needsPasteReview, NEW_LINE, shortcuts, TerminalInput, typedKey } from '../src/features/terminalKeys'
 
 test('Android IME commits rapid input before the next browser task, without replaying older edits', () => {
   const keys = new TerminalInput()
@@ -280,4 +280,34 @@ test('only the final composition edit is sent independent of insertion order, an
   assert.equal(keys.edit('insertFromComposition','de',false,' de'),undefined)
   assert.equal(keys.before('insertText','abc',false),undefined)
   assert.deepEqual(keys.before('insertText','abc\nxyz',false),{type:'paste',value:'abc\nxyz'})
+})
+
+test('Return starts a line in an agent, and runs the command in a shell', () => {
+  assert.equal(typedKey('\r',true),NEW_LINE)
+  assert.equal(typedKey('\r',false),'\r')
+  for (const key of ['a','\x1b','\x7f','\t','\x03','\x1b[A']) assert.equal(typedKey(key,true),key)
+  // It is one key, not a paste that has to be looked at first.
+  assert.equal(needsPasteReview(NEW_LINE),false)
+})
+
+test('Return is no Send while an agent shows a menu', () => {
+  assert.equal(inMenu({state:'needs-you'},false),true)
+  assert.equal(inMenu({state:'working',request:{}},false),true)
+  for (const state of ['working','finished',null] ) assert.equal(inMenu({state},false),false)
+  // The Mac says it works after any key. A turn that ended has no menu left.
+  assert.equal(inMenu({state:'working'},true),true)
+  for (const state of ['finished',null] ) assert.equal(inMenu({state},true),false)
+})
+
+test('only an answer closes an agent’s menu, not moving in it nor writing a message', () => {
+  for (const code of ['\r','\x1b','1','3']) assert.equal(closesMenu(code),true)
+  // Claude Code keeps its menu after one Ctrl+C.
+  for (const code of ['\x03','\x1b[A','\x1b[B','\t','h','hola',NEW_LINE,'\x1b[200~1\r2\x1b[201~','\x7f']) assert.equal(closesMenu(code),false)
+})
+
+test('the bar has every key once, and never a second way to send', () => {
+  const codes = (agent: boolean) => barKeys(agent).map(([,code]) => code)
+  const every = shortcuts.map(([,code]) => code).filter(code => code !== '\r')
+  for (const agent of [true,false]) assert.deepEqual(codes(agent).sort(),[...every].sort())
+  assert.deepEqual(barKeys(true).slice(0,3).map(([name]) => name),['Esc','↑','↓'])
 })

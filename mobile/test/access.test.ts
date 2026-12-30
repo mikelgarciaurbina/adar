@@ -3,7 +3,7 @@ import { randomUUID } from 'node:crypto'
 import test from 'node:test'
 import type { Grant, MobileTerminal, Project, Snapshot } from '@adar/mobile-protocol'
 import { narrow, reductions, refreshQueue, retainedSnapshot, settle } from '../src/connection/scope'
-import { addReference, agentKey, clearPrepared, composerKey, composing, reconcileAgents, rememberText, restrictBuffers, useBuffers } from '../src/stores/buffers'
+import { addReference, agentKey, clearSubmitted, composerKey, composing, reconcileAgents, rememberText, restrictBuffers, useBuffers } from '../src/stores/buffers'
 import { here, put, restrictNavigation, selectProject, show, useNavigation } from '../src/stores/navigation'
 import { afterClosing, sessionAgent, replacePane, splitSelection, terminalTarget, launcherPlan } from '../src/features/sessionModel'
 import { accessCount, accessHelp } from '../src/connection/permissions'
@@ -117,23 +117,17 @@ test('A composer reference survives a return to the session, is keyed by incarna
   addReference(session,'a.ts:2')
   rememberText(key+'/reference','edited')
   rememberText(key,'hello')
-  rememberText(key+'/attachment','private')
-  rememberText(key+'/filename','a.jpg')
-  rememberText(key+'/format','JPEG · 20 KB')
   assert.equal(messages()[agentKey({...session,startedAt:80})+'/reference'],undefined)
   restrictBuffers([a])
   assert.equal(messages()[key+'/reference'],'edited')
   restrictBuffers([project(id,['status','agents','output','files'])])
-  assert.equal(messages()[key+'/filename'],undefined)
-  assert.equal(messages()[key+'/format'],undefined)
-  assert.equal(messages()[key+'/attachment'],undefined)
   assert.equal(messages()[key+'/reference'],'edited')
   restrictBuffers([project(id,['status','agents','output'])])
   assert.deepEqual(messages(),{[key]:'hello'})
   restrictBuffers([])
   assert.deepEqual(messages(),{})
 })
-test('a fresh agent inside the same terminal cannot inherit a pending attachment, reference or an in-flight reply',async()=>{
+test('a fresh agent inside the same terminal cannot inherit a pending reference or an in-flight reply',async()=>{
   restrictBuffers([])
   const first={...session,agent:'codex',agentRun:randomUUID()}
   const other={...first,id:randomUUID(),agentRun:randomUUID()}
@@ -141,7 +135,6 @@ test('a fresh agent inside the same terminal cannot inherit a pending attachment
   const key=agentKey(first)
   assert.notEqual(composerKey(first),composerKey(next))
   rememberText(key,'Draft')
-  rememberText(key+'/attachment',randomUUID())
   rememberText(key+'/answer/'+randomUUID(),'Previous answer')
   addReference(first,'foo.ts:10')
   addReference(other,'bar.ts:12')
@@ -163,7 +156,7 @@ test('a late acknowledgement never clears newer text and agent uploads cannot ov
   const delayed=composing(key,async current=>{
     await new Promise<void>(done=>{release=done})
     assert.ok(current())
-    assert.equal(clearPrepared(key,'A','',''),false)
+    assert.equal(clearSubmitted({[key]:'A'}),false)
   })
   await composing(key,async()=>assert.fail('two attachments in flight'))
   await composing(agentKey({...session,startedAt:2}),async current=>assert.ok(current()))
@@ -172,7 +165,7 @@ test('a late acknowledgement never clears newer text and agent uploads cannot ov
   await delayed
   assert.equal(messages()[key],'B')
   await composing(key,async current=>{
-    assert.equal(clearPrepared(key,'B','',''),true)
+    assert.equal(clearSubmitted({[key]:'B'}),true)
     rememberText(key+'/answer/one','Local')
     restrictBuffers([project(id,['status','agents','output'])])
     assert.deepEqual(messages(),{})

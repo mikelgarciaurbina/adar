@@ -3,12 +3,14 @@ import test from 'node:test'
 import type { MobileTerminal,Turn } from '@adar/mobile-protocol'
 import { observedFiles,promptLimit,retiredRequest,state,turnSize } from '../src/features/turnModel'
 
-test('a withdrawn hook is not proof of approval and submitting removes the unsent notice',()=>{
+test('a withdrawn hook proves no decision, and submitting or typing in the terminal removes the notice',()=>{
   const data={at:1_000_000}
   const limit=promptLimit(1_045_000,{data,sampledAt:5000})
   assert.equal(limit-25_000,25_000)
   assert.equal(promptLimit(1_045_000,{}),0)
-  assert.match(retiredRequest(45000,20000)!,/was not sent/)
+  // Nobody may have answered here: it says nothing about an answer.
+  assert.match(retiredRequest(45000,20000)!,/no longer open/)
+  assert.doesNotMatch(retiredRequest(45000,20000)!,/answer/)
   assert.match(retiredRequest(45000,45000)!,/expired/)
   assert.equal(retiredRequest(0,40000),undefined)
   assert.equal(retiredRequest(45000,180000),undefined)

@@ -44,7 +44,8 @@ export const action = z.discriminatedUnion('kind', [
     z.strictObject({kind:z.literal('deny')}),
     z.strictObject({kind:z.literal('answer'),text:z.string().trim().min(1).max(4000).regex(/^[^\p{Cc}\p{Cf}]+$/u)})
   ])}),
-  act('agentDraft', { ...agentSession, epoch: positive.max(0xffff_ffff), attachment: opaqueId.optional(), text: agentText }),
+  // A picture goes in by itself: what is said about it is typed after it.
+  act('agentDraft', { ...agentSession, epoch: positive.max(0xffff_ffff), attachment: opaqueId.optional(), text: agentText.optional() }),
   act('newFile', { path, folder: bit }), act('save', { path, version: version.nullable(), text }),
   act('newDraft', {}), act('saveDraft', { id: opaqueId, version, text }), act('deleteDraft', { id: opaqueId, version }),
   act('attach', { ...agentSession, file: imageName, data: z.base64().max(5_600_000) }),

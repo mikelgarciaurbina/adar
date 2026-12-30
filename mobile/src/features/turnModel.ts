@@ -10,12 +10,13 @@ export function promptLimit(expires:number, sample:{data?:{at:number};sampledAt?
   return sample.sampledAt+Math.max(0,expires-sample.data.at)
 }
 
+export const requestKey=(s:Pick<MobileTerminal,'project'|'id'|'startedAt'>) => s.project+'/prompt/'+s.id+'/'+s.startedAt
 // The Mac withdrawing a hook could mean local input, another device,
 // cancellation or expiry. It does not establish a permission decision.
 export function retiredRequest(expires:number, at:number) {
   if (!expires || !at || at>expires+120_000) return
   return at>=expires ? 'The request expired. Check the state in the terminal.' :
-    'The request is no longer available on the Mac. Your answer was not sent.'
+    'The request is no longer open. Check the state in the terminal.'
 }
 
 type Change = Workspace['status']['staged'][number]

@@ -71,7 +71,7 @@ interface Stack {
   work: Record<string, Pick<Data['work'], 'head' | 'tip'>>
   sources: Record<string,WorkSource|undefined>
   handoffs: Record<string,WorkMessage>
-  agentDrafts: Record<string,{id:string;key:string;text:string;reference:string;attachment:string;work?:WorkMessage}>
+  agentDrafts: Record<string,{id:string;key:string;reference:string;work?:WorkMessage}>
   graph: Record<string, GraphChoice | undefined>
   lastSession: Record<string, { id: string; startedAt: number }|undefined>
 }

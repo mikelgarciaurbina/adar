@@ -4,7 +4,8 @@ export interface TerminalSink {
   reset(cols: number, rows: number, gap: boolean, from:number, temporary?:boolean, initial?:string): void
   resize(cols: number, rows: number, temporary?:boolean): void
   data(value: string, end:number): void
-  control(active: boolean, by: string): void
+  /** `taken`: the Mac gave the keyboard to someone else, this phone did not let go of it. */
+  control(active: boolean, by: string, taken?: boolean): void
   error(reason: string, operation?: 'watch'|'take'|'width'|'input'): void
 }
 interface Subscription {
@@ -19,7 +20,11 @@ interface Subscription {
   started?: number
   requested: number
   version?: number
+  waiting?: { version?: number; timer: ReturnType<typeof setTimeout>; answers: ((epoch?: number) => void)[] }
 }
+// What was about to be typed is dropped after this long without an answer. It
+// must not reach the terminal when the user has moved on to something else.
+const ANSWER_MS = 4000
 
 export class Terminals {
   private watchers = new Map<string, Subscription>()
@@ -40,6 +45,7 @@ export class Terminals {
       w.requested = 0
       w.version = undefined
       w.sink.control(false, '')
+      this.answer(w)
     }
   }
   clear() {
@@ -84,6 +90,26 @@ export class Terminals {
     this.focused = undefined
     return false
   }
+  // Only one keyboard types in a terminal at a time, so that two never mix
+  // their letters. Ask for it when there is something to type: the user sees
+  // no step in between. The caller types with the epoch it gets, or not at all.
+  acquire(id: string): Promise<number | undefined> {
+    const epoch = this.lease(id)
+    const w = this.watchers.get(id)
+    if (epoch || !w) return Promise.resolve(epoch)
+    return new Promise(resolve => {
+      if (w.waiting) { w.waiting.answers.push(resolve); return }
+      w.waiting = { version: w.version, answers: [resolve], timer: setTimeout(() => this.release(id), ANSWER_MS) }
+      if (!this.take(id, w.version)) this.answer(w)
+    })
+  }
+  private answer(w: Subscription, epoch?: number) {
+    const { waiting } = w
+    if (!waiting) return
+    w.waiting = undefined
+    clearTimeout(waiting.timer)
+    for (const resolve of waiting.answers) resolve(epoch)
+  }
   release(id = this.focused) {
     if (!id) return
     const w = this.watchers.get(id)
@@ -94,6 +120,7 @@ export class Terminals {
     w.epoch = w.seq = 0
     w.sink.control(false, '')
     if (release && this.connected) this.send({ type: 'release', id })
+    this.answer(w)
   }
   type(id: string, data: string) {
     const w = this.watchers.get(id)
@@ -141,7 +168,7 @@ export class Terminals {
         w.next = e.from
         w.epoch = w.seq = 0
         break
-      case 'control':
+      case 'control': {
         w.version = e.version
         if (e.epoch && (e.request !== w.requested || this.focused !== e.id)) {
           if (w.requested) return
@@ -149,16 +176,26 @@ export class Terminals {
           return
         }
         if (e.epoch !== w.epoch) w.seq = 0
-        if (!e.epoch && w.epoch) w.requested = 0
+        const taken = !e.epoch && !!w.epoch
+        if (taken) w.requested = 0
         w.epoch = e.epoch
-        w.sink.control(!!w.epoch, e.by)
+        w.sink.control(!!w.epoch, e.by, taken)
+        if (w.epoch) this.answer(w, w.epoch)
         break
+      }
       case 'resize': w.sink.resize(e.cols, e.rows,e.temporary); break
       case 'end': case 'error':
         if (e.type==='error' && (e.op==='width' || e.op==='input')) {
           if (e.op==='input' && w.epoch) this.release(e.id)
           w.sink.error(e.message,e.op)
           break
+        }
+        // Whoever had the keyboard left it as this was on its way.
+        if (e.type==='error' && e.op==='take' && w.waiting && w.waiting.version!==w.version) {
+          w.waiting.version = w.version
+          w.requested = 0
+          if (this.focused===e.id) this.focused = undefined
+          if (this.take(e.id,w.version)) break
         }
         this.release(e.id)
         if (e.type === 'end' || e.op !== 'take') w.channel = 0

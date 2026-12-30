@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import { constants, lstatSync, promises as fs } from 'node:fs'
 import { join } from 'node:path'
-import { agentIn, agentOfCommand } from '@shared/terminal'
+import { agentIn, agentOfCommand, typedPaths } from '@shared/terminal'
 import { acceptsImagePath, MAX_IMAGE_BYTES, type Action, type MobileTerminal } from '@shared/mobile'
 import type { AdarEvent } from '@shared/types'
 import { allows, forbidden, hash, invalid, RemoteError, stale, type Paired } from './access'
@@ -134,19 +134,22 @@ export class LocalActions {
       }
       case 'agentDraft': {
         const info = this.session(c, a)
+        if (!a.text && !a.attachment) throw invalid()
         // A message is not a reply to a live request. Some prompts accept
         // a single digit without a return. Recheck even if the UI was idle.
         if (!agentIn(info) || !this.streams.controls(device, info.id, a.epoch)) throw forbidden()
         if (info.state==='needs-you' || info.state==='working' || this.streams.requests?.waiting(info.id)) throw stale()
         const attachment = a.attachment && this.uploads.get(a.attachment)
-        if (a.attachment && !attachment) throw new RemoteError('ATTACHMENT_GONE','The temporary image is no longer on the Mac. Attach it again before preparing the message.')
+        if (a.attachment && !attachment) throw new RemoteError('ATTACHMENT_GONE','The temporary image is no longer on the Mac. Attach it again.')
         if (attachment && (attachment.device !== device.id || attachment.project !== f.id || attachment.session !== info.id ||
           attachment.startedAt!==info.startedAt || attachment.agent!==agentIn(info) || attachment.agentRun!==a.agentRun ||
           attachment.drafted)) throw forbidden()
-        const text = attachment ? a.text + ' · Image on the Mac ' + JSON.stringify(attachment.path) : a.text
+        // As when a file is dropped on the terminal: the agent reads its path as a
+        // picture. The space at the end lets the user go on typing.
+        const text = (attachment ? typedPaths([attachment.path], { shell: 'posix' }).text : '') + (a.text ? a.text + ' ' : '')
         if (b.terminals?.putRemote(info.id, text, a.agentRun) !== 'put') throw stale()
         if (attachment) attachment.drafted=true
-        return { message: 'Text prepared. Check it and press Enter in the terminal.' }
+        return { message: 'Added to the agent’s message. Nothing is sent until you send it.' }
       }
       case 'attach': {
         const agent=agentIn(this.session(c, a))

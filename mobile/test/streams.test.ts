@@ -85,6 +85,70 @@ test('input does not survive losing focus, a late grant, or reconnect', () => {
   stream.event({...start,reset:false,from:4,channel:55})
   assert.equal(stream.type('s','c'),false)
 })
+test('the keyboard is asked for when there is something to type, once however many keys wait for it', async () => {
+  const {stream,calls,granted,keyboard} = fixture()
+  const keys = [stream.acquire('s'),stream.acquire('s')]
+  assert.deepEqual(calls.filter(c => !(c instanceof ArrayBuffer) && c.type==='take'),[{type:'take',id:'s',version:0,request:1}])
+  stream.event(granted)
+  assert.deepEqual(await Promise.all(keys),[256,256])
+  assert.equal(keyboard(),true)
+  const count = calls.length
+  assert.equal(await stream.acquire('s'),256)
+  assert.equal(calls.length,count)
+  assert.equal(await stream.acquire('another'),undefined)
+})
+test('asking for the keyboard goes on from who had it a moment ago, and only once', async () => {
+  const {stream,calls} = fixture()
+  const takes = () => calls.flatMap(c => !(c instanceof ArrayBuffer) && c.type==='take' ? [[c.version,c.request]] : [])
+  const refused: Outbound = {type:'error',op:'take',message:'changed',id:'s'}
+  const wait = stream.acquire('s')
+  stream.event({type:'control',id:'s',by:'',epoch:0,version:4})
+  stream.event(refused)
+  assert.deepEqual(takes(),[[0,1],[4,2]])
+  stream.event({type:'control',id:'s',by:'iPad',epoch:300,version:5,request:2})
+  assert.equal(await wait,300)
+  stream.release()
+  const denied = stream.acquire('s')
+  stream.event(refused)
+  assert.equal(await denied,undefined)
+  assert.equal(takes().length,3)
+})
+test('a key that was waiting is dropped when the terminal is left, the connection is lost or the Mac says nothing', async t => {
+  t.mock.timers.enable({apis:['setTimeout']})
+  for (const leave of ['release','lost','stop','silence','end'] as const) {
+    const {stream,calls,granted,keyboard,stop} = fixture()
+    const wait = stream.acquire('s')
+    if (leave==='release') stream.release()
+    else if (leave==='lost') stream.lost()
+    else if (leave==='stop') stop()
+    else if (leave==='end') stream.event({type:'end',id:'s',gap:false})
+    else t.mock.timers.tick(5000)
+    assert.equal(await wait,undefined,leave)
+    // The grant that comes too late is given back and types nothing.
+    stream.event(granted)
+    assert.equal(keyboard(),false,leave)
+    assert.ok(!calls.some(c => c instanceof ArrayBuffer),leave)
+  }
+})
+test('only the Mac or another device taking the keyboard is told apart from letting go of it', () => {
+  const taken: (boolean|undefined)[] = []
+  const {stream,granted} = fixture()
+  stream.watch('project','s',{reset(){},data(){},resize(){},error(){},control(value,_by,away) { if (!value) taken.push(away) }})
+  stream.open()
+  stream.event({type:'stream',id:'s',channel:5,cols:100,rows:30,from:0,reset:true,gap:false,startedAt:123})
+  stream.event({type:'control',id:'s',by:'',epoch:0,version:0})
+  taken.length=0
+  stream.take('s',0)
+  stream.event(granted)
+  stream.release()
+  assert.ok(taken.length && taken.every(v => !v))
+  stream.event({type:'control',id:'s',by:'',epoch:0,version:2})
+  taken.length=0
+  stream.take('s',2)
+  stream.event({...granted,version:3,request:2})
+  stream.event({type:'control',id:'s',by:'',epoch:0,version:4})
+  assert.deepEqual(taken,[true])
+})
 test('a failed take can be retried and does not make the old grant usable', () => {
   const {stream,granted,keyboard} = fixture(msg => msg instanceof ArrayBuffer || msg.type!=='take' || msg.request!==1)
   assert.equal(stream.take('s',0),false)

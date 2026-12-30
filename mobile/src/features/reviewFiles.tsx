@@ -55,7 +55,7 @@ export function Notes({scope,head,locked,files,service,onlyNew,stamp}:{scope:str
   return <>
     <Section title={service?pluralize(notes.length,'pending note'):pluralize(notes.length,'private note')}/>
     {notes.map(n=><Row key={n.id} title={n.body} icon={MessageSquare} lines={5} onPress={()=>edit(n)}
-      note={join(noteTitle(n),n.prepared && 'Prepared in the terminal',stale(n) && 'Another version · '+short(n.local?.version??n.commit??head))}
+      note={join(noteTitle(n),n.prepared && 'Added to the agent’s message',stale(n) && 'Another version · '+short(n.local?.version??n.commit??head))}
       color={stale(n)?t.warn:undefined} end={<Ellipsis size={18} color={t.dim}/>}/>)}
   </>
 }

@@ -49,7 +49,7 @@ export async function askAgent(p:Project,reference:string) {
   const to = await choose('Ask the agent',[
     ...available.map(s => ({label:sessionName(s),note:join(s.name,agentStatus(s),new Date(s.startedAt).toLocaleTimeString(LOCALE)),value:agentKey(s)})),
     { label:'Launch an agent', value:'new', icon:Plus }
-  ],projectLabel(source) + '\n' + reference + '\nReview the draft before sending it.')
+  ],projectLabel(source) + '\n' + reference + '\nIt goes in the agent’s message, where you can write your question.')
   if (!to || here()!==page) return
   if (!live()) { notify('The connection changed. Choose the agent again.'); return }
   if (to === 'new') show({ kind:'launcher',prompt:reference },p.id)

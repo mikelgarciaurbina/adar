@@ -365,8 +365,10 @@ export function WorkspaceApp({ data: raw }: { data: Snapshot }) {
     backgroundColor: !focused && compact && root ? t.panel : t.bg }]}>
     <Covered.Provider value={!!under}>
     <View pointerEvents={under ? 'none' : 'auto'} accessibilityElementsHidden={!!under} importantForAccessibility={under ? 'no-hide-descendants' : 'auto'}
-      style={[table && !spread ? { height:table.before,maxHeight:'100%' } : fill,{ backgroundColor:t.bg },
-        under && { flex:0,height:frame.full-insets.top-insets.bottom }]}>
+      style={[table && !spread ? { height:table.before,maxHeight:'100%' } : fill,{ backgroundColor:t.bg,
+        // Always the same property: iOS kept a height that was taken away with
+        // the sheet, and the next keyboard opened over what was being typed.
+        minHeight:under ? frame.full-insets.top-insets.bottom : 0 }]}>
       {!focused && !table && !tiny && (rail ? (!compact || root) && <View style={book ? {width:book.before} : undefined}>{header}</View> :
         compact ? (root || controls>0) && <View style={oneSide}>{root ? header :
           <Header data={data}/>}</View> : top)}

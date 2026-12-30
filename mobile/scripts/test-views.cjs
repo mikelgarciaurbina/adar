@@ -72,7 +72,7 @@ async function terminalKeyboard(web) {
   const compose = text => command('imeSetComposition', { text, selectionStart: text.length, selectionEnd: text.length })
   const read = () => web.executeJavaScript('testStrokes.splice(0)')
   const control = value => web.executeJavaScript('testControl(' + value + ')')
-  const shortcut = ticket => web.executeJavaScript('testBar(' + ticket + ')')
+  const shortcut = (ticket, key = '\r') => web.executeJavaScript('testBar(' + ticket + ',' + JSON.stringify(key) + ')')
   web.debugger.attach()
   try {
     await web.executeJavaScript(`
@@ -90,8 +90,8 @@ async function terminalKeyboard(web) {
         send('control')
         send('focus')
       }
-      window.testBar = ticket => window.dispatchEvent(new MessageEvent('message', {
-        data: JSON.stringify({ type:'shortcut', ticket, data:'\\r' })
+      window.testBar = (ticket, data) => window.dispatchEvent(new MessageEvent('message', {
+        data: JSON.stringify({ type:'shortcut', ticket, data })
       }))
       void 0
     `)
@@ -114,8 +114,12 @@ async function terminalKeyboard(web) {
     await compose('e')
     await compose('é')
     assert.deepEqual(await read(), [])
-    await shortcut(17)
+    await shortcut(17, '\x1b[A')
     assert.deepEqual(await read(), [['shortcut','composing']])
+    // Send takes along the word the keyboard had not finished yet, once.
+    await shortcut(17)
+    assert.deepEqual(await read(), [['input','é'],['shortcut','\r']])
+    assert.equal(await web.executeJavaScript("document.activeElement === document.querySelector('.xterm-helper-textarea')"), true)
     await insert('é')
     await insert('🙂')
     assert.deepEqual(await read(), [['input','é'],['input','🙂']])
@@ -168,10 +172,10 @@ async function run(check) {
   }
   ok(typeof process === 'undefined' && !window.require, 'Node must be isolated')
   await document.fonts.ready
-  await check({ send, last, frames, until, ok, root: document.getElementById('root') })
+  await check({ send, last, frames, until, ok, messages, root: document.getElementById('root') })
 }
 
-async function terminal({ send, last, frames, until, ok, root }) {
+async function terminal({ send, last, frames, until, ok, messages, root }) {
   send('init', { size: 13, ticket: 17, screenReader: true })
   send('reset', { generation: 1 })
   send('resize', { cols: 120, rows: 35 })
@@ -190,6 +194,49 @@ async function terminal({ send, last, frames, until, ok, root }) {
     if (height) ok(!last('away'), 'A keyboard resize left the prompt at height ' + height)
   }
   ok(root.scrollTop < 1, 'Viewport is stuck on blank rows after keyboard dismissal')
+  // What an agent draws under its prompt is seen too, and with very little
+  // room the line being written still comes first.
+  const box = '\x1b[2J\x1b[30;1H> \x1b7\r\n' + '-'.repeat(20) + '\r\nhints\x1b8'
+  send('write', { data: box, end: data.length + box.length, generation: 1 })
+  await until('drawn', d => d?.length === box.length)
+  const screen = root.querySelector('.xterm-screen')
+  const line = () => screen.clientHeight / 35
+  for (const height of [300, 60]) {
+    root.style.height = height + 'px'
+    await frames()
+    const top = 8 + line() * 29 - root.scrollTop
+    ok(top >= 0 && top + line() <= height + 1, 'The prompt is out of sight at height ' + height)
+    if (height > 100) ok(top + line() * 3 <= height + 1, 'The end of the agent’s box is hidden')
+    ok(!last('away'), 'Showing the box counts as having scrolled away')
+  }
+  root.style.height = '347px'
+  await frames()
+  send('control', { ticket: 0 })
+  send('reset', { generation: 1 })
+  send('write', { data, end: data.length, generation: 1 })
+  await until('drawn', d => d?.length === data.length)
+  await frames()
+  // A tap asks to write. Dragging or holding to select does not.
+  const touch = (type, x, y) => {
+    const at = new Touch({ identifier: 1, target: root, clientX: x, clientY: y })
+    const event = new TouchEvent(type, { bubbles: true, cancelable: true, touches: type === 'touchend' ? [] : [at], changedTouches: [at] })
+    root.dispatchEvent(event)
+    return event.defaultPrevented
+  }
+  const taps = () => messages.filter(m => m.type === 'tap').length
+  touch('touchstart', 20, 40)
+  touch('touchmove', 20, 90)
+  touch('touchend', 20, 90)
+  ok(!taps(), 'Scrolling the output opened the keyboard')
+  send('bottom')
+  touch('touchstart', 20, 12)
+  ok(touch('touchend', 20, 12), 'A tap gave the focus to a field that cannot be edited yet')
+  ok(taps() === 1, 'A tap did not ask for the keyboard')
+  send('control', { ticket: 17 })
+  send('focus')
+  ok(document.activeElement?.tagName === 'TEXTAREA', 'The terminal did not take the focus')
+  send('blur')
+  ok(document.activeElement?.tagName !== 'TEXTAREA', 'The keyboard could not be hidden')
   send('control', { ticket: 0 })
   send('find', { data: 'pago 42' })
   await until('found', Boolean)

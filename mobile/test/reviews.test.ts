@@ -3,7 +3,7 @@ import test from 'node:test'
 import type { Data, MobileTerminal, Project } from '@adar/mobile-protocol'
 import { action, responses } from '@adar/mobile-protocol'
 import { agentKey, composerKey, rememberText, restrictBuffers, useBuffers } from '../src/stores/buffers'
-import { composerText, eligibleAgent, finishAgentDraft, forgetEndedHandoffs, launchedAgent, offerMessage, trackAgentDraft } from '../src/stores/workMessages'
+import { eligibleAgent, finishAgentDraft, forgetEndedHandoffs, forgetReference, launchedAgent, offerMessage, promptText, trackAgentDraft } from '../src/stores/workMessages'
 import { currentSource, includedNotes, workPair, type WorkMessage } from '../src/features/reviewModel'
 import { finishPublication, here, markReview, pop, put, resetNavigation, restrictNavigation, selectReviewSection, show, trackPublication, useNavigation } from '../src/stores/navigation'
 import { hosting } from '@adar/mobile-protocol/test/hosting'
@@ -294,12 +294,12 @@ test('the first snapshot after launching a recipient must match exactly the Mac 
   assert.ok(!launchedAgent(session,{...result,agentRun:undefined},'codex'))
 })
 test('preview and terminal use the same normalized prompt and enforce the final length',()=>{
-  assert.deepEqual(composerText(' ok ','uno\tdos\r\n\ntres'),{value:'uno dos · tres ok',problem:''})
-  assert.ok(composerText('x\n'.repeat(5500)).problem)
-  assert.ok(composerText('x'.repeat(19999),'A').problem)
-  assert.equal(composerText('x'.repeat(19998),'A').problem,'')
-  assert.ok(composerText('foo\x1b').problem)
-  assert.ok(composerText('ok','/exit').problem)
+  assert.deepEqual(promptText(' uno\tdos\r\n\ntres '),{value:'uno dos · tres',problem:''})
+  assert.ok(promptText('x\n'.repeat(5500)).problem)
+  assert.ok(promptText('x'.repeat(20001)).problem)
+  assert.equal(promptText('x'.repeat(20000)).problem,'')
+  assert.ok(promptText('foo\x1b').problem)
+  assert.ok(promptText('/exit').problem)
 })
 test('an edited private message leaves omitted notes pending, replaces its own block, and preserves references around it',()=>{
   const work=privateMessage()
@@ -315,7 +315,7 @@ test('an edited private message leaves omitted notes pending, replaces its own b
   offerMessage(session,'c.ts:3')
   const reference='a.ts:1\n'+message+'\nb.ts:2\nc.ts:3'
   assert.equal(useBuffers.getState().messages[key],reference)
-  trackAgentDraft(session,'op','',reference,'')
+  trackAgentDraft(session,'op',reference)
   finishAgentDraft('one',{id:'op',message:'',status:'done'})
   assert.deepEqual(useNavigation.getState().notes[work.scope].map(n=>n.prepared),[undefined,true])
   assert.equal(includedNotes({notes:[second,{...second,id:'c'}],message}).size,1)
@@ -347,7 +347,7 @@ test('a private review stays pending until the Mac confirms the prepared termina
   offerMessage(session,work.message,work)
   const key=agentKey(session)
   assert.equal(useBuffers.getState().messages[key+'/reference'],work.message)
-  trackAgentDraft(session,'op','',work.message,'')
+  trackAgentDraft(session,'op',work.message)
   const result={id:'op',message:'',status:'done' as const}
   finishAgentDraft('one',{...result,status:'unknown'})
   assert.equal(useNavigation.getState().notes[work.scope][0].prepared,undefined)
@@ -362,13 +362,29 @@ test('a private review stays pending until the Mac confirms the prepared termina
   finishAgentDraft('one',result)
   assert.equal(useNavigation.getState().notes[work.scope].length,1)
 })
+test('a reference goes in by itself only where the agent was already there, and discarding it keeps the notes in the review',()=>{
+  const work=privateMessage()
+  const target=composerKey(session)
+  const arrival=()=>useNavigation.getState().filters[target]
+  offerMessage(session,work.message,work)
+  assert.equal(arrival(),'add')
+  offerMessage(session,'a.ts:1',undefined,true)
+  assert.equal(arrival(),'')
+  trackAgentDraft(session,'op',work.message)
+  forgetReference(session)
+  assert.equal(useBuffers.getState().messages[agentKey(session)+'/reference'],undefined)
+  assert.equal(useNavigation.getState().handoffs[target],undefined)
+  finishAgentDraft('one',{id:'op',message:'',status:'done'})
+  assert.equal(useNavigation.getState().notes[work.scope][0].prepared,undefined)
+  assert.equal(useBuffers.getState().messages[work.scope+'/message'],work.draft)
+})
 test('unrelated, rejected, edited and revoked deliveries cannot discard more recent private text or move the review marker backwards',()=>{
   const work=privateMessage()
   const result={id:'op',message:'',status:'done' as const}
-  trackAgentDraft(session,'op','',work.message,'')
+  trackAgentDraft(session,'op',work.message)
   finishAgentDraft('one',{...result,status:'failed'})
   assert.equal(useNavigation.getState().notes[work.scope][0].prepared,undefined)
-  trackAgentDraft(session,'op','',work.message,'')
+  trackAgentDraft(session,'op',work.message)
   rememberText(work.scope+'/message','Edited')
   put('work',work.scope,{head:base,tip:base})
   put('notes',work.scope,[{...work.notes[0],body:'New'}])
@@ -377,7 +393,7 @@ test('unrelated, rejected, edited and revoked deliveries cannot discard more rec
   assert.equal(useBuffers.getState().messages[work.scope+'/message'],'Edited')
   assert.deepEqual(useNavigation.getState().work[work.scope],{head:base,tip:base})
   privateMessage()
-  trackAgentDraft(session,'op','',work.message,'')
+  trackAgentDraft(session,'op',work.message)
   restrictNavigation({changed:new Set(['one']),files:new Set(['one']),output:new Set(),agents:new Set(),removed:new Set()})
   restrictBuffers([])
   finishAgentDraft('one',result)

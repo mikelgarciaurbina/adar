@@ -127,7 +127,7 @@ export function rejected(sent: boolean, accepted: boolean, error: unknown) {
 }
 
 const names: Record<Action['kind'],string> = {
-  desktopTab:'Tab on the Mac',openTerminal:'Open terminal', closeTerminal:'Close terminal',agentDecision:'Answer Claude Code',agentDraft:'Prepare message',
+  desktopTab:'Tab on the Mac',openTerminal:'Open terminal', closeTerminal:'Close terminal',agentDecision:'Answer Claude Code',agentDraft:'Add to the agent’s message',
   newFile:'Create file or folder', save:'Save file', newDraft:'Create draft',saveDraft:'Save draft',
   deleteDraft:'Delete draft', attach:'Attach file',removeAttachment:'Remove attachment',
   stage:'Stage changes',unstage:'Unstage',discard:'Discard changes',partial:'Change selection',

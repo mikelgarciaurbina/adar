@@ -2,9 +2,8 @@ import { useState } from 'react'
 import { pluralize } from '@adar/core/plural'
 import { Keyboard, View } from 'react-native'
 import Svg, { Path } from 'react-native-svg'
-import { chooseImage, pictureLabel } from './attachment'
 import { ArrowUp, Bot, Check, ChevronDown, ChevronUp, Clock, GitBranch, Keyboard as KeyboardIcon, Paperclip, Play, Plus, Square, SquareCheck, SquareTerminal, X } from '../components/icons'
-import { acceptsImagePath, type MobileTerminal, type Project, type Snapshot, type Target } from '@adar/mobile-protocol'
+import { type MobileTerminal, type Project, type Snapshot, type Target } from '@adar/mobile-protocol'
 import { MARKS } from '@adar/core/marks'
 import { Banner, Bar, Button, Card, Denied, Dock, Dot, Empty, Hint, IconButton, Label, Line, Row, Scroll,
   Section, Tag, Tap, TextBox, Title, age, fill, inset, row, useLarge, type Icon } from '../components/ui'
@@ -16,9 +15,8 @@ import { choose, confirm, inform } from '../components/dialogs'
 import { branch } from '../components/navigation'
 import { notify, permitted, run, sessionName, sync, terminals, useLink, useOnline, useRead } from '../connection/session'
 import { here, pop, put, selectProject, show, useFilter, useHeld, useNavigation } from '../stores/navigation'
-import { Problem } from '../connection/transport'
-import { agentKey, composerKey, composing, useBuffers, useText } from '../stores/buffers'
-import { composerText, eligibleAgent, launchedAgent, offerMessage, trackAgentDraft } from '../stores/workMessages'
+import { agentKey } from '../stores/buffers'
+import { eligibleAgent, launchedAgent, offerMessage, promptText } from '../stores/workMessages'
 import type { WorkMessage } from './reviewModel'
 import { useTheme } from '../theme'
 import { pickProject, projectLabel } from './projects'
@@ -49,7 +47,8 @@ export function agentIcon(name:string):Icon {
   return icon
 }
 
-export function goAgent(s: MobileTerminal, line?: string,work?:WorkMessage) {
+// `later`: the agent has just been started and may not be reading yet.
+export function goAgent(s: MobileTerminal, line?: string,work?:WorkMessage,later=false) {
   const replace = here().detail?.kind === 'agent'
   if (line) {
     const data=useLink.getState().data
@@ -59,7 +58,7 @@ export function goAgent(s: MobileTerminal, line?: string,work?:WorkMessage) {
       notify('The session or the access changed. Choose an available agent.')
       return
     }
-    offerMessage(s,line,work)
+    offerMessage(s,line,work,later)
   }
   show({ kind: 'agent', session: s.id, startedAt:s.startedAt, agentRun:s.agentRun },s.project,undefined,replace)
 }
@@ -126,7 +125,7 @@ export function Launcher({ p, shell, prompt, work }: { p: Project; shell?: boole
     if (reason || !name || busy || !online) return
     const page=here()
     if (!await confirm('Start ' + name, projectLabel(p) + '\nA new session will open on the Mac.' +
-      (prompt ? ' Review the draft when the session is ready.\n\n'+composerText('',prompt).value : ''), 'Start') || page!==here()) return
+      (prompt ? ' When it is ready you can add this to its message:\n\n'+promptText(prompt).value : ''), 'Start') || page!==here()) return
     running(true)
     try {
       const result = await run(p.id,{ kind: 'openTerminal', launcher: choice?.id,
@@ -148,7 +147,7 @@ export function Launcher({ p, shell, prompt, work }: { p: Project; shell?: boole
       }
       put('lastSession',p.id,{id:current.id,startedAt:current.startedAt})
       selectProject(p.id,'terminal')
-      if (choice?.agent) goAgent(current,prompt,work)
+      if (choice?.agent) goAgent(current,prompt,work,true)
     } finally { running(false) }
   }
   return <>
@@ -259,117 +258,4 @@ export function AgentInfo({ s,p,close }: { s: MobileTerminal; p: Project; close?
         onPress={() => show({kind:'commitForm',paths:selected},p.id)}>{selected.length?'Commit · '+selected.length:'Commit'}</Button>
     </Dock>}
   </>
-}
-
-export function AgentComposer({ s,p,control,take,close,squeezed }: {
-  squeezed: boolean;
-  s: MobileTerminal; p: Project; control: boolean; take: () => void; close: () => void
-}) {
-  const t = useTheme()
-  const online = useOnline()
-  const key = agentKey(s)
-  const [text,set] = useText(key)
-  const [attachment,attach] = useText(key + '/attachment')
-  const [file, name] = useText(key + '/filename')
-  const [meta,describe] = useText(key+'/format')
-  const busy=useBuffers(s=>!!s.preparing[key])
-  const pendingDraft=useNavigation(state=>state.agentDrafts[composerKey(s)])
-  const [reference,editReference]=useText(key+'/reference')
-  const [editing,showReference]=useState(!!reference)
-  // Through a PTY even a pasted newline can be interpreted as Enter. Show
-  // the exact single-line input and wait for an explicit send in the terminal.
-  const {value,problem}=composerText(text,reference)
-  const session = { session: s.id, startedAt: s.startedAt, agentRun: s.agentRun ?? '' }
-  const enabled = permitted(p,'agents','output','terminal')
-  const images=acceptsImagePath(s.agent) && !p.groupSession
-  const pending=s.pendingImages?.filter(f=>f.id!==attachment) ?? []
-  const target = projectLabel(p) + '\n' + sessionName(s) + ' · ' + new Date(s.startedAt).toLocaleTimeString(LOCALE)
-  function sameTarget() {
-    const data=useLink.getState().data
-    const t=data?.terminals.find(t=>t.id===s.id && t.startedAt===s.startedAt && t.project===p.id)
-    return !!t?.agentRun && t.agentRun===s.agentRun && t.agent===s.agent &&
-      permitted(data?.projects.find(q=>q.id===p.id),'files','edit','agents','output')
-  }
-  function selectImage(id='',file='',detail='') { attach(id);name(file);describe(detail) }
-  async function pick(current:()=>boolean) {
-    if (!images || !sameTarget()) return
-    const selection=await chooseImage((s.agent==='codex'?'Codex':'Claude Code')+' · '+target,()=>current() && sameTarget())
-    if (!selection || !current() || !sameTarget()) return
-    const result=await run(p.id,{kind:'attach',...session,file:selection.file,data:selection.data})
-    if (result.session && current() && sameTarget()) selectImage(result.session,selection.file,selection.meta)
-  }
-  async function remove(current:()=>boolean,id=attachment) {
-    await run(p.id,{kind:'removeAttachment',...session,id})
-    if (current() && id===attachment) selectImage()
-    await sync()
-  }
-  async function recover(current:()=>boolean) {
-    const id=await choose('Screenshots not sent',pending.map(f=>({value:f.id,label:f.file,note:pictureLabel(f)})),target)
-    const item=pending.find(f=>f.id===id)
-    if (!item || !current() || !sameTarget()) return
-    const action=await choose(item.file,[
-      {label:'Add to the draft',value:'use'},
-      {label:'Remove from the Mac',value:'remove',danger:true}
-    ],target+'\n'+pictureLabel(item))
-    if (!current() || !sameTarget()) return
-    if (action==='remove') await remove(current,item.id)
-    if (action==='use') selectImage(item.id,item.file,pictureLabel(item))
-  }
-  async function prepare(current:()=>boolean) {
-    if (pendingDraft) return
-    if (!enabled) {
-      await inform('Permissions to write to the agent',<View style={[inset,{gap:10}]}>
-        <Label medium>{target}</Label>
-        <Label>{accessHelp(['agents','output','terminal'],p)}</Label>
-      </View>,'Back to the draft')
-      return
-    }
-    const epoch=terminals.lease(s.id)
-    if (!control || !epoch) return take()
-    if (problem || !value) return
-    if (!await confirm('Prepare message',target + '\n\n' + value + (file ? '\nAttachment · ' + file : '') +
-      '\n\nCheck the text in the terminal and press Enter to send it.', 'Prepare in the terminal')) return
-    if (!current()) return
-    if (terminals.lease(s.id)!==epoch) { notify('Control changed. Review the message again.'); return }
-    const live=useLink.getState().data?.terminals.find(t=>t.id===s.id && t.startedAt===s.startedAt && t.project===p.id)
-    if (!live?.agent || !live.agentRun || live.agentRun!==s.agentRun || live.agent!==s.agent || live.request || live.state==='working' || live.state==='needs-you') {
-      notify('The agent’s state changed. Check the terminal.'); return
-    }
-    try {
-      const result = await run(p.id,{ kind:'agentDraft',...session,epoch,text:value,attachment:attachment || undefined },undefined,
-        id=>trackAgentDraft(s,id,text,reference,attachment))
-      const saved=useBuffers.getState().messages
-      if (current() && !saved[key] && !saved[key+'/reference'] && !saved[key+'/attachment']) close()
-      notify(result.message)
-    } catch (e) {
-      if (current() && e instanceof Problem && e.code==='ATTACHMENT_GONE') selectImage()
-      throw e
-    }
-  }
-  const blocked = s.state === 'needs-you' || s.state === 'working'
-  return <View style={{ backgroundColor:t.panel, borderTopColor:t.edge, borderTopWidth:1 }}>
-    <Bar panel style={squeezed?{display:'none'}:undefined}>
-      <Bot size={19} color={t.accent} />
-      <View style={fill}><Label medium size={14} lines={1}>{sessionName(s)}</Label><Hint lines={1}>{projectLabel(p)}</Hint></View>
-      <IconButton icon={X} label="Keep the draft and go back to the terminal" onPress={close} />
-    </Bar>
-    <View style={[inset,{ gap:8, paddingVertical:9 },squeezed && {paddingHorizontal:6,paddingVertical:4}]}>
-      <View style={squeezed?[row,{gap:5}]:{gap:8}}>
-        {(editing || !!reference) && <TextBox multiline editable={!busy} onFocus={()=>showReference(true)} accessibilityLabel="Reference for the agent" style={squeezed?[fill,{maxHeight:64}]:{maxHeight:110}} value={reference} onChangeText={editReference}/>}
-        <TextBox multiline editable={!busy} accessibilityLabel="Message for the agent" placeholder="Message for the agent" value={text} onChangeText={set}
-          style={squeezed?[fill,{maxHeight:64}]:{minHeight:64,maxHeight:120}} />
-        {squeezed && <IconButton icon={KeyboardIcon} label="Hide the keyboard and show options" onPress={()=>Keyboard.dismiss()}/>}
-      </View>
-      {!squeezed && !!file && <Row icon={Paperclip} title={file} note={join(meta,'On the Mac · not sent')} end={<IconButton icon={X} label="Remove attachment" onPress={()=>composing(key,remove)} disabled={busy || !online} />} />}
-      {!squeezed && !file && !!pending.length && <Button small variant="link" disabled={!online || busy}
-        onPress={()=>composing(key,recover)}>View screenshots not sent on the Mac · {pending.length}</Button>}
-      {!squeezed && blocked && <Hint color={t.warn}>Wait for the turn to finish, or answer the request directly in the terminal.</Hint>}
-      {!squeezed && !!problem && <Hint color={t.warn}>{problem}</Hint>}
-      {!squeezed && pendingDraft && <Button small variant="link" onPress={()=>show({kind:'activityResult',receipt:pendingDraft.id})}>Check on the Mac whether it was prepared</Button>}
-      <View style={[row,squeezed && {display:'none'}]}>
-        {!file && images && <IconButton icon={Paperclip} label="Attach a screenshot from this device" onPress={()=>composing(key,pick)} disabled={!online || busy || !enabled || !permitted(p,'files','edit')} />}
-        <Button style={fill} variant="main" busy={busy} onPress={()=>composing(key,prepare)} disabled={!online || enabled && (!value || !!problem || blocked || !!pendingDraft)}>{!enabled ? 'View permissions' : !control ? 'Take control' : 'Review message'}</Button>
-      </View>
-    </View>
-  </View>
 }

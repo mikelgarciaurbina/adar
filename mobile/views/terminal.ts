@@ -9,7 +9,7 @@ import { gridOffset, revealAxis, type Reading } from '../src/features/terminalPo
 import { TerminalGrid, type SharedSize } from '../../packages/core/terminalGrid'
 
 interface Options {
-  type: 'init' | 'write' | 'reset' | 'clear' | 'resize' | 'bottom' | 'find' | 'focus' | 'control' | 'jump' | 'copy' | 'select' | 'deselect' | 'links' | 'shortcut'
+  type: 'init' | 'write' | 'reset' | 'clear' | 'resize' | 'bottom' | 'find' | 'focus' | 'blur' | 'control' | 'jump' | 'copy' | 'select' | 'deselect' | 'links' | 'shortcut'
   point?: Reading
   from?: number
   end?: number
@@ -57,6 +57,7 @@ textarea.style.whiteSpace = 'pre'
 let control = 0
 let keySequence = 0
 let interrupted = false
+let committing = false
 let modified = ''
 const keys = new TerminalInput()
 let manualScroll = false
@@ -79,7 +80,7 @@ function restoreField() {
   if (field !== undefined && textarea.value !== field) textarea.value = field
 }
 function reportFocus() {
-  if (control) tell('keyboard', { ticket:control, focused:document.activeElement===textarea && document.hasFocus() })
+  if (control && !committing) tell('keyboard', { ticket:control, focused:document.activeElement===textarea && document.hasFocus() })
 }
 textarea.addEventListener('focus',reportFocus)
 window.addEventListener('focus',reportFocus)
@@ -89,10 +90,31 @@ function relay(type: KeyStroke['type'] | 'shortcut', text?:string) {
   const seq = ++keySequence
   // An explicit key on the native toolbar also works with the keyboard
   // dismissed. It has already been checked against this control ticket.
-  if (type === 'refused' || (type !== 'shortcut' && document.activeElement !== textarea)) {
+  if (type === 'refused' || (type !== 'shortcut' && !committing && document.activeElement !== textarea)) {
     interrupted = true
     tell('refused', { ticket:control, seq })
   } else tell(type, { ticket:control, seq, text })
+}
+// Send must not leave behind the word the keyboard is still composing, which
+// on Android is almost always the last one. Leaving the field commits it.
+function commit() {
+  if (!keys.choosing || document.activeElement !== textarea) return
+  committing = true
+  try {
+    textarea.blur()
+    textarea.focus({ preventScroll:true })
+  } finally { committing = false }
+}
+function bar(key: string) {
+  if (key === '\r') commit()
+  const text = keys.choosing ? 'composing' : key
+  if (!keys.choosing) {
+    modified = (text==='alt' || text==='ctrl') && modified !== text ? text : ''
+    keys.reset()
+    restoreField()
+    if (!follow) bottom()
+  }
+  relay('shortcut',text)
 }
 function sendKey(key: KeyStroke | undefined) {
   if (key && control && !interrupted) {
@@ -111,6 +133,12 @@ term.onKey(({ key, domEvent }) => {
 term.attachCustomKeyEventHandler(event => {
   if (!control || interrupted || !event.isTrusted) return false
   const ime = event.keyCode === 229 || event.isComposing
+  // With a physical keyboard, the same as the Send button.
+  if (event.key === 'Enter' && (event.metaKey || event.ctrlKey) && !event.altKey && !ime) {
+    event.preventDefault()
+    if (event.type === 'keydown' && !event.repeat) bar('\r')
+    return false
+  }
   if (event.type === 'keydown' || event.type === 'keyup') {
     const lost = keys.keyBoundary(!ime && event.type === 'keydown' ? event.key : undefined)
     if (lost) { sendKey(lost); return false }
@@ -245,12 +273,20 @@ function resize(size:SharedSize) {
     else { restoreRow(true); remember() }
   } finally { anchoring=false }
 }
+// An agent draws the end of its box, its hints and the rest of a message of
+// several lines under the cursor. Show those too, never at the cursor's cost.
+function below() {
+  const b = term.buffer.active
+  let rows = Math.min(4, term.rows - 1 - b.cursorY)
+  while (rows > 0 && !b.getLine(b.baseY + b.cursorY + rows)?.translateToString(true).trim()) rows--
+  return rows
+}
 function bottom() {
   forgetRow()
   follow = true
   term.scrollToBottom()
-  const { y,x,w } = cursor()
-  root.scrollTop = Math.max(0, y + 8 - root.clientHeight)
+  const { y,x,w,h } = cursor()
+  root.scrollTop = Math.max(0, Math.min(y + Math.ceil(h * below()) + 8 - root.clientHeight, Math.max(y + 8 - root.clientHeight, y - 2 * h)))
   if (control && (x > root.scrollLeft + root.clientWidth - 8 || x - w < root.scrollLeft)) {
     root.scrollLeft = Math.max(0, x + 12 - root.clientWidth)
   }
@@ -393,16 +429,7 @@ listen<Options>(m => {
     case 'shortcut':
       // Round-trip the native key bar through this view so Return cannot
       // overtake a character that the IME has not committed yet.
-      if (control && m.ticket === control && m.data) {
-        const text = keys.choosing ? 'composing' : m.data
-        if (!keys.choosing) {
-          modified = (text==='alt' || text==='ctrl') && modified !== text ? text : ''
-          keys.reset()
-          restoreField()
-          if (!follow) bottom()
-        }
-        relay('shortcut',text)
-      }
+      if (control && m.ticket === control && m.data) bar(m.data)
       break
     case 'reset':
       term.write('', () => {
@@ -444,8 +471,14 @@ listen<Options>(m => {
       break
     }
     case 'focus':
-      if (control) { term.focus(); reportFocus() }
+      if (control) {
+        // What is typed goes to the prompt: show it, wherever they were reading.
+        if (!follow) bottom()
+        term.focus()
+        reportFocus()
+      }
       break
+    case 'blur': term.blur(); break
     case 'bottom': bottom(); break
     case 'clear': forgetRow(); term.clear(); bottom(); break
     case 'copy':
@@ -518,7 +551,9 @@ function linksInView() {
   }
   return [...found]
 }
+let linked=0
 function openLink(uri:string) {
+  linked=Date.now()
   tell('link',{uri,printed:/^https?:/i.test(uri) ? linksInView() : []})
 }
 let start: Cell | undefined
@@ -612,8 +647,20 @@ for (const name of ['touchend','touchcancel']) root.addEventListener(name,ev=>{
   } else if (start && (moved || selecting)) {
     ev.preventDefault()
     ev.stopImmediatePropagation()
+  } else if (start && ev.type==='touchend') {
+    // Until there is something to type with, the field cannot be edited. If
+    // the touch gave it the focus now, no keyboard would come up later.
+    if (!control) {
+      ev.preventDefault()
+      ev.stopImmediatePropagation()
+    }
+    tell('tap')
   }
   start=undefined
   manualScroll=false
   position()
 },{passive:false,capture:true})
+// A mouse or a trackpad sends no touches. A touch without control ends above.
+root.addEventListener('click',ev=>{
+  if (ev.isTrusted && !control && !selecting && !term.hasSelection() && Date.now()-linked>500) tell('tap')
+})

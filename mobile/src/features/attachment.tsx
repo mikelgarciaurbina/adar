@@ -77,7 +77,7 @@ export async function chooseImage(target:string,current:()=>boolean) {
     </View>
     <View><Hint>Agent session</Hint><Label size={15}>{target}</Label></View>
     <View><Hint>Destination on the Mac</Hint><Label size={15}>Adar / mobile / attachments · temporary</Label></View>
-    <Hint>Its path will be added to the draft. You can take it out before preparing the message. The agent may ask for permission to read it when you press Enter.</Hint>
-  </View>,'Add to the draft')
+    <Hint>It goes in the message you are writing. Nothing is sent to the agent until you tap Send.</Hint>
+  </View>,'Add to the message')
   if (approved && current()) return {file,data,meta}
 }
