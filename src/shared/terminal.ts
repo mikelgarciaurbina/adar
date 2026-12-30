@@ -219,9 +219,11 @@ export const ADAR_OSC = '7717'
 export type TerminalSignal =
   /**
    * The agent's own word: working, asks (a question: it needs you), notify (it says it waits), finished, idle. From
-   * Claude Code's hooks, or from an agent that tells its terminal (Codex, OSC 7501; `app` says which it is).
+   * Claude Code's hooks, or from an agent that tells its terminal (Codex and Claude Code, OSC 7501; `app` says which it is).
    */
   | { kind: 'agent'; what: 'working' | 'asks' | 'notify' | 'finished' | 'idle'; message: string; app?: string }
+  /** A program asks whether its terminal takes its state (OSC 7501;?). */
+  | { kind: 'state-query' }
   /** A bell or a desktop notification (OSC 9, OSC 777) from whatever runs there. */
   | { kind: 'attention'; message: string }
   | { kind: 'title'; title: string }
@@ -295,10 +297,14 @@ export function shownCommand(line: string): string {
 
 /**
  * What an agent tells its terminal about itself, as Codex does: "state=working:app=codex", "state=blocked:app=codex:
- * kind=permission" (it waits for an approval), "state=done", "state=idle", "state=clear". Claude Code only asks whether
- * the terminal takes it ("?"), and its hooks tell Adar instead.
+ * kind=permission" (it waits for an approval), "state=done", "state=idle", "state=clear". Claude Code first asks
+ * whether the terminal takes it ("?"), and says nothing unless it is answered.
  */
 export const AGENT_STATE_OSC = '7501'
+/** The answer to "?": the terminal takes it, with the states and kinds of the protocol. */
+export const TAKES_AGENT_STATE = `\x1b]${AGENT_STATE_OSC};?\x1b\\`
+/** What Claude Code calls itself there. */
+export const CLAUDE_APP = 'claude-code'
 const AGENT_STATES = new Map<string, 'working' | 'asks' | 'finished' | 'idle'>([
   ['working', 'working'],
   ['blocked', 'asks'],
@@ -350,7 +356,7 @@ function oscSignal(body: string): TerminalSignal | null {
     if (what === 'prompt') return { kind: 'prompt' }
     if (what === 'command') return { kind: 'command', command: shownCommand(more.join(';')) }
   }
-  if (code === AGENT_STATE_OSC) return agentState(rest)
+  if (code === AGENT_STATE_OSC) return rest === '?' ? { kind: 'state-query' } : agentState(rest)
   return null
 }
 

@@ -620,6 +620,7 @@ describe.skipIf(process.platform === 'win32')('TerminalManager, with a stand-in 
       settings: async () => ({
         terminalShellIntegration: true,
         terminalLaunchers: [
+          { id: 'claude', name: 'Claude Code', command: 'claude' },
           { id: 'codex', name: 'Codex', command: 'codex' },
           { id: 'gemini', name: 'Gemini CLI', command: 'gemini' }
         ]
@@ -669,6 +670,78 @@ describe.skipIf(process.platform === 'win32')('TerminalManager, with a stand-in 
     prints('\x1b]7717;adar;idle\x07')
     proc.process = 'sh'
     expect(now()).toMatchObject({ process: 'sh', busy: false, state: null })
+  })
+
+  it.skipIf(process.platform === 'win32')('answers Claude Code when it asks whether Adar takes its state', async () => {
+    const { prints, written } = await open('claude')
+    prints('\x1b]7501;?\x07')
+    expect(written).toEqual(['\x1b]7501;?\x1b\\'])
+    // It ended: the shell in front would take the answer for something typed.
+    prints('\x1b]7717;adar;prompt;0\x07\x1b]7501;?\x07')
+    expect(written).toHaveLength(1)
+  })
+
+  it.each(['codex', undefined])('answers nothing else that asks (%s)', async (launcher) => {
+    const { prints, written } = await open(launcher)
+    prints('\x1b]7501;?\x07')
+    expect(written).toEqual([])
+  })
+
+  it('waits for Claude Code to say that it has its answer, and whether it goes on', async () => {
+    const { m, proc, info, now, prints } = await open('claude')
+    const hook = async (...lines: string[]) => {
+      fs.appendFileSync(path.join(dir, 'terminal', 'signals'), lines.map((l) => `${info.id} ${l}\n`).join(''))
+      await m.readSignalsNow()
+    }
+    const says = (state: string) => prints(`\x1b]7501;state=${state}:app=claude-code\x07`)
+    proc.process = 'node'
+    says('idle')
+    await hook('conversation -', 'working')
+    says('working')
+    await hook('asks Permission to use Bash')
+    says('blocked')
+    // The hook's words stay.
+    expect(now()).toMatchObject({ state: 'needs-you', message: 'Permission to use Bash' })
+    // Moving in its menu and writing are no answer.
+    m.write(info.id, '\x1b[B')
+    m.write(info.id, 'why')
+    expect(now()).toMatchObject({ state: 'needs-you', message: 'Permission to use Bash' })
+    m.write(info.id, '\r')
+    says('working')
+    expect(now().state).toBe('working')
+    // The next one is refused: no hook runs, and it is idle.
+    says('blocked')
+    await hook('asks Permission to use Bash')
+    expect(now().state).toBe('needs-you')
+    m.write(info.id, '4')
+    says('idle')
+    expect(now()).toMatchObject({ state: null, message: '', name: 'Claude Code', busy: true })
+    // A turn that ends well is told by the hook, and stays told until it is seen.
+    await hook('working')
+    says('done')
+    expect(now().state).toBe('working')
+    await hook('finished')
+    says('idle')
+    expect(now().state).toBe('finished')
+  })
+
+  it('takes a key for the answer when Claude Code does not tell its terminal', async () => {
+    const { m, proc, info, now } = await open('claude')
+    proc.process = 'node'
+    fs.appendFileSync(path.join(dir, 'terminal', 'signals'), `${info.id} asks Permission to use Bash\n`)
+    await m.readSignalsNow()
+    m.write(info.id, '1')
+    expect(now().state).toBe('working')
+  })
+
+  it('follows what Claude Code tells its terminal when its hooks do not run', async () => {
+    const { proc, now, prints } = await open('claude')
+    proc.process = 'node'
+    const states = ['idle', 'working', 'blocked:kind=permission', 'working', 'done'].map((state) => {
+      prints(`\x1b]7501;state=${state}:app=claude-code\x07`)
+      return now().state
+    })
+    expect(states).toEqual([null, 'working', 'needs-you', 'working', 'finished'])
   })
 
   it.each(['bash','dash','zsh'])('recognizes /bin/sh running as %s after the launcher ends',async shell=>{

@@ -34,7 +34,7 @@ private hosts). Clean-room implementation: never copy GitKraken code, assets or 
   branch prefix or folder name: `agentOf` — and `parseAgentNotice`),
   `terminal.ts` (terminals inside Adar: `TerminalInfo`, the launchers — "Claude Code" → `claude` —, the signals read from
   a terminal's output — `scanOutput`: bell, title, folder, the command a shell runs, OSC 9/777 notifications, an agent's own
-  state (`OSC 7501;state=…:app=…`, as Codex sends it: working, blocked for an approval, done, idle) and Adar's own
+  state (`OSC 7501;state=…:app=…`, as Codex and Claude Code send it: working, blocked for an approval, done, idle) and Adar's own
   `OSC 7717;adar;…` —, the rules that turn them into the state a tab's dot shows: `afterSignal`, `afterInput` (focus and
   mouse reports are nobody's typing: `typedOf`), `afterSeen`, `topState`,
   and what files dropped on a terminal type: `typedPaths`, their paths as its shell reads them back whole),
@@ -105,7 +105,9 @@ private hosts). Clean-room implementation: never copy GitKraken code, assets or 
     is gone), and Codex with its terminal
     notifications on (Gemini CLI and Grok put their state in their terminal's title, read only while that agent is the one
     started there: `titleState`; Codex also tells its state with OSC 7501, which is what the dot follows; its bell then counts
-    for nothing; a launcher's tab keeps the program's name while the login shell starts it); a terminal's environment never carries an agent session Adar itself was started from), `shell.ts` (what Adar adds to zsh: `$ZDOTDIR` points at start-up files of
+    for nothing; Claude Code tells it there only when the terminal answers its `OSC 7501;?`, which Adar does for it and for
+    nothing else, never on Windows: with its hooks, only what they do not say is taken from it — that it has its answer, or is
+    idle after a "No", so no key counts as the answer while it says it is blocked —, and without them, all of it; a launcher's tab keeps the program's name while the login shell starts it); a terminal's environment never carries an agent session Adar itself was started from), `shell.ts` (what Adar adds to zsh: `$ZDOTDIR` points at start-up files of
     Adar's own that run the user's first and give `$ZDOTDIR` back, then report the folder with OSC 7 and the command
     the shell runs (`OSC 7717;adar;command;…`, and `prompt;<status>` when it ended: shown without the variables set in front of it, and never a line that
     starts with a space), complete file and folder names in any case and start `claude` and `codex` typed by hand the way a launcher does (functions of the user's

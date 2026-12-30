@@ -20,7 +20,9 @@ import {
   afterTitle,
   agentIn,
   agentOfCommand,
+  CLAUDE_APP,
   cleanText,
+  TAKES_AGENT_STATE,
   titleState,
   typedOf,
   IDLE_RUN,
@@ -131,6 +133,10 @@ interface Session {
   running: string
   /** The launcher whose program is in it, by id; '' for what was typed by hand. */
   by: string
+  /** Claude Code's hooks have spoken for what runs in it: they say more than it tells its terminal. */
+  hooked: boolean
+  /** What Claude Code last told its terminal of itself; '' for one that does not. */
+  told: string
   /** The conversation its agent is in, to go back to. */
   conversation: Conversation | null
   looking: NodeJS.Timeout | null
@@ -452,6 +458,7 @@ export class TerminalManager {
           if (!parsed || !s) continue
           // Only Claude Code's hooks write here: a shell it was typed into by hand is its terminal for now.
           if (!s.info.name && parsed.signal.kind === 'agent' && parsed.signal.what !== 'idle') s.info.name = CLAUDE_NAME
+          s.hooked = true
           this.onSignal(s, parsed.signal)
         }
       } finally {
@@ -581,6 +588,8 @@ export class TerminalManager {
       typedAhead: false,
       running: '',
       by: launcher && launcher.id !== SHELL_LAUNCHER ? launcher.id : '',
+      hooked: false,
+      told: '',
       conversation,
       looking: null,
       replay: new TerminalReplay(),
@@ -752,6 +761,8 @@ export class TerminalManager {
     s.lastInput = Date.now()
     if (typedOf(data) !== '\x0c') s.atPrompt = false
     if (!s.prompted) s.typedAhead = !/[\r\x03\x15]$/.test(typedOf(data))
+    // Moving in a menu, or writing with it open, answers nothing: Claude Code says when it has its answer.
+    if (s.told === 'asks' && s.run.state === 'needs-you') return
     this.setRun(s, afterInput(s.run, data))
   }
 
@@ -977,6 +988,15 @@ export class TerminalManager {
       this.setReminders(s, sig.reminders)
     } else if (sig.kind === 'conversation') {
       this.setConversation(s, sig.id ? { agent: 'claude', id: sig.id } : null)
+    } else if (sig.kind === 'state-query') {
+      // Only Claude Code is answered: in a shell, what a file prints would type it. Not tried with Windows' console.
+      if (s.agent === 'claude' && !s.ended && process.platform !== 'win32') s.pty.write(TAKES_AGENT_STATE)
+    } else if (sig.kind === 'agent' && sig.app === CLAUDE_APP) {
+      s.told = sig.what
+      // Its hooks tell the rest, but none runs when what it asked is answered, nor when that ends the turn (a "No").
+      const answered = s.run.state === 'needs-you' && (sig.what === 'working' || sig.what === 'idle')
+      const stopped = s.run.state === 'working' && sig.what === 'idle'
+      if (answered || stopped || !s.hooked) this.setRun(s, afterSignal(s.run, sig))
     } else {
       // The shell beeps at what was just typed (nothing to complete, the start of the line): that asks for nothing.
       if (sig.kind === 'attention' && !sig.message && Date.now() - s.lastInput < (this.deps.typingBellMs ?? TYPING_BELL_MS)) return
@@ -1019,6 +1039,8 @@ export class TerminalManager {
     // Typed by hand: a launcher's program is over by now, and an agent goes by its own name.
     s.launcherName = ''
     s.agent = agentOfCommand(command)
+    s.hooked = false
+    s.told = ''
     if (!s.running) s.by = ''
     const name = s.running || (s.agent ? AGENT_NAMES[s.agent] : '')
     s.running = ''
@@ -1096,6 +1118,7 @@ export class TerminalManager {
       if (!busy && s.run !== IDLE_RUN && s.run.by === 'agent') s.run = IDLE_RUN
       if (!busy) {
         s.agent = null
+        s.told = ''
         s.by = ''
         this.setConversation(s, null)
       }

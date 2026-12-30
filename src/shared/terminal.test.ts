@@ -72,8 +72,10 @@ describe('scanOutput', () => {
       { kind: 'agent', what: 'idle', message: '', app: 'codex' },
       { kind: 'agent', what: 'idle', message: '' }
     ])
-    // Claude Code only asks whether the terminal takes it; states it does not know, and odd names, say nothing more.
-    expect(scan('\x1b]7501;?\x07', '\x1b]7501;state=constructor\x07', '\x1b]7501;state=thinking:app=codex\x07')).toEqual([])
+    // Claude Code first asks whether the terminal takes it.
+    expect(scan('\x1b]7501;?\x07', '\x1b]7501;?\x1b\\')).toEqual([{ kind: 'state-query' }, { kind: 'state-query' }])
+    // States it does not know, and odd names, say nothing more.
+    expect(scan('\x1b]7501;state=constructor\x07', '\x1b]7501;state=thinking:app=codex\x07')).toEqual([])
     expect(scan('\x1b]7501;state=working:app=Some App\x07')).toEqual([{ kind: 'agent', what: 'working', message: '' }])
   })
 
