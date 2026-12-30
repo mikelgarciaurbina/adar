@@ -118,7 +118,11 @@ export class Client {
   }
   link(signal?: AbortSignal) { return this.request('link', {}, ok, signal, 9000) }
   async withdraw() {
-    try { await this.request('link', { withdraw: true }, ok, undefined, 5000);return true }
+    try {
+      // Older Macs acknowledge the request even if nothing was removed.
+      const reply = await this.request('link', { withdraw: true }, ok.extend({ withdrawn: z.boolean() }), undefined, 5000)
+      return reply.withdrawn
+    }
     // An unreachable Mac expires a grant nobody accepted, but not an accepted one.
     catch { return false }
   }

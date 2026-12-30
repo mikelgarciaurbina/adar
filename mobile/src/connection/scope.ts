@@ -1,5 +1,21 @@
 import type { Grant, Project, Selection, Snapshot } from '@adar/mobile-protocol'
 
+// Only rewrite the owner of a key, never a path, draft or message body.
+export function projectKeys(moves: ReadonlyMap<string,string>) {
+  const key = (value:string) => value.replace(/^((?:locate\.|graph\.|(?:compose|agent|reopened|turn|terminal)\/)?)([0-9a-f]{32})(?=$|[^0-9a-f])/,
+    (_, prefix:string, id:string) => prefix + (moves.get(id) ?? id))
+  function records<T>(values:Record<string,T>, move?:(item:T)=>T) {
+    const next:Record<string,T> = {}
+    for (const [name, item] of Object.entries(values)) {
+      const dest = key(name)
+      if (dest === name) next[name] = item
+      else if (!Object.hasOwn(values,dest)) next[dest] = move ? move(item) : item
+    }
+    return next
+  }
+  return {key, records}
+}
+
 export type Scope = Pick<Project,'id'|'grants'|'available'>
 export function accessOf(p:Scope) { return { id:p.id, available:p.available, grants:p.grants } }
 

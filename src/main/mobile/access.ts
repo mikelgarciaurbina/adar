@@ -3,7 +3,7 @@ import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
 import { dirname } from 'node:path'
 import { z } from 'zod'
 import {
-  access, claim, comparisonCode, comparisonText, digest, endpoint, opaqueId, PAIR_MS, VERSION,
+  access, claim, comparisonCode, comparisonText, digest, endpoint, migrations, opaqueId, PAIR_MS, VERSION,
   type AdminState, type Claim, type Grant, type Selection
 } from '@shared/mobile'
 
@@ -18,7 +18,7 @@ export const invalid = () => new RemoteError('INVALID', 'Petición no válida.')
 export const hash = (data: string | Buffer) => createHash('sha256').update(data).digest('hex')
 
 const device = z.strictObject({
-  peer:digest,
+  peer:digest, migrations, withdrawUntil: z.number().optional(),
   id: opaqueId, name: claim.shape.name, kind: claim.shape.kind, proof: digest, access, lastSeen: z.number()
 })
 export type Paired = z.infer<typeof device>
@@ -59,8 +59,6 @@ export class Pairing {
   private offer?: Invite
   private waiting?: Pending & { proof: string; peer:string }
   private confirming?: { entry: Paired; expires: number }
-  /** The link just made. Its own phone can still take it back. */
-  private linked?: { id: string; expires: number }
   private attempts = 0
 
   constructor(private file: string, private invalidate: Invalidate, private now = Date.now) {
@@ -120,7 +118,7 @@ export class Pairing {
       invitation: this.offer,
       pending: this.waiting ? pending as Pending : undefined,
       confirming: this.confirming && { name: this.confirming.entry.name, expires: this.confirming.expires },
-      devices: this.state.devices.map(({ proof,peer, ...d }) => ({ ...d, online: online.has(d.id) }))
+      devices: this.state.devices.map(({ proof, peer, migrations, withdrawUntil, ...d }) => ({ ...d, online: online.has(d.id) }))
     }
   }
 
@@ -161,24 +159,30 @@ export class Pairing {
   withdraw(header: string | undefined, peer: string) {
     this.expire()
     const token = /^Bearer ([a-f0-9]{64})$/.exec(header ?? '')?.[1]
-    if (!token) return
+    if (!token) return false
     const mine = (d?: { peer?: string; proof: string }) => d?.peer === peer && equal(d.proof, hash(token))
-    if (mine(this.waiting ?? this.confirming?.entry)) return this.cancel()
+    if (mine(this.waiting ?? this.confirming?.entry)) {
+      this.cancel()
+      return true
+    }
     // Cancelled on the phone just as the Mac linked it, perhaps without the
     // answer getting there: nobody would use that access, so it is revoked.
     // Not later: a linked device is only removed on the Mac.
-    const { id, expires } = this.linked ?? {}
-    if (id && expires! > this.now() && mine(this.state.devices.find(d => d.id === id))) {
-      this.change(id)
-      this.linked = undefined
-    }
+    const linked = this.state.devices.find(mine)
+    if (!linked?.withdrawUntil || linked.withdrawUntil <= this.now()) return false
+    this.change(linked.id)
+    return true
   }
 
   change(id: string, selections?: Selection[]) {
     const devices = this.state.devices.filter(d => d.id !== id)
     const original = this.state.devices.find(d => d.id === id)
     if (!original) throw forbidden()
-    if (selections) devices.push({ ...original, access: normalize(selections) })
+    if (selections) {
+      const access = normalize(selections)
+      const migrations = original.migrations?.filter(m => access.some(a => a.project === m.to))
+      devices.push({ ...original, access, migrations })
+    }
     this.commit({ devices })
     this.invalidate(id, !selections)
   }
@@ -191,7 +195,7 @@ export class Pairing {
    * device keeps its connection and what it was reading. */
   adopt(project: string, earlier: ReadonlySet<string>, latest: string) {
     const { devices } = this.state
-    const moved = new Map<Paired, Selection[]>()
+    const moved = new Map<Paired, Pick<Paired, 'access' | 'migrations'>>()
     for (const d of devices) {
       const old = d.access.filter(a => earlier.has(a.project))
       if (!old.length) continue
@@ -203,11 +207,14 @@ export class Pairing {
         const grants = last?.grants ?? old[0].grants.filter(g => old.every(a => a.grants.includes(g)))
         rest.splice(d.access.indexOf(old[0]), 0, { project, grants })
       }
-      moved.set(d, rest)
+      // Commit the lookup for receipts and unsaved mobile work atomically
+      // with the grant. Only this device's own former IDs are relevant.
+      const migrations = [...(d.migrations ?? []), ...old.map(a => ({ from: a.project, to: project }))]
+      moved.set(d, { access: rest, migrations })
     }
     if (!moved.size) return
-    this.commit({ devices: devices.map(d => moved.has(d) ? { ...d, access: moved.get(d)! } : d) })
-    for (const [d, access] of moved) d.access = access
+    this.commit({ devices: devices.map(d => moved.has(d) ? { ...d, ...moved.get(d) } : d) })
+    for (const [d, change] of moved) Object.assign(d, change)
     this.state = { ...this.state, devices }
   }
 
@@ -225,9 +232,11 @@ export class Pairing {
       const approval = this.confirming?.entry
       if (linking && approval?.peer === peer && equal(approval.proof, proof)) {
         approval.lastSeen = this.now()
+        // The grace period belongs to this device, even across a restart
+        // or a second link. A retry of /link never extends it.
+        approval.withdrawUntil = approval.lastSeen + 300_000
         this.commit({ devices: [...this.state.devices, approval] })
         this.cancel()
-        this.linked = { id: approval.id, expires: this.now() + 300_000 }
         return approval
       }
       const found = this.state.devices.find(d => d.peer===peer && equal(d.proof, proof))

@@ -169,7 +169,7 @@ test('A lost claim response is checked with the same credential and cancellation
     }
     assert.equal(route, 'link')
     assert.equal(bearer, token)
-    return JSON.parse(body).withdraw ? json({ v: 1 }) : json({ code: 'PENDING', message: 'Compara el código.' }, 409)
+    return JSON.parse(body).withdraw ? json({ v: 1, withdrawn: true }) : json({ code: 'PENDING', message: 'Compara el código.' }, 409)
   })
   const { client, code } = await beginPair(api, input)
   assert.equal(code.length, 6)
@@ -180,6 +180,10 @@ test('A lost claim response is checked with the same credential and cancellation
 test('A cancellation the Mac did not hear is told apart, since it may have accepted already', async () => {
   const client = new Client(mock(async () => { throw new Error('test connection interrupted') }), { url, pin, token })
   assert.equal(await client.withdraw(), false)
+  for (const reply of [{ v: 1 }, { v: 1, withdrawn: false }]) {
+    const mac = new Client(mock(async () => json(reply)), { url, pin, token })
+    assert.equal(await mac.withdraw(), false)
+  }
 })
 
 test('An upload has the time the Mac gives it by its size, and any other request the usual one', async t => {

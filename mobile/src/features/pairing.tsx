@@ -71,7 +71,7 @@ export function GrantList({ project }: { project: Project }) {
 // device off its list when it is told, whether or not its answer had arrived.
 async function cancel(client: { withdraw(): Promise<boolean> }, stored?: string) {
   if (stored) await vault.forget(stored).catch(() => {})
-  if (!await client.withdraw()) Alert.alert('El Mac no recibió la cancelación',
+  if (!await client.withdraw()) Alert.alert('No se pudo confirmar la cancelación',
     'Si ya habías aceptado allí, quita este dispositivo en Settings → Mobile.')
 }
 type Step = 'intro' | 'help' | 'camera' | 'manual' | 'match' | 'success' | 'error'
@@ -189,10 +189,11 @@ export function Pairing() {
       }
     } catch (e) {
       if (ac.signal.aborted) return
+      if (e instanceof Problem && e.code === 'REJECTED') pending = undefined
       fail(e instanceof SyntaxError ? 'Este QR no pertenece a Adar.' : message(e))
       setStep('error')
     } finally {
-      if (pending && ac.signal.aborted) void cancel(pending, stored)
+      if (pending) void cancel(pending, stored)
       if (inFlight.current === ac) { inFlight.current = null; setBusy(false) }
     }
   }

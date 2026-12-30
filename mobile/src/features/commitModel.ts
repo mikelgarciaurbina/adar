@@ -3,6 +3,12 @@ import { splitRemoteRef } from '@adar/core/references'
 import type { Data, Workspace } from '@adar/mobile-protocol'
 import type { SyncKind } from '../stores/navigation'
 
+// Desktop 0.43.1 only accepts the reviewed SHA. Never probe for support
+// by retrying a mutation after it has already been sent.
+export function mergeSource(w:Pick<Workspace,'mergeRef'>,from:string,ref?:string) {
+  return ref && w.mergeRef ? {from,ref} : {from}
+}
+
 export function commitKey(project:string,w:Workspace,amend=false) {
   const branch=w.head.branch
   // A normal draft follows its branch. An amend or a paused merge belongs

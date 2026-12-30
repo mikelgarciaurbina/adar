@@ -86,7 +86,7 @@ function setup() {
     return ws
   }
   return { streams, manager, typed, print, connect, info, all: () => output, offset: () => offset,
-    end: () => { streams.exit('t1'); sessions = [] }, pass: (ms: number) => { now += ms }, revoke: () => { current = false } }
+    end: () => { streams.exit('t1', manager.snapshot()); sessions = [] }, pass: (ms: number) => { now += ms }, revoke: () => { current = false } }
 }
 const watch: Inbound = { type: 'watch', id: 't1', project: 'project' }
 beforeEach(() => { vi.useFakeTimers() })
@@ -132,6 +132,33 @@ describe('a program that prints more than the phone can read', () => {
     expect(ws.last('error')).toMatchObject({ op: 'input' })
     f.print('live again')
     expect(ws.text.endsWith('live again')).toBe(true)
+  })
+
+  it('queues the entire unread tail once before a fast exit', () => {
+    const f = setup(), ws = f.connect()
+    ws.say(watch)
+    for (let i = 0; i < 40; i++) f.print('😀'.repeat(3000))
+    expect(ws.next).toBeLessThan(f.offset())
+    f.end()
+    expect(ws.last('end')).toEqual({ type: 'end', id: 't1' })
+    expect(ws.text).toBe(f.all())
+    ws.read()
+    expect(ws.text).toBe(f.all())
+  })
+
+  it('marks a lost tail and never flushes a revoked watch', () => {
+    for (const revoke of [true, false]) {
+      const f = setup(), ws = f.connect()
+      ws.say(watch)
+      for (let i = 0; i < (revoke ? 40 : 100); i++) f.print('x'.repeat(5000))
+      const read = ws.next
+      if (revoke) f.revoke()
+      f.end()
+      ws.read()
+      expect(ws.next).toBe(read)
+      if (revoke) expect(ws.last('end')).toBeUndefined()
+      else expect(ws.last('end')?.gap).toBe(true)
+    }
   })
 
   it('goes on without a gap while the replay still has what is missing', () => {

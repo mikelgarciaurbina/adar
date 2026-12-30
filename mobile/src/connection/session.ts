@@ -14,11 +14,11 @@ import { Terminals } from './streams'
 import { accessHelp } from './permissions'
 import { namedSession, onReturn } from './activity'
 import { accessOf, narrow, reductions, refreshQueue, retainedSnapshot, settle, type Scope } from './scope'
-import { initializeGroups, clearGroups } from '../stores/groups'
-import { reconcileAgents, restrictBuffers } from '../stores/buffers'
+import { initializeGroups, clearGroups, migrateGroups } from '../stores/groups'
+import { migrateBuffers, reconcileAgents, restrictBuffers } from '../stores/buffers'
 import { finishAgentDraft, forgetEndedHandoffs } from '../stores/workMessages'
-import { finishCommit, finishMove, finishPublication, here, home, resetNavigation, restrictNavigation, selectProject, show, useNavigation } from '../stores/navigation'
-import { usePreferences } from '../stores/preferences'
+import { finishCommit, finishMove, finishPublication, here, home, migrateNavigation, resetNavigation, restrictNavigation, selectProject, show, useNavigation } from '../stores/navigation'
+import { prefer, usePreferences } from '../stores/preferences'
 
 export const cache = new QueryClient({ defaultOptions: {
   queries: { retry: false, staleTime: 8000, gcTime: 120_000, refetchOnWindowFocus: false, refetchOnReconnect: false },
@@ -326,7 +326,10 @@ export async function reconnect() {
     restrictProjects(settle(authorized,narrow(authorized,current.projects.map(p=>({project:p.id,grants:p.grants}))),undefined,retired))
     if (!before) {
       restrictBuffers(authorized)
-      if (initial) navigationStart(current, location)
+      if (initial) {
+        const project = current.migrations?.find(m => m.from === location?.project)?.to
+        navigationStart(current, project && location ? {...location, project} : location)
+      }
     }
     const ws = client.socket()
     channel = ws
@@ -362,6 +365,7 @@ export async function reconnect() {
         switch (event.type) {
           case 'ready': {
             if (state().status!=='connecting') throw incompatible()
+            migrateProjects(event.migrations ?? current.migrations, event.access)
             const common = narrow(current.projects,event.access)
             if (reductions(current.projects,common).changed.size) {
               permissionsChanged(event.access)
@@ -392,7 +396,10 @@ export async function reconnect() {
           }
           case 'pong': lastBeat = Date.now(); break
           case 'revoked': revoked(); break
-          case 'permission': permissionsChanged(event.access); break
+          case 'permission':
+            migrateProjects(event.migrations, event.access)
+            permissionsChanged(event.access)
+            break
           case 'progress':
             update(s => ({ jobs: s.jobs.map(j => j.id === event.id ? { ...j, percent: event.percent } : j) }))
             if (event.done && !waiting.has(event.id)) checkAll()
@@ -415,6 +422,34 @@ function reportDiscarded() {
   discardedDocuments=0
   notify(count===1?'Se retiró un documento sin guardar al perder el acceso.':
     'Se retiraron '+count+' documentos sin guardar al perder el acceso.')
+}
+
+// The Mac verified these folder identities for this pairing. Rename only
+// local state, then run the usual grant reduction before exposing any data.
+function migrateProjects(migrations: Snapshot['migrations'], access: Selection[]) {
+  if (!migrations?.length) return false
+  const allowed = new Set(access.filter(a => a.grants.includes('status')).map(a => a.project))
+  const moves = new Map(migrations.filter(m => allowed.has(m.to)).map(m => [m.from, m.to]))
+  const project = (id:string) => moves.get(id) ?? id
+  migrateGroups(moves)
+  const {muted} = usePreferences.getState()
+  if (muted.some(id => moves.has(id))) void prefer({muted:[...new Set(muted.map(project))]}).catch(() => undefined)
+  if (state().jobs.some(j => moves.has(j.project) || (j.removed && moves.has(j.removed)))) {
+    update(s => ({jobs:s.jobs.map(j => ({...j, project:project(j.project), removed:j.removed && project(j.removed)}))}))
+    void persistJobs().catch(() => undefined)
+  }
+  if (!authorized.some(p => moves.has(p.id))) return false
+  const previous = authorized
+  authorized = previous.map(p => ({...p, id:project(p.id)}))
+  const delta = reductions(previous, authorized)
+  migrateBuffers(moves)
+  migrateNavigation(moves)
+  terminals.clear()
+  cache.clear()
+  update(s => ({epoch:s.epoch+1, contentEpoch:s.contentEpoch+1, feedback:undefined,
+    data:s.data && retainedSnapshot(s.data,authorized,delta),
+    notices:s.notices.filter(n => !n.project || !moves.has(n.project))}))
+  return true
 }
 
 // Re-granting a permission or adding a project never discards another
@@ -483,12 +518,14 @@ async function loadSnapshot() {
     if (generation !== serial || !state().data) return
     const previous = state().data!
     if (next.deviceId !== previous.deviceId) return revoked()
+    const moved=migrateProjects(next.migrations,next.projects.map(p=>({project:p.id,grants:p.grants})))
     const reset=restrictProjects(settle(authorized,next.projects,undefined,retired))
     reconcileAgents(next.terminals)
     forgetEndedHandoffs(next.terminals)
     noteChanges(previous, next)
     update({ data: next, sampledAt })
-    if (reset) terminals.open()
+    if (reset || moved) terminals.open()
+    if (next.projects.some(p=>p.available && !previous.projects.some(old=>old.id===p.id && old.available))) checkAll()
   } catch (e) {
     if (serial === generation) disconnected(e)
   }

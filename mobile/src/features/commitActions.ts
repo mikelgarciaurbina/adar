@@ -2,7 +2,7 @@ import type { Project, Workspace } from '@adar/mobile-protocol'
 import { ask, choose, confirm } from '../components/dialogs'
 import { notify, permitted, read } from '../connection/session'
 import { show } from '../stores/navigation'
-import { mergeModes, moveNote } from './commitModel'
+import { mergeModes, mergeSource, moveNote } from './commitModel'
 import { allRefs, confirmGit, copy, finder, git, locate, newBranch, newTag, pickRef, short, type Commit } from './git'
 import { projectLabel } from './projects'
 
@@ -45,7 +45,7 @@ export async function merge(p:Project,w:Workspace,sha:string,from:string,ref?:st
   if (!mode) return
   const message = mode==='no-ff' ? await ask('Mensaje de merge','Usar el mensaje de Git','',{multiline:true,allowEmpty:true}) : ''
   if (message==null) return
-  return confirmGit(p,w,{kind:'merge',from:sha,mode,message:message || undefined,...(ref?{ref}:{})},'Fusionar',
+  return confirmGit(p,w,{kind:'merge',...mergeSource(w,sha,ref),mode,message:message || undefined},'Fusionar',
     title+'\n'+short(sha)+' → '+short(w.head.sha)+'\n'+mergeModes.find(m=>m.value===mode)!.note)
 }
 export async function moveBranch(p:Project,w:Workspace,from:{name:string;sha:string},to:{name?:string;sha:string}) {

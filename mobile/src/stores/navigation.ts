@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { create } from 'zustand'
 import type { Data, Result, Target } from '@adar/mobile-protocol'
 import type { Attempt, Note, Seen, Viewed, WorkMessage, WorkSource } from '../features/reviewModel'
+import { projectKeys } from '../connection/scope'
 import { clearSubmitted } from './buffers'
 import type { CommitAttempt, CommitReview, SyncReview } from '../features/commitModel'
 import { settleMove, type History } from '../features/historyModel'
@@ -319,6 +320,29 @@ export function finishPublication(project:string,result:Result) {
     useNavigation.setState({attempts,notes,filters})
     return
   }
+}
+
+export function migrateNavigation(moves: ReadonlyMap<string,string>) {
+  const {key, records} = projectKeys(moves)
+  const work = (w:WorkMessage) => ({...w, scope:key(w.scope)})
+  useNavigation.setState(s => ({
+    pages:s.pages.map((page):Page => {
+      let detail = page.detail
+      if (detail?.kind === 'commitForm' && detail.draft) detail = {...detail, draft:{...detail.draft,key:key(detail.draft.key)}}
+      if (detail && 'scope' in detail && detail.scope) detail = {...detail,scope:key(detail.scope)}
+      if (detail?.kind === 'launcher' && detail.work) detail = {...detail,work:work(detail.work)}
+      return {...page, detail, project:page.project && key(page.project),
+        preview:page.preview && {...page.preview,project:key(page.preview.project)}}
+    }),
+    serial:s.serial+1, sections:records(s.sections), lastSession:records(s.lastSession),
+    readings:records(s.readings), diffLines:records(s.diffLines), filters:records(s.filters), positions:records(s.positions), graph:records(s.graph),
+    committing:records(s.committing,v=>v && {...v,key:key(v.key)}), checkout:records(s.checkout), deletedBranch:records(s.deletedBranch),
+    plans:records(s.plans), following:records(s.following), seen:records(s.seen), inspections:records(s.inspections),
+    reviewed:records(s.reviewed), attempts:records(s.attempts,v=>v && {...v,verdictKey:v.verdictKey && key(v.verdictKey)}),
+    publications:records(s.publications,v=>({...v,fields:records(v.fields)})), sources:records(s.sources), handoffs:records(s.handoffs,work),
+    agentDrafts:records(s.agentDrafts,v=>({...v,key:key(v.key),work:v.work && work(v.work)})),
+    resolutions:records(s.resolutions), conflicts:records(s.conflicts), notes:records(s.notes), work:records(s.work)
+  }))
 }
 
 // Keys begin with the project ID except for the following fixed namespaces.

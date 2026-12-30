@@ -12,9 +12,10 @@ function fixture(accept: (msg: Inbound | ArrayBuffer) => boolean = () => true) {
   let text = ''
   let keyboard = false
   let gaps = 0
+  const errors: string[] = []
   const sink: TerminalSink = {
     reset(_c, _r, gap) { text = ''; if (gap) gaps++ },
-    data(s) { text += s }, resize() {}, control(v) { keyboard = v }, error() {}
+    data(s) { text += s }, resize() {}, control(v) { keyboard = v }, error(message) { errors.push(message) }
   }
   const start: Outbound = { type:'stream',id:'s',channel:4,cols:100,rows:30,from:0,reset:true,gap:false,startedAt:123 }
   const granted: Outbound = { type:'control', id:'s', by:'iPad', epoch:256, version:1, request:1 }
@@ -22,8 +23,17 @@ function fixture(accept: (msg: Inbound | ArrayBuffer) => boolean = () => true) {
   stream.open()
   stream.event(start)
   stream.event({type:'control',id:'s',by:'',epoch:0,version:0})
-  return { stream,calls,text:() => text,keyboard:() => keyboard,gaps:() => gaps, granted, start, stop }
+  return { stream,calls,errors,text:() => text,keyboard:() => keyboard,gaps:() => gaps, granted, start, stop }
 }
+
+test('a session ending with incomplete output is explicit and drops control', () => {
+  const {stream, errors, granted, keyboard} = fixture()
+  stream.take('s',0)
+  stream.event(granted)
+  stream.event({type:'end',id:'s',gap:true})
+  assert.match(errors[0], /Falta parte/)
+  assert.equal(keyboard(),false)
+})
 
 test('no keyboard before the grant, duplicate request, or keystrokes after revocation', () => {
   const {stream,calls,keyboard,granted} = fixture()

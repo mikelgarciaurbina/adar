@@ -162,7 +162,8 @@ export class Terminals {
         }
         this.release(e.id)
         if (e.type === 'end' || e.op !== 'take') w.channel = 0
-        w.sink.error(e.type === 'end' ? 'Esta sesión ha terminado en el Mac.' : e.message, e.type === 'error' ? e.op : undefined)
+        if (e.type === 'error') w.sink.error(e.message, e.op)
+        else w.sink.error(e.gap ? 'La sesión terminó en el Mac. Falta parte de la salida final.' : 'Esta sesión ha terminado en el Mac.')
         break
     }
   }

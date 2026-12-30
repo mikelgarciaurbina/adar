@@ -331,6 +331,88 @@ async function restartedMac(t:test.TestContext) {
   await setImmediate()
   return {...fixture,access,all}
 }
+const stable = 'c'.repeat(40)
+for (const timing of ['handshake','refresh','permission']) {
+  test('a verified folder id change keeps authorized work at '+timing,async t=>{
+    const {snapshot,ready}=await setup(t)
+    await s.initialize(mac)
+    await ready()
+    workIn(a)
+    workIn(b)
+    n.selectProject(a,'files')
+    n.show({kind:'editor',path:'notes.md'},a)
+    await groups.arrange(mac.id,()=>({aliases:{[a]:'Local'}}))
+    snapshot.migrations=[{from:a,to:stable}]
+    snapshot.projects=[folder(stable),folder(b)]
+    if (timing==='handshake') {
+      await s.reconnect()
+      await ready()
+    } else if (timing==='permission') {
+      wire.reply({type:'permission',migrations:snapshot.migrations,access:snapshot.projects.map(p=>({project:p.id,grants:p.grants}))})
+      await ready()
+    } else await s.sync()
+    checkWork(a,false)
+    checkWork(stable,true)
+    checkWork(b,true)
+    assert.equal(n.here().project,stable)
+    assert.equal(n.here().detail?.kind,'editor')
+    assert.equal(groups.useGroups.getState().aliases[stable],'Local')
+    const file=buffers.useBuffers.getState().all[buffers.bufferKey(stable,'notes.md')]
+    assert.equal(file.project,stable)
+    assert.equal(file.key,buffers.bufferKey(stable,'notes.md'))
+    // An id mapping cannot restore the lost file grant.
+    snapshot.projects[0].grants=['status']
+    await s.sync()
+    assert.equal(buffers.useBuffers.getState().all[file.key],undefined)
+    checkDrafts(stable,false)
+    checkWork(b,true)
+  })
+}
+
+test('migration and a simultaneous read revocation cannot retain the old file',async t=>{
+  const {snapshot,ready}=await setup(t)
+  await s.initialize(mac)
+  await ready()
+  workIn(a)
+  snapshot.migrations=[{from:a,to:stable}]
+  snapshot.projects=[{...folder(stable),grants:['status']}]
+  await s.reconnect()
+  await ready()
+  assert.deepEqual(buffers.useBuffers.getState().all,{})
+  checkDrafts(a,false)
+  checkDrafts(stable,false)
+})
+
+for (const late of [false,true]) test('a persisted receipt follows a verified id, even on a late open: '+late,async t=>{
+  const {snapshot,ready,calls,results}=await setup(t)
+  const id=randomUUID()
+  await vault.keep('receipts.'+mac.id,[{id,project:a,kind:'newDraft',at:10}])
+  results.push('running','done')
+  if (late) snapshot.projects=[folder(b)]
+  else {
+    snapshot.migrations=[{from:a,to:stable}]
+    snapshot.projects=[folder(stable)]
+  }
+  await s.initialize(mac)
+  if (late) {
+    await ready([a,b].map(project=>({project,grants:folder(project).grants})))
+    assert.equal(calls.includes('result'),false)
+    snapshot.migrations=[{from:a,to:stable}]
+    snapshot.projects=[folder(stable),folder(b)]
+    await s.sync()
+    await setImmediate()
+  } else await ready()
+  assert.equal(state().jobs[0].project,stable)
+  assert.equal(state().jobs[0].result?.status,'running')
+  assert.equal(JSON.parse(secrets.get('adar.receipts.'+mac.id)!)[0].project,stable)
+  await assert.rejects(s.run(stable,{kind:'newDraft'}),{code:'BUSY'})
+  t.mock.timers.tick(1000)
+  await setImmediate()
+  assert.equal(state().jobs[0].result?.status,'done')
+  assert.equal(calls.includes('act'),false)
+  assert.deepEqual(JSON.parse(secrets.get('adar.receipts.'+mac.id)!),[])
+})
+
 test('a folder the Mac has not opened yet is hidden with its unsaved work, which comes back when it is listed',async t=>{
   const {snapshot,ready,access,all,calls}=await restartedMac(t)
   const page=n.here()

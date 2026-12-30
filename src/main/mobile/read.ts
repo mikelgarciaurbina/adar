@@ -195,7 +195,7 @@ export class Reader {
       fetchUrl: publicUrl(r.fetchUrl), pushUrl: publicUrl(r.pushUrl), lastFetch:this.b.lastFetched(p,[r],r.name)
     }))
     return responses.workspace.parse({
-      ambiguousUpstream, lastFetchAll:this.b.lastFetched(p,info.remotes),
+      ambiguousUpstream, mergeRef:true, lastFetchAll:this.b.lastFetched(p,info.remotes),
       stamp, stagedStamp, remoteStamp, stashStamp, indexStamp:index, filesStamp, published, history: historyKey(refs), head: info.head, state: info.state, operation: info.operation, step, remotes, keptBranches: info.keptBranches ?? [],
       refs: {
         ...refs,
