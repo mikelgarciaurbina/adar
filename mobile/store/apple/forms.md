@@ -22,18 +22,27 @@ Why: Apple calls it collecting when data leaves the device in a way that lets yo
 
 ## Age rating
 
-| Question | Answer |
-| --- | --- |
-| Parental controls, age assurance | No |
-| Unrestricted web access | No. A page opens only from a link in the user's terminal and stays on that site |
-| User-generated content | No. The app has no public or social space. Pull request comments go to the user's own repositories |
-| Social media | No |
-| Messaging and chat | No |
-| Advertising | No |
-| Shared location | No |
-| Every question about violence, sex, drugs, gambling, medical topics, contests | None |
+In the order of the form. The result is 16+, only because of web access.
 
-If a reviewer sees pull request comments as user-generated content, change that answer and submit again: it is the only one open to interpretation.
+| Step | Question | Answer |
+| --- | --- | --- |
+| In-App Controls | Parental Controls, Age Assurance | No |
+| Capabilities | Unrestricted Web Access | **Yes** |
+| Capabilities | User-Generated Content, Social Media, Messaging and Chat, Shared Location, Advertising | No |
+| Mature Themes | Profanity or Crude Humor; Horror/Fear Themes; Alcohol, Tobacco, or Drug Use or References | None |
+| Mature Themes | Dating and Relationships | No |
+| Medical or Wellness | Medical or Treatment Information | None |
+| Medical or Wellness | Health or Wellness Topics | No |
+| Sexuality or Nudity | Every question | None |
+| Violence | Every question, Guns or Other Weapons too | None |
+| Chance-Based Activities | Simulated Gambling, Contests | None |
+| Chance-Based Activities | Gambling, Loot Boxes | No |
+| Additional Information | Age Categories and Override | Not Applicable |
+| Additional Information | Age Suitability URL | Leave it empty |
+
+**Web access.** Apple asks whether users can navigate to any web page within the app. There is no address field, but any HTTPS link in a terminal, a document or a pull request opens in the app, and a page can lead to another site after a confirmation.
+
+**Pull request comments.** They are written in the user's own Git service, and Adar does not spread them to its users. That is why user-generated content and messaging are No. If a reviewer sees it otherwise, change those answers: the rating does not go up, but Apple may then ask for ways to report and block.
 
 ## Export compliance
 

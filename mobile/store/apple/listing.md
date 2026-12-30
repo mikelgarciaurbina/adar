@@ -102,7 +102,7 @@ https://adargit.com
 https://adargit.com/privacy
 ```
 
-## Notes for App Review (2195 of 4000 bytes)
+## Notes for App Review (2247 of 4000 bytes)
 
 ```text
 WHAT THE APP IS
@@ -134,7 +134,7 @@ PERMISSIONS
 - Face ID: optional lock for the app.
 
 WEB PAGES
-A link printed in the user's own terminal can be opened inside the app after a tap. It is not a browser: the address cannot be typed or edited, and the page stays on the site of that link.
+An HTTPS link in a terminal, a document or a pull request can be opened inside the app after a tap. There is no address field, and opening another site from a page asks first. The age rating declares unrestricted web access for this reason.
 
 ENCRYPTION
 Only standard TLS from the system, to talk to the user's Mac.
