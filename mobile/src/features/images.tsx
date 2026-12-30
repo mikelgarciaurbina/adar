@@ -1,7 +1,7 @@
 import { type ReactNode, useMemo, useState } from 'react'
 import { PanResponder, PixelRatio, ScrollView, View } from 'react-native'
 import { Canvas, Group, Image as Drawing, Rect, rect, Skia } from '@shopify/react-native-skia'
-import { ChevronsLeftRight, Minus, Plus } from 'lucide-react-native'
+import { ChevronsLeftRight, Minus, Plus } from '../components/icons'
 import type { Data, Project } from '@adar/mobile-protocol'
 import { Bar, Button, Dock, Empty, Hint, IconButton, Scroll, Title, center, fill, row } from '../components/ui'
 import { useTheme, touch } from '../theme'

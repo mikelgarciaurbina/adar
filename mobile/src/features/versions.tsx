@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
 import { projectLabel } from './projectModel'
 import { View } from 'react-native'
-import { AlertTriangle, ChevronLeft, ChevronRight } from 'lucide-react-native'
+import { AlertTriangle, ChevronLeft, ChevronRight } from '../components/icons'
 import type { Data, Project } from '@adar/mobile-protocol'
 import { Banner, Button, Card, Dock, Hint, IconButton, Label, Scroll, TextBox, Title, fill, inset, row } from '../components/ui'
 import { confirm } from '../components/dialogs'

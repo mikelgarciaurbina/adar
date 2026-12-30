@@ -53,7 +53,10 @@ export class LocalActions {
       await Promise.all(old.map(name=>fs.unlink(join(base,name)).catch(()=>{})))
     }).catch(()=>{})
   }
-  clear() { void this.clean(() => true) }
+  /** The service stops with every sleep and every change of network. What an
+   * agent was already given stays until its run or its terminal ends, since it
+   * may not have read it yet. `all` is for when Adar quits. */
+  clear(all = false) { void this.clean(item => all || !item.drafted) }
 
   // An acknowledgement can be lost when the photo picker backgrounds the
   // phone. Offer a way to remove or recover an unused upload. Never attach
@@ -234,7 +237,7 @@ export class LocalActions {
           return { message: done + ' Abre la carpeta en Adar en el Mac para revisarla y compartirla.' }
         }
         const done = a.kind === 'init' ? 'Repositorio iniciado.' : a.kind === 'clone' ? 'Repositorio clonado.' : 'Repositorio abierto.'
-        return { createdProject, message: done + ' Revisa y comparte la carpeta en Ajustes del Mac.' }
+        return { createdProject, message: done + ' Revisa y comparte la carpeta en Settings → Mobile en el Mac.' }
       }
       default: return null
     }

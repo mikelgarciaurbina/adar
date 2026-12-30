@@ -27,11 +27,14 @@ export interface BufferState extends EditorPosition {
 export function bufferKey(project: string, path: string, draft?: string) {
   return project + '/' + (draft ? 'draft:' + draft : 'path:' + path)
 }
+// What a closed file leaves behind: where it was being read, not its text.
+type Place = Omit<BufferState,'text'|'original'|'undo'|'submitted'|'merge'|'revision'>
 export const useBuffers = create<{
   all: Record<string, BufferState>
+  places: Record<string, Place>
   messages: Record<string, string>
   preparing: Record<string, symbol>
-}>(() => ({ all: {}, messages: {}, preparing: {} }))
+}>(() => ({ all: {}, places: {}, messages: {}, preparing: {} }))
 export function rememberText(key: string, value: string) {
   useBuffers.setState(s => ({ messages: { ...s.messages, [key]: value } }))
 }
@@ -140,8 +143,20 @@ export function receiveFile(project: string, path: string, draft: string | undef
   const key = bufferKey(project, path, draft)
   useBuffers.setState(s => {
     const next = reconcile(s.all[key], project, path, draft, file, force)
-    return next === s.all[key] ? s : { all: { ...s.all, [key]: next } }
+    if (next === s.all[key]) return s
+    const {[key]:place,...places} = s.places
+    // The positions are offsets in the text they were taken from.
+    const back = s.all[key] || !place ? {} : place.version===file.version && place.bom===file.bom ? place : {mode:place.mode}
+    return { places, all: { ...s.all, [key]: { ...next, ...back } } }
   })
+}
+// Only for a file with nothing to save.
+export function putAway(key: string) {
+  const file = useBuffers.getState().all[key]
+  if (!file || file.text!==file.original || file.merge || file.submitted) return
+  const {text,original,undo,submitted,merge,revision,...place} = file
+  closeBuffer(key)
+  useBuffers.setState(s => ({ places: Object.fromEntries([...Object.entries(s.places).filter(([k])=>k!==key),[key,place]].slice(-200)) }))
 }
 export function closeBuffer(key: string) {
   const all = { ...useBuffers.getState().all }
@@ -156,12 +171,13 @@ export function pendingDestination(project:string,path:string) {
     folded(b.path)===folded(path) && (b.text!==b.original || !!b.merge || !!b.submitted))
 }
 export function restrictBuffers(projects: Scope[]) {
-  const visible=(file:BufferState)=>projects.some(p=>p.id===file.project && p.grants.includes('files'))
+  const visible=(file:Pick<BufferState,'project'>)=>projects.some(p=>p.id===file.project && p.grants.includes('files'))
   const lost=Object.values(useBuffers.getState().all).filter(file=>!visible(file) && (file.text!==file.original || file.merge)).length
   useBuffers.setState(s => ({
     preparing: Object.fromEntries(Object.entries(s.preparing).filter(([key]) =>
       projects.some(p => p.id===key.split('/')[1] && p.grants.includes('agents') && p.grants.includes('output')))),
     all: Object.fromEntries(Object.entries(s.all).filter(([, file])=>visible(file))),
+    places: Object.fromEntries(Object.entries(s.places).filter(([, file])=>visible(file))),
     messages: Object.fromEntries(Object.entries(s.messages).filter(([key]) => {
       const agent=key.startsWith('agent/')
       const project=key.split('/')[agent?1:0]

@@ -2,18 +2,20 @@ import { FoldActions } from '../components/foldActions'
 import { projectLabel } from './projectModel'
 import { useMemo, useRef, useState } from 'react'
 import { ScrollView, View } from 'react-native'
-import { Check, ChevronLeft, ChevronRight, Ellipsis, FileText, RotateCcw, RotateCw } from 'lucide-react-native'
+import { Check, ChevronLeft, ChevronRight, Ellipsis, FileText, PencilLine, RotateCcw, RotateCw } from '../components/icons'
 import { nextConflictPath, type ChunkChoice, type Side } from '@adar/core/conflicts'
 import type { Data, Project, Workspace } from '@adar/mobile-protocol'
-import { AccessNote, Banner, Button, Card, Denied, Dock, Empty, Hint, IconButton, Label, Scroll, TextBox, Title, fill, inset, row } from '../components/ui'
+import { AccessNote, Banner, Button, Card, Denied, Dock, Empty, Hint, IconButton, Label, Scroll, Tag, Tap, TextBox, Title, fill, inset, row } from '../components/ui'
+import { Code, parseCode } from '../components/code'
 import { usePanel } from '../components/panels'
 import { choose, confirm } from '../components/dialogs'
 import { notify, permitted, useLink, useOnline, useRead } from '../connection/session'
 import { here, put, selectProject, show, useNavigation } from '../stores/navigation'
 import { usePreferences } from '../stores/preferences'
-import { useTheme } from '../theme'
-import { decisions, forInput, initial, observedFiles, parseFile, preview, resolutionKey, resolutionState,
-  selectVersion, sideTitle, type Cursor, type Decisions, type Resolution } from './conflictModel'
+import { touch, useTheme } from '../theme'
+import { decisions, foldRows, forInput, initial, observedFiles, parseFile, preview, resolutionKey, resolutionState, resultRows,
+  selectVersion, sideRows, sideTitle, type Cursor, type Decisions, type ReadRow, type Resolution } from './conflictModel'
+import { syntax } from './syntax'
 import { Wait, baseName, copy, getWorkspace, git, join, short, useWorkspace } from './git'
 import { operationMenu } from './operations'
 
@@ -35,8 +37,35 @@ export function Conflict({p,path}:{p:Project;path:string}) {
   return <Editor key={p.id+path} p={p} w={q.data} file={f.data} saved={saved}/>
 }
 
-function ResultText({code,full,value,editable,cursor,onChange,onCursor}:{
-  code:number;full:boolean;value:string;editable:boolean;cursor?:Cursor
+function Lines({path,rows,size,go}:{path:string;rows:ReadRow[];size:number;go?:(region:number)=>void}) {
+  const t=useTheme()
+  const [shown,unfold]=useState<Record<number,number>>({})
+  const styleFor=useMemo(()=>syntax(path,rows.map(r=>r.text),parseCode),[path,rows])
+  const at=useMemo(()=>new Map(rows.map((r,i)=>[r,i])),[rows])
+  if (!rows.length) return <Hint style={{paddingHorizontal:12}}>Sin líneas</Hint>
+  return foldRows(rows,shown).map(r=>{
+    if ('fold' in r) return <Tap key={'fold'+r.fold} style={{minHeight:touch,justifyContent:'center',paddingHorizontal:12,backgroundColor:t.hover}}
+      onPress={()=>unfold(old=>({...old,[r.fold]:(old[r.fold]??0)+100}))}>
+      <Hint>{r.hidden+' líneas más · Mostrar'}</Hint>
+    </Tap>
+    const i=at.get(r)!
+    if (r.open) return <View key={i} style={{gap:6,paddingHorizontal:12,paddingVertical:10,backgroundColor:t.warn+'16'}}>
+      <View style={[row,{justifyContent:'space-between'}]}>
+        <Tag color={t.warn}>Sin resolver</Tag>
+        {go && <Button small onPress={()=>go(r.chunk!)}>{'Ir a la región '+(r.chunk!+1)}</Button>}
+      </View>
+      {!go && <Hint>Elige una versión, usa las dos o escribe aquí el resultado.</Hint>}
+    </View>
+    if (r.empty) return <Hint key={i} style={{paddingHorizontal:12,paddingVertical:4}}>Sin líneas</Hint>
+    return <View key={i} style={[row,{alignItems:'flex-start',paddingLeft:4,paddingRight:10}]}>
+      <Hint mono size={size-1} style={{width:44,textAlign:'right'}} importantForAccessibility="no" accessibilityElementsHidden>{r.line??''}</Hint>
+      <Label mono size={size} selectable style={fill}><Code value={r.text} index={i} styleFor={styleFor}/></Label>
+    </View>
+  })
+}
+
+function ResultText({code,full,value,editable,focus,cursor,onChange,onCursor}:{
+  code:number;full:boolean;value:string;editable:boolean;focus:boolean;cursor?:Cursor
   onChange:(value:string)=>void;onCursor:(cursor:Cursor)=>void
 }) {
   const {h}=usePanel()
@@ -44,6 +73,7 @@ function ResultText({code,full,value,editable,cursor,onChange,onCursor}:{
   // move the IME's composition range while typing or dictating.
   const [restore,clear]=useState(cursor)
   return <TextBox multiline mono accessibilityLabel="Resultado editable del conflicto" editable={editable}
+    autoFocus={focus && !cursor} placeholder="Escribe cómo debe quedar"
     style={{fontSize:code,minHeight:116,maxHeight:full?h*.72:h*.45,borderRadius:0}}
     value={value} selection={restore} onChangeText={onChange}
     onSelectionChange={e=>{
@@ -77,13 +107,25 @@ function Editor({p,w,file,saved}:{p:Project;w:Workspace;file:Data['conflicts'];s
   const full=!!saved?.full
   const inRegion=!full && region!=null && !choiceOnly
   const entry=inRegion?region:forInput(text??'')
+  const undecided=(i:number)=>pending.some(c=>c.index===i) && regions?.[i]==null
+  const unread=inRegion && undecided(index)
+  // Marks left in a text written by hand can only be removed by hand.
+  const marked=inRegion ? !unread && pending.some(c=>c.index===index) : markers && !pending.some(c=>undecided(c.index))
+  const writing=!!saved?.writing || marked
+  const shown=unread?'':entry
+  // The whole file is edited once every region has its text. Before that Git's
+  // own marks would be part of what is edited.
+  const editable=whole!=='delete' && !choiceOnly && (inRegion || !pending.length || manual!=null)
+  const part=full || choiceOnly || !chunk ? undefined : index
+  const versions=useMemo(()=>({ours:sideRows(base,parsed,'ours',part),theirs:sideRows(base,parsed,'theirs',part)}),[base,parsed,part])
+  const result=useMemo(()=>resultRows(base,state,parsed,inRegion?index:undefined),[base,parsed,inRegion,index,choices,manual,whole,regions])
   function persist(value:Resolution|undefined) {
     if (epoch===useLink.getState().epoch) put('resolutions',key,value)
   }
   function change(update:Decisions,checkpoint=true,typing=false) {
     if (!typing) typed.current=0
     const history=checkpoint?[...past.slice(-15),decisions(state)]:past
-    persist({base,operation,full,...update,undo:history,redo:[],cursor:typing?saved?.cursor:undefined})
+    persist({base,operation,full,...update,undo:history,redo:[],cursor:typing?saved?.cursor:undefined,writing:typing})
   }
   function undo(redo=false) {
     const target=(redo?next:past).at(-1)
@@ -91,21 +133,30 @@ function Editor({p,w,file,saved}:{p:Project;w:Workspace;file:Data['conflicts'];s
     typed.current=0
     const undo=redo?[...past,decisions(state)]:past.slice(0,-1)
     const future=redo?next.slice(0,-1):[...next,decisions(state)]
-    persist({base,operation,full:target.manual!=null || full,...target,undo,redo:future})
+    persist({base,operation,full:target.manual!=null || full,...target,undo,redo:future,writing:saved?.writing})
   }
   function move(i:number) {
     typed.current=0
-    persist({...saved,...state,base,operation,index:i,cursor:undefined})
+    persist({...saved,...state,base,operation,full:false,index:i,cursor:undefined,writing:false})
+  }
+  function write(on:boolean) {
+    typed.current=0
+    persist({...saved,...state,base,operation,cursor:undefined,writing:on})
   }
   function toggle() {
     typed.current=0
-    persist({...saved,...state,base,operation,full:!full,cursor:undefined})
+    persist({...saved,...state,base,operation,full:!full,cursor:undefined,writing:false})
   }
   function edit(value:string) {
+    const entry=shown
     const now=Date.now()
     const checkpoint=now-typed.current>900 || Math.abs(value.length-entry.length)>1 || value.endsWith('\n')!==entry.endsWith('\n')
     if (checkpoint) typed.current=now
-    change(inRegion?{index,choices,regions:{...regions,[index]:value}}:{index,choices,regions,manual:value},checkpoint,true)
+    const edits={...regions,[index]:value}
+    // Nothing written in a region nobody has decided leaves it undecided.
+    // "Vaciar esta región" says that it stays without lines.
+    if (!value && choices[index]==null) delete edits[index]
+    change(inRegion?{index,choices,regions:edits}:{index,choices,regions,manual:value},checkpoint,true)
   }
   function cursor(s:Cursor) {
     const current=useNavigation.getState().resolutions[key]
@@ -130,7 +181,6 @@ function Editor({p,w,file,saved}:{p:Project;w:Workspace;file:Data['conflicts'];s
     const ink = side==='ours'?t.accent:t.good
     const label=name(side)
     const source = base[side]
-    const value = full || choiceOnly || !chunk ? source : chunk[side].join('')
     const chosen = manual==null && (whole ? whole===side || (whole==='delete' && source==null):chunk && regions?.[index]==null && choices[index]===side)
     const sha=version(side)
     const action=chosen?'Elegido':source==null?'Eliminar':full?'Usar archivo':'Usar'
@@ -145,8 +195,10 @@ function Editor({p,w,file,saved}:{p:Project;w:Workspace;file:Data['conflicts'];s
         </Button>
       </View>
       <View style={{maxHeight:full?h*.55:h*.25}}>
-        <ScrollView key={String(full)+index} nestedScrollEnabled contentContainerStyle={{padding:11}}>
-          <Label selectable mono size={code}>{source===null?'Archivo ausente':base.nonUtf8?'Texto con otra codificación':base.binary?'Contenido binario':value?.replace(/\r?\n$/,'') || (value?' ':'Sin líneas')}</Label>
+        <ScrollView key={String(full)+index} nestedScrollEnabled contentContainerStyle={{paddingVertical:9}}>
+          {source===null || base.nonUtf8 || base.binary ? <Hint style={{paddingHorizontal:12}}>
+            {source===null?'Archivo ausente':base.nonUtf8?'Texto con otra codificación':'Contenido binario'}
+          </Hint> : <Lines path={base.path} rows={versions[side]} size={code}/>}
         </ScrollView>
       </View>
     </Card>
@@ -225,15 +277,20 @@ function Editor({p,w,file,saved}:{p:Project;w:Workspace;file:Data['conflicts'];s
         <View style={[row,{paddingLeft:12,paddingRight:4,gap:0}]}>
           <View style={fill}>
             <Label medium>Resultado</Label>
-            {inRegion && <Hint size={12}>Región {index+1} · línea {first}</Hint>}
+            {inRegion && <Hint size={12}>{join('Región '+(index+1),pending.every(c=>c.index>=index) && 'línea '+first)}</Hint>}
             {!inRegion && !choiceOnly && <Hint size={12}>Archivo completo</Hint>}
           </View>
+          {mayWrite && editable && !marked && <Button small variant="quiet" icon={writing?Check:PencilLine} disabled={busy}
+            label={writing?'Dejar de editar el resultado':'Editar el resultado a mano'} onPress={()=>write(!writing)}>{writing?'Listo':'Editar'}</Button>}
           <IconButton label="Deshacer" icon={RotateCcw} onPress={()=>undo()} disabled={!past.length || busy}/>
           <IconButton label="Rehacer" icon={RotateCw} onPress={()=>undo(true)} disabled={!next.length || busy}/>
         </View>
         {whole==='delete' || choiceOnly ? <Hint style={{padding:12}}>{whole==='delete'?'Eliminar archivo':whole?name(whole):'Elige una versión'}</Hint> :
-          <ResultText key={base.version+':'+index+':'+inRegion} code={code} full={!inRegion}
-            editable={mayWrite && !busy} value={entry} onChange={edit} cursor={saved?.cursor} onCursor={cursor}/>}
+          writing && editable ? <ResultText key={base.version+':'+index+':'+inRegion} code={code} full={!inRegion}
+            editable={mayWrite && !busy} focus={!!saved?.writing} value={shown} onChange={edit} cursor={saved?.cursor} onCursor={cursor}/> :
+          <ScrollView key={'read'+index+inRegion} nestedScrollEnabled style={{maxHeight:inRegion?h*.45:h*.72}} contentContainerStyle={{paddingVertical:9}}>
+            <Lines path={base.path} rows={result} size={code} go={inRegion?undefined:move}/>
+          </ScrollView>}
       </Card>
       {markers && (!pending.length || regions?.[index]!=null && pending.some(c=>c.index===index)) &&
         <Banner title="Quita todos los marcadores de conflicto antes de guardar." />}

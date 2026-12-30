@@ -9,6 +9,7 @@ export const savedJob = z.object({
 export type Job = z.infer<typeof savedJob> & { result?: Result; percent?: number; destination?: string
   stopping?: boolean
   module?: string
+  removed?: string
   push?:{remote:string;target:string;sha?:string;lease?:string}
   fetched?:string|null
 }

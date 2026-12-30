@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { View } from 'react-native'
-import { CheckCircle, GitCommitHorizontal, RotateCcw } from 'lucide-react-native'
+import { CheckCircle, GitCommitHorizontal, RotateCcw } from '../components/icons'
 import { sameCommit, type ReviewAction } from '@adar/core'
 import type { Data, Project } from '@adar/mobile-protocol'
 import { confirm } from '../components/dialogs'

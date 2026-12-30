@@ -40,6 +40,22 @@ export interface Network {
   stop():void
 }
 
+/** The command did not answer. Unlike everything it can say, this tells nothing about the network. */
+class NoAnswer extends Error {}
+const RETRIES=3, RETRY_MS=10_000
+
+async function tailscale(args:string[]) {
+  const file=paths.find(p=>existsSync(p))
+  if (!file) throw new Error('Install Tailscale on this Mac and sign in.')
+  const {stdout}=await runFile(file,args,{
+    timeout:5000,maxBuffer:8*1024*1024,
+    // A GUI launch from Finder has no TTY. Make the Standalone and App
+    // Store variants answer as a CLI without opening their app.
+    env:{...process.env,TAILSCALE_BE_CLI:'1'}
+  }).catch(()=>{throw new Error(unavailable)})
+  return stdout
+}
+
 export class Tailscale implements Network {
   private generation=0
   private monitor?:NodeJS.Timeout
@@ -47,24 +63,17 @@ export class Tailscale implements Network {
   private nodes=new Map<string,string>()
   private verified=new Map<string,Promise<string>>()
 
+  constructor(private ask=tailscale,private tunnel=(ip:string)=>tunnelAt(ip)) {}
   private async json(args:string[]) {
-    const file=paths.find(p=>existsSync(p))
-    if (!file) throw new Error('Install Tailscale on this Mac and sign in.')
-    try {
-      const {stdout}=await runFile(file,args,{
-        timeout:5000,maxBuffer:8*1024*1024,
-        // A GUI launch from Finder has no TTY. Make the Standalone and App
-        // Store variants answer as a CLI without opening their app.
-        env:{...process.env,TAILSCALE_BE_CLI:'1'}
-      })
-      return JSON.parse(stdout)
-    } catch {throw new Error(unavailable)}
+    const answer=await this.ask(args).catch((e:Error)=>{throw new NoAnswer(e.message)})
+    try { return JSON.parse(answer) }
+    catch { throw new NoAnswer(unavailable) }
   }
   async inspect():Promise<Host> {
     const generation=this.generation
     const s:Status=await this.json(['status','--json'])
     const url=privateAddress(s),ip=new URL(url).hostname
-    if (generation!==this.generation || !tunnelAt(ip)) throw new Error(unavailable)
+    if (generation!==this.generation || !this.tunnel(ip)) throw new Error(unavailable)
     this.local=ip
     this.nodes=nodesOf(s)
     this.verified.clear()
@@ -72,13 +81,13 @@ export class Tailscale implements Network {
     return {url,node:this.nodes.get(ip)!,name:name || 'Mac'}
   }
   bind(host:Host) {
-    if (!tunnelAt(this.local) || new URL(host.url).hostname!==this.local ||
+    if (!this.tunnel(this.local) || new URL(host.url).hostname!==this.local ||
       this.nodes.get(this.local)!==host.node) throw new Error(unavailable)
     return {address:this.local,port:SERVICE_PORT}
   }
   async peer(ip:string) {
     const expected=this.nodes.get(ip)
-    if (!expected || !isTailAddress(ip) || !tunnelAt(this.local)) throw forbidden()
+    if (!expected || !isTailAddress(ip) || !this.tunnel(this.local)) throw forbidden()
     let check=this.verified.get(ip)
     if (!check) {
       // Only a known node can trigger a lookup. Share the result until the
@@ -99,22 +108,32 @@ export class Tailscale implements Network {
     if (this.nodes.get(ip)!==result) throw forbidden()
     return result
   }
-  current(ip:string,node:string) {return this.nodes.get(ip)===node && tunnelAt(this.local)}
+  current(ip:string,node:string) {return this.nodes.get(ip)===node && this.tunnel(this.local)}
   watch(host:Host,_port:number,lost:(reason:string)=>void) {
     const gen=this.generation
+    let failed=0,since=0
+    const next=(ms:number)=>{
+      this.monitor=setTimeout(check,ms)
+      this.monitor.unref()
+    }
     const check=async()=>{
       try {
         const seen=await this.inspect()
         if (gen!==this.generation) return
         if (seen.url!==host.url || seen.node!==host.node) return lost('The Tailscale address or identity changed.')
-        this.monitor=setTimeout(check,10_000)
-        this.monitor.unref()
-      } catch {
-        if (gen===this.generation) lost(unavailable)
+        failed=0
+        next(10_000)
+      } catch (e) {
+        if (gen!==this.generation) return
+        // A busy Mac can leave the command without an answer. Ask again a few
+        // times and not for long, only while the tunnel is still there. An
+        // answer that says something else always stops at once.
+        if (!failed++) since=Date.now()
+        if (e instanceof NoAnswer && failed<=RETRIES && Date.now()-since<RETRY_MS && this.tunnel(this.local)) return next(1000)
+        lost(unavailable)
       }
     }
-    this.monitor=setTimeout(check,10_000)
-    this.monitor.unref()
+    next(10_000)
   }
   stop() {
     this.generation++

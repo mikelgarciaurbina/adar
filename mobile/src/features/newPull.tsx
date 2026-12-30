@@ -1,16 +1,16 @@
 import { useState } from 'react'
 import { View } from 'react-native'
 import { accessHelp } from '../connection/permissions'
-import { ArrowRight, ArrowUp, Check, ChevronDown, GitBranch, GitPullRequest } from 'lucide-react-native'
+import { ArrowRight, ArrowUp, ChevronDown, GitBranch, GitPullRequest } from '../components/icons'
 import type { Project, Workspace } from '@adar/mobile-protocol'
 import { choose, confirm } from '../components/dialogs'
-import { Banner, Button, Card, Dock, Empty, Hint, Row, Scroll, Tag, Tap, TextBox, Title, fill, inset, row } from '../components/ui'
+import { Banner, Button, Card, Dock, Empty, Hint, Row, Scroll, Tag, Tap, TextBox, Title, Toggle, fill, inset, row } from '../components/ui'
 import { permitted, useLink, useOnline, useRead } from '../connection/session'
 import { matchesPending } from '../connection/receipts'
 import { useText } from '../stores/buffers'
 import { here, show, trackPublication, useFilter } from '../stores/navigation'
-import { useTheme } from '../theme'
-import { Wait, commitCount, currentBranch, git, join, short, useWorkspace } from './git'
+import { touch, useTheme } from '../theme'
+import { Wait, commitCount, currentBranch, finder, git, join, short, useWorkspace } from './git'
 import { account, codeOf, isOpen, keyForPull, noun, owner, provider, where, type Repository } from './reviewModel'
 import { shortProject } from './projectModel'
 
@@ -59,7 +59,7 @@ function Form({p,repo,w}:{p:Project;repo:Repository;w:Workspace}) {
   const action='Crear '+noun(repo)
   const can=permitted(p,'publish') && !!repo.viewer
   async function pick() {
-    const next=await choose('Rama de destino',names.map(value=>({value,label:value,checked:value===base})),owner(repo))
+    const next=await choose('Rama de destino',names.map(value=>({value,label:value,checked:value===base})),owner(repo),finder(names,'Buscar rama'))
     if (next) setBase(next)
   }
   async function submit() {
@@ -86,7 +86,7 @@ function Form({p,repo,w}:{p:Project;repo:Repository;w:Workspace}) {
           action={<Button small onPress={()=>show({kind:'activityResult',receipt:pending.id})}>Ver resultado</Button>}/>}
         <View style={[row,inset,{flexWrap:'wrap'}]}>
           <Tag color={t.accent} mono>{head}</Tag><ArrowRight size={17} color={t.dim}/>
-          <Tap style={[row,{minHeight:40}]} onPress={pick} disabled={!names.length || busy}>
+          <Tap style={[row,{minHeight:touch}]} label={'Rama de destino · '+(base||'Sin base')} onPress={pick} disabled={!names.length || busy}>
             <Tag color={t.good} mono>{base||'Sin base'}</Tag><ChevronDown size={16} color={t.dim}/>
           </Tap>
         </View>
@@ -102,7 +102,7 @@ function Form({p,repo,w}:{p:Project;repo:Repository;w:Workspace}) {
         <View style={[inset,{gap:10}]}>
           <TextBox placeholder="Título" value={title} onChangeText={value=>edit('\n'+value)} maxLength={200} accessibilityLabel="Título" editable={!busy}/>
           <TextBox multiline placeholder="Descripción" accessibilityLabel="Descripción de la solicitud" value={body} onChangeText={description} maxLength={60_000} style={{minHeight:140}} editable={!busy}/>
-          <Card><Row title="Crear como borrador" onPress={()=>toggle(draft?'ready':'draft')} disabled={busy} end={draft?<Check color={t.accent}/>:<Hint>No</Hint>}/>
+          <Card><Toggle title="Crear como borrador" value={draft} change={on=>{if (!busy) toggle(on?'draft':'ready')}}/>
             <Row title="Se publica como" note={account(repo)+' · '+owner(repo)}/></Card>
         </View>
         {!!destination && <Row title="Comparar con la base" note={short(destination.sha)+' → '+short(source.sha)}

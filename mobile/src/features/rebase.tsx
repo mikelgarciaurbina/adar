@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useState } from 'react'
 import { FlatList, View } from 'react-native'
-import { ChevronDown, ChevronUp, GitCommitHorizontal, RotateCcw } from 'lucide-react-native'
+import { ChevronDown, ChevronUp, GitCommitHorizontal, RotateCcw } from '../components/icons'
 import type { Data, Project, Workspace } from '@adar/mobile-protocol'
 import type { RebaseAction } from '@adar/core'
+import { pluralize } from '@adar/core/plural'
 import {
   REBASE_ACTIONS, buildTodo, computeGroups, fullMessage, groupMessage, initialEntries, moveEntry, resultCount,
   setAction, setGroupMessage, setMessage, validateRebase, type RebaseEntry
@@ -43,7 +44,7 @@ function Plan({p,w,base,data,interactive}:{p:Project;w:Workspace;base:string;dat
     issue.message.includes('message')?'El mensaje no puede quedar vacío.':'El commit más antiguo no puede unirse a uno anterior.')
   const baseName = w.refs.branches.find(b=>b.sha===base)?.name ?? w.refs.remotes.find(r=>r.sha===base)?.name ?? short(base)
   const upstream = currentBranch(w)?.upstream
-  const flatten = data.merges>0 ? `Se aplanarán ${data.merges} merges. Pueden perderse cambios hechos en los propios merges.` : ''
+  const flatten = data.merges>0 ? (data.merges===1?'Se aplanará ':'Se aplanarán ')+pluralize(data.merges,'merge')+'. Pueden perderse los cambios hechos al fusionar.' : ''
   const warn = upstream ? 'Si se reescriben commits publicados en '+upstream+' tendrás que revisar un push con lease.' : ''
   const mismatch = data.head.sha!==w.head.sha || data.head.branch!==w.head.branch
   const stale = mismatch || w.stamp+data.version!==stamp
@@ -95,7 +96,7 @@ function Plan({p,w,base,data,interactive}:{p:Project;w:Workspace;base:string;dat
     {stale && <Banner title="El estado en el Mac ha cambiado. Revisa de nuevo el plan."><Button small disabled={mismatch} onPress={()=>reviewed(w.stamp+data.version)}>Revisado</Button></Banner>}
     <FlatList style={fill} data={[...entries].reverse()} keyExtractor={e=>e.commit.sha}
       ListHeaderComponent={<View style={[inset,{paddingVertical:14,gap:12}]}>
-        <Label color={t.mid} size={15}>{entries.length+(entries.length===1?' commit sobre ':' commits sobre ')+baseName+' · '+short(base)+'. El primero es el más reciente.'}</Label>
+        <Label color={t.mid} size={15}>{pluralize(entries.length,'commit')+' sobre '+baseName+' · '+short(base)+'. El primero es el más reciente.'}</Label>
         {!interactive && <Button disabled={!allowed} onPress={()=>show({kind:'rebase',base,interactive:true},p.id,undefined,true)}>Editar el plan</Button>}
         {!!flatten && <Banner title={flatten} />}
         {interactive && entries.length>1000 && <Banner title="Elige un rango más corto para el rebase interactivo (máximo 1.000 commits)." />}
@@ -111,18 +112,18 @@ function Plan({p,w,base,data,interactive}:{p:Project;w:Workspace;base:string;dat
               </Label>
             </Tap>
             <View style={row}>
-              {interactive && <Button small disabled={!allowed || working} icon={ChevronDown} variant={e.action==='drop'?'danger':'normal'} onPress={()=>edit(i)}>{e.action}</Button>}
+              {interactive && <Button small label={'Acción para '+short(e.commit.sha)+' · '+actions[e.action]} disabled={!allowed || working} icon={ChevronDown} variant={e.action==='drop'?'danger':'normal'} onPress={()=>edit(i)}>{e.action}</Button>}
               <Hint style={fill} mono size={12}>{join(short(e.commit.sha),target!=null && '↓ en '+short(entries[target].commit.sha))}</Hint>
             </View>
           </View>
           {interactive && <>
-            <IconButton label="Subir commit" icon={ChevronUp} disabled={!allowed || working || !index} onPress={()=>update(moveEntry(entries,i,i+1))} />
-            <IconButton label="Bajar commit" icon={ChevronDown} disabled={!allowed || working || !i} onPress={()=>update(moveEntry(entries,i,i-1))} />
+            <IconButton label={'Subir '+short(e.commit.sha)} icon={ChevronUp} disabled={!allowed || working || !index} onPress={()=>update(moveEntry(entries,i,i+1))} />
+            <IconButton label={'Bajar '+short(e.commit.sha)} icon={ChevronDown} disabled={!allowed || working || !i} onPress={()=>update(moveEntry(entries,i,i-1))} />
           </>}
         </View>
       }}
       ListFooterComponent={<Card style={{margin:16,padding:14,gap:9}}>
-        <Label medium>{count?(count===1?'Quedará 1 commit':'Quedarán '+count+' commits'):entries.length?'No se conservarán commits':'No hay commits propios que reordenar'}</Label>
+        <Label medium>{count?(count===1?'Quedará ':'Quedarán ')+pluralize(count,'commit'):entries.length?'No se conservarán commits':'No hay commits propios que reordenar'}</Label>
         {!!message && <Label size={14} color={t.bad}>{message}</Label>}
         {!!warn && <Hint color={t.warn}>{warn}</Hint>}
         {groups.groups.filter(g=>g.squashMembers.length).map(g=><Hint key={g.head}>{groupMessage(entries,g)}</Hint>)}

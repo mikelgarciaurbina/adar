@@ -1,6 +1,7 @@
 // Branches & HEAD: checkout, create/delete/rename, upstreams, fast-forward, moving a branch, reset.
 
-import { lstat } from 'node:fs/promises'
+import type { Stats } from 'node:fs'
+import { lstat, readdir } from 'node:fs/promises'
 import { join } from 'node:path'
 import { AdarError } from '@shared/errors'
 import type { ResetMode } from '@shared/types'
@@ -32,32 +33,75 @@ const RESET_MODES: readonly ResetMode[] = ['soft', 'mixed', 'hard', 'keep']
 
 export type KnownCheckout = {sha:string;branch?:string;remote?:string}
 
-/** Git's --keep can replace an ignored file. Read the additions from
- * the destination's point of view (missing from the index, even after
- * a staged deletion). Reject existing leaves and non-directory parents.
- * The mobile review cannot have covered these untracked contents. */
-export async function protectUntracked(ctx:GitContext,repo:string,sha:string) {
+/** The title Git gives the merge of a name, for a merge of the exact commit
+ * reviewed: that one alone would be called "Merge commit '69f3…'". */
+export async function mergeTitle(ctx:GitContext,repo:string,ref:string,sha:string) {
+  const [,group,name]=/^refs\/(heads|remotes|tags)\/([^\n]+)$/.exec(ref) ?? []
+  if (!name || !/^[a-f0-9]{40}(?:[a-f0-9]{24})?$/.test(sha)) throw invalid('Expected a branch or a tag')
+  const type=group==='heads'?'branch':group==='tags'?'tag':'remote-tracking branch'
+  const {stdout}=await ctx.git(repo,['fmt-merge-msg','--no-log'],{input:`${sha}\t\t${type} '${name}' of .\n`})
+  return stdout.trim()
+}
+
+/** Git's --keep can replace an ignored file, and so can a merge. Read the
+ * additions from the destination's point of view (missing from the index,
+ * even after a staged deletion) and look at what is on disk in their place.
+ * It may go only if Git tracks it: the same file under another case, a file
+ * that becomes a folder or a folder of tracked files that becomes a file.
+ * The mobile review cannot have covered anything else. */
+export async function protectUntracked(ctx:GitContext,repo:string,sha:string,merge=false) {
   if (!/^[a-f0-9]{40}(?:[a-f0-9]{24})?$/.test(sha)) throw invalid('Expected a commit')
+  let tree=sha
+  if (merge) {
+    // A merge does not bring back what this side stopped tracking. Ask Git for
+    // the files it would leave. Before 2.38 it cannot say: check every one.
+    const result=await ctx.git(repo,['merge-tree','--write-tree','-z','--name-only','HEAD',sha],{allowFailure:true})
+    const [written]=result.stdout.split('\0')
+    if (result.code<2 && /^[a-f0-9]{40}(?:[a-f0-9]{24})?$/.test(written)) tree=written
+  }
   const {stdout}=await ctx.git(repo,['diff','--cached','--no-ext-diff','--no-textconv','--no-renames',
-    '--name-only','-z','--diff-filter=D',sha,'--'])
+    '--name-only','-z','--diff-filter=D',tree,'--'])
   const paths=stdout.split('\0').filter(Boolean)
   const directories=new Set<string>()
+  const occupied=new Map<string,Stats>()
   const stop=()=>new AdarError({code:'DIRTY_WORKTREE',message:'An untracked file could be overwritten.'})
+  const at=(name:string)=>lstat(join(repo,name)).catch(e=>{ if (e.code!=='ENOENT') throw stop() })
   const check=async (name:string)=>{
     const parts=name.split('/')
-    let path=repo
-    for (const [i,part] of parts.entries()) {
-      if (!part || part==='.' || part==='..' || part.includes('\ufffd')) throw stop()
-      path=join(path,part)
-      const leaf=i===parts.length-1
-      if (!leaf && directories.has(path)) continue
-      const st=await lstat(path).catch(e=>{ if (e.code!=='ENOENT') throw stop() })
+    if (parts.some(part=>!part || part==='.' || part==='..' || part.includes('\ufffd'))) throw stop()
+    for (let i=1;i<=parts.length;i++) {
+      const path=parts.slice(0,i).join('/')
+      if (i<parts.length && directories.has(path)) continue
+      const st=await at(path)
       if (!st) break
-      if (leaf || !st.isDirectory()) throw stop()
-      directories.add(path)
+      if (i<parts.length && st.isDirectory()) directories.add(path)
+      else { occupied.set(path,st);break }
     }
   }
   for (let i=0;i<paths.length;i+=48) await Promise.all(paths.slice(i,i+48).map(check))
+  if (!occupied.size) return
+  // Names that differ in case can be one file or two, depending on the disk.
+  const key=(name:string)=>name.normalize('NFC').toLowerCase()
+  const tracked=new Map<string,string[]>()
+  for (const name of (await ctx.git(repo,['ls-files','-z'])).stdout.split('\0')) {
+    if (name) tracked.set(key(name),[...tracked.get(key(name))??[],name])
+  }
+  const release=async (name:string,st:Stats)=>{
+    if (st.isDirectory()) {
+      for (const child of await readdir(join(repo,name)).catch(()=>{ throw stop() })) {
+        const path=name+'/'+child, inner=await at(path)
+        if (inner) await release(path,inner)
+      }
+      return
+    }
+    for (const known of tracked.get(key(name))??[]) {
+      const same=await at(known)
+      if (same && same.ino===st.ino && same.dev===st.dev) return
+    }
+    throw stop()
+  }
+  const found=[...occupied]
+  for (let i=0;i<found.length;i+=48) await Promise.all(found.slice(i,i+48).map(([name,st])=>release(name,st)))
 }
 
 /** Mobile has already reviewed a specific local or remote branch. Git's

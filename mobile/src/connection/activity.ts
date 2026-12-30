@@ -1,18 +1,21 @@
+import { agentTask } from '@adar/core/agentTask'
 import type { MobileTerminal } from '@adar/mobile-protocol'
 
-function title(t: MobileTerminal) {
+function title(t: MobileTerminal, folder: string) {
   if (!t.agent && !t.busy && t.process) return t.process
-  return t.title && t.agent && t.title !== t.process ? t.title : t.name === 'Terminal' ? t.process || t.name : t.name
+  const task = t.title && t.agent && agentTask({title:t.title,agent:t.agent,folders:[folder],own:[t.name,t.process]})
+  return task || (t.name === 'Terminal' ? t.process || t.name : t.name)
 }
 
 // Two launchers can have the same title, project and start time. Number
 // collisions in launch order, never in the changing order of the inbox.
 // The prefix stays visible on narrow screens. Actions use the session ID.
-export function namedSession(t: MobileTerminal, sessions: readonly MobileTerminal[]) {
-  const name = title(t)
+// `folder` is the name of its project, which some agents add to their title.
+export function namedSession(t: MobileTerminal, sessions: readonly MobileTerminal[], folder = '') {
+  const name = title(t, folder)
   let duplicate = false, number = 1
   for (const other of sessions) {
-    if (other.id === t.id || other.project !== t.project || title(other) !== name) continue
+    if (other.id === t.id || other.project !== t.project || title(other, folder) !== name) continue
     duplicate = true
     if (other.startedAt < t.startedAt || (other.startedAt === t.startedAt && other.id < t.id)) number++
   }

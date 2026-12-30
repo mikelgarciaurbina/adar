@@ -1,4 +1,5 @@
 import type { Data, Target } from '@adar/mobile-protocol'
+import { pluralize } from '@adar/core/plural'
 
 export type Diff = Data['diff']
 export type Line = Diff['hunks'][number]['lines'][number]
@@ -147,7 +148,7 @@ export function selectionFor(selection:Selection|undefined,version:string,contex
   return {lost, picked}
 }
 export function discardMessage(path:string,status:string,count=0) {
-  return path+'\n'+(count ? 'Se perderán '+count+(count===1?' línea seleccionada.':' líneas seleccionadas.') :
+  return path+'\n'+(count ? (count===1?'Se perderá ':'Se perderán ')+pluralize(count,'línea seleccionada','líneas seleccionadas')+'.' :
     status==='untracked' ? 'Se borrará el archivo sin seguimiento en el Mac.' :
     'Perderás los cambios sin preparar en el Mac. Se conservará lo preparado.')
 }

@@ -13,7 +13,8 @@ private final class Link: @unchecked Sendable {
   private let promise: Promise
   private var done = false
   private var verified = false
-  private var attempted = false
+  // What a connection that ends before it is verified says of the Mac.
+  private var refusal = "OFFLINE"
   private var queuedBytes = 0
   private var reply = Reply()
 
@@ -29,8 +30,9 @@ private final class Link: @unchecked Sendable {
     sec_protocol_options_set_tls_resumption_enabled(security, false)
     sec_protocol_options_set_verify_block(security, { [weak self] _, trust, complete in
       guard let self, !self.done else { complete(false); return }
-      self.attempted = true
-      self.verified = target.verify(sec_trust_copy_ref(trust).takeRetainedValue())
+      let check = target.verify(sec_trust_copy_ref(trust).takeRetainedValue())
+      self.verified = check == .valid
+      self.refusal = check == .date ? "CERTIFICATE" : check == .mismatch ? "PIN" : "OFFLINE"
       complete(self.verified)
     }, queue)
     let tcp = NWProtocolTCP.Options()
@@ -63,7 +65,7 @@ private final class Link: @unchecked Sendable {
         if self.socket { self.receiveFrame() }
         else { self.post(target.ip, route, token, body) }
       case .failed, .cancelled, .waiting:
-        self.end(self.attempted && !self.verified ? "PIN" : "OFFLINE")
+        self.end(self.refusal)
       default: break
       }
     }
@@ -78,7 +80,7 @@ private final class Link: @unchecked Sendable {
     connection.cancel()
     finished()
     if socket {
-      if reason != "CANCELLED" { emit(["code": reason == "PIN" ? 4012 : close]) }
+      if reason != "CANCELLED" { emit(["code": reason == "PIN" ? 4012 : reason == "CERTIFICATE" ? 4013 : close]) }
     } else if let (status, body) = result {
       promise.resolve(["status": status, "body": body] as [String: Any])
     } else {

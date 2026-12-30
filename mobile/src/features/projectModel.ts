@@ -1,3 +1,4 @@
+import { pluralize } from '@adar/core/plural'
 import { action, remoteAddress, type Action, type Project } from '@adar/mobile-protocol'
 
 export type Adding = 'open' | 'init' | 'clone'
@@ -34,6 +35,25 @@ export function branch(p: Project) {
 }
 export const projectLabel = (p: Project) => [shortProject(p), branch(p)].filter(Boolean).join(' / ')
 
+// A worktree says whose it is, or only that it is one when this device
+// cannot see the main repository.
+export const worktree = (p: Project) => p.worktreeOf === undefined ? '' : p.worktreeOf ? 'worktree de ' + p.worktreeOf : 'worktree'
+export const projectNote = (p: Project) => [branch(p), worktree(p), p.location].filter(Boolean).join(' · ')
+
+type Look = { id: string; name: string; color: string; icon: string; local?: boolean }
+// The Mac does not send a group's folder. Two groups with the same name are
+// told apart by the projects they hold.
+export function groupNote(g: Look, groups: Look[], projects: Project[]) {
+  if (!groups.some(other => other.id !== g.id && other.name === g.name)) return ''
+  const names = projects.filter(p => p.groupId === g.id && !p.groupSession).map(p => p.name)
+  return names.slice(0,2).join(', ') + (names.length > 2 ? ' y ' + (names.length - 2) + ' más' : '')
+}
+// Only what the user changed. An icon or a colour chosen on the Mac may be in
+// none of the lists offered here, and has to stay as it is.
+export function restyle({ id,name,color,icon,local }: Look, field: 'name' | 'icon' | 'color', value: string): Look {
+  return { id,name,color,icon,local,[field]:value }
+}
+
 // Keep the visible name first for voice commands. The group disambiguates
 // repositories with the same name, even when the heading is off screen.
 export function projectRowLabel(p: Project, note: string, pending: boolean, recent: boolean) {
@@ -42,10 +62,10 @@ export function projectRowLabel(p: Project, note: string, pending: boolean, rece
   const status = [
     p.active && !recent && 'Activa en el Mac',
     pending && 'Un agente necesita respuesta',
-    p.conflicts && (p.conflicts === 1 ? '1 conflicto' : p.conflicts + ' conflictos'),
-    p.changes && (p.changes === 1 ? '1 cambio' : p.changes + ' cambios'),
-    p.ahead && (p.ahead === 1 ? '1 commit por subir' : p.ahead + ' commits por subir'),
-    p.behind && (p.behind === 1 ? '1 commit por traer' : p.behind + ' commits por traer')
+    p.conflicts && pluralize(p.conflicts,'conflicto'),
+    p.changes && pluralize(p.changes,'cambio'),
+    p.ahead && pluralize(p.ahead,'commit') + ' por subir',
+    p.behind && pluralize(p.behind,'commit') + ' por traer'
   ]
   return [...identity, ...status].filter(Boolean).join(', ')
 }

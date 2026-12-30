@@ -6,6 +6,7 @@ import { AGENT_NAMES, agentIn, agentOfCommand, isGroupOwner, topState, wslDistro
 import { lostReminders } from '@shared/reminders'
 import { pluralize } from '@renderer/lib/format'
 import { groupOf } from '@renderer/lib/tabGroups'
+import { agentTask } from '../../../../../packages/core/agentTask'
 
 /**
  * What runs in a terminal, in a few words: the launcher or agent while its program runs, else the command the shell
@@ -17,38 +18,11 @@ export function terminalLabel(info: TerminalInfo | undefined): string {
   return info.process || 'shell'
 }
 
-/** What agents call their terminal before they have a task to name. */
-const AGENT_TITLES = new Set(['claude code', 'claude', 'codex', 'openai codex', 'gemini cli', 'grok', 'ready', 'working…', 'action required'])
-
-/** Gemini CLI: "✦  Fix the form (landing)". Grok: "⠋ - Thinking - Fix the form - grok", the activity only while it works. */
-function ownWords(info: TerminalInfo): string {
-  const agent = agentIn(info)
-  if (agent === 'gemini') return info.title.replace(/\s\([^()]*\)\s*$/, '')
-  if (agent !== 'grok') return info.title
-  const parts = info.title.split(' - ').filter((p) => p !== 'grok' && !/^⚠/u.test(p))
-  return (/^[\u2801-\u28ff]$/.test(parts[0] ?? '') ? parts.slice(2) : parts).join(' - ')
-}
-
-/**
- * An agent's own words for its task, from the title it gives its terminal ("✳ Fix the login form" → "Fix the login
- * form": the mark in front says it is working, which the dot already does); '' while the title only names the program.
- * Codex adds its folder and, while it waits, "Action Required" ("[ ! ] Action Required | Fix the login form | landing"):
- * those are left out too.
- */
+/** An agent's own words for its task, from its terminal's title; '' while that only names the program. */
 export function taskOf(info: TerminalInfo): string {
-  const folders = new Set([info.cwd, info.owner].map((p) => (p.split(/[\\/]/).filter(Boolean).pop() ?? '').toLowerCase()))
-  const task = ownWords(info)
-    .replace(/^(?:[\p{S}\p{P}]\s+)+/u, '')
-    .split(' | ')
-    .map((part) => part.trim())
-    .filter((part) => part && !folders.has(part.toLowerCase()) && !/^action required$/i.test(part))
-    .join(' | ')
-  const low = task.toLowerCase()
-  if (!task || AGENT_TITLES.has(low)) return ''
-  if ([info.name, info.process, info.command].some((own) => own && own.toLowerCase() === low)) return ''
-  // A shell's own title for what it runs is the command again, perhaps cut short.
-  if (info.command && info.command.toLowerCase().startsWith(low.replace(/(\.{3}|…)$/, ''))) return ''
-  return task
+  const { title, name, process, command } = info
+  const folders = [info.cwd, info.owner].map((p) => p.split(/[\\/]/).filter(Boolean).pop() ?? '')
+  return agentTask({ title, agent: agentIn(info), folders, own: [name, process, command], command })
 }
 
 /** A terminal tab's words: what it is and, after it and dimmer, an agent's task. */

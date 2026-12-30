@@ -43,6 +43,36 @@ export function halves(width: number, height: number, insets: Insets, region?: D
   return { axis: region.axis, before, after, gap: length - before - after }
 }
 
+// Text on a bar, a tab or a badge stops growing here, or its neighbours
+// would leave the screen. Titles and content follow the device to the end.
+export const barScale = 1.35
+export const capped = (scale: number, most = barScale) => Math.min(scale, most)
+
+// Text this large leaves no room beside a name: what follows it goes below.
+export const large = 1.5
+
+// The least of its row that a title keeps, so what no longer fits beside it
+// drops to the next line. It is a share and a minimum on purpose: as a basis,
+// Yoga can go on with an earlier and much smaller measure of the title.
+export function titleShare(scale: number, normal = 45) {
+  return `${scale >= large ? 62 : normal}%` as const
+}
+
+// The most a sheet can take of a window which already excludes the keyboard.
+// A strip of the page below stays in sight unless there is little room.
+export function sheetHeight(available: number, top: number) {
+  const free = Math.max(0, available - top)
+  return free < 480 ? free : Math.min(available * .92, free - 8)
+}
+
+// The window's own height, from what its content measures. The keyboard only
+// takes from it for a while: a page under a sheet keeps its full size.
+export interface Frame { window: string; height: number; full: number }
+export function measured(before: Frame, window: string, height: number): Frame {
+  const full = before.window === window ? Math.max(before.full, height) : height
+  return before.window === window && before.height === height && before.full === full ? before : { window, height, full }
+}
+
 export function panelCount(w: number, h: number, scale: number, fold?: Halves) {
   if (fold?.axis === 'vertical') return Math.min(fold.before,fold.after) >= 238 * scale ? 2 : 1
   if (fold?.axis === 'horizontal' || h / scale < 480 || w / scale < 600) return 1
@@ -64,6 +94,17 @@ export function noticeFrame(w: number, h: number, scale: number, list: boolean, 
     frame: { left, width, ...(bottom ? { bottom: 12 } : { top: Math.min(68, height * .17) }) },
     compact: width / scale < 250
   }
+}
+
+// The strip the system reserves on a side, the free part of its height and the
+// axis its clock and controls share, which is not the middle of the strip.
+export type Rail = { x: number; y: number; width: number; height: number; center?: number }
+
+// As wide as the nearest side allows, so the tabs share that axis.
+export function railMargins({ x, width, center = x + width / 2 }: Rail) {
+  const axis = center - x
+  const half = Math.min(axis, width - axis, 41) - 3
+  return { paddingLeft: axis - half, paddingRight: width - axis - half }
 }
 
 export function paneWidths(width: number, scale: number, count: number, a: number, b: number, fold?: Halves) {

@@ -14,6 +14,16 @@ export function narrow(projects: Scope[], access: Selection[]) {
   })
 }
 
+/** After a restart the Mac lists only the folders it has opened again. One
+ * that is missing keeps its grant: hide it, with all that was not saved, and
+ * let it come back when it is listed. Only `access`, the Mac's own list of
+ * grants, or a folder that no longer exists as such (`retired`) drops it. */
+export function settle(before: Scope[], listed: Scope[], access?: Selection[], retired:(id:string)=>boolean=()=>false) {
+  const ids = new Set(listed.map(p => p.id))
+  const hidden = before.filter(p => !ids.has(p.id) && !retired(p.id)).map(p => ({ ...accessOf(p), available: false }))
+  return [...listed, ...(access ? narrow(hidden,access) : hidden)]
+}
+
 export function reductions(before: Scope[], after: Scope[]) {
   const current = new Map(after.map(p => [p.id,p]))
   const changed = new Set<string>()
@@ -21,6 +31,7 @@ export function reductions(before: Scope[], after: Scope[]) {
   const files = new Set<string>()
   const output = new Set<string>()
   const agents = new Set<string>()
+  const away = new Set<string>()
   for (const p of before) {
     const next = current.get(p.id)
     const lost = (grant: Grant) => p.grants.includes(grant) && !next?.grants.includes(grant)
@@ -28,9 +39,10 @@ export function reductions(before: Scope[], after: Scope[]) {
     if (removed.has(p.id) || lost('files')) files.add(p.id)
     if (removed.has(p.id) || lost('output')) output.add(p.id)
     if (output.has(p.id) || lost('agents')) agents.add(p.id)
-    if (!next || p.available && !next.available || p.grants.some(lost)) changed.add(p.id)
+    if (next && p.available && !next.available) away.add(p.id)
+    if (!next || away.has(p.id) || p.grants.some(lost)) changed.add(p.id)
   }
-  return { changed, removed, files, output, agents }
+  return { changed, removed, files, output, agents, away }
 }
 export type Reductions = ReturnType<typeof reductions>
 

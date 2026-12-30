@@ -8,7 +8,7 @@ import { currentSource, includedNotes, workPair, type WorkMessage } from '../src
 import { finishPublication, here, markReview, pop, put, resetNavigation, restrictNavigation, selectReviewSection, show, trackPublication, useNavigation } from '../src/stores/navigation'
 import { hosting } from '@adar/mobile-protocol/test/hosting'
 import {
-  activityOf, agentMessage, linksForCommit, codeOf, commentIds, keyForPull, matches, mergeReasons, noun, privateKey, published, suggest, comparisonId, viewedState, retargeted, noteTarget, otherVersion, reference, inspected, inspectionBase, reviewedPair, requestFor, type Note, type Attempt
+  activityOf, agentMessage, linksForCommit, codeOf, commentIds, keyForPull, matches, mergeReasons, noun, privateKey, published, suggest, viewedState, retargeted, noteTarget, otherVersion, reference, inspected, inspectionBase, reviewedPair, requestFor, type Note, type Attempt
 } from '../src/features/reviewModel'
 
 const project={id:'one',branch:'feature/pagos',name:'api'} as Project
@@ -92,26 +92,36 @@ test('Identify only new comments by this account on the same side, file, line an
   assert.match(agentMessage([note],'origin/main'),/src\/receipts\.ts:1 · My comment/)
 })
 
-test('viewed marks follow unchanged files only on the same base and do not override the provider',()=>{
+// Until 2026-12-30 the mark kept the comparison it was made in, and another
+// one on screen («Solo lo nuevo») was told as a change in the file itself.
+test('a viewed file has changed only when its content differs, whatever is being compared',()=>{
   const {pr,review}=hosting(head,base)
   const seen={head,base:pr.baseRef,baseSha:base,at:pr.createdAt}
-  const version={head,comparison:comparisonId(base,pr,review),remote:true}
+  const version={head,base:pr.baseRef,remote:true}
   assert.equal(viewedState(undefined,version,'viewed'),'viewed')
   assert.equal(viewedState(version,version,'unviewed'),'unviewed')
   assert.equal(viewedState(version,version,'changed'),'changed')
+  assert.equal(viewedState(version,version,'viewed'),'viewed')
   const later={...version,head:'3'.repeat(40)}
   assert.equal(viewedState(version,later,'viewed',true),'changed')
-  assert.equal(viewedState(version,later,'viewed'),'changed')
   assert.equal(viewedState(version,later,'viewed',false),'viewed')
+  // Not compared yet, or no longer possible: neither viewed nor changed.
+  assert.equal(viewedState(version,later,'viewed'),'unviewed')
   const local={...version,remote:false}
   assert.equal(viewedState(local,local),'viewed')
+  assert.equal(viewedState(local,{...local,head:later.head},undefined,true),'changed')
+  assert.equal(viewedState(local,{...local,head:later.head}),'unviewed')
   assert.equal(viewedState(version,local),'unviewed')
+  // Another target branch is another diff. It is to be seen, not a change,
+  // and GitHub's own mark is still GitHub's to take away.
+  assert.equal(viewedState(local,{...local,base:'release'},undefined,false),'unviewed')
+  assert.equal(viewedState(version,{...version,base:'release'},'viewed'),'viewed')
+  // The private review has no target branch: its base moves with every merge.
+  const own={head,base:undefined,remote:false}
+  assert.equal(viewedState(own,{...own}),'viewed')
   assert.ok(!retargeted(seen,pr,review))
   pr.baseRef='release'
   assert.ok(retargeted(seen,pr,review))
-  const next={...local,comparison:comparisonId(base,pr,review)}
-  assert.equal(viewedState(local,next,undefined,false),'changed')
-  assert.equal(viewedState(next,{...next,comparison:comparisonId('4'.repeat(40),pr,review)}),'changed')
   assert.ok(retargeted(seen,{...pr,baseRef:'main'},{...review,baseSha:'5'.repeat(40)}))
 })
 

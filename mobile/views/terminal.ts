@@ -51,6 +51,9 @@ textarea.setAttribute('autocorrect', 'off')
 textarea.setAttribute('autocapitalize', 'none')
 textarea.spellcheck = false
 textarea.setAttribute('autocomplete','off')
+// xterm's own nowrap collapses the space the field starts with. WebKit then
+// puts the caret before it, and what is dictated or corrected cannot be read.
+textarea.style.whiteSpace = 'pre'
 let control = 0
 let keySequence = 0
 let interrupted = false

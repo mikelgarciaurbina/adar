@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import type { Target } from '@adar/mobile-protocol'
 import { diffRows, selectionFor, sides, type Diff, type Line } from '../src/features/diffModel'
-import { nearLine, editorLocation, liveEntries, modeChange, noteStillHere, relocate, resizeSelection, visiblePlace } from '../src/features/diffLocation'
+import { askedFor, keepPlace, nearLine, editorLocation, liveEntries, modeChange, noteStillHere, relocate, resizeSelection, visiblePlace } from '../src/features/diffLocation'
 
 const c=(oldLine:number|null,newLine:number|null,content:string):Line=>({oldLine,newLine,content,
   type:oldLine==null?'add':newLine==null?'del':'context'})
@@ -82,4 +82,25 @@ test('Reading can return to the nearest surviving row even when a selection must
     assert.equal(nearLine({oldLine:10,newLine:null},rows),'0.5')
     assert.equal(nearLine({oldLine:null,newLine:null},rows),undefined)
   }
+})
+
+test('A diff opened at a line keeps it with more context, and finds the one that was hidden',()=>{
+  for (const split of [false,true]) {
+    const rows=diffRows(to,split).rows
+    const top=from.hunks[1].lines[0]
+    // The marked line stays marked and the reader stays where it was.
+    const kept=keepPlace({from,top,line:askedFor(from.hunks[0].lines[0])},to,rows)
+    assert.deepEqual([kept.marked?.line.content,kept.top,kept.asked,kept.changed],['before','0.6',undefined,false])
+    // A thread on line 6 had nothing to show with less context. Go to it now.
+    const found=keepPlace({from,top,line:{line:6,side:'RIGHT'},hidden:true},to,rows)
+    assert.deepEqual([found.marked?.line.content,found.top],['6',found.marked?.key])
+    // Still out of sight: the next wider context looks for it again.
+    const missing=keepPlace({from,top,line:{line:40},hidden:true},to,rows)
+    assert.deepEqual([missing.marked,missing.top,missing.asked],[undefined,'0.6',{line:40}])
+  }
+  // Another version meanwhile: a number alone never marks a line.
+  const other=structuredClone(to)
+  other.hunks[0].lines[1].content='changed'
+  const moved=keepPlace({from,top:from.hunks[0].lines[0],line:{line:4}},other,diffRows(other,false).rows)
+  assert.deepEqual([moved.marked,moved.top,moved.asked,moved.changed],[undefined,undefined,undefined,true])
 })

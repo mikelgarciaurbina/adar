@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
 import { projectLabel } from './projectModel'
 import { FlatList, View } from 'react-native'
-import { ChevronDown, ChevronRight, Ellipsis, File, FileLock2, FilePenLine, FileText, Folder, FolderGit2, FolderOpen, Image, NotebookPen, Plus, Trash2 } from 'lucide-react-native'
+import { ChevronDown, ChevronRight, Ellipsis, File, FileLock2, FilePenLine, FileText, Folder, FolderGit2, FolderOpen, Image, NotebookPen, Plus, Trash2 } from '../components/icons'
 import type { Data, Project } from '@adar/mobile-protocol'
 import { checkNewPath, draftTitle, isGitInternal, isMarkdownPath, isPicturePath } from '@adar/core'
 import { Banner, Bar, Button, Denied, Dot, Empty, Find, Hint, IconButton, Label, Row, Scroll, Section, Tag, Tap, fill, inset, row } from '../components/ui'
@@ -10,7 +10,8 @@ import { notify, permitted, read, run, useOnline, useRead } from '../connection/
 import { bufferKey, closeBuffer, useBuffers } from '../stores/buffers'
 import { here, pop, put, selectProject, show, useFilter, useNavigation } from '../stores/navigation'
 import { useTheme, touch } from '../theme'
-import { Wait, baseName, copy, directory, join, useWorkspace } from './git'
+import { Beside, Wait, baseName, copy, directory, join, useWorkspace } from './git'
+import { fileMarks } from './changeModel'
 import { buildTree, compareNodes, sensitive, visibleTree, type Node } from './fileModel'
 
 const where = (p:Project) => p.id+'/folder'
@@ -122,10 +123,14 @@ function Explorer({p,selected}:{p:Project;selected?:string}) {
     const Glyph=folder?n.open?FolderOpen:Folder:n.kind==='repository'?FolderGit2:secret?FileLock2:isPicturePath(n.path)?Image:isMarkdownPath(n.path)?FileText:File
     const state=n.status
     const ink=state==='deleted'||state==='conflicted'?t.bad:state==='added'||state==='untracked'?t.good:state?t.warn:t.text
+    const mark=state && fileMarks[state as keyof typeof fileMarks]
     const dirty=buffers[bufferKey(p.id,n.path)]
+    const unsaved=!!dirty && (dirty.original!==dirty.text || !!dirty.merge)
     return <View style={[row,{minHeight:touch,paddingLeft:12+Math.min(n.level,7)*18,gap:2,backgroundColor:n.path===selected?t.selected:undefined}]}>
       <Tap onPress={()=>press(n)} longPressLabel="Más opciones" onLongPress={()=>actions(n)} style={[row,fill,{minHeight:touch,gap:8,paddingVertical:6}]}
-        label={join(n.name,folder && 'Carpeta',n.ignored && 'Ignorado',state)}>
+        expanded={folder && !n.lazy && !needle?!!n.open:undefined}
+        label={join(n.name,folder && 'Carpeta',n.kind==='repository' && 'Repositorio',n.ignored?'Ignorado':secret && 'Sensible',
+          mark && (folder?'Con cambios':mark[1]),unsaved && 'Sin guardar',!!needle && directory(n.path))}>
         <View style={{width:16}}>
           {folder && (n.open?<ChevronDown size={16} color={t.dim}/>:<ChevronRight size={16} color={t.dim}/>)}
         </View>
@@ -135,8 +140,8 @@ function Explorer({p,selected}:{p:Project;selected?:string}) {
           {!!needle && !!directory(n.path) && <Hint size={12} lines={1}>{directory(n.path)}</Hint>}
         </View>
         {secret && <Hint size={12}>{n.ignored?'Ignorado':'Sensible'}</Hint>}
-        {dirty && (dirty.original!==dirty.text || dirty.merge) && <Dot color={t.warn}/>}
-        {state && (folder?<Dot color={ink}/>:<Tag mono color={ink}>{state==='untracked'?'?':state.slice(0,1).toUpperCase()}</Tag>)}
+        {unsaved && <Dot color={t.warn}/>}
+        {state && (folder?<Dot color={ink}/>:<Tag mono color={ink}>{mark?.[0] ?? state.slice(0,1).toUpperCase()}</Tag>)}
       </Tap>
       <IconButton icon={Ellipsis} size={16} label={'Opciones de '+n.name} onPress={()=>actions(n)} />
     </View>
@@ -167,9 +172,9 @@ function Explorer({p,selected}:{p:Project;selected?:string}) {
       ListHeaderComponent={<>
         {!dir && !needle && opened}
         {!dir && !!matches.length && <><Section title="Borradores" />
-          {matches.map(d=><Row key={d.id} title={d.title||'Sin título'} icon={NotebookPen} selected={d.id===selected}
-            end={allowed?<IconButton icon={Trash2} label={'Eliminar borrador · '+(d.title||'Sin título')} disabled={!online} onPress={()=>deleteDraft(p,d)}/>:false}
-            onPress={()=>documentPage(p,'Borrador',{draft:d.id})}/>)}
+          {matches.map(d=><Beside key={d.id} button={allowed && <IconButton icon={Trash2} label={'Eliminar borrador · '+(d.title||'Sin título')} disabled={!online} onPress={()=>deleteDraft(p,d)}/>}>
+            <Row title={d.title||'Sin título'} icon={NotebookPen} selected={d.id===selected} end={false}
+              onPress={()=>documentPage(p,'Borrador',{draft:d.id})}/></Beside>)}
         </>}
         {drafts.isError && <Banner title="No se pudieron leer los borradores" onPress={()=>drafts.refetch()} />}
         <Section title={needle?'Resultados · '+results.length:'Archivos'} end={!!expanded.size && !needle &&

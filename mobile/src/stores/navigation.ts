@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { create } from 'zustand'
 import type { Data, Result, Target } from '@adar/mobile-protocol'
 import type { Attempt, Note, Seen, Viewed, WorkMessage, WorkSource } from '../features/reviewModel'
@@ -214,6 +215,36 @@ export function show(detail: Detail | StatusPage, project?: string, section?: Se
   }
   navigate({ ...before, preview:undefined, detail, project: next, section: section ?? (next === before.project ? before.section : undefined) }, replace)
 }
+// On a phone these are answered over the page they were opened from. They
+// are pages like the others: receipts, drafts and Back work the same.
+const sheets=new Set<string|undefined>(['launcher','sync','palette','mergeReview','turn','connection'])
+export const isSheet=(page:Page)=>sheets.has(page.detail?.kind)
+// The page to draw under a sheet. Without one, as after opening a link, the
+// sheet is a page of its own.
+export function pageUnder(pages:Page[],drawable:(page:Page)=>boolean):Page|undefined {
+  if (!isSheet(pages[pages.length-1])) return
+  for (let i=pages.length-2;i>=0;i--) if (!isSheet(pages[i])) return drawable(pages[i]) ? pages[i] : undefined
+}
+// Something written goes with this page. A tap beside the sheet must not
+// lose it: only its close button, Back or the escape gesture do.
+export function holdsText({detail:d}:Page) {
+  if (d?.kind==='launcher') return !!d.prompt
+  if (d?.kind!=='sync' || !d.draft) return false
+  const {target,branch,remote,upstream}=d.draft
+  return target!==branch && remote+'/'+target!==upstream
+}
+// What was chosen on a page. Unfolding a phone moves that page from its
+// sheet to a panel, which mounts it again.
+const held=new WeakMap<Page,Map<string,unknown>>()
+export function useHeld<T>(name:string,initial:T) {
+  const [page]=useState(here)
+  const [value,set]=useState(()=>held.get(page)?.has(name) ? held.get(page)!.get(name) as T : initial)
+  return [value,(next:T)=>{
+    held.set(page,(held.get(page) ?? new Map<string,unknown>()).set(name,next))
+    set(()=>next)
+  }] as const
+}
+
 let backGuard:(()=>boolean)|undefined
 export function guardBack(guard:()=>boolean) {
   backGuard=guard
@@ -222,7 +253,8 @@ export function guardBack(guard:()=>boolean) {
 export function pop(bypass=false) {
   const s = useNavigation.getState()
   if (s.focused) { useNavigation.setState({ focused: false }); return true }
-  if (bypass !== true && backGuard?.()) return true
+  // The guard belongs to an editor or a web page, which may be under a sheet.
+  if (bypass !== true && !isSheet(here()) && backGuard?.()) return true
   if (s.pages.length <= 1) return false
   const pages=s.pages.slice(0,-1)
   useNavigation.setState({pages,graph:graphAt(pages.at(-1)!,s.graph),serial:s.serial+1})
@@ -300,10 +332,11 @@ function without<T>(values:Record<string,T>, ids:Set<string>) {
   }
   return Object.fromEntries(Object.entries(values).filter(([key])=>keep(key)))
 }
-export function restrictNavigation({ removed, files, output, agents }: import('../connection/scope').Reductions, initReceipts = new Set<string>()) {
+type Reductions = import('../connection/scope').Reductions
+export function restrictNavigation({ removed, files, output, agents, away = new Set() }: Omit<Reductions,'away'> & Partial<Reductions>, initReceipts = new Set<string>()) {
   const hidden = new Set([...removed,...files,...output])
   const drafts = new Set([...hidden,...agents])
-  if (!drafts.size) return
+  if (!drafts.size && !away.size) return
   useNavigation.setState(s => {
     const pages = s.pages.flatMap((page):Page[]=>{
       // The launcher may include a prepared prompt. Losing the ability to
@@ -318,7 +351,9 @@ export function restrictNavigation({ removed, files, output, agents }: import('.
         }
         return []
       }
-      return [page.preview && hidden.has(page.preview.project)?{...page,preview:undefined}:page]
+      // The user's own pages wait for a folder the Mac has not opened. An
+      // agent shown beside the list on its own would only cover the list.
+      return [page.preview && (hidden.has(page.preview.project) || away.has(page.preview.project))?{...page,preview:undefined}:page]
     })
     const lost = pages.at(-1)!==s.pages.at(-1)
     return {

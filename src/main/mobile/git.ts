@@ -1,6 +1,7 @@
 // Input is a parsed, finite Mobile action. Every argument is named. We never
 // accept a patch, a git command, an arbitrary remote location or an IPC name.
 import { promises as fs } from 'node:fs'
+import { join } from 'node:path'
 import { overlapsRemote, remoteCaseClash, splitRemoteRef } from '../../../packages/core/references'
 import { hasConflictMarkers } from '../../../packages/core/conflicts'
 import { finishedWorktreePull } from '../../../packages/core/cleanup'
@@ -14,11 +15,12 @@ import type { Catalog, Folder } from './catalog'
 import { unsafePrune, worktreeRows } from './worktrees'
 import { KEPT_STAGING_NOTE, NO_INDEX_NOTE } from '../git/write/stash'
 import { fileReview } from './fileReview'
-import { inside, rebasePlan } from './read'
+import { changedFile, FileError, inside, macOnly, macOnlyError, quoted, rebasePlan } from './read'
 import { singleDestination, type PushProof } from './publication'
 import { publishReview } from './reviews'
 
-export type Outcome = Omit<Result, 'status' | 'id' | 'message'> & { message?: string }
+// `brief` replaces a message with file names in the receipt on disk.
+export type Outcome = Omit<Result, 'status' | 'id' | 'message'> & { message?: string; brief?: string }
 export interface WriteContext {
   opId: string
   catalog: Catalog
@@ -103,12 +105,29 @@ export async function git(c: WriteContext, a: Action, w: Workspace): Promise<Out
   // A rename is one row in the review, two literal paths in Git. Copies
   // leave the source alone. Do not let a path naming an old file include
   // a replacement directory and every new file in it.
-  const selected='paths' in a && a.paths ? new Set(a.paths) : a.kind==='commit' && a.all ? changed : undefined
+  const everything=a.kind==='commit' && a.all
+  const left=everything ? await macOnly(folder,[...staged,...unstaged],w.refs.submodules) : new Map<string,never>()
+  // With the rest prepared already, the index is all of it. Naming its files
+  // would read them again, and bring back one it no longer has.
+  const ready=everything && unstaged.every(f=>left.has(f.path)) && staged.length>0 && !staged.some(f=>left.has(f.path))
+  const selected='paths' in a && a.paths ? new Set(a.paths) :
+    everything && !ready ? new Set([...changed].filter(name=>!left.has(name))) : undefined
+  if (selected && everything && !selected.size && left.size) throw macOnlyError(...[...left][0])
   let paths:string[]|undefined
   const fileOnly=async (name:string,removed=false)=>{
-    const file=await inside(folder,name)
-    const stat=await fs.lstat(file).catch(e=>{ if (e.code!=='ENOENT') throw stale() })
-    if (stat && (removed || !stat.isFile())) throw stale()
+    await changedFile(folder,name,removed).catch(async error=>{
+      // Say which one, by the reason its row shows. A folder which has
+      // taken its place is a change since the review.
+      const reason=(await macOnly(folder,[{path:name,status:'modified'}],w.refs.submodules)).get(name)
+      throw reason && (reason!=='name' || error.code!=='STALE') ? macOnlyError(name,reason) : error
+    })
+  }
+  if (selected && a.kind==='commit') for (const f of staged) {
+    const old=f.status==='deleted' ? f.path : f.status==='renamed' ? f.oldPath : undefined
+    if (!old || !selected.has(f.path) || dirty.has(old)) continue
+    if (await fs.lstat(join(p,old)).then(s=>!s.isDirectory(),()=>false)) throw new FileError('STAGED_ONLY',
+      quoted(old)+' ya no está en lo preparado, pero sigue en el disco. Prepara el resto y guarda solo lo preparado.',
+      'Un archivo ya no está en lo preparado, pero sigue en el disco. Prepara el resto y guarda solo lo preparado.')
   }
   if (selected) {
     const available=a.kind==='unstage' ? prepared : a.kind==='stage' || a.kind==='discard' ? dirty : changed
@@ -154,7 +173,7 @@ export async function git(c: WriteContext, a: Action, w: Workspace): Promise<Out
   const destination=a.kind==='merge' ? a.from : a.kind==='rebase' ? a.onto :
     a.kind==='interactive' ? a.base : a.kind==='branch' && a.checkout ? a.from :
     a.kind==='advance' && a.branch===w.head.branch ? a.to : undefined
-  if (destination) await b.protectUntracked(p,destination)
+  if (destination) await b.protectUntracked(p,destination,a.kind==='merge')
   c.check()
   switch (a.kind) {
     case 'stage': await b.stageFiles(p, paths!); break
@@ -179,19 +198,37 @@ export async function git(c: WriteContext, a: Action, w: Workspace): Promise<Out
       break
     case 'commit': {
       if (!a.message.trim() || conflicted.length || (a.paths && (a.all || a.amend || w.state !== 'none'))) throw invalid()
-      if (paths?.some(path => prepared.has(path) && dirty.has(path))) throw stale()
+      const partial=paths?.find(path => prepared.has(path) && dirty.has(path))
+      if (partial!==undefined) throw new FileError('STALE',quoted(partial)+' está preparado solo en parte. Prepáralo entero o guarda solo lo preparado.',
+        'Hay un archivo preparado solo en parte. Prepáralo entero o guarda solo lo preparado.')
       // --only uses exactly the reviewed paths, including new files, and
       // preserves unrelated index entries even if a hook fails or is cancelled.
       if (a.all && (w.state !== 'none' || a.amend || !changed.size)) throw stale()
+      // Another program can have staged more since the review.
+      if (!paths && await b.indexVersion(p)!==w.indexStamp) throw stale()
       c.check()
       const sha = await b.commit(p, { message: a.message, expect, amend: a.amend, paths, signoff: a.signoff })
-      if (!await b.confirmedCommit(p,expect.sha,expect.branch,sha,!!a.amend).catch(()=>false)) {
+      const names=paths ?? staged.flatMap(f=>f.status==='renamed' && f.oldPath ? [f.path,f.oldPath] : [f.path])
+      if (!await b.confirmedCommit(p,expect.sha,expect.branch,sha,!!a.amend,{message:a.message,names}).catch(()=>false)) {
         throw new RemoteError('CHECK_COMMIT','Comprueba el grafo antes de repetir. No se pudo identificar con certeza el commit guardado.',409)
       }
       // Only a path-limited commit updates the index itself. If a separate
       // process staged more while a regular commit ran, keep the old proof.
       const indexStamp=paths ? await b.indexVersion(p).catch(()=>undefined) : w.indexStamp
-      return { sha, previous:expect.sha??undefined, branch: expect.branch ?? undefined, indexStamp, message: 'Commit guardado en el Mac.' }
+      const saved='Commit guardado en el Mac.'
+      const notes:string[]=[]
+      if (left.size) {
+        const [first]=left.keys()
+        notes.push(left.size===1 ? 'Quedó fuera '+quoted(first)+', que solo se puede incluir desde el Mac.' :
+          'Quedaron fuera '+left.size+' elementos que solo se pueden incluir desde el Mac. El primero es '+quoted(first)+'.')
+      }
+      // Git reads the index once more by itself, and a hook can change it.
+      const reviewed=new Set(names)
+      const extra=(await b.committedNames(p,expect.sha,sha).catch(()=>[])).filter(name=>!reviewed.has(name))
+      if (extra.length) notes.push(extra.length===1 ? 'Incluye también '+quoted(extra[0])+', que se preparó mientras se guardaba.' :
+        'Incluye también '+extra.length+' archivos que se prepararon mientras se guardaba. El primero es '+quoted(extra[0])+'.')
+      return { sha, previous:expect.sha??undefined, branch: expect.branch ?? undefined, indexStamp,
+        message:[saved,...notes].join(' '), brief:notes.length?saved+' Revisa en el grafo qué archivos contiene.':undefined }
     }
     case 'identity': await b.setIdentity(p, a.name, a.email, 'local'); break
     case 'branch': await b.createBranch(p, a.name, a.from, { checkout: a.checkout }); break
@@ -216,7 +253,13 @@ export async function git(c: WriteContext, a: Action, w: Workspace): Promise<Out
     case 'keep': await b.keepBranch(p, a.branch, a.keep); break
     case 'advance': await b.fastForwardBranch(p, a.branch, a.to); break
     case 'move': await b.moveBranch(p, a.branch, a.to, a.from); break
-    case 'merge': return moved(await b.merge(p, a.from, { message: a.message, squash: a.mode === 'squash', noFf: a.mode === 'no-ff', ffOnly: a.mode === 'ff-only' }))
+    case 'merge': {
+      const named=a.ref ? [...w.refs.branches,...w.refs.remotes,...w.refs.tags].find(r=>r.fullName===a.ref && !r.isSymbolic) : undefined
+      if (a.ref && named?.sha!==a.from) throw stale()
+      const message=a.message?.trim() ? a.message : a.ref && (a.mode==='normal' || a.mode==='no-ff') ? await b.mergeTitle(p,a.ref,a.from) : undefined
+      c.check()
+      return moved(await b.merge(p, a.from, { message, squash: a.mode === 'squash', noFf: a.mode === 'no-ff', ffOnly: a.mode === 'ff-only' }))
+    }
     case 'rebase': {
       const plan=await rebasePlan(b,p,a.onto)
       if (plan.version!==a.plan) throw stale()
@@ -244,7 +287,17 @@ export async function git(c: WriteContext, a: Action, w: Workspace): Promise<Out
     }
     case 'cherryPick': {
       if (new Set(a.shas).size !== a.shas.length || (a.mainline && a.shas.length !== 1)) throw invalid()
-      return moved(await b.cherryPick(p, a.shas, { noCommit: a.noCommit, selectionOrder: true, mainline: a.mainline }))
+      const result=await b.cherryPick(p, a.shas, { noCommit: a.noCommit, selectionOrder: true, mainline: a.mainline })
+      const status=moved(result)
+      if (!result.ok || result.conflicts.length || result.state!=='none') return status
+      if (a.noCommit) return await b.indexVersion(p)===w.indexStamp ? {...status,code:'NOTHING',message:'No había nada que aplicar. Esos cambios ya estaban en la rama.'} : status
+      const {sha}=(await b.getRepoInfo(p)).head
+      const made=sha!==w.head.sha ? (await b.getRebaseCommits(p,w.head.sha ?? 'ROOT')).length : 0
+      if (!made) return {...status,code:'NOTHING',message:a.shas.length===1 ?
+        'Ese cambio ya estaba en la rama. No se creó ningún commit.' : 'Esos cambios ya estaban en la rama. No se creó ningún commit.'}
+      const already=a.shas.length-made
+      return already>0 ? {...status,message:(made===1?'1 commit aplicado. ':made+' commits aplicados. ')+
+        (already===1?'El otro ya estaba en la rama.':'Los otros '+already+' ya estaban en la rama.')} : status
     }
     case 'revert': return moved(await b.revert(p, a.sha, { noCommit: a.noCommit, mainline: a.mainline }))
     case 'reset': {
@@ -390,23 +443,28 @@ export async function git(c: WriteContext, a: Action, w: Workspace): Promise<Out
       return b.inRepository(p,async()=>{
         c.check()
         const fresh=await c.workspace()
-        if (fresh.remoteStamp!==w.remoteStamp) throw new RemoteError('STALE',
+        // Only what this pull uses. Other branches move with every fetch.
+        const used=(s:Workspace)=>JSON.stringify([s.head,s.state,s.operation,s.step?.version,s.status.upstream,s.ambiguousUpstream,
+          s.refs.branches.find(r=>r.fullName===current.fullName),s.refs.remotes.find(r=>r.fullName===upstream.fullName)?.sha,
+          s.remotes.find(r=>r.name===upstream.remote)?.endpoint])
+        if (used(fresh)!==used(w)) throw new RemoteError('STALE',
           'Las referencias cambiaron. Compara los nuevos commits antes de hacer pull.',409)
-        if (a.mode==='rebase' && fresh.stamp!==w.stamp) throw new RemoteError('STALE',
+        if (a.mode==='rebase' && fresh.filesStamp!==w.filesStamp) throw new RemoteError('STALE',
           'Han cambiado los archivos durante el fetch. Revísalos antes de reescribir los commits.',409)
         c.check()
         if (a.mode==='ff-only' && fresh.status.ahead && fresh.status.behind) throw new RemoteError('DIVERGED',
           'Las ramas han divergido. Revisa si prefieres merge o rebase.',409)
         if (!fresh.status.behind) return {message:'La rama ya está al día.'}
-        await b.protectUntracked(p,upstream.sha)
+        await b.protectUntracked(p,upstream.sha,a.mode!=='rebase')
+        const message=a.mode==='merge' ? await b.mergeTitle(p,upstream.fullName,upstream.sha) : undefined
         c.check()
-        return moved(a.mode==='rebase' ? await b.rebase(p,upstream.sha) : await b.merge(p,upstream.sha,{ffOnly:a.mode==='ff-only'}))
+        return moved(a.mode==='rebase' ? await b.rebase(p,upstream.sha) : await b.merge(p,upstream.sha,{message,ffOnly:a.mode==='ff-only'}))
       })
     }
     case 'push': {
       if (!endpoint || a.branch!==w.head.branch || !w.head.sha || w.state!=='none' || a.target.startsWith('refs/')) throw stale()
       if (a.lease && !w.refs.remotes.some(r => !r.isSymbolic && r.remote===a.remote && r.name === a.remote + '/' + a.target && r.sha === a.lease)) throw stale()
-      c.sending({endpoint,sha:w.head.sha,destination:hash('refs/heads/'+a.target)})
+      c.sending({endpoint,sha:w.head.sha,destination:hash('refs/heads/'+a.target),lease:a.lease??null})
       await b.push(p, { remote: a.remote, branch: a.branch, remoteBranch: a.target, force: a.lease ? 'with-lease' : false,
         expectedRemote: a.lease, expectedSource: w.head.sha, setUpstream: a.upstream, opId })
       if (a.upstream) {
@@ -478,7 +536,7 @@ export async function git(c: WriteContext, a: Action, w: Workspace): Promise<Out
         verify()
         return catalog.admit(info)
       }).catch(() => undefined)
-      return { createdProject:admitted?.id, message: admitted ? 'Worktree creado. Comparte la nueva carpeta en Ajustes del Mac.' :
+      return { createdProject:admitted?.id, message: admitted ? 'Worktree creado. Comparte la nueva carpeta en Settings → Mobile en el Mac.' :
         'Worktree creado. Abre la nueva carpeta en Adar en el Mac para compartirla.' }
     }
     case 'lockWorktree': case 'removeWorktree': {

@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react'
 import { View } from 'react-native'
+import { pluralize } from '@adar/core/plural'
 import { accessHelp } from '../connection/permissions'
 import { randomUUID } from 'expo-crypto'
 import {
@@ -7,10 +8,10 @@ import {
   FileCode2, Folder, FolderGit2, FolderOpen, GitBranch, GitFork, GitPullRequest, History, Notebook, Palette, Plus, Search, Settings, ShoppingCart,
   SquareTerminal, Star, X, BookOpen, Camera, ChartLine, Cloud, Coffee, Database, Flag, Flame, Gamepad2, Globe,
   Heart, Laptop, Leaf, Package, Rocket, Server, Shield, Smartphone, Swords, Zap
-} from 'lucide-react-native'
+} from '../components/icons'
 import type { Project, Snapshot } from '@adar/mobile-protocol'
 import { Banner, Bar, Button, Card, Dock, Dot, Empty, Find, Hint, IconButton, Label, Line, Options, Row, Scroll, Section,
-  Tag, Tap, TextBox, Title, age, center, fill, inset, row, type Icon } from '../components/ui'
+  Tag, Tap, TextBox, Title, age, center, fill, inset, row, useLarge, type Icon } from '../components/ui'
 import { ask, choose, confirm, type Choice } from '../components/dialogs'
 import { usePanel } from '../components/panels'
 import { currentSession, notify, permitted, read, run, sessionName, sync, useLink, useOnline } from '../connection/session'
@@ -18,15 +19,17 @@ import { fetchGroup, retryable, retryProjects, useFetches } from '../connection/
 import { jobName, jobOnPage, unsettled, visibleJobs } from '../connection/receipts'
 import { StopButton } from './progress'
 import { splitSelection } from './sessionModel'
-import { branch, locationsFor, matchesProject, projectAction, projectLabel, projectRowLabel, shortProject, type Adding } from './projectModel'
+import { groupNote, locationsFor, matchesProject, projectAction, projectLabel, projectNote, projectRowLabel, restyle, shortProject, type Adding } from './projectModel'
 import { message, Problem } from '../connection/transport'
 import { here, home, put, rememberReview, selectProject, show, useFilter, useNavigation, type Detail } from '../stores/navigation'
 import { arrange, assignGroup, changeGroup, closeLocal, followMac, groupList, orderGroups, resetGroup, useGroups, type Group } from '../stores/groups'
 import { hue, touch, useTheme } from '../theme'
 
 export { projectLabel }
+// As in the list: a notebook has no repository and the fork is a worktree.
+const projectIcon = (p: Project): Icon => p.groupSession ? SquareTerminal : p.plain ? Notebook : p.worktreeOf === undefined ? Folder : FolderGit2
 export function projectChoice(p: Project): Choice {
-  return { value: p.id, label: p.name, note: [p.group, p.location, branch(p)].filter(Boolean).join(' · '), disabled: !p.available, icon: p.groupSession ? SquareTerminal : p.plain ? Folder : FolderGit2 }
+  return { value: p.id, label: p.name, note: [p.group, projectNote(p)].filter(Boolean).join(' · '), disabled: !p.available, icon: projectIcon(p) }
 }
 export async function pickProject(title: string, projects: Project[], note?: string) {
   if (!projects.length) { notify('Elige una carpeta y sus permisos en Settings → Mobile en el Mac.'); return }
@@ -39,13 +42,16 @@ const icons: Record<string, Icon> = {
   'shopping-cart':ShoppingCart,'book-open':BookOpen,'chart-line':ChartLine,palette:Palette,coffee:Coffee,camera:Camera,
   'gamepad-2':Gamepad2,leaf:Leaf,zap:Zap,flame:Flame,heart:Heart,shield:Shield,cloud:Cloud,package:Package
 }
+const colorNames: Record<string,string> = {
+  fern:'Helecho',moss:'Musgo',sea:'Mar',heather:'Brezo',ember:'Brasa',sun:'Sol',bone:'Hueso',mist:'Niebla'
+}
 const iconNames: Record<string,string> = { folder: 'Carpeta', store: 'Tienda', office: 'Empresa', star: 'Estrella', code: 'Código', notes: 'Notas' }
 
 async function leaveProject(p: Project) {
   const device = useGroups.getState().device, page=here()
   const processes = useLink.getState().data?.terminals.filter(s => s.project === p.id) ?? []
   if (!await confirm('Cerrar en el móvil', projectLabel(p) + '\nSe moverá a Recientes. El proyecto, las ediciones y las sesiones seguirán abiertos en el Mac.' +
-    processes.map(s => '\n· ' + sessionName(s) + (s.busy ? ' en curso' : '') + (s.reminders?.length ? ' · ' + s.reminders.length + ' recordatorios' : '')).join(''), 'Cerrar en el móvil')) return
+    processes.map(s => '\n· ' + sessionName(s) + (s.busy ? ' en curso' : '') + (s.reminders?.length ? ' · ' + pluralize(s.reminders.length,'recordatorio') : '')).join(''), 'Cerrar en el móvil')) return
   if (await closeLocal(device,p.id) && here()===page && page.project===p.id) home('projects')
 }
 export async function desktopTab(p:Project):Promise<void> {
@@ -57,8 +63,8 @@ export async function desktopTab(p:Project):Promise<void> {
   const close=mode==='close'
   const title=mode==='window'?'Mostrar la ventana del Mac':close?'Cerrar pestaña en el Mac':'Abrir pestaña en el Mac'
   const affected=[target,
-    ...preview.sessions.map(s=>[s.name,s.process,s.busy?'En curso':'',s.reminders?s.reminders+' recordatorios':''].filter(Boolean).join(' · ')),
-    preview.edited?'Sin guardar en el Mac · '+(preview.names.join(', ') || preview.edited+' documentos'):'',
+    ...preview.sessions.map(s=>[s.name,s.process,s.busy?'En curso':'',s.reminders?pluralize(s.reminders,'recordatorio'):''].filter(Boolean).join(' · ')),
+    preview.edited?'Sin guardar en el Mac · '+(preview.names.join(', ') || pluralize(preview.edited,'documento')):'',
     preview.commitDraft?'Hay un mensaje de commit sin terminar.':''
   ].filter(Boolean).join('\n')
   if (preview.busy || close && (preview.edited || preview.commitDraft)) {
@@ -118,16 +124,26 @@ export async function projectMenu(p: Project) {
 }
 function sessionsNote(data:Snapshot,p:Project) {
   const count=data.terminals.filter(s=>s.project===p.id).length
-  return count===1?'1 sesión en el Mac':count+' sesiones en el Mac'
+  return pluralize(count,'sesión','sesiones')+' en el Mac'
 }
 function ProjectRow({ p, data, recent }: { p: Project; data: Snapshot; recent?: boolean }) {
   const t = useTheme()
   const color = hue(t,p.color)
   const { narrow } = usePanel()
+  const large = useLarge()
   const selected = useNavigation(s => s.pages.at(-1)?.project === p.id)
-  const Glyph = recent ? History : p.groupSession ? SquareTerminal : p.plain ? Notebook : Folder
+  const Glyph = recent ? History : projectIcon(p)
   const pending = data.terminals.some(a => a.project === p.id && a.state === 'needs-you')
-  const note = p.available ? (p.groupSession ? sessionsNote(data,p) : [branch(p),p.location].filter(Boolean).join(' · ')) : 'Carpeta no disponible'
+  const note = p.available ? (p.groupSession ? sessionsNote(data,p) : projectNote(p)) : 'Carpeta no disponible'
+  const active = p.active && !recent && <Tag>Activa en el Mac</Tag>
+  const status = !recent && <View style={large ? [row,{ flexWrap: 'wrap' }] : { alignItems: 'flex-end' }}>
+    <View style={[row,{ gap: 4 }]}>
+      {!!p.ahead && <Hint color={color}>{'↑' + p.ahead}</Hint>}
+      {!!p.behind && <Hint color={color}>{'↓' + p.behind}</Hint>}
+      {pending && <Dot halo color={color} />}
+    </View>
+    {!!p.changes && <Hint color={p.conflicts ? t.bad : t.dim}>{p.conflicts ? pluralize(p.conflicts,'conflicto') : pluralize(p.changes,'cambio')}</Hint>}
+  </View>
   async function open() {
     if (!p.available) { notify('Comprueba en el Mac que la carpeta existe y sigue compartida.'); return }
     const page=here()
@@ -142,19 +158,14 @@ function ProjectRow({ p, data, recent }: { p: Project; data: Snapshot; recent?: 
       </View>
       <View style={[fill, { gap: 2 }]}>
         <View style={[row, { gap: 6 }]}>
-          <Label medium lines={1} style={{ flexShrink: 1 }}>{p.name}</Label>
-          {p.active && !recent && <Tag>Activa en el Mac</Tag>}
+          <Label medium lines={large ? 2 : 1} style={{ flexShrink: 1 }}>{p.name}</Label>
+          {!large && active}
         </View>
         <Hint lines={narrow ? 2 : 1} mono size={12}>{note}</Hint>
+        {large && active && <View style={row}>{active}</View>}
+        {large && status}
       </View>
-      {!recent && <View style={{ alignItems: 'flex-end' }}>
-        <View style={[row,{ gap: 4 }]}>
-          {!!p.ahead && <Hint color={color}>{'↑' + p.ahead}</Hint>}
-          {!!p.behind && <Hint color={color}>{'↓' + p.behind}</Hint>}
-          {pending && <Dot halo color={color} />}
-        </View>
-        {!!p.changes && <Hint color={p.conflicts ? t.bad : t.dim}>{p.conflicts ? p.conflicts === 1 ? '1 conflicto' : p.conflicts + ' conflictos' : p.changes === 1 ? '1 cambio' : p.changes + ' cambios'}</Hint>}
-      </View>}
+      {!large && status}
     </Tap>
     {recent && pending && <Dot halo color={color} />}
     {recent && <Button variant="link" onPress={open} label={'Abrir '+shortProject(p)}>Abrir</Button>}
@@ -193,9 +204,10 @@ export function Projects({ data, picker = false }: { data: Snapshot; picker?: bo
           const Glyph = icons[g.icon] ?? Folder
           const Arrow = folded ? ChevronRight : ChevronDown
           const color = hue(t,g.color)
+          const held = groupNote(g,groups,data.projects)
           return <View key={g.id}>
             <View style={[row, { paddingLeft: 16, marginTop: 16, gap: 0 }]}>
-              <Tap expanded={query ? undefined : !folded} label={query ? g.name + ', quitar filtro' : g.name}
+              <Tap expanded={query ? undefined : !folded} label={[g.name,held,query && 'quitar filtro'].filter(Boolean).join(', ')}
                 style={[row, fill, { minHeight: touch }]} onPress={() => {
                 if (query) return set('')
                 return arrange(data.deviceId, current => ({folded:folded ? current.folded.filter(id=>id!==g.id) : [...new Set([...current.folded,g.id])]}))
@@ -203,7 +215,10 @@ export function Projects({ data, picker = false }: { data: Snapshot; picker?: bo
                 {!!g.id && <View style={[center, { backgroundColor: color + '22', height: 26, width: 26, borderRadius: 7 }]}>
                   <Glyph color={color} size={16} />
                 </View>}
-                <Label size={13} medium style={fill} lines={2}>{g.name}</Label>
+                <View style={fill}>
+                  <Label size={13} medium lines={2}>{g.name}</Label>
+                  {!!held && <Hint size={12} lines={1}>{held}</Hint>}
+                </View>
                 <Arrow size={18} color={t.mid} />
               </Tap>
               <IconButton icon={CircleEllipsis} label={'Organizar ' + g.name} size={17} onPress={() => show({ kind: 'organize' },members[0].id)} />
@@ -306,13 +321,16 @@ export function Organize({ data, p }: { data: Snapshot; p: Project }) {
     if (await changeGroup(device,{id,name:name.trim(),color:'fern',icon:'folder',local:true},ids)) pick(id)
   }
   async function appearance() {
-    const name=await ask('Renombrar grupo','Nombre',g.name)
-    if (!name?.trim()) return
-    const icon=await choose('Icono',Object.entries(iconNames).map(([value,label])=>({icon:icons[value],value,label,checked:value===g.icon})))
-    if (!icon) return
-    const color=await choose('Color',['fern','moss','sea','heather','ember','sun','bone','mist'].map((value,i)=>
-      ({value,label:['Helecho','Musgo','Mar','Brezo','Brasa','Sol','Hueso','Niebla'][i],checked:value===g.color})))
-    if (color) await changeGroup(device,{id:g.id,name:name.trim(),icon,color,local:g.local},ids)
+    const field=await choose(g.name,[
+      {label:'Nombre',value:'name',note:g.name},
+      {label:'Icono',value:'icon',note:iconNames[g.icon],icon:icons[g.icon] ?? Folder},
+      {label:'Color',value:'color',note:colorNames[g.color]}
+    ]) as 'name'|'icon'|'color'|null
+    if (!field) return
+    const value=field==='name' ? (await ask('Renombrar grupo','Nombre',g.name))?.trim() :
+      field==='icon' ? await choose('Icono',Object.entries(iconNames).map(([value,label])=>({icon:icons[value],value,label,checked:value===g.icon}))) :
+      await choose('Color',Object.entries(colorNames).map(([value,label])=>({value,label,checked:value===g.color})))
+    if (value) await changeGroup(device,restyle(g,field,value),ids)
   }
   function move(direction:number) {
     const order=ids.slice()
@@ -329,7 +347,7 @@ export function Organize({ data, p }: { data: Snapshot; p: Project }) {
     const folder=await pickProject('Agrupar repositorios de una carpeta',parents,'Solo se incluyen repositorios que ya comparte el Mac.')
     if (!folder) return
     const children=data.projects.filter(child=>child.parent===folder.id && !child.plain)
-    const name=await ask('Agrupar '+children.length+' repositorios','Nombre del grupo',folder.name,
+    const name=await ask('Agrupar '+pluralize(children.length,'repositorio'),'Nombre del grupo',folder.name,
       {note:children.map(child=>child.location).join('\n')+'\nSolo en este dispositivo.'})
     if (!name?.trim()) return
     const id=randomUUID()
@@ -363,17 +381,21 @@ export function Organize({ data, p }: { data: Snapshot; p: Project }) {
         <IconButton icon={ArrowDown} label="Bajar" disabled={index===items.length-1} onPress={()=>move(1)}/>
       </View>}/>
       <Scroll horizontal style={[row,inset,{paddingVertical:4}]}>
-        {items.map(item=><Tap key={item.id} selected={item.id===g.id} onPress={()=>pick(item.id)}
+        {items.map(item=>{
+          const held=groupNote(item,items,data.projects)
+          return <Tap key={item.id} radio label={[item.name,held].filter(Boolean).join(', ')} selected={item.id===g.id} onPress={()=>pick(item.id)}
           style={[row,{borderRadius:10,borderWidth:1,borderColor:item.id===g.id?t.edge:t.line,gap:5,paddingHorizontal:12,minHeight:touch}]}>
           {item.id===g.id && <Check size={16} color={t.accent}/>}
           <Label medium color={hue(t,item.color)}>{item.name}</Label>
-        </Tap>)}
+          {!!held && <Hint size={12}>{held}</Hint>}
+        </Tap>})}
       </Scroll>
       <GroupActivity data={data} g={g} members={members}/>
       <Section title="Proyectos y alias"/>
-      {members.map(project=><Row key={project.id} title={project.name} icon={project.groupSession?SquareTerminal:Folder}
-        note={[branch(project),project.location].filter(Boolean).join(' · ')} onPress={()=>alias(project)}
-        end={<IconButton icon={SquareTerminal} label={'Terminales de '+shortProject(project)} onPress={()=>selectProject(project.id,'terminal')}/>}/>)}
+      {members.map(project=><View key={project.id} style={[row,{gap:0,paddingRight:6}]}>
+        <Row style={fill} title={project.name} icon={projectIcon(project)} end={false} note={projectNote(project)} onPress={()=>alias(project)}/>
+        <IconButton icon={SquareTerminal} label={'Terminales de '+shortProject(project)} onPress={()=>selectProject(project.id,'terminal')}/>
+      </View>)}
       {data.projects.some(project=>!project.groupSession && project.groupId!==g.id) &&
         <Row title={g.id?'Añadir proyecto al grupo':'Sacar proyecto de su grupo'} icon={Plus} onPress={assign}/>}
       {!!parents.length && <Row title="Agrupar repositorios de una carpeta" icon={FolderOpen} onPress={groupFolder}/>}
@@ -402,8 +424,7 @@ export function NewProject({ data, initial, form }: { data: Snapshot; initial?: 
   const [busy,setBusy]=useState(false)
   const lock=useRef(false)
   const title=kind==='open'?'Abrir':kind==='init'?'Iniciar repositorio':'Clonar'
-  const {jobs,status,initGrants}=useLink()
-  const online=status==='online'
+  const jobs=useLink(s=>s.jobs), initGrants=useLink(s=>s.initGrants), online=useOnline()
   const job=visibleJobs(jobs,data.projects,initGrants).find(j=>j.id===form.submitted)
   const working=job && unsettled(job)
   const pending=jobs.find(j=>j.project===folder?.id && j.kind===kind && unsettled(j))
@@ -416,7 +437,7 @@ export function NewProject({ data, initial, form }: { data: Snapshot; initial?: 
   async function group() {
     const value=await choose('Grupo en este dispositivo',[
       {label:'Mantener el del Mac',value:'',checked:!selectedGroup},
-      ...groups.filter(g=>g.id).map(g=>({label:g.name,value:g.id,icon:icons[g.icon],checked:g.id===selectedGroup}))
+      ...groups.filter(g=>g.id).map(g=>({label:g.name,note:groupNote(g,groups,data.projects) || undefined,value:g.id,icon:icons[g.icon],checked:g.id===selectedGroup}))
     ],'Una vez compartido desde el Mac, podrás añadir el repositorio a este grupo en el móvil.')
     if (value!==null) setGroup(value||undefined)
   }

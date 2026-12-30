@@ -18,6 +18,21 @@ test('identical agent titles and shells keep distinct names when the inbox order
   assert.equal(namedSession(shell,[{...shell,id:'b'},shell]),'1 · zsh')
 })
 
+test('an agent is named by its task, without the mark, the folder or the state its terminal title adds',()=>{
+  const base:MobileTerminal={name:'Claude Code',title:'✳ Corregir cobros',agent:'claude',id:'a',project:'tienda',process:'claude',
+    startedAt:34,since:40,state:'working',busy:true,resumes:true}
+  const name=(over:Partial<MobileTerminal>)=>namedSession({...base,...over},[],'tienda')
+  for (const mark of ['✳','◐','⠙','✻']) assert.equal(name({title:mark+' Corregir cobros'}),'Corregir cobros')
+  assert.equal(name({title:'✳ Claude Code'}),'Claude Code')
+  assert.equal(name({title:undefined}),'Claude Code')
+  assert.equal(name({name:'Codex',agent:'codex',title:'[ ! ] Action Required | Corregir cobros | tienda'}),'Corregir cobros')
+  assert.equal(name({name:'Codex',agent:'codex',title:'tienda'}),'Codex')
+  assert.equal(name({name:'Gemini CLI',agent:'gemini',title:'✦  Corregir cobros (tienda)'}),'Corregir cobros')
+  // The same task at work and at rest is still the same name twice.
+  const other={...base,id:'b',title:'◐ Corregir cobros'}
+  assert.equal(namedSession(other,[base,other],'tienda'),'2 · Corregir cobros')
+})
+
 test('One return notice uses the Mac clock for verified turns, includes open questions and respects muted and visible sessions',()=>{
   const terminal=(id:string,since:number,state:MobileTerminal['state']='finished',project='one')=>
     ({agent:'codex',id,project,state,since,known:true}) as MobileTerminal

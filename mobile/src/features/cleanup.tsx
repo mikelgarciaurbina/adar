@@ -1,8 +1,9 @@
 import { useState } from 'react'
 import { View } from 'react-native'
-import { Check, CircleCheck, CircleDashed, CircleHelp, Square, X } from 'lucide-react-native'
+import { Check, CircleCheck, CircleDashed, CircleHelp, Square, X } from '../components/icons'
 import { cleanupBase, cleanupPlan, defaultSelection, LONG_LIVED, type CleanupItem } from '@adar/core/cleanup'
 import type { Project, Workspace } from '@adar/mobile-protocol'
+import { pluralize } from '@adar/core/plural'
 import { Banner, Button, Dock, Hint, Label, Row, Scroll, Section, Title, Toggle, fill, inset } from '../components/ui'
 import { choose, confirm } from '../components/dialogs'
 import { currentSession, notify, permitted, useLink, useOnline, useRead } from '../connection/session'
@@ -10,10 +11,11 @@ import { canRestore, clearCleanup, executeCleanup, pairedRemotes, retryRemoval, 
   type CleanupBatch, type CleanupRow, type Removal } from '../connection/cleanup'
 import { show } from '../stores/navigation'
 import { useTheme } from '../theme'
-import { git, join, short, Wait } from './git'
+import { finder, git, join, short, Wait } from './git'
 import { projectLabel } from './projects'
 
-const lost=(r:Removal)=>r.loses===1?'Se perderá 1 commit':r.loses?'Se perderán '+r.loses+' commits':''
+const losing=(n:number)=>(n===1?'Se perderá ':'Se perderán ')+pluralize(n,'commit')
+const lost=(r:Removal)=>r.loses?losing(r.loses):''
 const liveSession=()=>currentSession(useLink.getState().data?.deviceId??'')
 const describe=(r:Removal)=>join(r.label,short(r.sha),lost(r))
 
@@ -136,9 +138,9 @@ function Selection({p,w}:{p:Project;w:Workspace}) {
     const live=liveSession()
     const loss=chosen.reduce((total,row)=>total+row.loses,0)
     const details=chosen.map(describe)
-    if (!await confirm('Borrar '+count+(count===1?' rama':' ramas'),[projectLabel(p),
-      ...(loss?[loss===1?'Se perderá 1 commit sin otra rama.':'Se perderán '+loss+' commits sin otra rama.']:[]),
-      'Base · '+base,(count-remotes.length)+' locales, '+remotes.length+' remotas',
+    if (!await confirm('Borrar '+pluralize(count,'rama'),[projectLabel(p),
+      ...(loss?[losing(loss)+' sin otra rama.']:[]),
+      'Base · '+base,[count>remotes.length && pluralize(count-remotes.length,'local','locales'),remotes.length && pluralize(remotes.length,'remota')].filter(Boolean).join(', '),
       ...(remotes.length?[remote+' · '+review.destination]:[]),'',...details].join('\n'),'Borrar selección',true)) return
     if (!live()) { notify('Cambió la conexión. Comprueba las ramas antes de borrar.');return }
     await executeCleanup(p.id,{review,selected:chosen})
@@ -150,7 +152,7 @@ function Selection({p,w}:{p:Project;w:Workspace}) {
       {label:'Fetch y limpiar referencias obsoletas',value:'fetch',disabled:!remote || !permitted(p,'git')}
     ])
     if (value==='base') {
-      const next = await choose('Rama base',w.refs.branches.map(r=>({value:r.name,label:r.name,checked:r.name===base})))
+      const next = await choose('Rama base',w.refs.branches.map(r=>({value:r.name,label:r.name,checked:r.name===base})),undefined,finder(w.refs.branches,'Buscar rama'))
       if (next && next!==base) { setBase(next);select(undefined) }
     }
     if (value==='remote') {
@@ -163,14 +165,14 @@ function Selection({p,w}:{p:Project;w:Workspace}) {
     if (!list.length) return null
     const total=list.filter(r=>chosen.includes(r)).length
     return <>
-      <Section title={title} end={<Hint>{total===1?'1 elegida':total+' elegidas'}</Hint>} />
+      <Section title={title} end={<Hint>{pluralize(total,'elegida')}</Hint>} />
       {list.map(r=>{
         const on=chosen.includes(r)
         const note=join(blocked(r),r.reason.kind==='pull' && ('Integrada con '+r.reason.ref),
           r.reason.kind==='gone' && ('Ya no existe '+r.reason.upstream),r.environment && 'Parece un entorno. No se elige solo.',
           lost(r),short(r.sha))
         return <Row key={r.key} icon={on?Check:Square} color={on?t.accent:t.mid} title={r.label} mono
-          label={(on?'Quitar ':'Seleccionar ')+r.label} disabled={!allowed(r)} end={false} note={note}
+          label={join(r.label,note)} checked={on} disabled={!allowed(r)} end={false} note={note}
           onPress={() => {
             const next=new Set(selected)
             if (on) {
@@ -197,7 +199,7 @@ function Selection({p,w}:{p:Project;w:Workspace}) {
       {section('Entornos',items.filter(r=>r.environment && r.scope==='local'))}
       {!!pair.length && <View style={[inset,{marginVertical:8}]}><View style={{backgroundColor:t.panel,borderRadius:12}}>
         <Toggle title={'Borrar también en '+remote} value={pair.every(r=>selected.has(r.key))}
-          note={pair.length===1?'1 copia remota en el mismo commit':pair.length+' copias remotas en el mismo commit'}
+          note={pluralize(pair.length,'copia remota','copias remotas')+' en el mismo commit'}
           change={checked=>{
             const next=new Set(selected)
             for (const r of pair) if (checked) next.add(r.key);else next.delete(r.key)
@@ -210,7 +212,7 @@ function Selection({p,w}:{p:Project;w:Workspace}) {
       <Hint style={inset}>{[base,...plan.kept.everywhere,...plan.kept.protected,...plan.kept.mine,...plan.inWorktrees].join(', ')}</Hint>
     </Scroll>}
     <Dock><Button style={fill} variant="danger" onPress={apply} disabled={!online || !count || !review?.tips || pulls.isPending || pulls.isError}>
-      {count ? 'Borrar '+count+(count===1?' rama':' ramas')+(remotes.length?' · '+remotes.length+' en '+remote:''):'Elige ramas para borrar'}
+      {count ? 'Borrar '+pluralize(count,'rama')+(remotes.length?' · '+remotes.length+' en '+remote:''):'Elige ramas para borrar'}
     </Button></Dock>
   </>
 }

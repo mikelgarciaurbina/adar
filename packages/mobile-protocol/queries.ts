@@ -11,7 +11,9 @@ const strings = s.array()
 const changes = z.object({
   path: s, oldPath: s.optional(),
   status: z.enum(['added','modified','deleted','renamed','copied','untracked','typechange','conflicted']),
-  additions: n.optional(), deletions: n.optional(), binary: b.optional()
+  additions: n.optional(), deletions: n.optional(), binary: b.optional(),
+  // Why the phone leaves this one to the Mac. "All" on the Mac skips it too.
+  macOnly: z.enum(['repository','submodule','link','name']).optional()
 }).array()
 const kind = z.enum(['both-modified','both-added','both-deleted','added-by-us','added-by-them','deleted-by-us','deleted-by-them'])
 const commit = z.object({
@@ -39,7 +41,8 @@ const status = z.object({
 const workspace = z.object({
   stamp: digest, stagedStamp:digest, remoteStamp:digest, stashStamp:digest.optional(), history: digest, head, refs, status, keptBranches: strings,
   // Unlike stagedStamp, indexStamp stays the same across a soft reset.
-  indexStamp:digest, published:b.nullable(),
+  // filesStamp is the index and the working tree, without a single reference.
+  indexStamp:digest, filesStamp:digest.optional(), published:b.nullable(),
   state: z.enum(['none','merge','rebase','rebase-interactive','cherry-pick','revert','bisect','am']),
   operation: z.object({ what: maybe, onto: maybe }).optional(),
   step: z.object({version:digest,instance:digest.optional(),sha:sha.optional(),edit:b,skippable:b,progress:n.optional(),
@@ -101,7 +104,7 @@ const reviews = z.object({
 })
 
 export const responses = {
-  tab:z.strictObject({
+  tab:z.object({
     window:b,open:b,stamp:digest,busy:b,edited:n,names:strings,commitDraft:b,
     sessions:z.object({id:opaqueId,name:s,process:s,reminders:n,busy:b,startedAt:n}).array()
   }),

@@ -1,16 +1,19 @@
 import { useEffect, useLayoutEffect, useState } from 'react'
 import { View } from 'react-native'
-import { ArrowDown, ArrowUp, Check, CircleCheck, CloudDownload, GitBranch, GitFork, Info, PenLine } from 'lucide-react-native'
+import { ArrowDown, ArrowUp, CircleCheck, CloudDownload, GitBranch, GitFork, Info, PenLine } from '../components/icons'
 import { actionStamp, required, type Action, type Project, type Workspace } from '@adar/mobile-protocol'
-import { AccessNote, Banner, Button, Card, Dock, Empty, Hint, Label, Line, Options, Row, Scroll, Section, Tag, TextBox, Title, fill, inset, row } from '../components/ui'
-import { ask, choose, confirm, useReviewConfirm } from '../components/dialogs'
+import { AccessNote, Banner, Button, Card, Dock, Empty, Hint, Label, Line, Options, Row, Scroll, Section, TextBox, Title, Toggle, fill, inset, row } from '../components/ui'
+import { pluralize } from '@adar/core/plural'
+import { LongList, type Piece } from '../components/sourceList'
+import { choose, confirm, useReviewConfirm } from '../components/dialogs'
 import { permitted, useLink, useOnline, useRead } from '../connection/session'
 import { rejectedLease, syncJob, unsettled } from '../connection/receipts'
 import { useBuffers, useText } from '../stores/buffers'
 import { here, pop, rememberReview, selectProject, show, submitCommit, type Detail } from '../stores/navigation'
 import { useTheme } from '../theme'
-import { commitReview, commitState, rewriteScope, syncReview, syncState, fetchLabel, pushReady, type CommitReview, type SyncReview } from './commitModel'
-import { DiffRows, currentBranch, git, join, locate, short, useWorkspace, Wait } from './git'
+import { commitReview, commitState, rewriteScope, syncReview, syncState, fetchLabel, pullNames, pushReady, type CommitReview, type SyncReview } from './commitModel'
+import { commitFiles, selectable } from './changeModel'
+import { OutsideRow, askName, currentBranch, diffRows, git, join, locate, short, useWorkspace, Wait } from './git'
 import { CommitProgress } from './progress'
 import { PushOutcome, Range, confirmPush, useRange } from './publication'
 import { provider } from './reviewModel'
@@ -42,15 +45,11 @@ function Compose({p,w,form}:{p:Project;w:Workspace;form:Form}) {
   const t = useTheme()
   const paths = form.paths
   const { staged,unstaged,conflicted } = w.status
-  const partial = staged.some(f => unstaged.some(other => other.path === f.path))
+  const partial = staged.some(f => selectable(f) && unstaged.some(other => other.path === f.path))
   const all = !amend && w.state === 'none' && !paths && include
   const {moved,stale}=commitState(draft,p.id,w,amend,all || !!paths)
   const blocked = (w.state!=='none' && !merge) || (amend && (merge || !draft.sha)) || (partial && (all || !!paths)) || (!!paths && w.state !== 'none') || !!conflicted.length
-  const inside = (path:string,prepared:boolean) => paths ? paths.includes(path) : prepared || all
-  const prepared = staged.filter(f => inside(f.path,true))
-  const added = unstaged.filter(f => inside(f.path,false))
-  const others = [...staged,...unstaged].filter(f => !inside(f.path,staged.includes(f)))
-  const count = prepared.length + added.length
+  const {prepared,added,others,count} = commitFiles(w,all,paths)
   const identity = !!(w.identity.name && w.identity.email)
   const submitting=useLink(s=>s.jobs.find(j=>j.kind==='commit' && j.project===p.id &&
     (!j.result || j.result.status==='running' || j.result.status==='unknown')))
@@ -70,7 +69,7 @@ function Compose({p,w,form}:{p:Project;w:Workspace;form:Form}) {
     if (!permittedCommit || busy) return
     const action = merge?'Continuar el merge':amend ? 'Modificar el último commit' : all ? 'Preparar todo y hacer commit' : 'Commit'
     if ((merge || amend || all || paths || push) && !await confirmCommit(action, projectLabel(p) + '\n' + title +
-      '\n' + count + (count===1?' archivo':' archivos') + (scope ? '\n'+short(w.head.sha)+' · '+scope.note : '') +
+      '\n' + pluralize(count,'archivo') + (scope ? '\n'+short(w.head.sha)+' · '+scope.note : '') +
       (push ? '\nDespués podrás verificar el destino del push.' : ''),action,amend,merge?<View style={inset}>
         {prepared.map(f=><Label key={f.path} mono size={14}>{f.path}</Label>)}
         <Hint style={{paddingVertical:8}}>Se incluirá todo lo preparado y se completará el merge en el Mac.</Hint>
@@ -91,6 +90,16 @@ function Compose({p,w,form}:{p:Project;w:Workspace;form:Form}) {
     } finally { setBusy(false) }
   }
   if (submitting && mayCommit) return <CommitProgress p={p} job={submitting} title={submitting.id===form.submitted?title:undefined}/>
+  // Each group opens its own diffs, one after another.
+  const out=(side:boolean)=>others.filter(o=>o.prepared===side && selectable(o.file)).map(o=>o.file)
+  const rows:Piece[]=[
+    ...diffRows({p,files:prepared,target:f=>({kind:'staged',path:f.path})},'staged'),
+    ...diffRows({p,files:added,target:f=>({kind:'unstaged',path:f.path})},'unstaged'),
+    ...(others.length?[{key:'out',view:()=><Section title={'Se queda fuera · ' + others.length} />}]:[]),
+    ...diffRows({p,files:out(true),target:f=>({kind:'staged',path:f.path})},'out/staged'),
+    ...diffRows({p,files:out(false),target:f=>({kind:'unstaged',path:f.path})},'out/unstaged'),
+    ...others.filter(o=>!selectable(o.file)).map(o=>({key:'mac/'+o.prepared+'/'+o.file.path,view:()=><OutsideRow {...o} />}))
+  ]
   return <>
     <Title title={amend ? 'Modificar commit' : merge ? 'Completar merge' : 'Nuevo commit'} subtitle={projectLabel(p)} />
     {!mayCommit && <AccessNote grant="git"/>}
@@ -100,11 +109,11 @@ function Compose({p,w,form}:{p:Project;w:Workspace;form:Form}) {
       'El proyecto cambió en el Mac. Revisa de nuevo los archivos y el destino.'}
       action={<Button small onPress={() => moved ? pop() : save(commitReview(p.id,w,amend))}>{moved?'Volver':'Revisado'}</Button>} />}
     {amend && !moved && text.isError && <Banner title="No se pudo leer el mensaje original." onPress={()=>text.refetch()}/>}
-    <Scroll id={key} style={{paddingTop:14}}>
+    <LongList id={key} top={14} rows={rows} header={<>
       <View style={[inset,{gap:11}]}>
         <TextBox editable={mayCommit && !moved} accessibilityLabel="Resumen del commit" placeholder="Resumen del commit" value={title} onChangeText={setTitle} />
         <TextBox editable={mayCommit && !moved} accessibilityLabel="Descripción" multiline placeholder="Descripción, si hace falta" value={body} onChangeText={setBody} style={{minHeight:78,maxHeight:210}} />
-        {!amend && !merge && !paths && !!unstaged.length &&
+        {!amend && !merge && !paths && unstaged.some(selectable) &&
           <Options value={all?'all':'staged'} values={[['staged','Solo preparados'],['all','Incluir todo']]} onChange={v => save({all:v==='all'})} />}
         {amend && <Hint color={t.warn}>Se sustituirá {short(draft.sha)}. Sus cambios se conservarán junto a lo que añadas aquí.</Hint>}
         {!!scope?.published && <Banner title={scope.published}/>}
@@ -113,19 +122,16 @@ function Compose({p,w,form}:{p:Project;w:Workspace;form:Form}) {
           onPress={() => selectProject(p.id,'changes')} /></Card>}
       </View>
       <Section title={'Entra en el commit · ' + count} />
-      <DiffRows p={p} files={prepared} target={f => ({kind:'staged',path:f.path})} />
-      <DiffRows p={p} files={added} target={f => ({kind:'unstaged',path:f.path})} />
       {!count && <Hint style={inset}>{amend ? 'Solo se cambiará el mensaje.' : 'No hay archivos seleccionados.'}</Hint>}
-      {!!others.length && <Section title={'Se queda fuera · ' + others.length} />}
-      <DiffRows p={p} files={others} target={f => ({kind:staged.includes(f) ? 'staged' : 'unstaged',path:f.path})} />
+    </>} footer={<>
       {!!partial && <Hint style={inset}>Las líneas que no estén preparadas quedarán fuera del commit del índice.</Hint>}
       <Line />
       <Row icon={PenLine} title={identity ? w.identity.name : 'Falta la identidad local de Git'} note={w.identity.email || 'Configúrala antes de guardar'}
         onPress={() => show({kind:'repoSettings'},p.id)} />
-      <Row title="Añadir Signed-off-by" note="Usa esta identidad de Git" disabled={!mayCommit || moved} onPress={() => save({signoff:!signoff})} end={signoff ? <Check size={18} color={t.accent} /> : <Tag>Desactivado</Tag>} />
+      {mayCommit && !moved && <Toggle title="Firmar con Signed-off-by" note="Añade tu nombre y tu correo al final del mensaje" value={signoff} change={v => save({signoff:v})} />}
       <Row title="Se guarda en el Mac" note={w.head.branch ?? 'HEAD separado'} icon={GitBranch} />
       <Row title="Al hacer push" note={w.status.upstream ?? 'Elegir destino'} icon={ArrowUp} />
-    </Scroll>
+    </>}/>
     <Dock style={{flexWrap:'wrap'}}>
       {permitted(p,'publish') && !!w.head.branch && <Button style={fill} onPress={() => commit(true)} disabled={!permittedCommit || busy}>Commit y push</Button>}
       <Button style={fill} variant="main" busy={busy} disabled={!permittedCommit} onPress={() => commit(false)}>{amend?'Modificar':merge?'Continuar el merge':all?'Commit de todo':'Commit'}</Button>
@@ -205,7 +211,7 @@ function SyncForm({p,w,detail}:{p:Project;w:Workspace;detail:SyncDetail}) {
     rememberReview(detail,{...detail,submitted:undefined,draft:{...draft,lease:undefined}})}/>
   async function submit() {
     if (busy || !allowed || !online || pending) return
-    const description = mode === 'pull' ? destination + ' · ' + short(remoteRef?.sha) + ' → ' + branch + ' · ' + pull + '\nSi hay commits nuevos, podrás revisarlos antes de continuar. ' +
+    const description = mode === 'pull' ? destination + ' · ' + short(remoteRef?.sha) + ' → ' + branch + '\n' + pullNames[pull] + '\nSi hay commits nuevos, podrás revisarlos antes de continuar. ' +
         (pull === 'rebase' ? 'Se reescribirán los commits locales.' : 'Puede cambiar la carpeta de trabajo.') :
         (remote || 'Todos los remotos') + (prune ? '\nSe eliminarán las referencias de seguimiento obsoletas.' : '')
     const accepted=mode==='push' ? await confirmPush(confirmSync,{p,branch,sha:ref!.sha,remoteSha:remoteRef?.sha,remote,target,
@@ -253,13 +259,14 @@ function SyncForm({p,w,detail}:{p:Project;w:Workspace;detail:SyncDetail}) {
           {ambiguous && <Banner title={state.caseConflict?'Dos remotos se distinguen solo por mayúsculas. Revisa sus nombres en el Mac.':
             'El seguimiento o el destino coincide con otra rama o remoto. Compruébalo en el Mac antes de sincronizar.'}/>}
           {mode === 'fetch' && <Hint style={inset}>{fetchLabel(w,selected)}</Hint>}
-          {mode === 'fetch' && <Row title="Limpiar referencias obsoletas"
-            onPress={() => save({prune:!prune})} end={prune ? <Check color={t.accent} /> : <Tag>No</Tag>} />}
+          {mode === 'fetch' && <Toggle title="Limpiar referencias obsoletas" note="Quita de aquí las ramas que ya no están en el remoto"
+            value={prune} change={v => save({prune:v})} />}
           {mode === 'pull' && <>
             <Row icon={ArrowDown} title={upstream || 'Sin seguimiento'} note={!remoteRef ? 'Configura la rama remota o haz fetch' : 'Integrar en ' + branch} onPress={() => show({kind:'refs'},p.id)} />
             {ref?.rewritten && <Banner title="El historial local se ha reescrito. Revisa las diferencias antes de publicar." />}
             {affects && !!outgoing.count && !ref?.rewritten && <Banner title="Las ramas han divergido. Revisa las dos listas y elige merge o rebase."/>}
-            <View style={inset}><Options value={pull} values={[['ff-only','Avance directo'],['merge','Merge'],['rebase','Rebase']]} onChange={pull=>save({pull})} /></View>
+            <View style={inset}><Options value={pull} values={[['ff-only','Avance directo'],['merge','Merge'],['rebase','Rebase']]} onChange={pull=>save({pull})} />
+              <Hint style={{paddingTop:8}}>{pullNames[pull]}</Hint></View>
           </>}
           {mode === 'push' && <>
             {!!changed && <Banner title="La rama ya no apunta al commit que guardaste. Revisa la diferencia antes de publicar.">
@@ -276,18 +283,18 @@ function SyncForm({p,w,detail}:{p:Project;w:Workspace;detail:SyncDetail}) {
               <Hint>{directions.notice}</Hint>
             </>}/>}
             <Row icon={ArrowUp} title={destination || target || 'Elegir rama'} disabled={!remote} note={!remote ? 'Elige el remoto primero' : ambiguous ? 'Comprueba el destino' : remoteRef ? short(remoteRef.sha) : 'Rama nueva o sin datos recientes'} onPress={async () => {
-              const name = await ask('Destino del push','Nombre de la rama en ' + remote,target,{mono:true})
-              if (name) save({target:name.trim(),lease:undefined})
+              const name = await askName('Destino del push','Nombre de la rama en ' + remote,target,{mono:true})
+              if (name) save({target:name,lease:undefined})
             }} />
             {differentBase && <Banner title="El nombre de la rama de destino es distinto y parece una rama principal." />}
-            {!!destination && !ambiguous && upstream !== destination && <Row title="Asignar como upstream" note={upstream ? 'Sustituirá ' + upstream : 'Se usará para los próximos pull y push'}
-              onPress={() => save({track:!track})} end={track ? <Check color={t.accent} /> : <Tag>No</Tag>} />}
+            {!!destination && !ambiguous && upstream !== destination && <Toggle title="Asignar como upstream" note={upstream ? 'Sustituirá ' + upstream : 'Se usará para los próximos pull y push'}
+              value={track} change={v => save({track:v})} />}
             {same && !trackOnly && <Banner title="El destino y la rama local apuntan al mismo commit." color={t.good} icon={CircleCheck}/>}
             {checkRemote?<Banner title="La rama remota cambió. Haz Fetch y compara de nuevo antes de publicar."
               action={permitted(p,'git')?<Button small onPress={()=>save({mode:'fetch',lease:undefined})}>Revisar Fetch</Button>:undefined}/>:
               !different && !ambiguous && affects && !mayForce && <Banner title="Hay commits del remoto que tu rama no ha contenido. Compara los cambios y revisa Pull."/>}
-            {mayForce && remoteRef && <Row title="Push forzado con lease" color={force ? t.bad : t.mid} note="Revisa los commits que dejarán de estar en la rama remota"
-              disabled={stale || !!missing} onPress={() => save({lease:force?undefined:remoteRef.sha})} end={force ? <Check color={t.bad} /> : <Tag>No</Tag>} />}
+            {mayForce && remoteRef && !stale && !missing && <Toggle title="Push forzado con lease" note="Revisa los commits que dejarán de estar en la rama remota"
+              value={force} change={v => save({lease:v?remoteRef.sha:undefined})} />}
           </>}
           {showRanges && !!ref && <>
             {!!remoteRef && remoteRef.sha !== ref.sha && <Button variant="link" onPress={() => show({kind:'compare',from:remoteRef.sha,to:ref.sha},p.id)}>Comparar versiones</Button>}

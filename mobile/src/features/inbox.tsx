@@ -3,7 +3,7 @@ import { shortProject } from './projectModel'
 import { useEffect, useRef } from 'react'
 import { View } from 'react-native'
 import { useQueries } from '@tanstack/react-query'
-import { CheckCircle2, GitMerge, GitPullRequest, Inbox, Plus, RefreshCw, Search, X } from 'lucide-react-native'
+import { CheckCircle2, GitMerge, GitPullRequest, Inbox, Plus, RefreshCw, Search, X } from '../components/icons'
 import type { Data, Project, Snapshot } from '@adar/mobile-protocol'
 import { activity, readOptions, useLink, useOnline } from '../connection/session'
 import { message } from '../connection/transport'
@@ -131,8 +131,8 @@ export function Reviews({inbox,selected}:{inbox:InboxData;selected?:string}) {
       {!!connected.length && <IconButton icon={Plus} label="Nueva solicitud" onPress={create} disabled={!online}/>}
     </Bar>
     <View style={{padding:7}}>
-      <Options value={filter} values={[['requested','Esperan'+(count('requested')?' '+count('requested'):'')],['following','Sigo'],
-        ['yours','Mías'+(count('yours')?' '+count('yours'):'')],['all','Todas']]} onChange={change}/>
+      <Options value={filter} values={[['requested','Esperan',count('requested')],['following','Sigo'],
+        ['yours','Mías',count('yours')],['all','Todas']]} onChange={change}/>
     </View>
     <Scroll id={'inbox/'+filter+'/'+needle}>
       {visible.map(({key,title,items})=><View key={key}>

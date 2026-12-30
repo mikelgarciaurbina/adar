@@ -1,7 +1,7 @@
 import { z } from 'zod'
 import {
   actRequest, checked, claim, comparisonCode, comparisonText, digest, endpoint, failure, MAX_RESPONSE, operationLookup, PIN_PREFIX,
-  readRequest, responses, result, snapshot, VERSION, type ActRequest, type Data, type Query
+  readRequest, responses, result, snapshot, uploadMs, VERSION, type ActRequest, type Data, type Query
 } from '@adar/mobile-protocol'
 
 export interface Identity {
@@ -29,21 +29,29 @@ export class Problem extends Error {
 }
 export const offline = () => new Problem('OFFLINE', 'No podemos contactar con tu Mac.')
 export const pinMismatch = () => new Problem('PIN', 'La huella de seguridad del Mac no coincide. Comprueba los datos en Settings → Mobile antes de volver a vincularlo.')
+// The fingerprint is the paired one, so it is that Mac.
+export const outdated = () => new Problem('PIN', 'El certificado del Mac ha caducado. En el Mac, abre Settings → Mobile, pulsa Reset identity y vuelve a vincular este dispositivo. Si acabas de vincularlo, comprueba la fecha y la hora de los dos equipos.')
 export const expired = () => new Problem('EXPIRED', 'Vuelve a generar el código en el Mac.')
 export const incompatible = () => new Problem('VERSION', 'Las versiones no son compatibles. Actualiza Adar en ambos equipos.')
 export const message = (e: unknown) => e instanceof Problem ? e.message : 'No se pudo completar. Vuelve a intentarlo.'
 
 const ok = z.object({ v: z.literal(VERSION) })
 const addressProblem = () => new Problem('ADDRESS', 'Usa la IP privada que muestra Adar en el Mac.')
+// How long the Mac lets a body of this size take, and then the usual time for
+// its answer. Neither native module limits a whole upload: Android gives 20
+// seconds to each 64 KB written and iOS none, so this is the limit of both.
+const uploadTime = (data: string) => uploadMs(new TextEncoder().encode(data).length) + 30_000
+type Limit = number | typeof uploadTime
 async function post<T>(transport: Transport, url: string, pin: string, token: string | undefined, route: string,
-  body: unknown, schema: z.ZodType<T>, signal?: AbortSignal, timeout = 30_000): Promise<T> {
+  body: unknown, schema: z.ZodType<T>, signal?: AbortSignal, limit: Limit = 30_000): Promise<T> {
   const controller = new AbortController()
   const abort = () => controller.abort()
   if (signal?.aborted) throw offline()
   signal?.addEventListener('abort', abort)
-  const timer = setTimeout(abort, timeout)
+  const data = JSON.stringify(body)
+  const timer = setTimeout(abort, typeof limit === 'number' ? limit : limit(data))
   try {
-    const response = await transport.post(url, pin, route, JSON.stringify(body), token, controller.signal)
+    const response = await transport.post(url, pin, route, data, token, controller.signal)
     if (controller.signal.aborted) throw offline()
     const json = await response.text()
     if (controller.signal.aborted) throw offline()
@@ -104,14 +112,15 @@ export class Client {
     if (!digest.safeParse(credential.pin).success) throw pinMismatch()
     if (!digest.safeParse(credential.token).success) throw expired()
   }
-  private request<T>(route: string, body: unknown, schema: z.ZodType<T>, signal?: AbortSignal, timeout?: number) {
+  private request<T>(route: string, body: unknown, schema: z.ZodType<T>, signal?: AbortSignal, limit?: Limit) {
     const { token, url, pin } = this.credential
-    return post(this.transport, url, pin, route === 'claim' ? undefined : token, route, body, schema, signal, timeout)
+    return post(this.transport, url, pin, route === 'claim' ? undefined : token, route, body, schema, signal, limit)
   }
   link(signal?: AbortSignal) { return this.request('link', {}, ok, signal, 9000) }
   async withdraw() {
-    try { await this.request('link', { withdraw: true }, ok, undefined, 5000) }
-    catch { /* An unreachable Mac expires an unconfirmed grant automatically. */ }
+    try { await this.request('link', { withdraw: true }, ok, undefined, 5000);return true }
+    // An unreachable Mac expires a grant nobody accepted, but not an accepted one.
+    catch { return false }
   }
   snapshot(signal?: AbortSignal) { return this.request('snapshot', {}, snapshot, signal) }
   socket() { return this.transport.socket(this.credential) }
@@ -151,7 +160,7 @@ export class Client {
   act(request: ActRequest, signal?: AbortSignal) {
     const parsed = actRequest.safeParse(request)
     if (!parsed.success) throw new Problem('INVALID', 'Revisa la selección y los campos antes de continuar.')
-    return this.request('act', parsed.data, result, signal)
+    return this.request('act', parsed.data, result, signal, uploadTime)
   }
   checked(project:string,id:string,outcome:'done'|'none'|'partial'|'verifyPush',signal?:AbortSignal,lastSnapshot?:number) {
     return this.request('checked',checked.parse({project,id,outcome,lastSnapshot}),result,signal,outcome==='verifyPush'?90_000:undefined)

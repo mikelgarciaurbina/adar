@@ -27,6 +27,7 @@ const fetches:typeof import('../src/connection/groupFetch')=require('../src/conn
 const groups:typeof import('../src/stores/groups')=require('../src/stores/groups')
 const preferences:typeof import('../src/stores/preferences')=require('../src/stores/preferences')
 const vault:typeof import('../src/connection/vault')=require('../src/connection/vault')
+const saving:typeof import('../src/features/saving')=require('../src/features/saving')
 hooks.deregister()
 
 const mac={id:'mobile',device:'Tablet',mac:'Mac',url:'https://100.64.0.1:43871'}
@@ -56,7 +57,7 @@ async function setup(t:test.TestContext) {
   wire.request=async (route,body)=>{
     calls.push(route)
     if (route==='snapshot') {
-      if (control.fail==='PIN') throw {code:'PIN'}
+      if (control.fail==='PIN' || control.fail==='CERTIFICATE' || control.fail==='OFFLINE') throw {code:control.fail}
       if (control.fail==='NATIVE_VERSION') throw {code:'VERSION'}
       if (control.fail==='VERSION') return answer({...snapshot,v:50})
       return answer(snapshot)
@@ -70,10 +71,11 @@ async function setup(t:test.TestContext) {
     }
     return answer({code:'INVALID',message:'Unexpected'},400)
   }
-  async function ready() {
+  // The Mac sends every grant of the device, also of folders it has not opened.
+  async function ready(access=snapshot.projects.map(p=>({project:p.id,grants:p.grants}))) {
     await setImmediate()
     assert.ok(wire.connected)
-    wire.reply({type:'ready',v:VERSION,access:snapshot.projects.map(p=>({project:p.id,grants:p.grants}))})
+    wire.reply({type:'ready',v:VERSION,access})
     await setImmediate()
     assert.equal(state().status,'online')
   }
@@ -96,13 +98,13 @@ test('the real link loads both authorized folders before mounting the workspace'
   assert.equal(state().data?.projects.length,2)
 })
 
-for (const issue of ['VERSION','NATIVE_VERSION','PIN']) test('resuming after '+issue+' requires device authentication',async t=>{
+for (const issue of ['VERSION','NATIVE_VERSION','PIN','CERTIFICATE']) test('resuming after '+issue+' requires device authentication',async t=>{
   const {ready,control,calls}=await setup(t)
   await s.initialize(mac)
   await ready()
   control.fail=issue
   await s.sync()
-  assert.equal(state().status,issue==='PIN'?'unverified':'incompatible')
+  assert.equal(state().status,issue==='PIN'||issue==='CERTIFICATE'?'unverified':'incompatible')
   assert.equal(state().data,undefined)
   s.background(true)
   assert.equal(state().status,'locked')
@@ -114,6 +116,71 @@ for (const issue of ['VERSION','NATIVE_VERSION','PIN']) test('resuming after '+i
   assert.equal(state().status,'locked')
   s.foreground(true)
   await ready()
+})
+
+test('a newer Mac can add fields and events, but not another protocol version or a damaged event',async t=>{
+  const {snapshot,ready,control}=await setup(t)
+  Object.assign(snapshot,{battery:{level:80}})
+  Object.assign(snapshot.projects[0],{tags:['new']})
+  await s.initialize(mac)
+  await setImmediate()
+  wire.reply({type:'weather',v:2})
+  assert.equal(state().status,'connecting')
+  await ready()
+  wire.reply({type:'weather',forecast:{today:'rain'}})
+  wire.reply({type:'progress',id:'one',percent:4,phase:'new'})
+  assert.equal(state().status,'online')
+  assert.equal(state().data?.projects.length,2)
+  for (const broken of [{type:'progress'},{type:4},{},null,[]]) {
+    wire.reply(broken)
+    assert.equal(state().status,'incompatible',JSON.stringify(broken))
+    void s.reconnect()
+    await ready()
+  }
+  void s.reconnect()
+  await setImmediate()
+  wire.reply({type:'ready',v:VERSION+1,access:[]})
+  assert.equal(state().status,'incompatible')
+  control.fail='VERSION'
+  await s.reconnect()
+  assert.equal(state().status,'incompatible')
+})
+
+test('an expired certificate says so and where to renew it, never that it is another Mac',async t=>{
+  const {ready,control}=await setup(t)
+  await s.initialize(mac)
+  await ready()
+  control.fail='PIN'
+  await s.sync()
+  assert.match(state().reason!,/huella/)
+  control.fail='CERTIFICATE'
+  await s.reconnect()
+  assert.equal(state().status,'unverified')
+  assert.match(state().reason!,/caducado.*Settings → Mobile.*Reset identity/)
+  assert.doesNotMatch(state().reason!,/huella/)
+  control.fail=''
+  void s.reconnect()
+  await ready()
+  wire.close(4013)
+  assert.equal(state().status,'unverified')
+  assert.match(state().reason!,/caducado/)
+})
+test('coming back to the app starts the waits between attempts again',async t=>{
+  const {ready,control,calls}=await setup(t)
+  await s.initialize(mac)
+  await ready()
+  control.fail='OFFLINE'
+  const tries=()=>calls.filter(route=>route==='snapshot').length
+  const wait=async(ms:number)=>{ const before=tries();t.mock.timers.tick(ms);await setImmediate();return tries()-before }
+  await s.sync()
+  assert.equal(state().status,'lost')
+  for (const ms of [1000,2000,5000,10_000]) assert.equal(await wait(ms),1)
+  assert.equal(await wait(10_000),0)
+  s.background(false)
+  s.foreground()
+  await setImmediate()
+  assert.equal(state().status,'lost')
+  assert.equal(await wait(1000),1)
 })
 
 function draftBoth() {
@@ -144,7 +211,7 @@ for (const reason of ['missing permission event','repeated pin mismatch','malfor
         await s.sync()
         await s.reconnect()
         control.fail=''
-      } else wire.reply({type:'newer-version'})
+      } else wire.reply({type:'refresh',topic:'unknown'})
       assert.equal(state().data,undefined)
       void s.reconnect()
     }
@@ -229,6 +296,155 @@ test('A missed permission frame removes unsaved files before mounting and report
   assert.equal(state().feedback,undefined)
 })
 
+// Adar has just started again on the Mac. The grants are the same ones, but
+// until its tab is opened the snapshot does not list folder a.
+function workIn(id:string) {
+  buffers.receiveFile(id,'notes.md',undefined,{version:'1',text:'mac',bom:false,size:3})
+  buffers.updateBuffer(buffers.bufferKey(id,'notes.md'),{text:'an hour of work'})
+  buffers.rememberText(id+'/commit/title','Title')
+  const key=id+'/pr/42'
+  buffers.rememberText(key,'draft')
+  n.addNote(key,{id:randomUUID(),path:'test',line:1,body:'note',side:'RIGHT',quote:['private']})
+  n.put('plans',id,[])
+}
+function checkWork(id:string,keep:boolean) {
+  assert.equal(buffers.useBuffers.getState().all[buffers.bufferKey(id,'notes.md')]?.text,keep?'an hour of work':undefined)
+  assert.equal(messages()[id+'/commit/title'],keep?'Title':undefined)
+  checkDrafts(id,keep)
+  assert.deepEqual(navigation().plans[id],keep?[]:undefined)
+}
+async function restartedMac(t:test.TestContext) {
+  const fixture=await setup(t)
+  const {snapshot,ready}=fixture
+  await s.initialize(mac)
+  await ready()
+  workIn(a)
+  workIn(b)
+  n.selectProject(a,'files')
+  n.show({kind:'editor',path:'notes.md'},a)
+  const access=snapshot.projects.map(p=>({project:p.id,grants:p.grants}))
+  const all=snapshot.projects
+  snapshot.projects=[folder(b)]
+  snapshot.unopened=1
+  wire.close(1006)
+  t.mock.timers.tick(1001)
+  await setImmediate()
+  return {...fixture,access,all}
+}
+test('a folder the Mac has not opened yet is hidden with its unsaved work, which comes back when it is listed',async t=>{
+  const {snapshot,ready,access,all,calls}=await restartedMac(t)
+  const page=n.here()
+  // Hidden from the first verified snapshot, before the grants arrive.
+  assert.equal(s.projectOf(a),undefined)
+  checkWork(a,true)
+  await ready(access)
+  checkWork(a,true)
+  checkWork(b,true)
+  assert.equal(state().feedback,undefined)
+  assert.equal(n.here(),page)
+  assert.equal(s.unopened(a),true)
+  assert.equal(s.unopened(b),false)
+  // Nothing of it can be read or changed meanwhile.
+  const count=calls.length
+  await assert.rejects(s.read(a,{kind:'text',path:'notes.md'}))
+  await assert.rejects(s.run(a,{kind:'newDraft'}))
+  assert.equal(calls.length,count)
+  assert.equal(s.permitted(s.projectOf(a),'files'),false)
+  // Neither another snapshot nor another lost connection discards it.
+  await s.sync()
+  void s.reconnect()
+  await ready(access)
+  checkWork(a,true)
+  snapshot.projects=all
+  delete snapshot.unopened
+  await s.sync()
+  assert.equal(s.unopened(a),false)
+  assert.equal(s.permitted(s.projectOf(a),'files','edit'),true)
+  assert.equal(n.here(),page)
+  checkWork(a,true)
+  // A tab closed on the Mac while the phone is connected is the same case.
+  snapshot.projects=[folder(b)]
+  await s.sync()
+  assert.equal(s.unopened(a),true)
+  checkWork(a,true)
+  wire.close(4003)
+  checkWork(a,false)
+  checkWork(b,false)
+  assert.equal(s.unopened(a),false)
+})
+for (const moment of ['on connecting','in an event','behind a close without its event']) {
+  test('a permission lost '+moment+' removes a folder the Mac has not opened',async t=>{
+    const {ready,access}=await restartedMac(t)
+    const rest=access.filter(row=>row.project!==a)
+    if (moment!=='on connecting') {
+      await ready(access)
+      checkWork(a,true)
+      if (moment==='in an event') {
+        wire.reply({type:'permission',access:rest})
+        // At once, not when the connection is back.
+        checkWork(a,false)
+      } else {
+        wire.close(4001)
+        assert.equal(state().data,undefined)
+        checkWork(a,true)
+      }
+    }
+    await ready(rest)
+    checkWork(a,false)
+    checkWork(b,true)
+    assert.equal(navigation().pages.some(p=>p.project===a),false)
+    assert.equal(s.unopened(a),false)
+    assert.equal(state().feedback?.title,'Se retiró un documento sin guardar al perder el acceso.')
+  })
+}
+test('a folder not opened yet keeps only what its remaining grants allow',async t=>{
+  const {ready,access}=await restartedMac(t)
+  await ready(access.map(row=>row.project===a?{...row,grants:['status','git'] as const}:row).map(row=>({...row,grants:[...row.grants]})))
+  assert.equal(buffers.useBuffers.getState().all[buffers.bufferKey(a,'notes.md')],undefined)
+  assert.equal(messages()[a+'/commit/title'],'Title')
+  assert.equal(messages()[a+'/pr/42'],undefined)
+  assert.equal(navigation().notes[a+'/pr/42'],undefined)
+  assert.equal(navigation().pages.some(p=>p.project===a),false)
+  checkWork(b,true)
+})
+test('a draft for an agent does not outlive its session while the folder is not opened',async t=>{
+  const {snapshot,ready}=await setup(t)
+  snapshot.projects[0].grants.push('output','agents')
+  snapshot.terminals=[{id:'pty',project:a,startedAt:22,agent:'claude',agentRun:randomUUID(),busy:true,name:'Claude Code',known:true,
+    since:22,state:'working',resumes:false,title:''}]
+  await s.initialize(mac)
+  await ready()
+  const key=buffers.agentKey(snapshot.terminals[0])
+  buffers.rememberText(key,'for that run')
+  const access=snapshot.projects.map(p=>({project:p.id,grants:p.grants}))
+  n.home('agents')
+  n.pinAgent(n.here(),snapshot.terminals[0])
+  assert.ok(n.here().preview)
+  snapshot.projects=[folder(b)]
+  snapshot.terminals=[]
+  void s.reconnect()
+  await ready(access)
+  assert.equal(messages()[key],undefined)
+  // The list of agents is not covered by one of a folder that is not open.
+  assert.equal(n.here().home,'agents')
+  assert.equal(n.here().preview,undefined)
+})
+test('removing a worktree from the phone does not keep its folder waiting for the Mac',async t=>{
+  const {snapshot,ready}=await setup(t)
+  await s.initialize(mac)
+  await ready()
+  workIn(a)
+  const job={project:b,at:1,kind:'removeWorktree',id:randomUUID(),removed:a}
+  s.useLink.setState({jobs:[{...job,result:{id:job.id,status:'failed',message:'No'}}]})
+  snapshot.projects=[folder(b)]
+  await s.sync()
+  checkWork(a,true)
+  s.useLink.setState({jobs:[{...job,result:{id:job.id,status:'done',message:'Hecho'}}]})
+  await s.sync()
+  checkWork(a,false)
+  assert.equal(s.unopened(a),false)
+})
+
 test('returning to the foreground cannot take over a connection opened in another window',async t=>{
   const {ready,calls}=await setup(t)
   await s.initialize(mac)
@@ -288,6 +504,69 @@ for (const retry of ['reconnect','transport']) test('a '+retry+' during a pendin
   assert.deepEqual(JSON.parse(secrets.get('adar.receipts.'+mac.id)!),[])
 })
 
+for (const outcome of ['done','unknown','offline'] as const) test('an action that loses only its own request is checked by its id ('+outcome+')',async t=>{
+  const {ready}=await setup(t)
+  await s.initialize(mac)
+  await ready()
+  const routes:string[]=[]
+  let drop=()=>{}
+  const other=wire.request
+  wire.request=(route,body)=>{
+    if (route==='snapshot') return other(route,body)
+    routes.push(route)
+    if (route==='act') return new Promise((_,reject)=>{drop=()=>reject({code:'CANCELLED'})})
+    if (outcome==='offline') return Promise.reject({code:'OFFLINE'})
+    return Promise.resolve(answer({id:JSON.parse(body).id,status:outcome,message:'Checked'}))
+  }
+  const operation=s.run(a,{kind:'newDraft'}).then(r=>r.status,e=>e instanceof Problem?e.code:String(e))
+  await setImmediate()
+  t.mock.timers.tick(20_000)
+  assert.equal(state().status,'online')
+  drop()
+  assert.equal(await operation,outcome==='done'?'done':'UNKNOWN')
+  assert.deepEqual(routes,['act','result'])
+  assert.equal(state().jobs[0].result?.status,outcome==='done'?'done':'unknown')
+  // Only when the Mac cannot be asked either has the connection been lost.
+  assert.equal(state().status,outcome==='offline'?'lost':'online')
+  if (outcome==='unknown') await assert.rejects(s.run(a,{kind:'newDraft'}),(e:unknown)=>e instanceof Problem && e.code==='BUSY')
+  assert.equal(routes.filter(r=>r==='act').length,1)
+})
+test('a file deleted on the Mac is saved again at its own path, only while nothing is there',async t=>{
+  const {ready}=await setup(t)
+  await s.initialize(mac)
+  await ready()
+  const path='src/a.ts',key=buffers.bufferKey(a,path)
+  buffers.receiveFile(a,path,undefined,{version:'v1',text:'mac',bom:false,size:3})
+  buffers.updateBuffer(key,{text:'mine'})
+  const buffer=()=>buffers.useBuffers.getState().all[key]
+  const code=(promise:Promise<unknown>)=>promise.then(()=>'',e=>e instanceof Problem?e.code:String(e))
+  let there:string|undefined, folder=true
+  const saved:Action[]=[]
+  const other=wire.request
+  wire.request=async(route,body)=>{
+    if (route==='read') return there===undefined ? answer({code:'NOT_FOUND',message:'Ya no está disponible en el Mac.'},404) :
+      answer({version:there,text:'back',bom:false,size:4})
+    if (route!=='act') return other(route,body)
+    const {id,action}=JSON.parse(body)
+    saved.push(action)
+    return answer(folder?{id,status:'done',version:'v9',message:'Guardado en el Mac.'}:{id,status:'failed',code:'NOT_FOUND',message:'Ya no está disponible en el Mac.'})
+  }
+  // The usual save never creates a file that somebody deleted.
+  assert.equal(await code(saving.saveBuffer(buffer())),'NOT_FOUND')
+  there='v2'
+  assert.equal(await code(saving.saveBuffer(buffer(),true)),'CONFLICT')
+  assert.equal(saved.length,0)
+  there=undefined
+  folder=false
+  await assert.rejects(saving.saveBuffer(buffer(),true),/carpeta/)
+  assert.equal(buffer().submitted,undefined)
+  assert.equal(buffer().text,'mine')
+  folder=true
+  assert.equal(await saving.saveBuffer(buffer(),true),true)
+  assert.deepEqual(saved.at(-1),{kind:'save',path,version:null,text:'mine'})
+  assert.equal(buffer().version,'v9')
+  assert.equal(buffer().original,'mine')
+})
 test('forget attempts to delete the credential even when the profile index cannot be read',async t=>{
   const {ready}=await setup(t)
   await s.initialize(mac)
@@ -334,10 +613,56 @@ test('a later pairing at the same address does not silently forget pending work 
   assert.equal((await vault.profiles()).last,mac.id)
 })
 
+const lockOf=()=>preferences.usePreferences.getState().lock
+test('a display preference that cannot be read falls back alone and never closes the app',async t=>{
+  await setup(t)
+  await preferences.initializePreferences()
+  const defaults=preferences.usePreferences.getState()
+  await preferences.prefer({theme:'dark',scale:1.2,muted:[a]})
+  const stored=JSON.parse(secrets.get('adar.preferences')!)
+  for (const damage of [{theme:'sepia'},{font:999},{cursor:4},{alerts:{needs:'yes'}},{panelSizes:{gone:[0,1]}},{later:true}]) {
+    secrets.set('adar.preferences',JSON.stringify({...stored,...damage}))
+    await preferences.initializePreferences()
+    const expected={...stored,...Object.fromEntries(Object.keys(damage).filter(key=>key!=='later')
+      .map(key=>[key,defaults[key as keyof typeof defaults]]))}
+    assert.deepEqual(preferences.usePreferences.getState(),expected)
+  }
+  assert.equal(lockOf(),false)
+  // Storage that does not answer is another matter: it can be tried again.
+  blocked.add('adar.preferences')
+  await assert.rejects(preferences.initializePreferences())
+  blocked.clear()
+  await preferences.initializePreferences()
+  assert.equal(preferences.usePreferences.getState().scale,1.2)
+})
+test('a local lock that cannot be read asks for authentication, and only its own value opens the app',async t=>{
+  await setup(t)
+  const start=async(display:string|undefined,lock:string|undefined)=>{
+    secrets.delete('adar.preferences')
+    secrets.delete('adar.localLock')
+    if (display!==undefined) secrets.set('adar.preferences',display)
+    if (lock!==undefined) secrets.set('adar.localLock',lock)
+    await preferences.initializePreferences()
+    return lockOf()
+  }
+  assert.equal(await start(undefined,undefined),false)
+  // Before the lock had a value of its own it was one more preference.
+  assert.equal(await start('{"lock":true}',undefined),true)
+  assert.equal(await start('{"lock":false,"theme":"sepia"}',undefined),false)
+  assert.equal(await start('{"lock":true}','false'),false)
+  for (const damaged of ['{','{}','null','{"lock":"no"}']) {
+    assert.equal(await start(damaged,undefined),true,damaged)
+    assert.equal(await start(damaged,'false'),false,damaged)
+    assert.equal(await start('{"lock":false}',damaged),true,damaged)
+  }
+  blocked.add('adar.localLock')
+  await assert.rejects(preferences.initializePreferences())
+})
 test('damaged preferences and receipts do not silently disable the lock or the duplicate guard',async t=>{
   const {calls}=await setup(t)
   secrets.set('adar.preferences','{}')
-  await assert.rejects(preferences.initializePreferences())
+  await preferences.initializePreferences()
+  assert.equal(lockOf(),true)
   secrets.set('adar.receipts.'+mac.id,'{')
   await s.initialize(mac)
   assert.equal(state().status,'lost')
@@ -456,10 +781,16 @@ test('Group writes wait for a valid profile, merge the latest values and stay on
   assert.equal(await closeLocal(mac.id,b),false)
   blocked.clear()
   const original=secrets.get('adar.groups.mobile')!
-  secrets.set('adar.groups.mobile','{}')
-  await assert.rejects(initializeGroups(mac.id))
-  assert.equal(await closeLocal(mac.id,b),false)
-  assert.equal(secrets.get('adar.groups.mobile'),'{}')
+  // Damaged groups lose what cannot be read, never the way to the Mac.
+  secrets.set('adar.groups.mobile',JSON.stringify({...JSON.parse(original),aliases:7}))
+  await initializeGroups(mac.id)
+  assert.deepEqual(useGroups.getState().closed,[a])
+  assert.deepEqual(useGroups.getState().aliases,{})
+  secrets.set('adar.groups.mobile','{')
+  await initializeGroups(mac.id)
+  assert.equal(useGroups.getState().device,mac.id)
+  assert.deepEqual(useGroups.getState().closed,[])
+  assert.equal(secrets.get('adar.groups.mobile'),'{')
   secrets.set('adar.groups.mobile',original)
   await initializeGroups(mac.id)
   assert.deepEqual(useGroups.getState().closed,[a])

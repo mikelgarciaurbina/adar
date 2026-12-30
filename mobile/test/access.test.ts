@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
 import test from 'node:test'
 import type { Grant, MobileTerminal, Project, Snapshot } from '@adar/mobile-protocol'
-import { narrow, reductions, refreshQueue, retainedSnapshot } from '../src/connection/scope'
+import { narrow, reductions, refreshQueue, retainedSnapshot, settle } from '../src/connection/scope'
 import { addReference, agentKey, clearPrepared, composerKey, composing, reconcileAgents, rememberText, restrictBuffers, useBuffers } from '../src/stores/buffers'
 import { here, put, restrictNavigation, selectProject, show, useNavigation } from '../src/stores/navigation'
 import { afterClosing, sessionAgent, replacePane, splitSelection, terminalTarget, launcherPlan } from '../src/features/sessionModel'
@@ -60,6 +60,23 @@ test('The socket can narrow a snapshot before its contents are shown, never add 
   assert.deepEqual(loss.output,new Set([id,other]))
   assert.equal(reductions(rows,[b,a]).changed.size,0)
   assert.deepEqual(narrow([a,b],[]),[])
+})
+test('A folder that is not listed is hidden, never removed, until the list of grants says so',()=>{
+  const waiting={...b,available:false}
+  assert.deepEqual(settle([a,b],[a]),[a,waiting])
+  const delta=reductions([a,b],settle([a,b],[a]))
+  assert.deepEqual([...delta.changed],[other])
+  assert.deepEqual([...delta.away],[other])
+  assert.equal(delta.removed.size+delta.files.size+delta.output.size+delta.agents.size,0)
+  // Still waiting: nothing changes again, and being listed is no reduction.
+  assert.equal(reductions([a,waiting],settle([a,waiting],[a])).changed.size,0)
+  assert.deepEqual(settle([a,waiting],[b,a]),[b,a])
+  assert.equal(reductions([a,waiting],[b,a]).changed.size,0)
+  assert.deepEqual(settle([a,b],[a],[{project:id,grants:a.grants}]),[a])
+  assert.deepEqual(settle([a,b],[a],[{project:other,grants:['status']}]),[a,{...waiting,grants:['status']}])
+  assert.deepEqual(settle([a,waiting],[a],undefined,p=>p===other),[a])
+  // Listed folders are never taken from the list of grants.
+  assert.deepEqual(settle([],[a],[{project:other,grants:['status']}]),[a])
 })
 test('A stale snapshot hides a removed parent and its location while keeping a shared child readable',()=>{
   const child={...a,parent:b.id,location:'parent/private/child'}

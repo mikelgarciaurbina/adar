@@ -6,7 +6,7 @@ import { comparisonCode, comparisonText, endpoint, manualUrl, PAIR_MS, readReque
 import { cleanupTempDirs, tempDir } from '../git/read/__tests__/helpers'
 import { allows, hash, Pairing } from './access'
 import { nodesOf, privateAddress, tunnelAt } from './tailscale'
-import {desktopIdentity} from './identity'
+import {desktopIdentity,type IdentityError} from './identity'
 
 const url = 'https://100.106.45.12:43871'
 const key = randomBytes(32).toString('hex')
@@ -60,8 +60,18 @@ describe('Tailscale-only access', () => {
     expect(desktopIdentity(dir,ip,box,true).pin).toBe(tls.pin)
     expect(()=>desktopIdentity(dir,'100.64.1.1',box,true)).toThrow(/matches/)
     expect(()=>desktopIdentity(dir,ip,{...box,decrypt:()=>''},true)).toThrow(/Keychain/)
+    // What may work in a moment is told apart from what needs the user.
+    const problem=(b=box,address=ip)=>{ try { desktopIdentity(dir,address,b,true) } catch(e) { return (e as IdentityError).later } }
+    expect(problem({...box,decrypt:()=>{throw new Error('locked')}})).toBe(true)
+    expect(problem({...box,decrypt:()=>'{}'})).toBe(false)
+    expect(problem(box,'100.64.1.1')).toBe(false)
     const clock = vi.spyOn(Date, 'now').mockReturnValue(tls.expires)
-    try { expect(() => desktopIdentity(dir, ip, box, true)).toThrow(/expired/) }
+    try {
+      expect(() => desktopIdentity(dir, ip, box, true)).toThrow(/expired/)
+      expect(problem()).toBe(false)
+      clock.mockReturnValue(tls.expires - 900 * 86_400_000)
+      expect(problem()).toBe(true)
+    }
     finally { clock.mockRestore() }
     const revoke=vi.fn()
     expect(()=>desktopIdentity(dir,ip,{...box,encrypt:()=>{throw new Error('test')}},true,revoke)).toThrow(/Keychain/)
@@ -97,7 +107,9 @@ describe('device pairing', () => {
     expect(()=>pair.authenticate(header,hash('other node'))).toThrow()
     expect(() => pair.authenticate(header,peer)).toThrow()
     const original = pair.authenticate(header,peer,true)
-    pair.withdraw(header,peer)
+    // Only the phone that was linked can take the link back.
+    pair.withdraw(header,hash('other node'))
+    pair.withdraw('Bearer '+'b'.repeat(64),peer)
     expect(pair.authenticate(header,peer)).toBe(original)
     expect(allows(original, 'one')).toBe(true)
     expect(allows(original, 'one', 'files')).toBe(false)
@@ -116,6 +128,30 @@ describe('device pairing', () => {
     expect(() => restarted.authenticate(header,peer)).toThrow()
     expect(invalidated).toHaveBeenLastCalledWith(original.id, true)
     expect(() => new Pairing(file, invalidated).authenticate(header,peer)).toThrow()
+  })
+
+  it('lets a phone take back the link just made, for as long as a request lasts and never later', () => {
+    let now = 100
+    const file = join(tempDir(), 'access.json')
+    const invalidated = vi.fn()
+    const pair = new Pairing(file, invalidated, () => now)
+    pair.enable(url, node)
+    const link = () => {
+      pair.invite(url, pin)
+      pair.request({ ...data, key: pair.inspect(new Set()).invitation!.data.key }, peer)
+      pair.approve(pair.inspect(new Set()).pending!.id, [])
+      return pair.authenticate(header, peer, true)
+    }
+    const first = link()
+    now += 299_000
+    pair.withdraw(header, peer)
+    expect(invalidated).toHaveBeenCalledWith(first.id, true)
+    expect(() => pair.authenticate(header, peer)).toThrow(expect.objectContaining({ code: 'REVOKED' }))
+    expect(readFileSync(file, 'utf8')).not.toContain(proof)
+    const second = link()
+    now += 300_000
+    pair.withdraw(header, peer)
+    expect(pair.authenticate(header, peer)).toBe(second)
   })
 
   it('withdraws only the live request from its originating peer and expires unclaimed approvals', () => {

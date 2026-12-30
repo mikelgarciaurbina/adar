@@ -4,7 +4,7 @@ import { FlatList, Keyboard, Modal, Pressable, ScrollView, View, type KeyboardTy
 import { KeyboardFrame } from './keyboardFrame'
 import { SheetWindow } from './windowView'
 import Animated, { FadeIn, FadeInDown } from 'react-native-reanimated'
-import { CheckSquare, Square, Check, X } from 'lucide-react-native'
+import { CheckSquare, Square, Check, X } from './icons'
 import { create } from 'zustand'
 import { useSize, useTheme } from '../theme'
 import { useKeyboard } from './keyboard'
@@ -164,8 +164,8 @@ function Multiple({ d, list }: {d:Dialog;list:NonNullable<Options['multiple']>})
       ListEmptyComponent={<Hint style={inset}>Sin coincidencias.</Hint>}
       renderItem={({item:c})=>{
         const on=picked.has(c.value)
-        return <Row title={c.label} note={c.note} mono divider label={(on?'Quitar ':'Seleccionar ')+c.label}
-          selected={on} color={on?t.accent:undefined} disabled={c.disabled} end={false} icon={on?CheckSquare:Square}
+        return <Row title={c.label} note={c.note} mono divider label={c.label}
+          checked={on} style={{backgroundColor:on?t.selected:undefined}} color={on?t.accent:undefined} disabled={c.disabled} end={false} icon={on?CheckSquare:Square}
           onPress={()=>set(before=>{
             const next=new Set(before)
             if (next.has(c.value)) next.delete(c.value)
@@ -194,7 +194,7 @@ function Searchable({d}:{d:Dialog}) {
       data={choices} keyExtractor={c=>c.value}
       ListEmptyComponent={<Hint style={inset}>Sin coincidencias.</Hint>}
       renderItem={({item:c})=><Row title={c.label} note={c.note} label={c.label.trim()} icon={c.icon} disabled={c.disabled}
-        selected={c.checked} divider end={false} onPress={()=>closeDialog(c.value)}/>}/>
+        radio={c.checked!==undefined} selected={c.checked} divider end={false} onPress={()=>closeDialog(c.value)}/>}/>
   </Sheet>
 }
 function DialogBody({ dialog: d }: { dialog: Dialog }) {
@@ -213,6 +213,7 @@ function DialogBody({ dialog: d }: { dialog: Dialog }) {
   return <Sheet title={d.title} note={d.note} onClose={() => closeDialog()} actions={actions}>
     {d.choices?.map(choice => <View key={choice.value}><Line />
       <Row icon={choice.icon} color={choice.danger ? t.bad : undefined} title={choice.label} note={choice.note}
+        radio={choice.checked !== undefined} selected={choice.checked} style={{ backgroundColor: undefined }}
         disabled={choice.disabled} onPress={() => closeDialog(choice.value)} end={choice.checked ? <Check size={18} color={t.accent} /> : false} />
     </View>)}
     {d.content}

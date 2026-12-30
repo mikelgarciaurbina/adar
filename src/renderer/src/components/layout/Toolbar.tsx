@@ -1,7 +1,7 @@
 // Repository toolbar: the branch and the one button that changes with what it needs (primaryAction.ts); the terminal
 // tabs in the Terminal view; the views and settings on the right. Empty space is a window drag region.
 
-import { useEffect, useState, type MouseEvent, type ReactNode } from 'react'
+import { useState, type MouseEvent, type ReactNode } from 'react'
 import {
   ArrowDownToLine,
   ArrowUpFromLine,
@@ -47,8 +47,9 @@ import { useApp, type RepoTab } from '@renderer/store/appStore'
 import type { PullMode } from '@shared/types'
 import { BranchDot } from './BranchDot'
 import { BranchPicker } from './BranchPicker'
-import { isMac, isElectron, onAdarEvent } from '@renderer/api/client'
+import { isMac, isElectron } from '@renderer/api/client'
 import { badgeCount, formatGitVersion, isBusyFor, pickProgress, tildify } from './chrome'
+import { useMobileStatus } from './mobileStatus'
 import { primaryAction, type PrimaryAction } from './primaryAction'
 import { useNow } from './hooks'
 import './layout.css'
@@ -197,8 +198,7 @@ function ViewSwitch({ repo }: { repo: string }) {
 }
 
 function MobileIndicator() {
-  const [status, set] = useState({ online: 0, controlling: 0 })
-  useEffect(() => onAdarEvent(e => { if (e.type === 'mobile-status') set(e) }), [])
+  const status = useMobileStatus()
   if (!status.online) return null
   const title = status.controlling ? 'Mobile is controlling a terminal. Manage access' : 'Mobile connected. Manage access'
   return <ToolButton icon={<Smartphone size={16} color={status.controlling ? 'var(--warning)' : undefined} />}

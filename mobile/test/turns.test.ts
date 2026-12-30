@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import type { MobileTerminal,Turn } from '@adar/mobile-protocol'
-import { observedFiles,promptLimit,retiredRequest,state } from '../src/features/turnModel'
+import { observedFiles,promptLimit,retiredRequest,state,turnSize } from '../src/features/turnModel'
 
 test('a withdrawn hook is not proof of approval and submitting removes the unsent notice',()=>{
   const data={at:1_000_000}
@@ -65,4 +65,17 @@ test('Only observed files that are still dirty are selectable and staged partial
   assert.equal(observedFiles(turn,w).interrupted,true)
   w.status.unstaged.push({path:'a',status:'modified'})
   assert.equal(observedFiles(turn,w).rows[0].partial,true)
+})
+test('The header adds up the lines of this turn alone, and says files when a count is missing',()=>{
+  const turn={paths:['a','b','logo.png','completed'],branch:'main'} as Turn
+  const count=(path:string,additions?:number,deletions?:number)=>({path,status:'modified' as const,additions,deletions})
+  const status:NonNullable<Parameters<typeof turnSize>[1]>={conflicted:[],staged:[count('a',30,1),count('other',99,99)],
+    unstaged:[count('a',2,2),count('b',1,0),{path:'logo.png',status:'modified',binary:true}]}
+  assert.deepEqual(turnSize(turn,status),{files:3,additions:33,deletions:3})
+  assert.deepEqual(turnSize(turn,{...status,unstaged:[count('b')]}),{files:2})
+  assert.deepEqual(turnSize(turn,{...status,conflicted:[{path:'b',kind:'both-modified'}]}),{files:3})
+  assert.deepEqual(turnSize(turn,{staged:[],conflicted:[],unstaged:[{path:'logo.png',status:'modified',binary:true}]}),{files:1})
+  assert.equal(turnSize({...turn,paths:['completed']},status),undefined)
+  assert.equal(turnSize(turn,undefined),undefined)
+  assert.equal(turnSize(undefined,status),undefined)
 })

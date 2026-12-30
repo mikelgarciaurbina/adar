@@ -492,8 +492,8 @@ private hosts). Clean-room implementation: never copy GitKraken code, assets or 
     by its file, which is a moment behind), `fileList.ts` (each repository's listing, listed
     again when the working tree gains or loses a file), `model.ts` (pure: the tree — `buildTree`, `visibleRows` —,
     the rows it shows — `shownRows`: the drafts under their heading, then the files, or what was found, and the row
-    where a new name is typed; `folderFor`: where something new goes —, `findFiles`, `detectIndent`,
-    `lineOfChange`, and what changed in the file for the marks in the gutter — `changedLines`), `FileTree.tsx` (the tree: it finds and opens, shows the drafts above the files, and makes a
+    where a new name is typed; `folderFor`: where something new goes —, `findFiles`, `detectIndent`
+    (in `packages/core/indent.ts`, which the phone reads too), `lineOfChange`, and what changed in the file for the marks in the gutter — `changedLines`), `FileTree.tsx` (the tree: it finds and opens, shows the drafts above the files, and makes a
     file or a folder whose name is typed where it goes — New File… / New Folder… on a row's menu, on the empty
     part of the tree and on the +; it does not rename, move or delete), `FilesView.tsx`, `FilesStart.tsx` (what it
     shows with no file open: the changed files, last written first, and the ones opened before — `startLists`, pure;

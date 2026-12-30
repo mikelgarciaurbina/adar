@@ -1,4 +1,5 @@
 import { PROVIDER_NAMES, sameCommit, suggestionBlock, type DraftComment, type ReviewEvent } from '@adar/core'
+import { pluralize } from '@adar/core/plural'
 import { pullNews, type FollowMarks } from '@adar/core/following'
 import type { Data, Project, Target } from '@adar/mobile-protocol'
 import { shortProject } from './projectModel'
@@ -38,15 +39,21 @@ export function inspectionBase(inspection:Seen|undefined,pr:Pull,review:Review) 
   if (!inspection?.comparison || inspection.head===review.headSha || !/^[0-9a-f]{40}(?:[0-9a-f]{24})?$/.test(inspection.head)) return null
   return inspection.comparison===reviewedPair(pr,{...review,headSha:inspection.head})?inspection.head:null
 }
-export interface Viewed {head:string;comparison:string;remote:boolean}
-export const comparisonId=(from:string,pr?:Pull,review?:Review)=>JSON.stringify([from,pr?.baseRef,review?.baseSha||null])
+// `base` is the branch of the request, not the start of the comparison on
+// screen: «Todo» and «Solo lo nuevo» show the same file at the same head.
+export interface Viewed {head:string;base?:string;remote:boolean}
+// `changed` says whether the file differs between the marked head and this
+// one, undefined while nobody has compared them. Only a known difference is
+// told as a change: without one the mark just stops counting.
 export function viewedState(mark:Viewed|undefined,version:Viewed,providerMark?:string,changed?:boolean) {
-  // An external mark may describe the version before a push or retarget.
+  // An external mark may describe the version before a push.
   // Never upgrade a provider's unviewed/changed to viewed locally.
   if (version.remote && providerMark!=='viewed') return providerMark==='changed'?'changed':'unviewed'
   if (!mark || mark.remote!==version.remote) return version.remote?'viewed':'unviewed'
-  if (mark.comparison!==version.comparison) return 'changed'
-  return mark.head===version.head || changed===false?'viewed':'changed'
+  // Seen against another branch, it was another diff.
+  if (!version.remote && mark.base!==version.base) return 'unviewed'
+  if (mark.head===version.head || changed===false) return 'viewed'
+  return changed?'changed':'unviewed'
 }
 export function retargeted(seen:Seen|undefined,pr:Pull,review?:Review) {
   return !!seen?.base && (seen.base!==pr.baseRef || (!!review && seen.baseSha!==(review.baseSha || null)))
@@ -137,7 +144,7 @@ export function activityOf(pr:Pull,seen?:Seen,follow?:boolean) {
   if (follow!=null) { marks.followed=follow;marks.unfollowed=!follow }
   const news=pullNews(pr,marks)
   const label=news.talk?news.talk.who+(news.talk.verdict==='approved'?' aprobó':news.talk.verdict==='changes-requested'?' solicitó cambios':' respondió'):
-    news.rewritten?'Historial reescrito':news.newCommits?news.newCommits+(news.newCommits===1?' commit nuevo':' commits nuevos'):
+    news.rewritten?'Historial reescrito':news.newCommits?pluralize(news.newCommits,'commit nuevo','commits nuevos'):
     news.updated?'Cambios nuevos':news.baseMerged?'Base actualizada':''
   return {...news,marks,label}
 }

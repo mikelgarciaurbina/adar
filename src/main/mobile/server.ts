@@ -6,7 +6,7 @@ import type {Identity} from './identity'
 import type {Network,Host} from './tailscale'
 import type { AddressInfo } from 'node:net'
 import { WebSocketServer } from 'ws'
-import { claim, linkRequest, MAX_INPUT, MAX_REQUEST, MAX_RESPONSE, VERSION } from '@shared/mobile'
+import { claim, linkRequest, MAX_INPUT, MAX_REQUEST, MAX_RESPONSE, uploadMs, VERSION } from '@shared/mobile'
 import { forbidden, invalid, RemoteError, type Paired, type Pairing } from './access'
 import type { Streams } from './streams'
 
@@ -33,7 +33,17 @@ function send(res: ServerResponse, status: number, body: unknown) {
   res.end(json)
 }
 
-async function parse(req: IncomingMessage, limit: number) {
+// Node has one limit for every request, and it must let a photo through on a
+// slow link. This is the one each request really has: short, unless a linked
+// device is sending something large. It also ends the ones already refused.
+const deadlines = new WeakMap<IncomingMessage, NodeJS.Timeout>()
+function arriveIn(req: IncomingMessage, ms: number) {
+  clearTimeout(deadlines.get(req))
+  const timer = setTimeout(() => { if (!req.complete) req.socket.destroy() }, ms)
+  deadlines.set(req, timer.unref())
+}
+
+async function parse(req: IncomingMessage, limit: number, allowed?: () => boolean) {
   if (req.method !== 'POST' || !/^application\/json(?:;\s*charset=utf-8)?$/i.test(req.headers['content-type'] ?? '')) throw invalid()
   if (Number(req.headers['content-length']) > limit) throw tooBig()
   let size = 0
@@ -41,6 +51,7 @@ async function parse(req: IncomingMessage, limit: number) {
   for await (const part of req) {
     size += part.length
     if (size > limit) throw tooBig()
+    if (allowed && !allowed()) throw forbidden()
     parts.push(part)
   }
   try { return JSON.parse(Buffer.concat(parts).toString('utf8')) as unknown }
@@ -60,6 +71,8 @@ export class MobileServer {
   private reset = 0
   private requests = 0
   private host: string
+  /** It stopped listening by itself. */
+  failed?: () => void
 
   constructor(private hostInfo:Host,private service:Service,identity:Identity,private network:Network) {
     this.host=new URL(hostInfo.url).host
@@ -69,7 +82,8 @@ export class MobileServer {
     this.port=port
     this.server=createServer({
       key:identity.key,cert:identity.cert,minVersion:'TLSv1.2',handshakeTimeout:5000,
-      headersTimeout:8000,requestTimeout:20_000,maxHeaderSize:8192,keepAliveTimeout:20_000
+      headersTimeout:8000,requestTimeout:uploadMs(MAX_REQUEST)+30_000,connectionsCheckingInterval:5000,
+      maxHeaderSize:8192,keepAliveTimeout:20_000
     })
     this.server.on('connection',socket=>{
       const ip=socket.remoteAddress
@@ -82,8 +96,10 @@ export class MobileServer {
       })
     })
     this.server.maxConnections = 96
-    this.server.on('error', () => this.close())
+    this.server.on('error', () => { this.close(); this.failed?.() })
     this.server.on('request', (req, res) => {
+      arriveIn(req, uploadMs(0))
+      req.once('close', () => clearTimeout(deadlines.get(req)))
       void this.process(req, res).catch(err => {
         if (res.headersSent) { res.destroy(); return }
         const e = err instanceof RemoteError ? err : new RemoteError('MAC', 'No se pudo completar la petición en el Mac.', 500)
@@ -152,8 +168,10 @@ export class MobileServer {
     if (active >= (route === 'cancel' || route === 'result' ? 16 : 12)) throw busy()
     this.inFlight.set(device.id, active + 1)
     try {
-      const body = await parse(req, route === 'act' ? MAX_REQUEST : 64 * 1024)
-      if (!current() || !this.service.current(device)) throw forbidden()
+      const allowed = () => current() && this.service.current(device)
+      if (route === 'act') arriveIn(req, uploadMs(Number(req.headers['content-length']) || 0))
+      const body = await parse(req, route === 'act' ? MAX_REQUEST : 64 * 1024, allowed)
+      if (!allowed()) throw forbidden()
       const response = await this.service.handle(device, route as Route, body)
       if (!current() || !this.service.current(device)) throw forbidden()
       send(res, 200, response)
@@ -167,6 +185,7 @@ export class MobileServer {
   listen(): Promise<number> {
     return new Promise((resolve, reject) => {
       this.server.once('error', reject)
+      this.server.once('close', () => reject(forbidden()))
       this.server.listen(this.port,this.address,()=>{
         if (this.closed) {this.server.close();reject(forbidden());return}
         this.port=(this.server.address() as AddressInfo).port

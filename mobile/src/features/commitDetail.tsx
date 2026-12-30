@@ -1,10 +1,13 @@
 import { useMemo, useState } from 'react'
 import { View } from 'react-native'
-import { ArrowDownUp, ChevronRight, Copy, Ellipsis, GitFork, GitPullRequest } from 'lucide-react-native'
+import { ArrowDownUp, ChevronRight, Copy, Ellipsis, GitFork, GitPullRequest } from '../components/icons'
 import type { Data, Project, Workspace } from '@adar/mobile-protocol'
-import { Button, Card, Dock, Dot, Hint, IconButton, Label, Row, Scroll, Section, Tap, Title, age, fill, inset, row } from '../components/ui'
+import { Button, Card, Dock, Dot, Hint, IconButton, Label, Row, Section, Tap, Title, age, fill, inset, row } from '../components/ui'
+import { pluralize } from '@adar/core/plural'
+import { LongList, type Piece } from '../components/sourceList'
 import { usePanel } from '../components/panels'
-import { useTheme } from '../theme'
+import { hue, touch, useTheme } from '../theme'
+import { night } from '../theme/palette'
 import { permitted, useRead } from '../connection/session'
 import { pop, show } from '../stores/navigation'
 import { projectLabel } from './projects'
@@ -12,9 +15,9 @@ import { codeOf, keyForPull, linksForCommit, statusNames } from './reviewModel'
 import { chooseCommit, commitMenu } from './commitActions'
 import { refMenu, stashMenu } from './refActions'
 import { RefPill, filterGraph } from './graph'
-import { tips } from './graphModel'
+import { referenceDescription, tips } from './graphModel'
 import { useHistory } from './history'
-import { CommitRow, DiffRows, Stats, Wait, commitCount, copy, join, newBranch, openCommit, short, useWorkspace } from './git'
+import { CommitRow, Stats, Wait, commitCount, copy, diffRows, newBranch, openCommit, short, useWorkspace } from './git'
 
 export function CommitDetail({p,sha,stash,embedded,selected}:{p:Project;sha:string;stash?:number;embedded?:boolean;selected?:string}) {
   const q = useRead(p.id,stash!=null ? {kind:'stash',sha,index:stash} : {kind:'details',sha})
@@ -45,22 +48,24 @@ function Details({p,w,data,stash,embedded,selected}:{p:Project;w:Workspace;data:
   const s = stash!=null ? w.refs.stashes.find(s=>s.sha===sha) : undefined
   const canWrite = permitted(p,'git')
   const date = new Date(c.authorDate*1000)
+  const rows = diffRows({p,files,selected,target:f=>stash!=null ? {kind:'stash',index:stash,sha,path:f.path} :
+    {kind:'commit',sha,path:f.path,oldPath:f.oldPath}})
   return <>
     <Title title={s?.ref ?? short(sha)} subtitle={embedded ? undefined:projectLabel(p)} back={embedded?false:pop} end={
       <View style={[row,{gap:0}]}>
         <IconButton label="Copiar SHA completo" icon={Copy} onPress={() => copy(sha)} />
         <IconButton label="Acciones del commit" icon={Ellipsis} onPress={() => s ? stashMenu(p,w,s):commitMenu(p,w,c)} />
       </View>} />
-    <Scroll id={p.id+sha}>
+    <LongList id={p.id+sha} rows={rows} header={<>
       <View style={[inset,{paddingTop:14,gap:12}]}>
         {!!refs.length && <View style={[row,{flexWrap:'wrap',gap:6}]}>
-          {refs.map((r,i)=><Tap key={r.fullName || r.name+i} style={{maxWidth:'100%'}} label={r.name} onPress={() => refMenu(p,w,r,filterGraph)}>
-            <RefPill r={r} primary={r.isHead} />
+          {refs.map((r,i)=><Tap key={r.fullName || r.name+i} style={{maxWidth:'100%'}} hitSlop={10} label={referenceDescription([r])} onPress={() => refMenu(p,w,r,filterGraph)}>
+            <RefPill r={r} solid={r.isHead ? hue(night,p.color) : undefined} />
           </Tap>)}
         </View>}
         <Label strong size={19} selectable>{c.subject}</Label>
         {!!c.body.trim() && <Label size={15} color={t.mid} selectable>{c.body.trim()}</Label>}
-        <Tap style={[row,{minHeight:44}]} onPress={() => expand(!detail)}>
+        <Tap style={[row,{minHeight:touch}]} expanded={detail} onPress={() => expand(!detail)}>
           <View style={{width:32,height:32,borderRadius:16,backgroundColor:t.good+'20',alignItems:'center',justifyContent:'center'}}>
             <Label color={t.good} size={12} medium>{c.authorName.split(/\s+/).slice(0,2).map(x=>x[0]).join('').toUpperCase()}</Label>
           </View>
@@ -82,10 +87,8 @@ function Details({p,w,data,stash,embedded,selected}:{p:Project;w:Workspace;data:
         <Section title={c.parents.length===1?'Padre':c.parents.length+' padres'} />
         {c.parents.map((parent,index)=><Parent key={parent} p={p} sha={parent} index={index} />)}
       </>}
-      <Section title={files.length===1 ? '1 archivo':files.length+' archivos'} end={<Stats file={data} />} />
-      <DiffRows p={p} files={files} selected={selected} target={f=>stash!=null ? {kind:'stash',index:stash,sha,path:f.path} :
-        {kind:'commit',sha,path:f.path,oldPath:f.oldPath}} />
-    </Scroll>
+      <Section title={pluralize(files.length,'archivo')} end={<Stats file={data} />} />
+    </>}/>
     {s ? <Dock><Button style={fill} onPress={() => stashMenu(p,w,s)}>Acciones del stash</Button></Dock> : stash==null && <Dock style={{flexDirection:width/scale<340?'column':'row'}}>
       <Button style={{flexGrow:1,alignSelf:'stretch'}} onPress={() => show({kind:'compare',from:sha,to:w.head.sha??sha},p.id)}>Comparar con…</Button>
       {canWrite && <Button style={{flexGrow:1,alignSelf:'stretch'}} onPress={() => newBranch(p,w,sha)}>Crear rama aquí</Button>}
@@ -99,7 +102,6 @@ export function Compare({p,from,to}:{p:Project;from:string;to?:string}) {
   return <Range p={p} w={q.data} from={from} initial={to ?? q.data.head.sha ?? from} />
 }
 function Range({p,w,from,initial}:{p:Project;w:Workspace;from:string;initial:string}) {
-  const t = useTheme()
   const [to] = useState(initial)
   const refs = useMemo(()=>tips(w),[w])
   const files = useRead(p.id,{kind:'compare',from,to})
@@ -112,9 +114,18 @@ function Range({p,w,from,initial}:{p:Project;w:Workspace;from:string;initial:str
   }
   function name(sha:string) { return sha===w.head.sha?'HEAD':refs.get(sha)?.[0]?.name ?? short(sha) }
   const lines = files.data?.reduce((s,f)=>({additions:s.additions+(f.additions??0),deletions:s.deletions+(f.deletions??0)}),{additions:0,deletions:0})
+  const rows:Piece[] = []
+  if (list) rows.push({key:'commits',view:()=><Section title={commitCount(list.length,log.hasNextPage)} />},
+    ...list.map(c=>({key:c.sha,view:()=><CommitRow p={p} commit={c} note={c.authorName} />})))
+  if (list && log.hasNextPage) rows.push({key:'more',view:()=><Button variant="link" busy={log.isFetching} onPress={()=>log.fetchNextPage()}>Ver más</Button>})
+  if (files.data) rows.push({key:'files',view:()=><>
+    <Section title={pluralize(files.data.length,'archivo')} end={lines && <Stats file={lines} />} />
+    {!files.data.length && <Hint style={inset}>Las dos versiones tienen los mismos archivos.</Hint>}
+  </>},...diffRows({p,files:files.data,target:f=>({kind:'compare',from,to,path:f.path,oldPath:f.oldPath})}))
+  else rows.push({key:'wait',view:()=><Wait query={files} />})
   return <>
     <Title title="Comparar" subtitle={projectLabel(p)} />
-    <Scroll id={from+'-'+to}>
+    <LongList id={from+'-'+to} rows={rows} header={<>
       <Card style={{margin:16}}>
         <Row title={name(from)} note={'Desde · '+short(from)} onPress={()=>select('Desde')} icon={GitFork} />
         <Row title={name(to)} note={'Hasta · '+short(to)} onPress={()=>select('Hasta')} icon={GitFork} />
@@ -123,16 +134,7 @@ function Range({p,w,from,initial}:{p:Project;w:Workspace;from:string;initial:str
         <Label style={fill} size={14}>{'Lo que '+name(to)+' tiene y '+name(from)+' no.'}</Label>
         <Button small icon={ArrowDownUp} onPress={()=>update(to,from)}>Invertir</Button>
       </View>
-      {list ? <>
-        <Section title={commitCount(list.length,log.hasNextPage)} />
-        {list.map(c=><CommitRow key={c.sha} p={p} commit={c} note={c.authorName} />)}
-        {log.hasNextPage && <Button variant="link" busy={log.isFetching} onPress={()=>log.fetchNextPage()}>Ver más</Button>}
-      </> : <Wait query={log} />}
-      {files.data ? <>
-        <Section title={files.data.length===1?'1 archivo':files.data.length+' archivos'} end={lines && <Stats file={lines} />} />
-        {!files.data.length && <Hint style={inset}>Las dos versiones tienen los mismos archivos.</Hint>}
-        <DiffRows p={p} files={files.data} target={f=>({kind:'compare',from,to,path:f.path,oldPath:f.oldPath})} />
-      </> : <Wait query={files} />}
-    </Scroll>
+      {!list && <Wait query={log} />}
+    </>}/>
   </>
 }

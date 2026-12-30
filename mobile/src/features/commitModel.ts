@@ -1,3 +1,4 @@
+import { pluralize } from '@adar/core/plural'
 import { splitRemoteRef } from '@adar/core/references'
 import type { Data, Workspace } from '@adar/mobile-protocol'
 import type { SyncKind } from '../stores/navigation'
@@ -52,6 +53,28 @@ export type SyncReview={
   stamp:string
   lease?:string
   ambiguousUpstream?:boolean
+}
+// What is typed on a phone often ends in a space. No Git name can have one
+// at either end, and Git's own error doesn't say so.
+export const typedName=(text:string|null|undefined)=>text?.trim() || undefined
+
+// Moving a branch asks the same wherever it starts, with what it leaves behind.
+export function moveNote(from:{name:string;sha:string},to:{name?:string;sha:string},lost:number) {
+  return [to.name && from.name+' → '+to.name,from.sha.slice(0,8)+' → '+to.sha.slice(0,8),
+    lost?(lost===1?'Se perderá ':'Se perderán ')+pluralize(lost,'commit')+' que solo conserva esta rama.':'Ningún commit quedará sin rama.'
+  ].filter(Boolean).join('\n')
+}
+export const mergeModes=[
+  {value:'normal',label:'Automático',note:'Avanza la rama sin crear un commit si se puede. Si no, crea un commit de merge.'},
+  {value:'ff-only',label:'Solo avance directo',note:'Avanza la rama sin crear un commit. Se detiene si las dos tienen commits propios.'},
+  {value:'no-ff',label:'Crear commit de merge',note:'Crea siempre un commit con dos padres.'},
+  {value:'squash',label:'Squash',note:'Deja los cambios preparados en un solo bloque, sin commit.'}
+] as const
+// What each way of a pull does, in the words of the form and the question.
+export const pullNames:Record<SyncReview['pull'],string>={
+  'ff-only':'Solo avanza tu rama. No hace nada si tiene commits propios.',
+  merge:'Une las dos historias con un commit más.',
+  rebase:'Pone tus commits encima de los que llegan.'
 }
 export function trackedRemote(w:Workspace) {
   const name=w.status.upstream

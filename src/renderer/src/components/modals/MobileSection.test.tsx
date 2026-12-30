@@ -29,6 +29,15 @@ describe('Mobile settings', () => {
     expect(html).not.toContain('f'.repeat(64))
   })
 
+  it('does not blame Tailscale for every reason the service may be down', () => {
+    const problem = 'Port 43871 is already in use on this Mac.'
+    const html = settings({ running: false, problem })
+    expect(html).toContain('Not available right now')
+    expect(html).toContain(problem)
+    expect(html).not.toContain('Waiting for Tailscale')
+    expect(settings({ running: false })).toContain('Starting…')
+  })
+
   it('shows how many folders are shared with each device', () => {
     expect(settings({})).toContain('Connected · 2 shared folders')
     const one = settings({ devices: [{ ...device, access: device.access.slice(1) }] })

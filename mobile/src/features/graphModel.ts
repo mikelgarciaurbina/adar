@@ -1,6 +1,9 @@
 import type { Data, Workspace, Query } from '@adar/mobile-protocol'
 import { extendGraph, type GraphPage, type Edge } from '@adar/git-graph'
 import { buildDisplayRows, looseCommits, type DisplayRow, type CommitRow } from '@adar/git-graph/display'
+import { groupColorVariants, hexToHsv, normalizeHexColor } from '@shared/groupColor'
+import type { CustomGroupColor } from '@shared/types'
+import { hue, night, type Theme } from '../theme/palette'
 import type { Commit, Ref } from './git'
 
 export type Log = Extract<Query,{kind:'log'}>
@@ -40,6 +43,40 @@ export function tips(w:Workspace) {
   }
   if (w.head.detached && w.head.sha) add({ sha:w.head.sha,type:'branch',name:'HEAD',fullName:'',isHead:true })
   return map
+}
+// The lane of the palette with the project's colour, -1 if it has none. A
+// custom colour counts as a lane's when nobody could tell the two apart.
+function laneOf(t:Theme,code?:string) {
+  const custom=normalizeHexColor(code)
+  if (!custom) {
+    const named=t.hues.indexOf(hue(t,code))
+    return named<t.lanes.length ? named : -1
+  }
+  const a=hexToHsv(custom)
+  return a.s<.2 ? -1 : night.lanes.findIndex(lane=>{
+    const d=Math.abs(a.h-hexToHsv(lane as CustomGroupColor).h)
+    return Math.min(d,360-d)<=10
+  })
+}
+// The current branch is drawn in the project's colour, and the lane which
+// had that colour takes the current branch's, as the desktop does. Lines and
+// nodes use `lanes`, words `inks`. Unknown while HEAD is not in the list.
+export function laneColours(t:Theme,code?:string,head?:number) {
+  const lanes=[...t.lanes],inks=t.hues.slice(0,lanes.length)
+  if (head===undefined || head<0) return {lanes,inks}
+  const own=head%lanes.length,taken=laneOf(t,code),custom=normalizeHexColor(code)
+  if (taken>=0) { lanes[taken]=t.lanes[own];inks[taken]=t.hues[own] }
+  inks[own]=hue(t,code)
+  lanes[own]=!custom && taken>=0 ? t.lanes[taken] : custom && !t.dark ? groupColorVariants(custom).day : inks[own]
+  return {lanes,inks}
+}
+// Branch lists take each colour from the graph which is already loaded.
+export function tipColours(commits:Commit[],w:Workspace) {
+  const {rows}=extendGraph(commits)
+  const tips=new Set([w.head.sha,...w.refs.branches.map(r=>r.sha),...w.refs.remotes.map(r=>r.sha),...w.refs.tags.map(r=>r.sha)])
+  const colours=new Map<string,number>()
+  commits.forEach((c,i)=>{ if (tips.has(c.sha)) colours.set(c.sha,rows[i].color) })
+  return colours
 }
 // Leave enough room for both the selected lane and the commit subject.
 // A narrow graph should still identify the checked-out branch without a tap.

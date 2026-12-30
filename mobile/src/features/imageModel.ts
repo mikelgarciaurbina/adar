@@ -15,6 +15,11 @@ export function photoLayout(area:Dimensions,left:Dimensions|undefined,right:Dime
   })
   return {width,height,left:image(left),right:image(right,true),canZoom:scale*total<limit && scale*h<limit,relative:fit?scale/fit:1}
 }
+// The same proportions in at most this many pixels. Never larger than it was.
+export function reducedSize({width,height}:Dimensions,pixels:number):Dimensions {
+  const scale=Math.min(1,Math.sqrt(pixels/(width*height)))
+  return {width:Math.max(1,Math.floor(width*scale)),height:Math.max(1,Math.floor(height*scale))}
+}
 export function photoInfo(value:Dimensions,bytes?:number) {
   const size=bytes==null?'':bytes>=1_048_576?(bytes/1_048_576).toFixed(1)+' MB':bytes>=1024?Math.ceil(bytes/1024)+' KB':bytes+' B'
   return value.width+' × '+value.height+(size?' · '+size:'')

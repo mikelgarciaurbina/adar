@@ -1,8 +1,8 @@
 import { createContext, type ComponentType, type ReactNode, type RefAttributes, type RefObject } from 'react'
 import { Platform, type NativeSyntheticEvent, type ViewProps } from 'react-native'
 import { requireNativeView } from 'expo'
-import type { Shortcut, Rail } from '../stores/window'
-import type { Division } from '../theme/geometry'
+import type { Shortcut } from '../stores/window'
+import type { Division, Rail } from '../theme/geometry'
 
 type WindowProps = ViewProps & {
   shortcuts?: boolean

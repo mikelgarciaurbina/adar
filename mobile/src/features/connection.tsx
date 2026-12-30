@@ -6,7 +6,7 @@ import * as LocalAuthentication from 'expo-local-authentication'
 import {
   Activity, Battery, Bell, BellOff, Check, ChevronRight, CircleAlert, Clock, Eye, FolderGit2, GitBranch, Info,
   Keyboard, Laptop, LockKeyhole, Minus, Plug, Plus, RefreshCw, Settings as Cog, Shield, Smartphone, X
-} from 'lucide-react-native'
+} from '../components/icons'
 import { action, localGitName, type Project, type Snapshot } from '@adar/mobile-protocol'
 import { Banner, Button, Card, Dock, Empty, Hint, IconButton, Label, Line, Options, Row, Scroll, Section,
   Tag, Toggle, Title, age, fill, inset, row } from '../components/ui'
@@ -16,7 +16,7 @@ import {
 } from '../connection/session'
 import { StopButton } from './progress'
 import { forgetWarning, jobName, publishedLater, unsettled, visibleJobs } from '../connection/receipts'
-import { pop, selectProject, show, useNavigation } from '../stores/navigation'
+import { pop, selectProject, show, useHeld, useNavigation } from '../stores/navigation'
 import { prefer, setLocalLock, usePreferences } from '../stores/preferences'
 import { useTheme } from '../theme'
 import { accessCount, accessHelp } from '../connection/permissions'
@@ -27,11 +27,10 @@ import { Since } from './since'
 import type { InboxData } from './inbox'
 
 export function Connection({ data }: { data: Snapshot }) {
-  const { status, reason } = useLink()
+  const reason = useLink(s => s.reason), online = useOnline()
   const t = useTheme()
-  const online = status === 'online'
   const { power } = data
-  const [picked, set] = useState<string | undefined>(data.projects[0]?.id)
+  const [picked, set] = useHeld<string | undefined>('connection',data.projects[0]?.id)
   async function leave(remove: boolean) {
     const pending=useLink.getState().jobs.filter(unsettled).length
     if (!await confirm((remove ? 'Olvidar ' : 'Desconectar de ') + data.mac, (remove
@@ -72,7 +71,7 @@ export function Connection({ data }: { data: Snapshot }) {
       <Hint medium style={{ marginTop:14 }}>Compartido con {data.device}</Hint>
       {data.projects.map(p => <View key={p.id}>
         <Row icon={FolderGit2} title={p.name} note={p.group} onPress={() => set(picked === p.id ? undefined : p.id)}
-          selected={picked === p.id} end={<Tag>{accessCount(p)}</Tag>} style={{ borderRadius:12 }} />
+          expanded={picked === p.id} end={<Tag>{accessCount(p)}</Tag>} style={{ borderRadius:12,backgroundColor:picked === p.id ? t.selected : undefined }} />
         {picked === p.id && <View style={{ padding: 8 }}><GrantList project={p} /></View>}
       </View>)}
       <Hint>Los permisos se cambian en el Mac, en Settings → Mobile → Access. Mantén Tailscale y Adar abiertos allí.</Hint>
@@ -204,7 +203,7 @@ function Receipt({ job, p, superseded }: { job: Job; p?: Project; superseded:boo
   const { status, message } = result ?? { status:'running',message:'Esperando al Mac…' }
   const done = status === 'done'
   const unknown = status === 'unknown'
-  const canCancel = status === 'running' && (job.kind === 'commit' || job.kind === 'merge' || job.kind === 'clone' || job.kind==='submodules' && !job.module)
+  const canCancel = status === 'running' && (job.kind === 'commit' || job.kind === 'clone' || job.kind==='submodules' && !job.module)
   async function verify() {
     if (!online || busy) return
     checking(true)
@@ -255,11 +254,12 @@ function Receipt({ job, p, superseded }: { job: Job; p?: Project; superseded:boo
   </Card>
 }
 export function ActivityView({ data, results, inbox, receipt }: { data: Snapshot; results?: boolean; inbox:InboxData; receipt?:string }) {
-  const { jobs: allJobs, lastVisit, status, initGrants } = useLink()
+  const allJobs = useLink(s => s.jobs), lastVisit = useLink(s => s.lastVisit), initGrants = useLink(s => s.initGrants)
+  const online = useOnline()
   const visible = visibleJobs(allJobs, data.projects, initGrants)
   const jobs = visible.filter(job=>!receipt||job.id===receipt)
   async function refresh() {
-    if (status!=='online') return reconnect()
+    if (!online) return reconnect()
     await sync()
     if (results) await Promise.all(jobs.filter(unsettled).map(check))
     else invalidate()

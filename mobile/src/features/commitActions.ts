@@ -2,7 +2,8 @@ import type { Project, Workspace } from '@adar/mobile-protocol'
 import { ask, choose, confirm } from '../components/dialogs'
 import { notify, permitted, read } from '../connection/session'
 import { show } from '../stores/navigation'
-import { allRefs, confirmGit, copy, git, locate, newBranch, newTag, pickRef, short, type Commit } from './git'
+import { mergeModes, moveNote } from './commitModel'
+import { allRefs, confirmGit, copy, finder, git, locate, newBranch, newTag, pickRef, short, type Commit } from './git'
 import { projectLabel } from './projects'
 
 export async function cherryPick(p:Project,w:Workspace,initial:Commit[]) {
@@ -36,18 +37,20 @@ export async function cherryPick(p:Project,w:Workspace,initial:Commit[]) {
     return git(p,w,{kind:'cherryPick',shas:commits.map(c=>c.sha),noCommit:opt==='changes',mainline:mainline?Number(mainline):undefined})
   }
 }
-export async function merge(p:Project,w:Workspace,sha:string,from:string) {
+// `ref` is the full name of the branch or tag that was chosen. It only gives
+// the commit of the merge its usual words: what is merged is the commit.
+export async function merge(p:Project,w:Workspace,sha:string,from:string,ref?:string) {
   const title = 'Fusionar '+from+' en '+(w.head.branch ?? short(w.head.sha))
-  const mode = await choose(title,[
-    {label:'Automático',value:'normal',note:'Avance directo si es posible. Si no, commit de merge.'},
-    {label:'Solo avance directo',value:'ff-only'},
-    {label:'Crear commit de merge',value:'no-ff'},
-    {label:'Squash',note:'Deja los cambios preparados, sin commit.',value:'squash'}
-  ] as const,projectLabel(p)+'\n'+short(sha)+' → '+short(w.head.sha))
+  const mode = await choose(title,mergeModes.map(m=>({...m})),projectLabel(p)+'\n'+short(sha)+' → '+short(w.head.sha))
   if (!mode) return
   const message = mode==='no-ff' ? await ask('Mensaje de merge','Usar el mensaje de Git','',{multiline:true,allowEmpty:true}) : ''
   if (message==null) return
-  return confirmGit(p,w,{kind:'merge',from:sha,mode,message:message || undefined},'Fusionar',title+'\n'+short(sha)+' → '+short(w.head.sha)+' · '+mode)
+  return confirmGit(p,w,{kind:'merge',from:sha,mode,message:message || undefined,...(ref?{ref}:{})},'Fusionar',
+    title+'\n'+short(sha)+' → '+short(w.head.sha)+'\n'+mergeModes.find(m=>m.value===mode)!.note)
+}
+export async function moveBranch(p:Project,w:Workspace,from:{name:string;sha:string},to:{name?:string;sha:string}) {
+  const lost=await read(p.id,{kind:'own',branch:from.name,to:to.sha})
+  return confirmGit(p,w,{kind:'move',branch:from.name,from:from.sha,to:to.sha},'Mover '+from.name,moveNote(from,to,lost),true)
 }
 export async function resetTo(p:Project,w:Workspace,sha:string) {
   const choices = [
@@ -111,8 +114,8 @@ export async function commitMenu(p:Project,w:Workspace,c:Commit) {
     case 'reset': return resetTo(p,w,sha)
     case 'detach': return confirmGit(p,w,{kind:'detach',sha},'Cambiar a este commit',sha+'\nLos commits que hagas aquí no pertenecerán a una rama.')
     case 'move': {
-      const r = await pickRef('Rama que se moverá',w.refs.branches.filter(b=>!b.worktree && !b.isHead))
-      if (r) return confirmGit(p,w,{kind:'move',branch:r.name,from:r.sha,to:sha},'Mover '+r.name,short(r.sha)+' → '+sha,true)
+      const r = await pickRef('Rama que se moverá',w.refs.branches.filter(b=>!b.worktree && !b.isHead && b.sha!==sha))
+      if (r) return moveBranch(p,w,r,{sha})
     }
   }
 }
@@ -130,5 +133,5 @@ export async function chooseCommit(p:Project,w:Workspace,label:string) {
   if (text==null) return
   const page = await read(p.id,{kind:'log',skip:0,limit:100,search:text.trim()?{mode:'all',text: text.trim()}:undefined})
   if (!page.commits.length) { notify('Sin coincidencias.'); return }
-  return choose(label,page.commits.map(c=>({label:c.subject,note:short(c.sha)+' · '+c.authorName,value:c.sha})),page.hasMore?'Primeros 100 resultados':undefined)
+  return choose(label,page.commits.map(c=>({label:c.subject,note:short(c.sha)+' · '+c.authorName,value:c.sha})),page.hasMore?'Primeros 100 resultados':undefined,finder(page.commits,'Buscar en estos commits'))
 }

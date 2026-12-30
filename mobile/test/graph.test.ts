@@ -3,7 +3,8 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { computeGraph, extendGraph } from '@adar/git-graph'
 import type { Data, Workspace } from '@adar/mobile-protocol'
-import { authorBadge, graphDescription, graphModel, historyPages,referenceDescription,referenceText } from '../src/features/graphModel'
+import { hue, night, paper } from '../src/theme/palette'
+import { authorBadge, graphDescription, graphModel, historyPages, laneColours, tipColours,referenceDescription,referenceText } from '../src/features/graphModel'
 
 const sha = (n:number)=>n.toString(16).padStart(40,'0')
 function list(size:number):Data['log']['commits'] {
@@ -124,4 +125,44 @@ test('Back from a comparison reselects the second parent, then the original merg
   selectProject('another','graph')
   assert.equal(useNavigation.getState().graph.another,undefined)
   assert.deepEqual(selected(),{sha:sha(1000),stash:0})
+})
+
+test('the current branch takes the project colour and swaps it with the lane that already had it',()=>{
+  for (const t of [night,paper]) {
+    // sea is the third lane: HEAD, on the first, takes it and gives fern back.
+    const {lanes,inks}=laneColours(t,'sea',0)
+    assert.deepEqual([lanes[0],inks[0]],[t.lanes[2],hue(t,'sea')])
+    assert.deepEqual([lanes[2],inks[2]],[t.lanes[0],t.hues[0]])
+    assert.deepEqual(lanes.slice(3),t.lanes.slice(3))
+    // Beyond the sixth lane the palette starts again.
+    assert.deepEqual(laneColours(t,'fern',7).lanes,[t.lanes[1],t.lanes[0],...t.lanes.slice(2)])
+    assert.deepEqual(laneColours(t,'moss',1).lanes,t.lanes)
+    assert.deepEqual(laneColours(t,'sea').lanes,t.lanes)
+    // Neither of these is a lane's colour: only the current branch changes.
+    for (const code of ['mist','#E8559A','#8a8a8a']) {
+      const own=laneColours(t,code,2)
+      assert.equal(own.inks[2],hue(t,code))
+      assert.notEqual(own.lanes[2],t.lanes[2])
+      assert.deepEqual(own.lanes.filter((_,i)=>i!==2),t.lanes.filter((_,i)=>i!==2))
+    }
+    // A custom colour with a lane's hue would leave two branches alike.
+    const alike=laneColours(t,'#58a6ff',0)
+    assert.deepEqual([alike.lanes[2],alike.inks[2]],[t.lanes[0],t.hues[0]])
+    assert.equal(new Set(alike.lanes).size,6)
+  }
+})
+
+test('a branch in the list has the lane of its tip, and none while its commit is not loaded',()=>{
+  const [a,b,c,d]=list(4)
+  const rows=[a,{...b,parents:[d.sha]},{...c,parents:[d.sha]},d].map((x,i)=>i?x:{...x,parents:[c.sha]})
+  const ref=(name:string,at:string)=>({name,fullName:'refs/heads/'+name,sha:at,type:'branch' as const,isHead:at===a.sha})
+  const w:Workspace={...workspace,head:{...head,sha:a.sha},refs:{...workspace.refs,branches:[ref('main',a.sha),ref('fix',b.sha),ref('old',sha(900))]}}
+  const colours=tipColours(rows,w)
+  const model=graphModel(rows,w,1,false,false)
+  for (const r of ['main','fix']) {
+    const at=w.refs.branches.find(b=>b.name===r)!.sha
+    assert.equal(colours.get(at),model.rows[model.index.get(at)!].color)
+  }
+  assert.notEqual(colours.get(a.sha),colours.get(b.sha))
+  assert.equal(colours.get(sha(900)),undefined)
 })

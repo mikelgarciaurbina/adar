@@ -14,6 +14,11 @@ export function useTheme() {
   const theme = usePreferences(s => s.theme)
   return (theme === 'system' ? scheme : theme) === 'light' ? paper : night
 }
+// How much text grows, counting both the device's setting and Adar's own.
+export function useScale() {
+  const { fontScale } = useWindowDimensions()
+  return usePreferences(s => s.scale) * Math.max(.9, fontScale)
+}
 export function useSize() {
   const { width, height, fontScale } = useWindowDimensions()
   const insets = useSafeAreaInsets()

@@ -4,7 +4,7 @@ import { Keyboard, View } from 'react-native'
 import {
   ArrowDown, ArrowUp, Bot, CaseSensitive, ChevronRight, Copy, Ellipsis, Eye, FileClock, FileLock2, FilePenLine, FilePlus2,
   GitCommitHorizontal, Hash, KeyboardOff, ListTree, Redo2, Replace, Save, Search, Trash2, Undo2, WholeWord, WrapText, X
-} from 'lucide-react-native'
+} from '../components/icons'
 import { draftTitle, isGitInternal, isMarkdownPath } from '@adar/core'
 import type { Project } from '@adar/mobile-protocol'
 import { LocalView, type LocalPort } from '../components/localView'
@@ -18,13 +18,13 @@ import { useKeyboard } from '../components/keyboard'
 import { notify, permitted, useOnline, useRead } from '../connection/session'
 import { Problem, message } from '../connection/transport'
 import html from '../generated/editor'
-import { bufferKey, closeBuffer, receiveFile, updateBuffer, useBuffers, type BufferState } from '../stores/buffers'
-import { guardBack, guardDeparture, here, pop, show, type Detail } from '../stores/navigation'
+import { bufferKey, closeBuffer, putAway, receiveFile, updateBuffer, useBuffers, type BufferState } from '../stores/buffers'
+import { guardBack, guardDeparture, here, pop, show, useNavigation, type Detail } from '../stores/navigation'
 import { prefer, usePreferences } from '../stores/preferences'
 import { useTheme } from '../theme'
 import { askAgent } from './diff'
 import { relocate } from './diffLocation'
-import { saveBuffer, saveCopy, useDocument } from './document'
+import { restoreFile, saveBuffer, saveCopy, useDocument } from './document'
 import { accepts, asLF, endings, nextDocument, type EditorUpdate } from './editorModel'
 import { sensitive } from './fileModel'
 import { deleteDraft, makeFile } from './files'
@@ -40,6 +40,10 @@ function visit(d:Location) {
   if (!state) {state={id:nextDocument(),arrived:false};visits.set(d,state)}
   return state
 }
+
+// The same file can be further back, under a history or another document.
+const elsewhereOpen=(project:string,d:Location)=>useNavigation.getState().pages.slice(0,-1).some(page=>page.project===project &&
+  page.detail?.kind==='editor' && page.detail.path===d.path && page.detail.draft===d.draft)
 
 export function FileAccess({p,path,draft,children}:{p:Project;path:string;draft?:string;children:ReactNode}) {
   const files=permitted(p,'files')
@@ -116,6 +120,7 @@ function Document({p,d,file,result}:Props & {file:BufferState;result:ReturnType<
   const changed=!!remote && dirty && (file.version!==remote.version || !!file.merge)
   const live=()=>useBuffers.getState().all[file.key]
   const problem=result.isError && online
+  const gone=result.error instanceof Problem && result.error.code==='NOT_FOUND'
   const disabled=!editable || !online || saving || comparing || problem
   useEffect(()=>{ if (comparing && !changed) compare(false) },[comparing,changed])
   function send(type:string,options:Record<string,unknown>={}) { port.current?.send({type,...options,instance:instance.current}) }
@@ -262,8 +267,10 @@ function Document({p,d,file,result}:Props & {file:BufferState;result:ReturnType<
       if (choice==='save' && !await save()) return
       if (choice==='discard') closeBuffer(b.key)
     }
-    if (close && page===here()) closeBuffer(b.key)
-    if (page===here()) pop(true)
+    if (page!==here()) return
+    if (close) closeBuffer(b.key)
+    else if (!elsewhereOpen(p.id,d)) putAway(b.key)
+    pop(true)
   }
   useEffect(()=>guardBack(()=>{perform(()=>leave());return true}))
   useEffect(()=>{
@@ -369,8 +376,10 @@ function Document({p,d,file,result}:Props & {file:BufferState;result:ReturnType<
     {mixed && !preview && <Banner title="El archivo mezcla saltos de línea. Está en modo lectura para conservar el formato.">
       {allowed && <Button small onPress={normalize}>Convertir a LF y editar</Button>}
     </Banner>}
-    {problem && <Banner title={result.error instanceof Problem && result.error.code==='NOT_FOUND'?'Este archivo ya no existe en el Mac.':message(result.error)}
-      onPress={()=>result.refetch()} action={editable && <Button small onPress={()=>afterSync(b=>saveCopy(p,b))}>Guardar copia</Button>}/>}
+    {problem && <Banner title={gone?'Este archivo ya no existe en el Mac.':message(result.error)}
+      onPress={()=>result.refetch()} action={editable && (gone && !draft ?
+        <Button small onPress={()=>afterSync(b=>restoreFile(p,b))}>Volver a guardar</Button> :
+        <Button small onPress={()=>afterSync(b=>saveCopy(p,b))}>Guardar copia</Button>)}/>}
     {changed && <Banner title="El archivo cambió en el Mac" onPress={showComparison} action={<Button small onPress={showComparison}>Comparar</Button>}/>}
     {!problem && !dirty && draft && <Banner color={t.info} icon={Save} title="Borrador guardado en Adar en el Mac">
       {editable && <Button small disabled={!online} onPress={()=>afterSync(b=>saveCopy(p,b))}>Guardar como</Button>}

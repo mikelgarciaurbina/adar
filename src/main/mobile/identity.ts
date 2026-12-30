@@ -7,7 +7,11 @@ import type { SecretBox } from '../hosting/auth'
 import { hash } from './access'
 
 export type Identity={cert:string;key:string;pin:string;expires:number}
-export class IdentityError extends Error {}
+/** `later`: the identity cannot be read at the moment, which says nothing against
+ * it. Anything else needs the user: it is missing, or is not this Mac's. */
+export class IdentityError extends Error {
+  constructor(message:string,readonly later=false) { super(message) }
+}
 
 // Apple limits server certificate lifetimes even when SecTrust has a private
 // anchor. Leave room below 825 days. Renewal is an explicit new pairing.
@@ -31,13 +35,16 @@ export function createIdentity(address:string):Identity {
 export function desktopIdentity(dir:string,address:string,box:SecretBox|undefined,linked:boolean,replace?:()=>void):Identity {
   if (!box?.available()) throw new Error('Unlock Keychain to use Adar Mobile.')
   const file=join(dir,'identity')
+  let read=false
   try {
     if (!replace && existsSync(file)) {
-      const {key,cert}=JSON.parse(box.decrypt(readFileSync(file)))
+      const saved=box.decrypt(readFileSync(file))
+      read=true
+      const {key,cert}=JSON.parse(saved)
       const leaf=new X509Certificate(cert)
       const expires=Date.parse(leaf.validTo)
       const created=Date.parse(leaf.validFrom)
-      if (created>Date.now()) throw new IdentityError('Check the clock on this Mac before enabling mobile access.')
+      if (created>Date.now()) throw new IdentityError('Check the clock on this Mac before enabling mobile access.',true)
       if (expires<=Date.now() || expires-created>825*86_400_000)
         throw new IdentityError('The mobile certificate has expired or has an unsupported lifetime. Reset the identity and link again.')
       if (!leaf.ca && leaf.checkIP(address) && leaf.checkPrivateKey(createPrivateKey(key)) &&
@@ -67,6 +74,6 @@ export function desktopIdentity(dir:string,address:string,box:SecretBox|undefine
   } catch (e) {
     // Never log a subprocess error containing input or a keychain failure.
     if (e instanceof IdentityError) throw e
-    throw new IdentityError('Unable to access the local certificate. Check Keychain before resetting the mobile identity.')
+    throw new IdentityError('Unable to access the local certificate. Check Keychain before resetting the mobile identity.',!read)
   }
 }

@@ -56,15 +56,32 @@ En otra prueba se modificó el índice desde el Mac mientras estaba abierta la c
 
 En Android se reunieron los dos proyectos en un mismo grupo local. La lista y la confirmación de fetch indicaron el grupo original del Mac y el iPhone Duo mantuvo su organización independiente. Al retirar el permiso de Git desde el Mac con la confirmación abierta, Android cerró el diálogo y desactivó el botón. Tras revocar ambos dispositivos, los dos mostraron «Acceso revocado» y dejaron de mostrar los proyectos. El servicio terminó sin dispositivos ni control de terminal activo y se comprobó el cierre del puerto de pruebas.
 
+### Revisión del 30 de diciembre de 2026
+
+Tras corregir los puntos de la revisión del código y del parecido con el diseño se repitieron estas comprobaciones. Se usaron un iPhone Duo simulado (iOS 27) y un teléfono Android virtual (API 35), con el servicio real, repositorios desechables y un proxy local en lugar de Tailscale.
+
+| Caso | Lo observado |
+| --- | --- |
+| Reinicio del servicio con texto sin guardar | Se escribió en el editor y se reinició el servicio sin carpetas abiertas. La app mostró «Esta carpeta no está abierta en el Mac». Al abrirla de nuevo volvió al editor con el texto y se guardó. El diff en el Mac contenía solo ese cambio. |
+| Petición de permiso | Un programa de prueba ejecutó el hook real. La tarjeta permitió con un toque una orden que se veía entera y el hook recibió `allow`. Una orden larga, sin el aislamiento de Claude Code, obligó a abrir «Ver completa». |
+| Commit y conflicto | El commit incluyó los tres archivos revisados. Un conflicto resuelto desde el teléfono dejó en el índice el resultado elegido. |
+| Hojas | Se cerraron arrastrando. Con un mensaje escrito, la hoja volvió a su sitio. En Android se abrió la paleta con el teclado y se cerró solo el teclado con Atrás. |
+| Texto muy grande | En los dos sistemas los títulos, los nombres de proyecto, los contadores y el aviso de merge ocupan líneas propias en vez de cortarse. |
+| Privacidad y pantalla dividida en Android | La vista de recientes y el panel de avisos mostraron la app cubierta. En pantalla dividida siguió visible con el foco en la otra app. |
+| Menú lateral del iPhone Duo | Los iconos y los nombres quedaron en el eje del reloj con el dispositivo cerrado y abierto, en claro y en oscuro, sin tocar el borde de la opción elegida. |
+| Volver tras salir con Atrás en Android | La app se quedaba sin conexión porque la actividad nueva ya estaba activa al empezar a escuchar. Corregido, reconectó en cuatro de cuatro intentos. |
+
+No se repitieron en hardware físico ni con Tailscale. Tampoco se probaron VoiceOver, TalkBack, el dictado ni una sesión real de Claude Code con estos cambios. El trabajo `mobile` de CI no se ha ejecutado todavía en GitHub.
+
 ## Pruebas automáticas
 
 | Comprobación | Resultado |
 | --- | --- |
-| Escritorio y servicio móvil | 2.236 pruebas en 212 archivos con `npm test -- --maxWorkers=2`. |
-| Cliente móvil | 234 pruebas con `npm test`, incluidos los reintentos de cámara y el tamaño del visor en M02. Se comprobó TypeScript con `npm run typecheck`. |
+| Escritorio y servicio móvil | 2.356 pruebas en 223 archivos con `npm test`. |
+| Cliente móvil | 298 pruebas con `npm test`, incluidos los reintentos de cámara y el tamaño del visor en M02. Se comprobó TypeScript con `npm run typecheck`. |
 | Terminal y editor locales | Las pruebas de ambas vistas pasaron con `npm run test:views`. |
-| Transporte en Swift | Seis pruebas de direcciones, huellas y lectura de respuestas. |
-| Transporte en Kotlin | Cinco pruebas con `:adar-transport:testDebugUnitTest`. |
+| Transporte en Swift | Siete pruebas de direcciones, huellas y lectura de respuestas. |
+| Transporte en Kotlin | Seis pruebas con `:adar-transport:testDebugUnitTest`. |
 | Demo de escritorio | `npm --prefix mobile run test:demo` comprobó la apertura de un único proyecto desechable, sin dispositivos vinculados y con el servicio apagado. Se verificaron el remoto local, un merge, un commit pendiente de push y un cambio sin preparar. |
 
 ## Mediciones locales

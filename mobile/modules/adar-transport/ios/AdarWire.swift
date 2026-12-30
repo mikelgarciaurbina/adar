@@ -23,9 +23,12 @@ struct Destination: Sendable {
     self.pin = pin
   }
 
-  func verify(_ trust: SecTrust) -> Bool {
+  /// The paired certificate can also be out of date, or this device's clock wrong.
+  enum Check { case valid, mismatch, date }
+
+  func verify(_ trust: SecTrust) -> Check {
     guard let chain = SecTrustCopyCertificateChain(trust) as? [SecCertificate],
-          let leaf = chain.first else { return false }
+          let leaf = chain.first else { return .mismatch }
     let digest = SHA256.hash(data: SecCertificateCopyData(leaf) as Data)
     let actual = digest.map { String(format: "%02x", $0) }.joined()
     // A shortened prefix is accepted only for an anonymous ping with no user input.
@@ -33,8 +36,11 @@ struct Destination: Sendable {
           SecTrustSetNetworkFetchAllowed(trust, false) == errSecSuccess,
           SecTrustSetPolicies(trust, SecPolicyCreateSSL(true, ip as CFString)) == errSecSuccess,
           SecTrustSetAnchorCertificates(trust, [leaf] as CFArray) == errSecSuccess,
-          SecTrustSetAnchorCertificatesOnly(trust, true) == errSecSuccess else { return false }
-    return SecTrustEvaluateWithError(trust, nil)
+          SecTrustSetAnchorCertificatesOnly(trust, true) == errSecSuccess else { return .mismatch }
+    var error: CFError?
+    if SecTrustEvaluateWithError(trust, &error) { return .valid }
+    let reason = error.map(CFErrorGetCode)
+    return reason == Int(errSecCertificateExpired) || reason == Int(errSecCertificateNotValidYet) ? .date : .mismatch
   }
 }
 

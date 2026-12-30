@@ -3,7 +3,7 @@
 // the sites it mentions, and an external review cannot address local paths.
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ComponentRef, type ReactNode } from 'react'
 import { ScrollView, Text, View } from 'react-native'
-import { Check, ChevronDown, ChevronRight } from 'lucide-react-native'
+import { Check, ChevronDown, ChevronRight } from '../components/icons'
 import type { Project } from '@adar/mobile-protocol'
 import { parseMarkdown, type Block, type Inline } from '@adar/core/markdown'
 import { choose } from '../components/dialogs'
@@ -12,15 +12,15 @@ import { notify } from '../connection/session'
 import { show } from '../stores/navigation'
 import { usePanel } from '../components/panels'
 import { bookmark, indexMarkdown, recordPosition, readingY, type Bookmark } from './markdownPosition'
-import { fonts, useTheme } from '../theme'
+import { fonts, touch, useTheme } from '../theme'
 import { localLink } from './fileModel'
 import { documentPage } from './files'
 
 function Expand({summary,children,open,toggle}:{summary:ReactNode;children:ReactNode;open:boolean;toggle:()=>void}) {
   const t=useTheme()
   const Glyph=open?ChevronDown:ChevronRight
-  return <Card style={{padding:12,gap:12}}>
-    <Tap style={[row,{minHeight:36}]} onPress={toggle}>
+  return <Card style={{paddingHorizontal:12,paddingVertical:8,gap:8}}>
+    <Tap style={[row,{minHeight:touch}]} expanded={open} onPress={toggle}>
       <Glyph color={t.mid} size={16}/><Label style={fill} medium>{summary}</Label>
     </Tap>
     {open && children}

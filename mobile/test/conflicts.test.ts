@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import type { Data,Workspace } from '@adar/mobile-protocol'
 import {hasConflictMarkers,parseConflicts} from '@adar/core/conflicts'
-import {forInput,initial,observedFiles,preview,resolutionState,selectVersion,sideTitle,type Resolution} from '../src/features/conflictModel'
+import {foldRows,forInput,initial,observedFiles,parseFile,preview,resolutionState,resultRows,selectVersion,sideRows,sideTitle,type ReadRow,type Resolution} from '../src/features/conflictModel'
 
 const section=(label:string,size=7)=>'<'.repeat(size)+' topic\n'+label+' local\n'+'='.repeat(size)+'\n'+label+' remote\n'+'>'.repeat(size)+' main\n'
 const file:Data['conflicts']={path:'script.ts',version:'a'.repeat(64),kind:'both-modified',binary:false,
@@ -89,4 +89,40 @@ test('only observed conflicts in this step are identified as resolutions',()=>{
   assert.deepEqual(observedFiles(work,done)?.local,[])
   assert.deepEqual(observedFiles({...none,step:{...work.step!,instance:'next'}},done)?.seen,[])
   assert.equal(observedFiles({...none,step:undefined},done),undefined)
+})
+
+const drawn=(rows:ReadRow[])=>rows.map(r=>(r.line??'')+(r.open?' SIN RESOLVER':r.empty?' NADA':' '+r.text))
+test('a version and the result read as numbered lines, and never show the marks of Git',()=>{
+  const parsed=parseFile(file)
+  assert.deepEqual(drawn(sideRows(file,parsed,'theirs',1)),['4 b remote'])
+  assert.deepEqual(drawn(resultRows(file,initial,parsed)),['1 start','2 SIN RESOLVER',' middle',' SIN RESOLVER',' end'])
+  assert.deepEqual(drawn(resultRows(file,initial,parsed,0)),['1 start','2 SIN RESOLVER',' middle'])
+  const first=selectVersion(initial,'both-ours-first')
+  assert.deepEqual(drawn(resultRows(file,first,parsed,1)),['4 middle','5 SIN RESOLVER',' end'])
+  const none=selectVersion({...first,index:1},'none')
+  assert.deepEqual(drawn(resultRows(file,none,parsed,1)),['4 middle',' NADA','5 end'])
+  const edited={...none,regions:{1:'by hand\n'}}
+  // What is read is exactly what would be written.
+  for (const state of [none,edited,{...edited,manual:'x\ny'},{...edited,whole:'theirs' as const},selectVersion(edited,'ours')])
+    assert.equal(resultRows(file,state,parsed).filter(r=>!r.empty).map(r=>r.text).join('\n'),preview(file,state).text!.replace(/\n$/,''))
+  assert.deepEqual(resultRows(file,{...edited,whole:'delete'},parsed),[])
+  for (const state of [initial,first,none]) assert.ok(!resultRows(file,state,parsed).some(r=>hasConflictMarkers(r.text)))
+})
+test('a whole version is the one of its branch, also when the working copy has other edits',()=>{
+  const ours='start\na local\nmiddle\nb local\nend'
+  assert.deepEqual(sideRows({...file,ours},parseFile(file),'ours').map(r=>r.chunk),[undefined,0,undefined,1,undefined])
+  const other='another start\na local\n'
+  assert.deepEqual(drawn(sideRows({...file,ours:other},parseFile(file),'ours')),['1 another start','2 a local'])
+})
+test('a long file folds what is far from a conflict, says how much, and unfolds it',()=>{
+  const rows=(n:number,chunk?:number):ReadRow[]=>Array.from({length:n},(_,i)=>({text:'l'+i,line:i+1,chunk}))
+  const all=[...rows(100),...rows(2,0),...rows(100),...rows(1,1),...rows(5)]
+  const count=(shown?:Record<number,number>)=>foldRows(all,shown).reduce((n,r)=>n+('fold' in r?r.hidden:1),0)
+  assert.equal(foldRows(all).length,1+3+2+3+1+3+1+5)
+  assert.deepEqual(foldRows(all).filter(r=>'fold' in r),[{fold:0,hidden:97},{fold:102,hidden:94}])
+  assert.equal(count(),all.length)
+  assert.equal(count({102:60}),all.length)
+  assert.deepEqual(foldRows(all,{0:200,102:200}),all)
+  assert.deepEqual(foldRows(rows(400)).at(-1),{fold:0,hidden:250})
+  assert.deepEqual(foldRows(rows(400,2)).at(-1),{fold:0,hidden:250})
 })

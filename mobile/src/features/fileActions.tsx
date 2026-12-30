@@ -1,4 +1,5 @@
 import type { Project, Target, Workspace } from '@adar/mobile-protocol'
+import { pluralize } from '@adar/core/plural'
 import { AccessNote, Button, Dock, fill } from '../components/ui'
 import { permitted, useOnline } from '../connection/session'
 import { here, pop } from '../stores/navigation'
@@ -34,7 +35,7 @@ export function FileActions({p,w,target,data,context,blocked,selected=[],partial
   return <Dock>
     {!prepared && <Button variant="danger" disabled={!mayDiscard} onPress={()=>apply('discard')}>Descartar</Button>}
     <Button style={fill} variant="main" disabled={!writable} onPress={()=>apply(prepared?'unstage':'stage')}>
-      {count ? (prepared?'Quitar ':'Preparar ')+count+(count===1?' línea':' líneas')+(prepared?' de preparados':'') :
+      {count ? (prepared?'Quitar ':'Preparar ')+pluralize(count,'línea')+(prepared?' de preparados':'') :
         prepared?'Quitar de preparados':'Preparar archivo'}
     </Button>
   </Dock>

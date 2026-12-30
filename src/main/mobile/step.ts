@@ -18,7 +18,8 @@ export async function pendingStep(b:Backend,f:Folder,state:Workspace['state'],he
   const versions:Record<string,string>={}
   // Small regular files only. Include creation identity so aborting and
   // starting an identical merge cannot revive a previous draft.
-  async function marker(name:string) {
+  // A message can be in any encoding: show what can be read of it.
+  async function marker(name:string,written=false) {
     const path=join(root,name)
     const stat=await fs.lstat(path,{bigint:true}).catch(e=>{
       if (e.code!=='ENOENT') throw forbidden()
@@ -33,7 +34,7 @@ export async function pendingStep(b:Backend,f:Folder,state:Workspace['state'],he
       const {bytesRead}=await file.read(buf,0,buf.length,0)
       if (bytesRead!==Number(stat.size)) throw stale()
       const text=buf.subarray(0,bytesRead)
-      if (!isUtf8(text) || text.includes(0)) throw forbidden()
+      if (!written && (!isUtf8(text) || text.includes(0))) throw forbidden()
       versions[name]=[stat.ino,stat.birthtimeNs,hash(text)].join('.')
       return text.toString('utf8').replace(/\r\n/g,'\n').trimEnd()
     } finally { await file.close() }
@@ -43,7 +44,7 @@ export async function pendingStep(b:Backend,f:Folder,state:Workspace['state'],he
   if (state==='merge' || state==='cherry-pick' || state==='revert') {
     const name=state==='merge'?'MERGE_HEAD':state==='cherry-pick'?'CHERRY_PICK_HEAD':'REVERT_HEAD'
     sha=objectId((await marker(name)).split('\n')[0])
-    message=await marker('MERGE_MSG')
+    message=await marker('MERGE_MSG',true)
     skippable=!!sha && state!=='merge'
   } else {
     const [amend,stopped,rebaseHead,original,step,end,next,last]=await Promise.all([
@@ -59,7 +60,7 @@ export async function pendingStep(b:Backend,f:Folder,state:Workspace['state'],he
       // offered for another amend unless it is the one Git stopped at.
       if (objectId(amend)===head.sha) message=await b.getHeadMessage(f.path)
     } else {
-      message=await marker('rebase-merge/message') || await marker('rebase-apply/final-commit')
+      message=await marker('rebase-merge/message',true) || await marker('rebase-apply/final-commit',true)
       skippable=state==='am' ? !!progress && !!message : !!sha && (!!stopped || !!original)
     }
   }
@@ -74,6 +75,8 @@ export async function pendingStep(b:Backend,f:Folder,state:Workspace['state'],he
   // local resolutions and drafts, but still revalidate the whole version.
   const markers=Object.entries(versions).filter(([name])=>!/(?:^|\/)(?:message|final-commit|MERGE_MSG)$/.test(name)).sort()
   const instance=hash(JSON.stringify([f.id,state,head,sha,markers]))
+  // Sending back a message with lost characters would write them that way.
+  const whole=!/[\ufffd\0]/.test(message)
   return {version,instance,sha,edit,skippable,progress,total,subject,
-    message:includeMessage && message && message.length<=65000 ? message : undefined}
+    message:includeMessage && message && whole && message.length<=65000 ? message : undefined}
 }

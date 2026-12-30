@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
 import test from 'node:test'
-import { comparisonCode, comparisonText, endpoint, invitation, isTailAddress, manualUrl, PIN_PREFIX } from '@adar/mobile-protocol'
+import { comparisonCode, comparisonText, endpoint, invitation, isTailAddress, manualUrl, PIN_PREFIX, uploadMs } from '@adar/mobile-protocol'
 import { beginPair, Client, probe, Problem, type Transport } from '../src/connection/transport'
 import { manualFields } from '../src/connection/manual'
 import { redirectSystemPath } from '../app/+native-intent'
@@ -173,6 +173,36 @@ test('A lost claim response is checked with the same credential and cancellation
   })
   const { client, code } = await beginPair(api, input)
   assert.equal(code.length, 6)
-  await client.withdraw()
+  assert.equal(await client.withdraw(), true)
   assert.deepEqual(calls, ['claim', 'link', 'link'])
+})
+
+test('A cancellation the Mac did not hear is told apart, since it may have accepted already', async () => {
+  const client = new Client(mock(async () => { throw new Error('test connection interrupted') }), { url, pin, token })
+  assert.equal(await client.withdraw(), false)
+})
+
+test('An upload has the time the Mac gives it by its size, and any other request the usual one', async t => {
+  t.mock.timers.enable({ apis: ['setTimeout'] })
+  let cancelled = 0
+  const client = new Client(mock((_url, _pin, _route, _data, _token, signal) => new Promise((_, reject) => {
+    signal.addEventListener('abort', () => { cancelled++; reject(new Problem('OFFLINE', 'cancelled')) })
+  })), { url, pin, token })
+  const project = 'a'.repeat(32), id = 'c0a80101-0000-4000-8000-000000000001'
+  const attach = (data: string) => assert.rejects(client.act({ id, project,
+    action: { kind: 'attach', session: 'pty', startedAt: 1, agentRun: id, file: 'á.png', data } }), problem('OFFLINE'))
+  const photo = 'A'.repeat(5_600_000)
+  const sending = attach(photo)
+  t.mock.timers.tick(uploadMs(photo.length))
+  assert.equal(cancelled, 0)
+  t.mock.timers.tick(31_000)
+  assert.equal(cancelled, 1)
+  await sending
+  const small = attach('AAAA')
+  t.mock.timers.tick(uploadMs(1000) + 30_000)
+  assert.equal(cancelled, 2)
+  await small
+  const snapshot = assert.rejects(client.snapshot(), problem('OFFLINE'))
+  t.mock.timers.tick(30_000)
+  await snapshot
 })

@@ -5,9 +5,18 @@ import okhttp3.Request
 import okhttp3.Response
 import okhttp3.ResponseBody.Companion.toResponseBody
 import okio.Buffer
+import okio.ByteString.Companion.decodeBase64
+import okio.ByteString.Companion.toByteString
 import org.junit.Assert.*
 import org.junit.Test
+import java.io.ByteArrayInputStream
 import java.io.EOFException
+import java.security.cert.CertificateException
+import java.security.cert.CertificateFactory
+import java.security.cert.CertificateNotYetValidException
+import java.security.cert.X509Certificate
+import javax.net.ssl.SSLHandshakeException
+import javax.net.ssl.SSLPeerUnverifiedException
 
 class AdarWireTest {
   private val ip = "100.64.0.5"
@@ -28,6 +37,31 @@ class AdarWireTest {
       assertFalse(validDestination(ip, short, route, token))
       assertFalse(validDestination(ip, pin, route, token + "\r\n"))
     }
+  }
+
+  // A throwaway certificate, valid from January to June 2024. Its key is gone.
+  private val expired = CertificateFactory.getInstance("X.509").generateCertificate(ByteArrayInputStream((
+    "MIIBpDCCAUqgAwIBAgIUJWz8rx3mwg8vj4CMFgq99bL4kLUwCgYIKoZIzj0EAwIwFjEUMBIGA1UEAwwLQWRhciBNb2JpbGUwHhcN" +
+    "MjQwMTAxMDAwMDAwWhcNMjQwNjAxMDAwMDAwWjAWMRQwEgYDVQQDDAtBZGFyIE1vYmlsZTBZMBMGByqGSM49AgEGCCqGSM49AwEH" +
+    "A0IABNabf4YpxlY4ATRFo64zmiW9cAyR2Etd9B3iz7cGU/+asGHn1vAcCpSC1w1mdvDO8eRafxctqpkt9TVAIEzNYTWjdjB0MB0G" +
+    "A1UdDgQWBBQg5SH6hGIOAA+YaNx3Yjl9juvdOzAfBgNVHSMEGDAWgBQg5SH6hGIOAA+YaNx3Yjl9juvdOzAPBgNVHREECDAGhwRk" +
+    "QAAFMBMGA1UdJQQMMAoGCCsGAQUFBwMBMAwGA1UdEwEB/wQCMAAwCgYIKoZIzj0EAwIDSAAwRQIhAK0tGeFN7SAiBGkMWzNBNG+Y" +
+    "tEF1BeJGCn61/s58lUk4AiAyyKt4DGpvEChSugQDqvhF/tqwvZqS32NY1DU9TEIW9A=="
+    ).decodeBase64()!!.toByteArray())) as X509Certificate
+
+  @Test fun anExpiredCertificateIsNotAnotherMac() {
+    val own = expired.encoded.toByteString().sha256().hex()
+    fun refused(pin: String) = refusal(SSLHandshakeException("Handshake failed").initCause(assertThrows(CertificateException::class.java) {
+      LeafTrust(pin).checkServerTrusted(arrayOf(expired), "ECDHE_ECDSA")
+    }))
+    assertEquals("CERTIFICATE", refused(own))
+    assertEquals("CERTIFICATE", refused(own.take(24)))
+    // A stranger's certificate stays a stranger's, also when it has expired.
+    assertEquals("PIN", refused(pin))
+    assertEquals("CERTIFICATE", refusal(SSLHandshakeException("").initCause(CertificateNotYetValidException())))
+    assertEquals("PIN", refusal(SSLPeerUnverifiedException("Another address")))
+    assertEquals("OFFLINE", refusal(SSLHandshakeException("Connection closed")))
+    assertEquals("OFFLINE", refusal(EOFException()))
   }
 
   @Test fun onlyCanonicalIPAndPath() {

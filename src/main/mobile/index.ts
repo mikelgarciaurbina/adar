@@ -1,5 +1,5 @@
 import { join } from 'node:path'
-import { adminRequest, snapshot, type AdminState, type Power } from '@shared/mobile'
+import { adminRequest, result, snapshot, type AdminState, type Power } from '@shared/mobile'
 import type { AdarEvent, AppSettings, RepoInfo } from '@shared/types'
 import type { Backend } from '../backend'
 import { withoutGitPrompts } from '../git/runner'
@@ -43,6 +43,7 @@ export class Mobile implements Service {
   private release?: () => void
   private server?: MobileServer
   private retry?: NodeJS.Timeout
+  private expiry?: NodeJS.Timeout
   private running = false
   private suspended = false
   private generation = 0
@@ -53,16 +54,17 @@ export class Mobile implements Service {
 
   constructor(private deps: MobileDeps) {
     this.network = deps.network ?? new Tailscale()
-    this.catalog = new Catalog(deps.backend, ids=>{this.streams.removed(ids);this.streams.refresh()})
     this.pairing = new Pairing(join(deps.dataDir, 'mobile', 'devices.json'), (id, revoke) => {
       this.streams.invalidate(id, revoke, this.pairing.config.devices.find(d => d.id === id)?.access)
       this.operations.invalidate(id, revoke, this.pairing.config.devices.find(d => d.id === id))
       this.turns.restrict()
     })
+    this.catalog = new Catalog(deps.backend, ids=>{this.streams.removed(ids);this.streams.refresh()}, this.pairing)
     this.streams = new Streams(this.catalog, d => this.current(d), () => this.broadcast())
     this.requests=this.streams.requests=new ClaudeRequests(this.catalog,
       ()=>this.running && this.pairing.config.claudeRequests?this.pairing.config.devices:[],
-      d=>this.streams.connected(d),id=>this.streams.refresh(id,'terminals'))
+      d=>this.streams.connected(d),id=>this.streams.refresh(id,'terminals'),Date.now,
+      ()=>this.pairing.config.enabled && this.pairing.config.claudeRequests?this.pairing.config.devices:[])
     this.turns=new Turns(this.catalog,project=>this.running && this.pairing.config.devices.some(d=>allows(d,project)),
       project=>this.streams.refresh(project,'terminals'))
     this.tabs=new DesktopTabs(this.catalog,deps.emit,deps.window)
@@ -80,12 +82,13 @@ export class Mobile implements Service {
   }
   event(event: AdarEvent) {
     if (event.type==='terminal-exit') this.requests.exit(event.id)
+    // An agent that ends with the service down leaves its pictures too.
+    this.operations.event(event)
     if (!this.running) return
     if (event.type==='terminal-info') this.requests.state(event.info)
     if (event.type==='repo-changed') this.catalog.invalidate(event.repoPath)
     this.turns.event(event)
     this.streams.event(event)
-    this.operations.event(event)
   }
   admit(info: RepoInfo) {
     const folder = this.catalog.admit(info)
@@ -107,7 +110,7 @@ export class Mobile implements Service {
 
   /** A cancelled quit leaves the service alone. A real quit calls suspend. */
   suspend() { this.suspended = true; this.stop() }
-  dispose() { this.suspend();this.requests.dispose() }
+  dispose() { this.suspend();this.operations.dispose();this.streams.dispose();this.requests.dispose() }
   resume() {
     this.suspended = false
     if (this.pairing.config.enabled) void this.start()
@@ -116,6 +119,7 @@ export class Mobile implements Service {
     this.generation++
     this.running = false
     clearTimeout(this.retry)
+    clearInterval(this.expiry)
     this.pairing.cancel()
     this.server?.close()
     this.server = undefined
@@ -167,12 +171,19 @@ export class Mobile implements Service {
       const server = this.server = new MobileServer(host, this,identity,this.network)
       const port = await server.listen()
       if (generation !== this.generation) return server.close()
+      server.failed = () => {
+        if (generation === this.generation) this.lost('Mobile access stopped unexpectedly. Adar will try again shortly.')
+      }
       this.network.watch(host, port, reason => {
         if (generation === this.generation) this.lost(reason)
       })
       if (generation !== this.generation) return
       this.running = true
       this.problem = undefined
+      // Devices refuse an expired certificate without saying why. Starting
+      // again finds out here, and Settings tells the user what to do.
+      this.expiry = setInterval(() => { if (identity.expires <= Date.now()) void this.start() }, 3_600_000)
+      this.expiry.unref()
       this.streams.start()
       this.requests.resume()
       for (const t of this.deps.backend.terminals?.list() ?? []) this.turns.terminal(t,true)
@@ -180,10 +191,8 @@ export class Mobile implements Service {
       server.ready()
     } catch (e) {
       if (generation!==this.generation) return
-      if (e instanceof IdentityError) {
-        this.identityProblem=true
-        this.pairing.disable()
-      }
+      this.identityProblem=e instanceof IdentityError
+      if (e instanceof IdentityError && !e.later) this.pairing.disable()
       this.lost((e as NodeJS.ErrnoException).code==='EADDRINUSE'?'Port 43871 is already in use on this Mac. Close the other service and try again.':
         e instanceof Error ? e.message : 'Check Tailscale and try again.')
     }
@@ -301,8 +310,10 @@ export class Mobile implements Service {
       return snapshot.parse(data)
     }
     const generation = this.generation
-    return this.operations.handle(d, route, body, (current = d) => {
+    const answer = await this.operations.handle(d, route, body, (current = d) => {
       if (generation !== this.generation || current.id !== d.id || !this.current(current)) throw forbidden()
     })
+    // Like the reads, nothing leaves the Mac that the protocol does not name.
+    return route === 'read' ? answer : result.parse(answer)
   }
 }

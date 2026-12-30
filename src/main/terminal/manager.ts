@@ -94,6 +94,7 @@ const invalid = (message: string) => new AdarError({ message, code: 'INVALID_ARG
 /** A second display must not attach as the main window, reset its acknowledgement
  * count, or ever block a running shell. Only the mobile service installs this tap. */
 export interface TerminalObserver {
+  opened?(owner: string): void
   data(id: string, from: number, data: string): void
   local(id: string): void
   input?(id: string): void
@@ -595,6 +596,7 @@ export class TerminalManager {
     }
     if (agentIn(s.info)) s.info.agentRun = randomUUID()
     this.sessions.set(id, s)
+    this.observer?.opened?.(o.owner)
     proc.onData((data) => this.onData(s, data))
     proc.onExit(({ exitCode, signal }) => this.onExit(s, exitCode, signal ?? 0))
     if (plan.type) setTimeout(() => !s.ended && proc.write(`${plan.type}\r`), 400)

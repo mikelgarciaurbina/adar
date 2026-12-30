@@ -23,3 +23,8 @@ test('Stack positions never define the stash version or grant permission to remo
   assert.equal(actionStamp(w,act),w.stashStamp)
   assert.equal(actionStamp(w,{...act,index:2}),w.stashStamp)
 })
+test('A stash never offers what only the Mac can touch',()=>{
+  const status={staged:[{status:'modified',path:'link',macOnly:'link'}],
+    unstaged:[{status:'untracked',path:'inside/',macOnly:'repository'},{status:'modified',path:'a'}]} as Workspace['status']
+  assert.deepEqual(stashChoices(status).map(c=>c.value),['a'])
+})

@@ -38,13 +38,14 @@ export function readNeeds(q: Query): Grant[] {
 /** Real objects only, not a way to enter an adjacent project through a link,
  * nested repository or alias of .git. The existing editor also checks the real
  * path, expected content and O_NOFOLLOW when opening the file. */
-export async function inside(f: Folder, relative: string, nested = false): Promise<string> {
+export async function inside(f: Folder, relative: string, nested = false, seen?:Set<string>): Promise<string> {
   if (checkNewPath(relative) || relative !== relative.trim()) throw invalid()
   let prefix = f.path
   for (const part of relative.split('/')) {
     prefix = join(prefix, part)
+    if (seen?.has(prefix)) continue
     const stat = await fs.lstat(prefix).catch(e => {
-      if (e.code !== 'ENOENT') throw forbidden()
+      if (!gone(e)) throw forbidden()
     })
     if (!stat) break
     if (stat.isSymbolicLink() || (!stat.isDirectory() && (!stat.isFile() || stat.nlink !== 1))) {
@@ -55,9 +56,65 @@ export async function inside(f: Folder, relative: string, nested = false): Promi
     if (stat.isDirectory() && !nested && await fs.lstat(join(real, '.git')).then(() => true, () => false)) {
       throw new RemoteError('NESTED', 'Abre y comparte este repositorio por separado en el Mac.', 403)
     }
+    if (stat.isDirectory()) seen?.add(prefix)
   }
   return join(f.path, relative)
 }
+// Also a path below a folder which is now a file.
+const gone = (e:NodeJS.ErrnoException) => e.code==='ENOENT' || e.code==='ENOTDIR'
+
+type Change = Workspace['status']['staged'][number]
+type MacOnly = NonNullable<Change['macOnly']>
+const reasons:Record<MacOnly,string> = {
+  repository:'es otro repositorio', submodule:'es un submódulo', link:'es un enlace o un archivo especial',
+  name:'tiene un nombre o un sitio que el móvil no puede usar'
+}
+// Names come from the disk. Never let one break a message into lines.
+export const quoted = (name:string) => {
+  const line=name.replace(/[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/gu,'\ufffd')
+  return '«'+(line.length>120?'…'+line.slice(-119):line)+'»'
+}
+/** `brief` is what the receipt on disk keeps, which holds no file names. */
+export class FileError extends RemoteError {
+  constructor(code:string, message:string, readonly brief:string, status=409) { super(code,message,status) }
+}
+
+/** One change of the review, named from the phone. Neither a link nor a
+ * folder, whose content nobody has reviewed. `removed`: must not be there. */
+export async function changedFile(f:Folder, name:string, removed=false, seen?:Set<string>) {
+  // Git's own replacement for bytes that are not text. The real name is lost.
+  if (name.includes('\ufffd')) throw invalid()
+  const file=await inside(f,name,false,seen)
+  const stat=await fs.lstat(file).catch(e=>{ if (!gone(e)) throw stale() })
+  if (stat && (removed || !stat.isFile())) throw stale()
+}
+
+/** The changes `changedFile` refuses, with the reason. The review marks them
+ * and an action over everything leaves them out. */
+export async function macOnly(f:Folder, files:Change[], submodules:{path:string}[]) {
+  const modules=new Set(submodules.map(m=>m.path))
+  const found=new Map<string,MacOnly>()
+  const seen=new Set<string>()
+  const check=async (name:string):Promise<MacOnly|undefined>=>{
+    // Only a repository inside this one is listed as a folder.
+    if (name.endsWith('/')) return 'repository'
+    try { await changedFile(f,name,false,seen) } catch (error) {
+      if (modules.has(name)) return 'submodule'
+      const code=error instanceof RemoteError && error.code
+      return code==='NESTED' ? 'repository' : code==='LINK' ? 'link' : 'name'
+    }
+  }
+  for (let i=0;i<files.length;i+=64) {
+    const batch=files.slice(i,i+64)
+    const refused=await Promise.all(batch.map(async file=>
+      await check(file.path) ?? (file.status==='renamed' && file.oldPath ? await check(file.oldPath) : undefined)))
+    batch.forEach((file,n)=>{ const reason=refused[n]; if (reason) found.set(file.path,reason) })
+  }
+  return found
+}
+export const macOnlyError = (name:string, reason:MacOnly) => new FileError(
+  reason==='link'?'LINK':reason==='name'?'INVALID':'NESTED',
+  quoted(name)+' '+reasons[reason]+'. Inclúyelo desde el Mac.','Hay un elemento que solo se puede incluir desde el Mac.',403)
 
 export async function draftPath(backend: Backend, f: Folder, id: string) {
   const match = (await backend.listDrafts(f.path)).find(d => hash(d.path) === id)
@@ -131,6 +188,7 @@ export class Reader {
     // operations that read only the index or remote and local refs.
     const stagedStamp = hash(JSON.stringify([f.id,info.head,info.state,info.operation,step?.version,index,status.conflicted,identity]))
     const remoteStamp = hash(JSON.stringify([f.id,info.head,info.state,info.operation,step?.version,info.remotes,ambiguousUpstream,info.keptBranches,refs.branches,refs.remotes,refs.tags]))
+    const filesStamp = hash(JSON.stringify([index,status.staged,status.unstaged,status.conflicted,times]))
     // A fetch without ref changes must not invalidate an in-progress pull.
     const remotes = info.remotes.map(r => ({
       name: r.name, endpoint:endpointOf(r), sameDestination:r.fetchUrl===r.pushUrl, caseConflict:conflicts.has(r.name),
@@ -138,7 +196,7 @@ export class Reader {
     }))
     return responses.workspace.parse({
       ambiguousUpstream, lastFetchAll:this.b.lastFetched(p,info.remotes),
-      stamp, stagedStamp, remoteStamp, stashStamp, indexStamp:index, published, history: historyKey(refs), head: info.head, state: info.state, operation: info.operation, step, remotes, keptBranches: info.keptBranches ?? [],
+      stamp, stagedStamp, remoteStamp, stashStamp, indexStamp:index, filesStamp, published, history: historyKey(refs), head: info.head, state: info.state, operation: info.operation, step, remotes, keptBranches: info.keptBranches ?? [],
       refs: {
         ...refs,
         branches: refs.branches.map(r => r.worktree ? { ...r, worktree: this.shared(r.worktree, d) ?? 'unshared' } : r),
@@ -168,7 +226,15 @@ export class Reader {
     const b = this.b
     switch (q.kind) {
       case 'tab': return this.tabs.preview(d,f)
-      case 'workspace': return this.workspace(d, f)
+      case 'workspace': {
+        // Only for the screen. Neither belongs to what a stamp proves.
+        const w=await this.workspace(d,f)
+        const {staged,unstaged}=w.status
+        const left=await macOnly(f,[...staged,...unstaged],w.refs.submodules)
+        const counts=await b.changeCounts(p,{staged:staged.filter(c=>!left.has(c.path)),unstaged:unstaged.filter(c=>!left.has(c.path))})
+        const mark=(files:Change[],sizes:Map<string,object>)=>files.map(c=>({...c,...sizes.get(c.path),macOnly:left.get(c.path)}))
+        return {...w,status:{...w.status,staged:mark(staged,counts.staged),unstaged:mark(unstaged,counts.unstaged)}}
+      }
       case 'remoteRefs': {
         const remote = (await b.getRepoInfo(p)).remotes.find(r => r.name === q.remote)
         if (!remote) throw stale()

@@ -43,3 +43,21 @@ export function observedFiles(turn:Turn | undefined, workspace:Current | undefin
   const entries=rows.flatMap(r=>r.target?[r.target]:[])
   return {rows,entries,interrupted,others:new Set([...index.keys(),...dirty.keys(),...conflicts].filter(path=>!turn?.paths.includes(path))).size}
 }
+
+// What the turn has written and is not in a commit yet, for the terminal's
+// header. Lines are only added up when the Mac has counted every text file.
+export function turnSize(turn:Turn | undefined, status:Current['status'] | undefined) {
+  if (!turn || !status) return
+  const paths=new Set(turn.paths)
+  const files=new Set(status.conflicted.map(f=>f.path).filter(path=>paths.has(path)))
+  let additions=0, deletions=0, known=!files.size
+  for (const f of [...status.staged,...status.unstaged]) {
+    if (!paths.has(f.path)) continue
+    files.add(f.path)
+    if (f.additions==null && f.deletions==null && !f.binary) known=false
+    additions+=f.additions??0
+    deletions+=f.deletions??0
+  }
+  if (!files.size) return
+  return {files:files.size,...(known && additions+deletions>0?{additions,deletions}:{})}
+}

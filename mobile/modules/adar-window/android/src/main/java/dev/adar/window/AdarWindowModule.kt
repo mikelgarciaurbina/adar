@@ -1,15 +1,20 @@
 package dev.adar.window
 
 import android.content.Context
+import android.content.res.Configuration
 import android.graphics.Canvas
 import android.graphics.Color
 import android.os.Build
 import android.view.KeyEvent
 import android.view.WindowManager
+import android.view.inspector.WindowInspector
 import android.webkit.WebView
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.LifecycleOwner
 import androidx.window.layout.FoldingFeature
 import androidx.window.layout.WindowInfoTracker
 import expo.modules.kotlin.AppContext
@@ -56,31 +61,84 @@ class AdarWindowView(context: Context, appContext: AppContext) : ExpoView(contex
     WindowCompat.getInsetsController(window, target).show(WindowInsetsCompat.Type.ime())
   }
 
-  // Overview can keep an activity running and draw its live surface even
-  // when screenshots for recents are disabled. Mask it at draw time, without
-  // waiting for JS, unmounting a WebView or clearing an unfinished edit.
   // RN Modal is a separate Android window. Moving focus to our own sheet
   // should preserve the content behind it and the active terminal lease.
   private companion object {
     val windows = WeakHashMap<AdarWindowView, Boolean>()
   }
-  private var covered = false
+  // Nobody types here while no window of ours has the keyboard.
+  private var away = false
   private val releaseControl = Runnable {
-    if (covered && isAttachedToWindow && !sheet) onObscured(mapOf("hidden" to true))
+    if (away && isAttachedToWindow && !sheet) onObscured(mapOf("hidden" to true))
+  }
+  private fun group() = windows.keys.filter { it.appContext === appContext }
+
+  private fun updateFocus() {
+    val group = group()
+    val lost = group.none { windows[it] == true }
+    for (view in group) {
+      if (view.away == lost) continue
+      view.away = lost
+      view.overview = false
+      view.removeCallbacks(view.releaseControl)
+      view.removeCallbacks(view.watchOverview)
+      // The main window loses focus just before a sheet takes it.
+      if (lost && !view.sheet) {
+        view.postDelayed(view.releaseControl, 100)
+        view.postDelayed(view.watchOverview, 100)
+      }
+    }
+    updateCover()
   }
 
+  // Mask the content at draw time once the activity is hidden, without waiting
+  // for JS, unmounting a WebView or clearing an unfinished edit. In split screen
+  // it stays in view while another app is used: resumed, or only paused before
+  // Android 10. There only a stopped activity is hidden.
+  private var covered = false
+  private var overview = false
+  private fun state() = (appContext.currentActivity as? LifecycleOwner)?.lifecycle?.currentState
+  private fun shared() = appContext.currentActivity?.isInMultiWindowMode == true
+  private fun hidden(): Boolean {
+    val state = state() ?: return away
+    if (shared()) return !state.isAtLeast(Lifecycle.State.STARTED)
+    return !state.isAtLeast(Lifecycle.State.RESUMED) || group().any { it.overview }
+  }
   private fun updateCover() {
-    val group = windows.keys.filter { it.appContext === appContext }
-    val hidden = group.none { windows[it] == true }
-    for (view in group) {
+    val hidden = hidden()
+    for (view in group()) {
       if (view.covered == hidden) continue
       view.covered = hidden
       view.importantForAccessibility = if (hidden) IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS else IMPORTANT_FOR_ACCESSIBILITY_AUTO
       view.invalidate()
-      view.removeCallbacks(view.releaseControl)
-      // The main window loses focus just before a sheet takes it.
-      if (hidden && !view.sheet) view.postDelayed(view.releaseControl, 100)
     }
+  }
+
+  // Overview can keep an activity resumed and draw its live surface even when
+  // screenshots for recents are disabled. All it takes away is the focus. An
+  // alert of ours does too, but then another window of this process has it, a
+  // moment later and without telling this view: look again until it is back.
+  private val watchOverview = object : Runnable {
+    override fun run() {
+      if (Build.VERSION.SDK_INT < 29 || !away || !isAttachedToWindow) return
+      overview = !shared() && WindowInspector.getGlobalWindowViews().none { it.hasWindowFocus() }
+      updateCover()
+      if (!shared() && state() == Lifecycle.State.RESUMED) postDelayed(this, 250)
+    }
+  }
+  private var lifecycle: Lifecycle? = null
+  private val lifecycleObserver = LifecycleEventObserver { _, event ->
+    if (event == Lifecycle.Event.ON_RESUME) {
+      removeCallbacks(watchOverview)
+      if (away) postDelayed(watchOverview, 100)
+    }
+    updateCover()
+  }
+
+  // Joining or leaving split screen can come with no change of state or focus.
+  override fun onConfigurationChanged(newConfig: Configuration?) {
+    super.onConfigurationChanged(newConfig)
+    updateCover()
   }
 
   override fun dispatchDraw(canvas: Canvas) {
@@ -92,7 +150,7 @@ class AdarWindowView(context: Context, appContext: AppContext) : ExpoView(contex
     super.onWindowFocusChanged(hasWindowFocus)
     if (!isAttachedToWindow) return
     windows[this] = hasWindowFocus
-    updateCover()
+    updateFocus()
   }
 
   private fun command(e: KeyEvent): String? {
@@ -137,7 +195,7 @@ class AdarWindowView(context: Context, appContext: AppContext) : ExpoView(contex
   override fun onAttachedToWindow() {
     super.onAttachedToWindow()
     windows[this] = hasWindowFocus()
-    updateCover()
+    updateFocus()
     if (sheet) return
     ViewCompat.addOnUnhandledKeyEventListener(this, fallback)
     val activity = appContext.currentActivity ?: return
@@ -145,6 +203,7 @@ class AdarWindowView(context: Context, appContext: AppContext) : ExpoView(contex
     // Older Android versions only provide a flag for the whole window.
     if (Build.VERSION.SDK_INT >= 33) activity.setRecentsScreenshotEnabled(false)
     else activity.window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+    lifecycle = (activity as? LifecycleOwner)?.lifecycle?.also { it.addObserver(lifecycleObserver) }
     observer = CoroutineScope(Dispatchers.Main.immediate).launch {
       WindowInfoTracker.getOrCreate(activity).windowLayoutInfo(activity).collect { layout ->
         val fold = layout.displayFeatures.filterIsInstance<FoldingFeature>().firstOrNull {
@@ -170,8 +229,13 @@ class AdarWindowView(context: Context, appContext: AppContext) : ExpoView(contex
 
   override fun onDetachedFromWindow() {
     removeCallbacks(releaseControl)
+    removeCallbacks(watchOverview)
+    away = false
+    overview = false
     windows.remove(this)
-    updateCover()
+    updateFocus()
+    lifecycle?.removeObserver(lifecycleObserver)
+    lifecycle = null
     observer?.cancel()
     observer = null
     ViewCompat.removeOnUnhandledKeyEventListener(this, fallback)

@@ -10,9 +10,9 @@ import {
 import type { AdarEvent, AdarErrorCode } from '@shared/types'
 import { allows, forbidden, hash, invalid, RemoteError, stale, type Paired } from './access'
 import type { Catalog } from './catalog'
-import { git, ModuleFailure, type WriteContext } from './git'
+import { git, ModuleFailure, type Outcome, type WriteContext } from './git'
 import { LocalActions } from './local'
-import { Reader } from './read'
+import { FileError, Reader } from './read'
 import { pushProof, verifyPush } from './publication'
 import { publishReview } from './reviews'
 import type { Route } from './server'
@@ -47,7 +47,8 @@ const record = z.object({
   device: opaqueId, project: opaqueId, fingerprint: digest, required: permissions,
   value: result, created: z.number(), publishing:z.literal(true).optional(), push:pushProof.optional()
 })
-type RecordEntry = z.infer<typeof record>
+// `brief` says in the file what the message says with the names of files.
+type RecordEntry = z.infer<typeof record> & { brief?:string }
 interface Running { device: Paired; job: RecordEntry; cancel?: AbortController }
 type Guard = (current?: Paired) => void
 const keyOf = (device: string, id: string) => device + ':' + id
@@ -95,11 +96,13 @@ class Receipts {
   }
 
   private write(row: RecordEntry, first: boolean) {
+    const { brief, ...saved } = row
     const { path, conflicts, modules, ...value } = row.value
+    if (brief) value.message = brief
     const file = this.path(row.device, row.value.id)
     const tmp = first ? file : file + '.' + randomUUID()
     mkdirSync(this.root, { mode: 0o700, recursive: true })
-    writeFileSync(tmp, JSON.stringify({ ...row, value }), { mode: 0o600, flag: 'wx', flush: true })
+    writeFileSync(tmp, JSON.stringify({ ...saved, value }), { mode: 0o600, flag: 'wx', flush: true })
     if (!first) renameSync(tmp, file)
     if (process.platform !== 'win32') {
       const directory = openSync(this.root, 'r')
@@ -146,6 +149,7 @@ export class Operations {
   }
 
   stop() { this.local.clear() }
+  dispose() { this.local.clear(true) }
   pendingImages(d:Paired,t:MobileTerminal) { return this.local.pendingImages(d,t) }
 
   invalidate(id: string, revoke: boolean, current?: Paired) {
@@ -273,8 +277,9 @@ export class Operations {
       value: { id, status: 'running', message: 'En curso en el Mac.' } }
     this.jobs.begin(job)
     // A group of submodules stops between gitlinks only. Never pass an
-    // abort signal to Git while it may be changing an existing checkout.
-    const cancel = action.kind === 'commit' || action.kind === 'merge' || action.kind === 'clone' ||
+    // abort signal to Git while it may be changing an existing checkout. A
+    // merge does: only the commit which ends one can be stopped.
+    const cancel = action.kind === 'commit' || action.kind === 'clone' ||
       (action.kind==='submodules' && !action.path) ? new AbortController() : undefined
     const active = { device, job, cancel }
     this.running.set(opId, active)
@@ -350,9 +355,11 @@ export class Operations {
       return this.catalog.backend.inRepository(other?[folder.path,other.path]:folder.path,perform,cancel?.signal)
     }
     const task = session || network ? perform() : locked()
-    void task.then(value => {
+    void task.then(({brief,...value}:Outcome) => {
+      job.brief = brief
       job.value = { id, status: 'code' in value && value.code==='PAUSED' ? 'paused' : 'done', message: 'Listo en el Mac.', ...value }
     }, err => {
+      if (err instanceof FileError) job.brief = err.brief
       const { code, message: detail } = sanitize(err)
       const message = sending && job.publishing && code==='HEAD_MOVED'
         ? 'El remoto rechazó el cambio porque la referencia es distinta. Haz Fetch y revisa el destino.'

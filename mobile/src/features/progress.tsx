@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { ActivityIndicator, View } from 'react-native'
-import { CircleAlert, GitCommitHorizontal } from 'lucide-react-native'
+import { CircleAlert, GitCommitHorizontal } from '../components/icons'
 import type { Project } from '@adar/mobile-protocol'
 import { Button, Card, Empty, Hint, Label, Scroll, Title, center, fill, row } from '../components/ui'
 import { confirm } from '../components/dialogs'
@@ -14,7 +14,7 @@ export function StopButton({p,job,small,target}:{p:Project;job:Job;small?:boolea
   const [busy,setBusy]=useState(false)
   const clone=job.kind==='clone'
   const modules=job.kind==='submodules'
-  const name=modules?'las próximas actualizaciones':clone?'la clonación':job.kind==='merge'?'el merge':'el commit'
+  const name=modules?'las próximas actualizaciones':clone?'la clonación':'el commit'
   async function stop() {
     if (busy || job.stopping || !online || job.result?.status!=='running') return
     const note=modules?'Git terminará la carpeta actual en '+projectLabel(p)+'. Las carpetas ya actualizadas se conservan. Podrás revisar las pendientes por separado.':clone ? 'Git intentará detener la descarga en '+(target || projectLabel(p))+'. Puede quedar una carpeta parcial. Compruébala en el Mac antes de repetir.' :

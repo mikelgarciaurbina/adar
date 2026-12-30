@@ -5,9 +5,10 @@ import { accessHelp } from '../connection/permissions'
 import {
   ArrowRight, Bell, BellOff, Check, CheckCircle, Circle, CircleX, Clock, Ellipsis, ExternalLink, GitBranch, GitFork,
   GitMerge, GitPullRequest, RefreshCw, ShieldAlert
-} from 'lucide-react-native'
+} from '../components/icons'
 import { isFollowing } from '@adar/core/following'
 import type { Data, Project } from '@adar/mobile-protocol'
+import { pluralize } from '@adar/core/plural'
 import { choose, confirm } from '../components/dialogs'
 import {
   Banner, Button, Card, Denied, Dock, Empty, Hint, IconButton, Label, Options, Row, Scroll, Section, Tag, Title, fill, inset, row
@@ -180,36 +181,35 @@ function Pull({target,scope,d,selected}:{target:ReviewTarget;scope:string;d:Page
   return <>
     {header}
     <View style={{padding:7}}>
-      <Options value={section} values={[['overview','Resumen'],['threads','Hilos'+(openCount?' '+openCount:'')],
-        ['files','Archivos'],['commits','Commits'+(pr.commitCount?' '+pr.commitCount:'')]]}
+      <Options value={section} values={[['overview','Resumen'],['threads','Hilos',openCount],
+        ['files','Archivos'],['commits','Commits',pr.commitCount]]}
         onChange={value=>select(value as SectionId)}/>
     </View>
     {changedBase ? <Banner title="Cambió la base. Revisa la comparación completa." onPress={inspectChanges}/> :
       newHead && <Banner title="Llegó otro commit. Revisa las diferencias." onPress={inspectChanges}/>}
     {mayRead && (detail.isError || (!!review && !valid)) && <Banner title={detail.isError?'Revisa la sesión del proveedor en el Mac.':'Cambió la cuenta o el último commit.'}>
       <Button small busy={checking} onPress={refresh}>Actualizar</Button></Banner>}
-    <Scroll key={section} id={scope+'/'+section}>
+    {section==='files' && mayRead && service && range.data?<ReviewFiles key={mode} id={scope+'/files'+(onlyNew?'/new':'')} p={p} scope={scope} service={service}
+      onlyNew={!!onlyNew} from={onlyNew?range.data.since!:range.data.base} head={range.data.head} selected={selected} header={<>
+        <View style={[inset,{gap:10,paddingTop:6}]}>
+          {!changedBase && range.data.since && range.data.sinceState==='ancestor' && range.data.since!==head &&
+            <Options value={mode} values={[['all','Todo'],['new','Solo lo nuevo']]} onChange={filter}/>}
+          <Hint mono>{short(onlyNew?range.data.since:range.data.base)+' → '+short(range.data.head)}</Hint>
+        </View>
+        {!changedBase && !!rangeLabel(range.data) && <Banner title={rangeLabel(range.data)} color={t.info}/>}
+      </>}>
+      <View style={[inset,{marginTop:16}]}><Button icon={Check} onPress={()=>mark(true)}
+        disabled={inspected(inspection,pr,service.review) || detail.isError || range.isError || range.data.head!==head}>
+        {inspected(inspection,pr,service.review)?'Versión revisada · '+short(head):'Marcar versión como revisada'}
+      </Button></View>
+    </ReviewFiles>:<Scroll key={section} id={scope+'/'+section}>
       {section==='overview'?<Overview target={target} service={service} range={range.data} checks={checks.data} select={select}/>:
         section==='commits'?(!commits.data?<Wait query={commits}/>:<>
           {commits.data.map(c=><CommitRow key={c.sha} p={p} commit={c} note={c.author}/>)}
           {!commits.data.length && <Empty title="No se han encontrado commits"/>}
         </>):!mayRead?<Denied grant="files"/>:!review?<Wait query={detail}/>:!service?<Empty title="Actualiza la revisión"/>:
-          section==='threads'?<Threads service={service} range={range.data}/>:!range.data?<Wait query={range}/>:<>
-            <View style={[inset,{gap:10,paddingTop:6}]}>
-              {!changedBase && range.data.since && range.data.sinceState==='ancestor' && range.data.since!==head &&
-                <Options value={mode} values={[['all','Todo'],['new','Solo lo nuevo']]} onChange={filter}/>}
-              <Hint mono>{short(onlyNew?range.data.since:range.data.base)+' → '+short(range.data.head)}</Hint>
-            </View>
-            {!changedBase && !!rangeLabel(range.data) && <Banner title={rangeLabel(range.data)} color={t.info}/>}
-            <ReviewFiles p={p} scope={scope} service={service} onlyNew={!!onlyNew}
-              from={onlyNew?range.data.since!:range.data.base} head={range.data.head} selected={selected}>
-              <View style={[inset,{marginTop:16}]}><Button icon={Check} onPress={()=>mark(true)}
-                disabled={inspected(inspection,pr,review) || detail.isError || range.isError || range.data.head!==head}>
-                {inspected(inspection,pr,review)?'Versión revisada · '+short(head):'Marcar versión como revisada'}
-              </Button></View>
-            </ReviewFiles>
-          </>}
-    </Scroll>
+          section==='threads'?<Threads service={service} range={range.data}/>:<Wait query={range}/>}
+    </Scroll>}
     {isOpen(pr)?<Dock>
       <Button style={fill} onPress={()=>show({kind:'mergeReview',...revision},p.id)}
         disabled={!service} variant={blocked?'normal':'quiet'} icon={blocked?ShieldAlert:GitMerge}>{blocked?'Merge bloqueado':'Fusionar'}</Button>
@@ -251,7 +251,7 @@ function Overview({target,service,range,checks,select}:Info) {
       end={<Hint>{checkNames[check.state]}</Hint>}
       onPress={check.url?()=>show({kind:'web',url:check.url!},p.id):undefined}/>)}
     {service && !!threads.length && <>
-      <Section title={threads.length+(threads.length===1?' hilo abierto':' hilos abiertos')}
+      <Section title={pluralize(threads.length,'hilo abierto','hilos abiertos')}
         end={<Button small variant="link" onPress={()=>select('threads')}>Ver todos</Button>}/>
       <View style={inset}><Discussion service={service} thread={threads[0]} range={range}/></View>
     </>}

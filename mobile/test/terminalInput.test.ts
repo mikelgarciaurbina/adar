@@ -189,6 +189,40 @@ test('a keyboard can replace the most recent word, one code point at a time', ()
   }
 })
 
+test('dictated or corrected text that comes only in the field is typed once', () => {
+  const keys = new TerminalInput()
+  // What WebKit sends for dictation: no kind and no data.
+  assert.equal(keys.edit('',null,false,' git')?.value,'git')
+  assert.equal(keys.edit('',null,false,' git'),undefined)
+  assert.equal(keys.edit('',null,false,' git status ')?.value,' status ')
+  assert.equal(keys.field,' git status ')
+  assert.equal(keys.edit('',null,false,' git stash ')?.value,'\x7f\x7f\x7f\x7fsh ')
+  assert.equal(keys.edit('insertText','x',false,' git stash x')?.value,'x')
+  assert.equal(keys.edit('',null,false,' ')?.value,'\x7f'.repeat(11))
+  assert.equal(keys.edit('insertText','teh',false,' teh')?.value,'teh')
+  assert.equal(keys.edit('insertReplacementText',null,false,' the')?.value,'\x7f\x7fhe')
+  assert.equal(keys.edit('insertReplacementText',null,false,' the'),undefined)
+  assert.equal(keys.edit('insertFromComposition',null,false,' them')?.value,'m')
+  const long = 'palabra '.repeat(40)
+  keys.reset()
+  assert.equal(keys.edit('',null,false,' '+long)?.value,long)
+  assert.equal(keys.edit('',null,false,' '+long+'más')?.value,'más')
+  // A key already sent by its own event is not sent again.
+  keys.key('a')
+  assert.equal(keys.edit('',null,false,' a'),undefined)
+})
+
+test('text lost with no way to know where it went stops the input, and several lines are reviewed', () => {
+  const keys = new TerminalInput()
+  assert.equal(keys.edit('',null,false)?.type,'refused')
+  assert.equal(keys.edit('insertText',null,false,'')?.type,'refused')
+  keys.edit('insertText','ls',false,' ls')
+  assert.deepEqual(keys.edit('',null,false,' ls\nrm x'),{type:'paste',value:'\nrm x'})
+  assert.equal(keys.field,' ')
+  keys.edit('insertText','ls',false,' ls')
+  assert.equal(keys.edit('',null,false,' cd\nrm x')?.type,'refused')
+})
+
 test('a missing compositionend after erasing a pending suggestion cannot block later typing', () => {
   const keys = new TerminalInput()
   keys.start()

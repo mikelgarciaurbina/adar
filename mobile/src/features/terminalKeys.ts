@@ -158,6 +158,10 @@ export class TerminalInput {
         (sent === '\x1b[3~' && kind === 'deleteContentForward'))) return
     if (kind === 'insertFromComposition' && this.committed) return
     this.committed = false
+    // Dictation in WebKit has neither a kind nor its text, and a correction
+    // can come without it too. Only the field says what they wrote.
+    if (kind === '' || (!data && ['insertText','insertReplacementText','insertFromComposition'].includes(kind)))
+      return sent && field === ' ' + sent ? undefined : this.recover(field)
     switch (kind) {
       case 'insertFromPaste':
       case 'insertFromDrop':
@@ -166,8 +170,7 @@ export class TerminalInput {
       case 'insertText':
       case 'insertReplacementText':
       case 'insertFromComposition':
-        if (data) return this.change(data,field)
-        return
+        return this.change(data!,field)
       case 'deleteContentBackward': case 'deleteWordBackward': case 'deleteSoftLineBackward':
         if (field?.startsWith(' ') && this.tail.length && this.tail.startsWith(field.slice(1))) return this.change('',field)
         this.reset()
@@ -178,6 +181,23 @@ export class TerminalInput {
     }
   }
 
+  private recover(field?: string): KeyStroke | undefined {
+    const previous = this.tail, next = field?.slice(1)
+    // Text that cannot be told apart from what was there would be lost, and
+    // a later Return would run the rest without it.
+    if (next === undefined || !field?.startsWith(' ')) { this.reset(); return refused }
+    if (next === previous) return
+    const added = next.startsWith(previous)
+    if (typedText(next.slice(added ? previous.length : 0))?.type === 'paste') {
+      this.tail = ''
+      return added ? typedText(next.slice(previous.length)) : refused
+    }
+    const keys = this.change(next,field)
+    // Dictation writes a sentence again as it understands it better. Keep all
+    // of it, spaces too, or its next version would be typed a second time.
+    this.tail = next.length <= 4096 ? next : ''
+    return keys
+  }
   private change(data: string, field?: string): KeyStroke | undefined {
     const key = typedText(data)
     // Only reconcile the current word when the keyboard edited the end of

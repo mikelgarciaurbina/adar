@@ -2,7 +2,8 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { conflictingRemoteNames, overlapsRemote, remoteCaseClash } from '@adar/core/references'
 import { actionStamp,needs,required,type Workspace } from '@adar/mobile-protocol'
-import { commitKey, commitReview, commitState, rewriteScope, syncReview, syncState, trackedRemote, fetchLabel, pushReady, stepTitle } from '../src/features/commitModel'
+import { commitKey, commitReview, commitState, rewriteScope, syncReview, syncState, trackedRemote, fetchLabel, pushReady, stepTitle, mergeModes, moveNote, pullNames, typedName } from '../src/features/commitModel'
+import { commitFiles, fileMarks, lineCounts, localFiles, macReasons } from '../src/features/changeModel'
 import { discardMessage, selectionFor } from '../src/features/diffModel'
 import { intentFor, planMove as plan, settleMove, type History, type Movement } from '../src/features/historyModel'
 
@@ -336,4 +337,42 @@ test('conflicting remote spelling blocks only affected selections and fetch-all'
   for (const remote of ['origin','Origin','']) assert.equal(syncState(w,{...draft,remote}).caseConflict,true)
   assert.equal(syncState(w,{...draft,remote:'spare'}).caseConflict,false)
   assert.equal(syncState(w,{...draft,mode:'push',lease:b}).force,false)
+})
+
+test('what only the Mac can add is shown apart, never counted, and enters a commit only from its index',()=>{
+  const w=workspace()
+  w.status.staged=[{path:'both',status:'modified'},{path:'ready',status:'added'},{path:'module',status:'modified',macOnly:'submodule'}]
+  w.status.unstaged=[{path:'both',status:'modified'},{path:'new',status:'untracked'},{path:'inside/',status:'untracked',macOnly:'repository'}]
+  const names=(list:{file:{path:string}}[])=>list.map(e=>e.file.path)
+  const one=localFiles(w,false)
+  assert.deepEqual([names(one.rest),names(one.ready),one.count],[['both','new'],['ready'],3])
+  assert.deepEqual(one.outside.map(e=>[e.file.path,e.prepared]),[['inside/',false],['module',true]])
+  assert.deepEqual(names(localFiles(w,true).ready),['both','ready'])
+  const paths=(list:{path:string}[])=>list.map(f=>f.path)
+  const everything=commitFiles(w,true)
+  assert.deepEqual([paths(everything.prepared),paths(everything.added),names(everything.others)],
+    [['both','ready'],['both','new'],['module','inside/']])
+  const index=commitFiles(w,false)
+  assert.deepEqual([paths(index.prepared),index.added,index.count],[['both','ready','module'],[],3])
+  assert.deepEqual(paths(commitFiles(w,false,['new']).added),['new'])
+  assert.ok(Object.values(macReasons).every(Boolean))
+})
+test('a new file is marked A, and only the counts that the Mac sent are said',()=>{
+  assert.deepEqual(fileMarks.untracked,fileMarks.added)
+  assert.equal(lineCounts({}),'')
+  assert.equal(lineCounts({additions:1,deletions:0}),'1 línea añadida')
+  assert.equal(lineCounts({additions:6,deletions:2}),'6 líneas añadidas, 2 líneas quitadas')
+  assert.equal(lineCounts({binary:true}),'binario')
+})
+test('moving a branch says what it leaves behind, wherever it was asked from',()=>{
+  const from={name:'topic',sha:a}
+  assert.equal(moveNote(from,{sha:b},1),'aaaaaaaa → bbbbbbbb\nSe perderá 1 commit que solo conserva esta rama.')
+  assert.equal(moveNote(from,{name:'main',sha:b},2),'topic → main\naaaaaaaa → bbbbbbbb\nSe perderán 2 commits que solo conserva esta rama.')
+  assert.match(moveNote(from,{sha:b},0),/Ningún commit/)
+})
+test('a typed name loses the spaces a keyboard leaves around it, and no option is told by its Git flag',()=>{
+  assert.equal(typedName(' feature/pagos '),'feature/pagos')
+  for (const empty of ['  ','',null,undefined]) assert.equal(typedName(empty),undefined)
+  const words=[...mergeModes.flatMap(m=>[m.label,m.note]),...Object.values(pullNames)].join(' ')
+  assert.doesNotMatch(words,/no-ff|ff-only|normal/)
 })

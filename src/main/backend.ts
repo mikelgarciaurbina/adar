@@ -15,9 +15,10 @@ import { HOSTING_METHODS, WRITE_METHODS, type HostingMethod, type WriteMethod } 
 import { parseGitmodulesConfig } from './git/parsers/refs'
 import { worktreeDetails } from './git/read/worktrees'
 import { ownCommits } from './git/read/refs'
-import { checkoutKnown, createBranchOps, protectUntracked, type KnownCheckout } from './git/write/branches'
+import { checkoutKnown, createBranchOps, mergeTitle, protectUntracked, type KnownCheckout } from './git/write/branches'
 import { createRewordOps } from './git/write/reword'
-import { confirmedCommit, recentAtHead } from './git/read/reflog'
+import { committedNames, confirmedCommit, recentAtHead } from './git/read/reflog'
+import { changeCounts } from './git/read/changeCounts'
 import { commitsBetween, isAncestor } from './git/read/activity'
 import type { AgentCommit } from '@shared/agents'
 import type { FolderRepoOps } from './git/read/repo'
@@ -53,7 +54,8 @@ export type Backend = AdarApi & FolderRepoOps & {
   checkoutKnown(repo:string,spec:KnownCheckout,check:()=>void):Promise<void>
   checkedReset(check:()=>Promise<void>):AdarApi['reset']
   checkedReword(check:()=>Promise<void>):AdarApi['rewordCommit']
-  protectUntracked(repo:string,sha:string):Promise<void>
+  /** `merge`: only what merging that commit would write, not its whole tree. */
+  protectUntracked(repo:string,sha:string,merge?:boolean):Promise<void>
   lastFetched: FetchHistory['last']
   trackedBranch(repo:string,branch:string):ReturnType<typeof branchUpstream>
   publishedCommit(repo:string,sha:string):Promise<boolean|null>
@@ -62,7 +64,10 @@ export type Backend = AdarApi & FolderRepoOps & {
   updateSubmodule(repo:string,dir:string,recursive:boolean,opId:string,check:()=>void): Promise<void>
   indexVersion(repo: string): Promise<string>
   recentAtHead(repo: string, since: number): ReturnType<typeof recentAtHead>
-  confirmedCommit(repo:string, before:string|null, branch:string|null, sha:string, amend:boolean):Promise<boolean>
+  confirmedCommit(repo:string, before:string|null, branch:string|null, sha:string, amend:boolean, asked?:{message:string;names:string[]}):Promise<boolean>
+  committedNames(repo:string, before:string|null, sha:string):Promise<string[]>
+  changeCounts(repo:string, status:Parameters<typeof changeCounts>[2]):ReturnType<typeof changeCounts>
+  mergeTitle(repo:string, ref:string, sha:string):Promise<string>
   turnCommits(repo:string, from:string, to:string):Promise<AgentCommit[]|null>
   advertisedRefs(repo: string, remote: string): Promise<string>
   pushUrls(repo:string,remote:string):Promise<string[]>
@@ -248,7 +253,7 @@ export function createBackend(deps: BackendDeps): Backend {
     checkoutKnown:(repo,spec,check)=>checkoutKnown(own,repo,spec,check),
     checkedReset:check=>createBranchOps(own,check).reset,
     checkedReword:check=>createRewordOps(own,check).rewordCommit,
-    protectUntracked:(repo,sha)=>protectUntracked(ctx,repo,sha),
+    protectUntracked:(repo,sha,merge)=>protectUntracked(ctx,repo,sha,merge),
     lastFetched: fetches.last.bind(fetches),
     trackedBranch: (repo,branch) => branchUpstream(ctx,repo,branch),
     async publishedCommit(repo,sha) {
@@ -303,7 +308,10 @@ export function createBackend(deps: BackendDeps): Backend {
       if (shallow.code===0 && shallow.stdout.trim()==='false') return false
     },
     recentAtHead: (repo, since) => recentAtHead(ctx, repo, since),
-    confirmedCommit: (repo,before,branch,sha,amend)=>confirmedCommit(ctx,repo,before,branch,sha,amend),
+    confirmedCommit: (repo,before,branch,sha,amend,asked)=>confirmedCommit(ctx,repo,before,branch,sha,amend,asked),
+    committedNames: (repo,before,sha)=>committedNames(ctx,repo,before,sha),
+    changeCounts: (repo,status)=>changeCounts(ctx,repo,status),
+    mergeTitle: (repo,ref,sha)=>mergeTitle(ctx,repo,ref,sha),
     async turnCommits(repo,from,to) {
       if (!await isAncestor(ctx,repo,from,to)) return null
       return (await commitsBetween(ctx,repo,from,to,21)).commits

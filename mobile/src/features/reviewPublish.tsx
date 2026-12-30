@@ -1,14 +1,15 @@
 import { useState } from 'react'
 import { View } from 'react-native'
 import { accessHelp } from '../connection/permissions'
-import { CheckCircle, Circle, Clock, GitMerge, MessageSquare, RefreshCw, ShieldAlert, TriangleAlert } from 'lucide-react-native'
+import { CheckCircle, Circle, Clock, GitMerge, MessageSquare, RefreshCw, ShieldAlert, TriangleAlert } from '../components/icons'
 import type { ReviewEvent } from '@adar/core'
 import type { Data } from '@adar/mobile-protocol'
+import { pluralize } from '@adar/core/plural'
 import { choose, confirm } from '../components/dialogs'
 import { Banner, Button, Card, Dock, Empty, Hint, IconButton, Label, Row, Scroll, Section, TextBox, Title, fill, inset, row } from '../components/ui'
 import { check, invalidate, notify, permitted, read, resolveChecked, run, useLink, useOnline, type Job } from '../connection/session'
 import { useText } from '../stores/buffers'
-import { here, pop, put, show, useFilter, useNavigation } from '../stores/navigation'
+import { here, pop, put, show, useFilter, useHeld, useNavigation } from '../stores/navigation'
 import { useTheme } from '../theme'
 import { join, short } from './git'
 import { Notes, useNotes, type Service } from './reviewFiles'
@@ -98,7 +99,7 @@ export function SubmitReview({service}:{service:Service}) {
     if (!ready || busy || previous || !online) return
     const page=here()
     if (!await confirm('Publicar revisión',destination(ref)+'\n'+source(pr)+' → '+pr.baseRef+' · '+short(review.headSha)+
-      '\n'+eventNames[event]+' · '+notes.length+(notes.length===1?' comentario pendiente':' comentarios pendientes')+'\n'+body+
+      '\n'+eventNames[event]+' · '+pluralize(notes.length,'comentario pendiente','comentarios pendientes')+'\n'+body+
       (sequential?'\nLos comentarios se publican uno a uno.':'')+'\nSerá visible para quien tenga acceso a este repositorio.','Publicar revisión')) return
     const current=useNavigation.getState()
     if (page!==here() || (current.notes[scope] && current.notes[scope]!==notes) ||
@@ -152,7 +153,7 @@ export function MergeReview({service,checks}:{service:Service;checks?:Data['chec
   const t=useTheme()
   const scope=keyForPull(p,repo,pr.number)
   const online=useOnline()
-  const [method,chooseMethod]=useState<Method|undefined>(repo.mergeMethods[0])
+  const [method,chooseMethod]=useHeld<Method|undefined>('method',repo.mergeMethods[0])
   const [busy,work]=useState(false)
   const [merged,done]=useState(false)
   const unresolved=review.threads.filter(t=>!t.resolved && !t.outdated)

@@ -4,7 +4,7 @@ import { ScrollView, Text, View, type ViewStyle } from 'react-native'
 import {
   ArrowDown, ArrowUp, Bot, ChevronDown, ChevronLeft, ChevronRight, ChevronsUpDown, ClipboardCopy, Columns2,
   Ellipsis, FileCode2, FilePenLine, History, ListChecks, MessageSquare, Minus, Plus, Search, WrapText, X
-} from 'lucide-react-native'
+} from '../components/icons'
 import { supportsPartialPatch, MAX_DRAFTS } from '@adar/core'
 import { randomUUID } from 'expo-crypto'
 import type { Data, Project, Target, Workspace } from '@adar/mobile-protocol'
@@ -21,10 +21,10 @@ import { prefer, usePreferences } from '../stores/preferences'
 import { fonts, touch, useTheme } from '../theme'
 import { agentStatus, goAgent } from './agents'
 import { diffKey } from './changes'
-import { baseName, copy, directory, git, join, short, Stats, useWorkspace, Wait } from './git'
+import { baseName, copy, directory, finder, git, join, Stats, useWorkspace, Wait } from './git'
 import { selectionFor, diffRows, diffLayout, atLine, readingLine, rowWithCell, extend, lineSelection, revision, sides,
   selectionRange, rangeSelection, neighbor, type Cell, type Diff, type DiffRow, type Selected, type Selection } from './diffModel'
-import { editorLocation, liveEntries, modeChange, noteStillHere, resizeSelection, nearLine, visiblePlace, type Place, type ReadingPoint } from './diffLocation'
+import { askedFor, editorLocation, keepPlace, liveEntries, modeChange, noteStillHere, resizeSelection, nearLine, type Asked, type Kept, type ReadingPoint } from './diffLocation'
 import { FileActions } from './fileActions'
 import { Code, parseCode } from '../components/code'
 import { syntax, type LineStyle } from './syntax'
@@ -96,7 +96,7 @@ type Reader={move:(n:1|-1)=>void; visible:()=>Cell|undefined}
 // pane can return to its own line, including when two comments target the
 // same file. No source text or selection survives in persistent storage.
 type Position={
-  version?:string;context?:number;top?:string;place?:ReadingPoint;point?:string;marked?:string;range?:boolean;warning?:boolean
+  version?:string;context?:number;top?:string;place?:ReadingPoint;point?:string;marked?:string;range?:boolean;warning?:boolean;asked?:Asked
   full?:Side;fullRow?:number
 }
 const positions=new WeakMap<FileDiff,Position>()
@@ -152,7 +152,7 @@ function ReaderView({p,d}:{p:Project;d:FileDiff}) {
   const [initial]=useState(selection?.context??3)
   const context=d.context??initial
   const white=!!d.white
-  const transition=useRef<{from:Diff;stamp:string;context:number;selection?:Selection;place?:Place}|undefined>(undefined)
+  const transition=useRef<{from:Diff;stamp:string;context:number;selection?:Selection;kept:Kept}|undefined>(undefined)
   const ok=permitted(p,'files')
   const history=target.kind==='commit' || target.kind==='stash'
   const detail=useRead(p.id,{kind:'details',sha:history?target.sha:''},history && ok)
@@ -172,8 +172,16 @@ function ReaderView({p,d}:{p:Project;d:FileDiff}) {
   function next(target:Target) {show({...d,target,line:undefined,side:undefined,context:undefined,fragment:undefined,entries},p.id,undefined,true)}
   function reflow(size:number) {
     if (!data || !w.data || white || size===context) return
-    transition.current={from:data,stamp:w.data.stamp,context,selection,place:reader.current?.visible()?.line}
-    rememberReview(d,{...d,context:size,line:d.fragment?d.line:undefined})
+    const marked=cellAtKey(data,position.marked)
+    const top=reader.current?.visible()?.line
+    transition.current={from:data,stamp:w.data.stamp,context,selection,
+      kept:{from:data,top,line:marked?askedFor(marked.line):position.asked,hidden:!marked}}
+    // The version of a note names the lines around it too. With others, its
+    // own text says whether it is still here.
+    const note=d.fragment
+    const next={...d,context:size,fragment:note?.quote && noteStillHere(data,note)?{...note,version:undefined}:note}
+    positions.set(next,{version:data.version,context,place:top ?? position.place,warning:position.warning})
+    rememberReview(d,next)
   }
   const transfer=transition.current
   useLayoutEffect(()=>{
@@ -211,7 +219,7 @@ function ReaderView({p,d}:{p:Project;d:FileDiff}) {
   }
   async function picker() {
     if (!entries) return
-    const action = await choose('Cambiar archivo',entries.map((file,i)=>({label:file.path,note:file.kind === 'staged'?'Preparado':undefined,value:String(i)})))
+    const action = await choose('Cambiar archivo',entries.map((file,i)=>({label:file.path,note:file.kind === 'staged'?'Preparado':undefined,value:String(i)})),undefined,finder(entries,'Buscar archivo'))
     if (action !== null) next(entries[Number(action)])
   }
   async function actions() {
@@ -293,14 +301,14 @@ function ReaderView({p,d}:{p:Project;d:FileDiff}) {
     </> :
       full ? <FullContent key={full} position={position} version={data.version} quote={checked?.line.content} p={p} path={full === 'left'?data.oldPath??path:path} rev={edges[full]} line={full==='left'?checked?.line.oldLine:checked?.line.newLine} /> :
         <DiffBody key={context+'/'+white+'/'+data.version} p={p} d={d} w={w.data} data={data} context={context} white={white} edges={edges}
-          split={parallel} position={position} reader={reader} restore={transfer?.place} footer={footer}/>}
+          split={parallel} position={position} reader={reader} restore={transfer?.kept} footer={footer}/>}
     {(data.isImage || !!full) && footer}
   </>
 }
 
 function DiffBody({p,d,w,data,context,white,split,position,reader,restore,footer,edges}:{
   footer: ReactNode;edges:ReturnType<typeof sides>
-  p:Project;d:FileDiff;w:Workspace;data:Diff;context:number;white:boolean;split:boolean;position:Position;reader:Ref<Reader>;restore?:Place
+  p:Project;d:FileDiff;w:Workspace;data:Diff;context:number;white:boolean;split:boolean;position:Position;reader:Ref<Reader>;restore?:Kept
 }) {
   const {width,scale} = usePanel()
   const t = useTheme()
@@ -329,16 +337,18 @@ function DiffBody({p,d,w,data,context,white,split,position,reader,restore,footer
     const fresh=!position.version
     const returning=!missing && position.version===version && position.context===context
     const link=!missing && d.line && fresh ? atLine(rows,d.line,d.side) : undefined
-    const marked=returning?cellAtKey(data,position.marked):link
-    const place=restore??position.place
-    const top=returning?position.top:restore && visiblePlace(restore,rows) || place && nearLine(place,rows) || link?.key
-    return {marked,top,range:returning && position.range?marked:undefined,
-      warning:position.warning || !!position.marked && !returning && !d.fragment,unavailable:fresh && !!d.line && !link && !missing}
+    const kept=!missing && restore ? keepPlace(restore,data,rows) : undefined
+    const marked=kept?kept.marked:returning?cellAtKey(data,position.marked):link
+    const place=position.place
+    const top=returning?position.top:kept?.top || place && nearLine(place,rows) || link?.key
+    const asked=kept?kept.asked:returning?position.asked:fresh && d.line && !link && !missing?{line:d.line,side:d.side}:undefined
+    return {marked,top,range:returning && position.range?marked:undefined,asked,
+      warning:position.warning || kept?.changed || !!position.marked && !returning && !d.fragment}
   })
   const [anchor,mark]=useState(initial.marked)
   const [rangeEnd,range]=useState(initial.range)
   const [warning,warn]=useState(initial.warning)
-  const [unavailable,missingLine]=useState(initial.unavailable)
+  const [asked,forget]=useState(initial.asked)
   const stale=lost || warning
   const multiple = !missing && !stale && !white && local && supportsPartialPatch(data,prepared?'unstage':'stage')
   const selected = changes.filter(c=>picked[c.key])
@@ -377,7 +387,8 @@ function DiffBody({p,d,w,data,context,white,split,position,reader,restore,footer
     position.marked=anchor?.key
     position.range=!!rangeEnd
     position.warning=warning
-  },[anchor,rangeEnd,warning,position])
+    position.asked=asked
+  },[anchor,rangeEnd,warning,asked,position])
   function remember(key?:string) {
     position.top=key
     const cell=cellAtKey(data,key)
@@ -575,7 +586,7 @@ function DiffBody({p,d,w,data,context,white,split,position,reader,restore,footer
   }
   const viewKey=[wrap,split,pref.code,headerHeight,jump].join('/')
   const start=useMemo(()=>{
-    const key=position.version===version?position.top:initial.top
+    const key=position.version===version && position.context===context?position.top:initial.top
     return key?Math.max(0,rowWithCell(rows,key)-(wrap?0:2)):0
   },[viewKey])
   const view=<SourceList rows={rows} start={start} width={actual} render={render} visible={visible}
@@ -586,10 +597,10 @@ function DiffBody({p,d,w,data,context,white,split,position,reader,restore,footer
   return <>
     {missing ? <Banner title={'La nota pertenece a otra versión. '+(lost?'Se ha retirado la selección anterior.':'No se ha marcado ninguna línea.')}
       action={<Button small onPress={()=>{
-        set({});warn(false);missingLine(false)
+        set({});warn(false);forget(undefined)
         rememberReview(d,{...d,line:undefined,side:undefined,fragment:undefined})
       }}>Ver actual</Button>}/> :
-      unavailable && <Banner title="Esa línea no está en este diff. Prueba a ampliar el contexto."/>}
+      asked && <Banner title="Esa línea no está en este diff. Prueba a ampliar el contexto."/>}
     {!missing && (lost || warning) && <Banner title="La selección ha cambiado en el Mac. Revisa el diff antes de continuar."
       action={<Button small onPress={()=>{set({});warn(false)}}>Revisado</Button>} />}
     {data.encodingLossy && <Banner title="La codificación impide mostrar el contenido exacto." />}

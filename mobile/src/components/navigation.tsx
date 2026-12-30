@@ -1,18 +1,19 @@
 import type { ReactNode } from 'react'
-import { View } from 'react-native'
+import { View, type ViewStyle } from 'react-native'
 import {
-  ArrowDown, ArrowUp, Bot, ChevronDown, ChevronLeft, ChevronRight, FileCode2, FileDiff, Folder, GitFork,
+  ArrowDown, ArrowUp, Bot, ChevronDown, ChevronRight, FileCode2, FileDiff, Folder, GitFork,
   Inbox, Laptop, Maximize, Minimize, PanelLeft, Plus, Search, SquareTerminal, X
-} from 'lucide-react-native'
+} from './icons'
 import type { Project, Snapshot } from '@adar/mobile-protocol'
-import { Bar, Banner, Button, Dot, Hint, IconButton, Label, Scroll, Tap, center, fill, row, type Icon } from './ui'
+import { pluralize } from '@adar/core/plural'
+import { Bar, Banner, Button, Count, Dot, Hint, IconButton, Label, Scroll, Tap, backIcon, center, fill, row, type Icon } from './ui'
 import { closeDialog } from './dialogs'
 import { jobName, jobOnPage, visibleJobs } from '../connection/receipts'
 import { openNotice, reconnect, terminals, useLink, useOnline } from '../connection/session'
 import { home, pop, selectProject, show, useNavigation, type Home, type Page, type Section } from '../stores/navigation'
 import { prefer, usePreferences } from '../stores/preferences'
 import { hue, pillBackground, touch, useSize, useTheme } from '../theme'
-import { noticeFrame } from '../theme/geometry'
+import { barScale, capped, noticeFrame } from '../theme/geometry'
 
 import { branch, shortProject } from '../features/projectModel'
 
@@ -40,39 +41,65 @@ function ComputerIcon() {
 function SearchButton() {
   return <IconButton icon={Search} label="Buscar y ejecutar acciones" onPress={() => show({ kind: 'palette' })} />
 }
-function SyncButton({ project: p }: { project: Project }) {
+function SyncButton({ project: p, small }: { project: Project; small?: boolean }) {
   const online = useOnline()
   const push = p.ahead > 0
   if (!p.available || p.plain || p.operation!=='none' || !!p.conflicts || !p.branch || (!push && !p.behind)) return null
-  return <Button small disabled={!online} icon={push ? ArrowUp : ArrowDown} onPress={() => show({ kind: 'sync', mode: push ? 'push' : 'pull' }, p.id)}>
-    {push ? 'Push ' + p.ahead : 'Pull ' + p.behind}
+  const n = push ? p.ahead : p.behind
+  const name = push ? 'Push' : 'Pull'
+  // With little room the arrow stands for the word, never for the button.
+  return <Button small disabled={!online} cap={barScale} icon={push ? ArrowUp : ArrowDown} label={name + ', ' + pluralize(n,'commit')}
+    style={small && { paddingHorizontal: 8, gap: 4 }} onPress={() => show({ kind: 'sync', mode: push ? 'push' : 'pull' }, p.id)}>
+    {small ? n : name + ' ' + n}
   </Button>
 }
 export function Header({ data, project: p }: { data: Snapshot; project?: Project }) {
   const t = useTheme()
   const online = useOnline()
   const { w, scale, book, controls } = useSize()
-  const small = ((book?.before ?? w)-controls) / scale < 350
-  return <Bar panel style={{ minHeight: 55, gap: 3, paddingLeft: controls+(p ? 0 : 16), paddingRight: 6 }}>
-    {p && <IconButton icon={ChevronLeft} width={32} size={19} label="Volver a la lista" onPress={() => home(useNavigation.getState().pages.at(-1)!.home)} />}
-    <Tap style={[row, fill, { gap: 7, minHeight: touch }]}
-      onPress={() => show({ kind: p ? 'projectPicker' : 'connection' })} longPressLabel="Conexión con el Mac"
-      onLongPress={p ? () => show({ kind: 'connection' }) : undefined}>
-      {(!p || !small) && <ComputerIcon />}
+  const small = ((book?.before ?? w)-controls) / capped(scale) < 350
+  const connection = () => show({ kind: 'connection' })
+  if (!p) return <Bar panel style={{ minHeight: 55, gap: 3, paddingLeft: controls+16, paddingRight: 6 }}>
+    <Tap style={[row, fill, { gap: 7, minHeight: touch }]} onPress={connection}>
+      <ComputerIcon />
       <View style={[fill, { gap: 1 }]}>
         <View style={[row, { gap: 4 }]}>
-          <Label strong size={16} lines={1} style={{ flexShrink: 1 }}>{p?.name ?? data.mac}</Label>
-          {!!p && !!(p.location || p.group) && <Hint size={12} lines={1} ellipsizeMode="middle" style={{ maxWidth: '44%' }}>
-            {p.location || p.group}
-          </Hint>}
+          <Label strong cap={barScale} size={16} lines={1} style={{ flexShrink: 1 }}>{data.mac}</Label>
           <ChevronDown size={14} color={t.dim} />
         </View>
-        {p ? <Tap label={p.plain?'Elegir proyecto':'Ramas y referencias'} onPress={()=>show({kind:p.plain?'projectPicker':'refs'})} style={[row, { marginLeft: -3, gap: 3, minHeight:21 }]}>
-          <Dot color={hue(t,p.color)} /><Hint mono size={12} lines={1} style={fill}>{branch(p)}</Hint>
-        </Tap> : <Hint lines={1}>{(online ? 'En línea' : 'Sin conexión') + (data.power.onBattery ? ' · con batería' : ' · con corriente')}</Hint>}
+        <Hint cap={barScale} lines={1}>{(online ? 'En línea' : 'Sin conexión') + (data.power.onBattery ? ' · con batería' : ' · con corriente')}</Hint>
       </View>
     </Tap>
-    {p && !small && <SyncButton project={p} />}
+    <SearchButton />
+  </Bar>
+  const pick = () => show({ kind: 'projectPicker' })
+  const name = <View style={[row, { gap: 4 }]}>
+    <Label strong cap={barScale} size={16} lines={1} style={{ flexShrink: 1 }}>{p.name}</Label>
+    {!!(p.location || p.group) && <Hint cap={barScale} size={12} lines={1} ellipsizeMode="middle" style={{ maxWidth: '44%' }}>
+      {p.location || p.group}
+    </Hint>}
+    <ChevronDown size={14} color={t.dim} />
+  </View>
+  const place = <View style={[row, { marginLeft: -3, gap: 3 }]}>
+    <Dot color={hue(t,p.color)} /><Hint cap={barScale} mono size={12} lines={1} style={fill}>{branch(p)}</Hint>
+  </View>
+  const who = [p.name, p.location || p.group].filter(Boolean).join(', ')
+  // The project and its branch are two buttons, one under the other, which
+  // share the height of the bar. One inside the other hides from VoiceOver.
+  const half: ViewStyle = { minHeight: 28, justifyContent: 'center', borderRadius: 7 }
+  return <Bar panel style={{ minHeight: 56, paddingVertical: 0, gap: 3, paddingLeft: controls, paddingRight: 6 }}>
+    <IconButton icon={backIcon} width={32} size={22} label="Volver a la lista" onPress={() => home(useNavigation.getState().pages.at(-1)!.home)} />
+    {!small && <Tap label={'Conexión con el Mac, ' + (online ? 'en línea' : 'sin conexión')} onPress={connection}
+      style={[center, { width: 32, height: touch, borderRadius: 10 }]}><ComputerIcon /></Tap>}
+    <View style={fill}>
+      <Tap label={who + (p.plain ? ', ' + branch(p) : '') + '. Elegir proyecto'} onPress={pick} longPressLabel="Conexión con el Mac"
+        onLongPress={connection} style={p.plain ? [half, { minHeight: 56, gap: 1 }] : [half, { paddingTop: 4 }]}>
+        {name}
+        {p.plain && place}
+      </Tap>
+      {!p.plain && <Tap label={branch(p) + '. Ramas y referencias'} onPress={() => show({ kind: 'refs' })} style={[half, { paddingBottom: 4 }]}>{place}</Tap>}
+    </View>
+    <SyncButton project={p} small={small} />
     <SearchButton />
   </Bar>
 }
@@ -86,21 +113,19 @@ export function Tabs({ data, page, project: p, pullCount = 0, large = false, rai
   const pending = data.terminals.filter(a => a.agent && a.state === 'needs-you').length
   const badges: Partial<Record<Home | Section,number>> = { agents: pending, reviews: pullCount }
   const options = p ? sections.filter(([section]) => !p.plain || (!p.groupSession && section === 'files') || section === 'terminal') : homes
-  return <View style={[row, { gap: 1, padding: large ? 3 : 0 }, rail && {flexDirection:'column',alignItems:'stretch',paddingHorizontal:6}, large && p && { borderRadius: 12, backgroundColor: t.bg, borderColor: t.edge, borderWidth: 1 }]}>
+  return <View style={[row, { gap: 1, padding: large ? 3 : 0 }, rail && {flexDirection:'column',alignItems:'stretch',gap:4}, large && p && { borderRadius: 12, backgroundColor: t.bg, borderColor: t.edge, borderWidth: 1 }]}>
     {options.map(([id, title, Glyph]) => {
       const active = p ? page.section === id : page.home === id && !page.section
       const count = badges[id] ?? 0
       return <Tap key={id} onPress={() => p ? selectProject(p.id, id as Section) : home(id as Home)}
         selected={active} label={title + (count ? ', ' + count + (count === 1 ? ' pendiente' : ' pendientes') : '')}
         style={[center, { borderRadius: 12, minHeight: large ? touch : 50, gap: 2, paddingVertical: 5 },
-          large ? { paddingHorizontal: 10, flexDirection: 'row', gap: 6, minWidth: touch } : rail ? { minHeight:62 } : fill]}>
+          large ? { paddingHorizontal: 10, flexDirection: 'row', gap: 6, minWidth: touch } : rail ? { minHeight:62, paddingHorizontal:2 } : fill]}>
         <View>
           <Glyph color={active ? t.text : t.dim} strokeWidth={1.8} size={large ? 19 : 21} />
-          {!!count && <View style={[center, { position:'absolute', left: 18, top: -4, backgroundColor: t.fill, borderRadius: 11, paddingHorizontal: 5, minWidth: 18, height: 18 }]}>
-            <Label color={t.ink} size={11} strong>{count > 99 ? '99+' : count}</Label>
-          </View>}
+          {!!count && <View style={{ position:'absolute', left: 18, top: -4 }}><Count n={count} /></View>}
         </View>
-        {(!large || names) && <Label size={large ? 14 : 12} medium lines={1} adjustsFontSizeToFit color={active ? t.text : t.dim}
+        {(!large || names) && <Label size={large ? 14 : rail ? 11 : 12} cap={rail ? 1.1 : barScale} medium lines={1} adjustsFontSizeToFit minimumFontScale={.8} color={active ? t.text : t.dim}
           style={{ marginLeft: large && count ? 12 : 0 }}>{title}</Label>}
       </Tap>
     })}
@@ -163,24 +188,27 @@ export function Top({ data, page, project: p, pullCount }: Parameters<typeof Tab
     </Bar>}
   </>
 }
-export function Connectivity({ children }: { children: ReactNode }) {
-  const { jobs: allJobs, status, feedback, data, initGrants } = useLink()
-  const origin = feedback?.project && data?.projects.find(p => p.id === feedback.project)
-  const location = origin && [origin.group, origin.name, origin.location].filter(Boolean).join(' / ')
-  const destination = feedback?.summary || feedback?.session || feedback?.pull || feedback?.project
-  const {book,w,h,scale,fold} = useSize()
+// Also at the top of a sheet, where nothing can be sent without the Mac.
+export function Offline() {
+  const status = useLink(s => s.status)
+  if (status === 'online') return null
+  return <Banner title={status === 'lost' ? 'Sin conexión · última lectura' : 'Reconectando · solo lectura'} onPress={() => show({ kind: 'connection' })}
+    action={status === 'lost' && <Button small onPress={reconnect}>Reconectar</Button>}/>
+}
+// "covered" is the page under a sheet: the notice is then drawn over both.
+export function Connectivity({ children, covered }: { children: ReactNode; covered?: boolean }) {
+  const allJobs = useLink(s => s.jobs), projects = useLink(s => s.data?.projects), initGrants = useLink(s => s.initGrants)
+  const { book } = useSize()
   const page=useNavigation(s=>s.pages[s.pages.length-1])
   const list = (!page.project && !page.detail) || page.detail?.kind === 'activity'
-  const {frame,compact} = noticeFrame(w,h,scale,list,fold)
-  const jobs = visibleJobs(allJobs, data?.projects, initGrants).filter(j=>!jobOnPage(j,page))
+  const jobs = visibleJobs(allJobs, projects, initGrants).filter(j=>!jobOnPage(j,page))
   const t = useTheme()
   const unknown = jobs.filter(j => j.result?.status === 'unknown')
   const working = jobs.find(j => !j.result || j.result.status === 'running')
-  const connected = status === 'online'
+  const connected = useOnline()
   return <View style={fill}>
     <View style={book && {width:book.before}}>
-    {!connected && <Banner title={status === 'lost' ? 'Sin conexión · última lectura' : 'Reconectando · solo lectura'} onPress={() => show({ kind: 'connection' })}
-      action={status === 'lost' && <Button small onPress={reconnect}>Reconectar</Button>}/>}
+    <Offline />
     {!!unknown.length && <Banner title={'Sin confirmar · ' + unknown.map(jobName).join(', ')}
       onPress={() => show({ kind: 'activityResult', receipt:unknown.length===1?unknown[0].id:undefined })}>
       <Hint>Comprobar</Hint>
@@ -189,21 +217,33 @@ export function Connectivity({ children }: { children: ReactNode }) {
       onPress={() => show({ kind: 'activityResult', receipt:working.id })}><Hint>Ver operación</Hint></Banner>}
     </View>
     {children}
-    {feedback && <View key={[feedback.at,feedback.project,feedback.session,feedback.pull].join('/')}
-      accessibilityLiveRegion="polite" style={{ position: 'absolute', ...frame, backgroundColor: t.selected, borderRadius: 14, borderWidth: 1, borderColor: t.edge }}>
-      <View style={[row, { paddingLeft: 14, paddingVertical: 4, gap: 4 }]}>
-        <Tap style={[fill, row, { minHeight: touch }]}
-          label={[feedback.title,location,destination ? 'Abrir' : 'Cerrar aviso'].filter(Boolean).join(', ')}
-          onPress={() => { if (useLink.getState().feedback === feedback) openNotice(feedback) }}>
-          <View style={[fill,{ gap: 2 }]}>
-            <Label medium lines={4} size={15}>{feedback.title}</Label>
-            {!!location && <Hint lines={2}>{location}</Hint>}
-          </View>
-          {!!destination && (compact ? <ChevronRight color={t.accent} size={18} /> :
-            <Label medium color={t.accent} size={14}>Abrir</Label>)}
-        </Tap>
-        <IconButton label="Cerrar aviso" icon={X} onPress={() => useLink.setState({ feedback: undefined })} />
-      </View>
-    </View>}
+    {!covered && <Feedback list={list} />}
+  </View>
+}
+export function Feedback({ list = false }: { list?: boolean }) {
+  const feedback = useLink(s => s.feedback)
+  const data = useLink(s => s.data)
+  const {w,h,scale,fold} = useSize()
+  const t = useTheme()
+  if (!feedback) return null
+  const origin = feedback.project && data?.projects.find(p => p.id === feedback.project)
+  const location = origin && [origin.group, origin.name, origin.location].filter(Boolean).join(' / ')
+  const destination = feedback.summary || feedback.session || feedback.pull || feedback.project
+  const {frame,compact} = noticeFrame(w,h,scale,list,fold)
+  return <View key={[feedback.at,feedback.project,feedback.session,feedback.pull].join('/')}
+    accessibilityLiveRegion="polite" style={{ position: 'absolute', ...frame, backgroundColor: t.selected, borderRadius: 14, borderWidth: 1, borderColor: t.edge }}>
+    <View style={[row, { paddingLeft: 14, paddingVertical: 4, gap: 4 }]}>
+      <Tap style={[fill, row, { minHeight: touch }]}
+        label={[feedback.title,location,destination ? 'Abrir' : 'Cerrar aviso'].filter(Boolean).join(', ')}
+        onPress={() => { if (useLink.getState().feedback === feedback) openNotice(feedback) }}>
+        <View style={[fill,{ gap: 2 }]}>
+          <Label medium lines={4} size={15}>{feedback.title}</Label>
+          {!!location && <Hint lines={2}>{location}</Hint>}
+        </View>
+        {!!destination && (compact ? <ChevronRight color={t.accent} size={18} /> :
+          <Label medium color={t.accent} size={14}>Abrir</Label>)}
+      </Tap>
+      <IconButton label="Cerrar aviso" icon={X} onPress={() => useLink.setState({ feedback: undefined })} />
+    </View>
   </View>
 }

@@ -6,7 +6,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { cleanupTmp, commitFile, git, initRepo, isolateGitConfig, testContext, tmpDir } from '../../write/__tests__/helpers'
-import { createWorktreeWriteOps } from '../../write/worktrees'
+import { createWorktreeWriteOps, missingDisk } from '../../write/worktrees'
 import { createRefsOps } from '../refs'
 import { createRepoOps } from '../repo'
 import { createWorktreeReadOps, parseWorktreeList, worktreeDetails } from '../worktrees'
@@ -87,6 +87,36 @@ describe('worktrees', () => {
     expect((await read.getWorktrees(repo)).find((w) => w.name === 'repo-y')).toMatchObject({ missing: true, changes: null })
     await ops.pruneWorktrees(repo)
     expect((await read.getWorktrees(repo)).map((w) => w.name)).toEqual([path.basename(repo)])
+  })
+
+  it('forgets a worktree whose parent folder was deleted too, never one whose disk may be away', async () => {
+    const repo = fs.realpathSync(initRepo())
+    commitFile(repo, 'a.txt', 'a\n', 'first')
+    const ctx = testContext()
+    const ops = createWorktreeWriteOps(ctx)
+    const root = fs.realpathSync(tmpDir('adar-wt-'))
+    const x = path.join(root, 'app', 'x')
+    fs.mkdirSync(path.dirname(x))
+    git(repo, ['worktree', 'add', '-q', '-b', 'x', x])
+    fs.rmSync(path.join(root, 'app'), { recursive: true })
+    // An empty folder may be where its disk is mounted.
+    await expect(ops.pruneWorktrees(repo)).rejects.toThrow(/is empty/)
+    fs.writeFileSync(path.join(root, 'notes'), '')
+    await ops.pruneWorktrees(repo)
+    expect(git(repo, ['worktree', 'list'])).not.toContain('app')
+    git(repo, ['branch', '-D', 'x'])
+  })
+
+  it.runIf(process.platform === 'darwin')('tells a disk that is not connected from a deleted folder', async () => {
+    const root = fs.realpathSync(tmpDir('adar-wt-'))
+    fs.writeFileSync(path.join(root, 'notes'), '')
+    fs.symlinkSync('/Volumes/adar-no-such-disk/work', path.join(root, 'work'))
+    expect(await missingDisk('/Volumes/adar-no-such-disk/repo/x')).toMatch(/not connected/)
+    expect(await missingDisk('/Volumes/adar-no-such-disk')).toMatch(/not connected/)
+    expect(await missingDisk(path.join(root, 'work', 'x'))).toMatch(/not connected/)
+    expect(await missingDisk('/adar-no-such-folder/x')).toMatch(/not connected/)
+    expect(await missingDisk(path.join(root, 'gone', 'x'))).toBeNull()
+    expect(await missingDisk(path.join(root, 'x'))).toBeNull()
   })
 
   it('names the detached HEADs of other worktrees in the refs', async () => {

@@ -1,9 +1,13 @@
-import type { ReactNode } from 'react'
+import { Fragment, type ReactNode } from 'react'
 import { View } from 'react-native'
 import * as Clipboard from 'expo-clipboard'
-import { ArrowRight, Check, ChevronRight, GitBranch, GitFork, Minus, Plus } from 'lucide-react-native'
+import { ArrowRight, Check, ChevronRight, GitBranch, GitFork, Tag as TagIcon } from '../components/icons'
 import { actionStamp, type Action, type Data, type Project, type Target, type Workspace } from '@adar/mobile-protocol'
-import { Busy, Button, Failure, Hint, IconButton, Label, Row, Tag, Tap, Title, age, fill, inset, row } from '../components/ui'
+import { Busy, Button, Failure, Hint, IconButton, Label, Row, Tag, Tap, Title, age, fill, inset, row, useLarge } from '../components/ui'
+import type { Piece } from '../components/sourceList'
+import { pluralize } from '@adar/core/plural'
+import { fileMarks, lineCounts, macReasons } from './changeModel'
+import { typedName } from './commitModel'
 import { stashChoices } from './stashModel'
 import { intentFor } from './historyModel'
 import { ask, choose, chooseMany, confirm } from '../components/dialogs'
@@ -13,11 +17,11 @@ import { Problem } from '../connection/transport'
 import { here, pop, put, selectProject, show, trackMove, useNavigation } from '../stores/navigation'
 import { projectLabel } from './projects'
 
-export type Change = Data['details']['files'][number]
+export type Change = Data['details']['files'][number] & { macOnly?:'repository'|'submodule'|'link'|'name' }
 export type Ref = Workspace['refs']['branches'][number]
 export type Commit = Data['details']['commit']
 export const short = (sha?: string | null) => sha?.slice(0,8) ?? 'Sin commits'
-export const commitCount = (n:number,more=false) => n===1 && !more?'1 commit':n+(more?'+':'')+' commits'
+export const commitCount = (n:number,more=false) => more?n+'+ commits':pluralize(n,'commit')
 export const join = (...strings:(string | null | undefined | false)[]) => strings.filter(Boolean).join(' · ')
 export const baseName = (path:string) => path.substring(path.lastIndexOf('/') + 1)
 export const directory = (path:string) => path.substring(0,path.lastIndexOf('/') + 1)
@@ -47,13 +51,13 @@ export function locate(p:Project, sha:string) {
 }
 export function FileName({ file,stacked }: { file:Change; stacked?:boolean }) {
   const t = useTheme()
+  const large = useLarge()
   const color = ['added','untracked'].includes(file.status) ? t.good : file.status === 'deleted' ? t.bad :
     file.status === 'renamed' ? t.info : t.warn
-  const label = { added:'A',modified:'M',deleted:'D',renamed:'R',copied:'C',untracked:'?',typechange:'T',conflicted:'!' }[file.status]
-  return <View style={[row,!stacked && fill,{ gap:8 }]}>
-    <Tag color={color} mono>{label}</Tag>
+  return <View style={[row,!stacked && fill,{ gap:8 },large && !stacked && { minWidth:'100%' }]}>
+    <Tag color={color} mono>{fileMarks[file.status][0]}</Tag>
     <View style={fill}>
-      <Label lines={1} size={15} ellipsizeMode="middle">{baseName(file.path)}</Label>
+      <Label lines={large ? 2 : 1} size={15} ellipsizeMode="middle">{baseName(file.path)}</Label>
       {!!(file.oldPath || directory(file.path)) && <Hint lines={1} ellipsizeMode="middle" size={12}>
         {(file.oldPath ? file.oldPath + ' → ' : '') + directory(file.path)}
       </Hint>}
@@ -63,19 +67,36 @@ export function FileName({ file,stacked }: { file:Change; stacked?:boolean }) {
 export function Stats({ file }: { file:{ additions?:number;deletions?:number;binary?:boolean } }) {
   const t = useTheme()
   if (file.binary) return <Hint>Binario</Hint>
-  if (file.additions == null && file.deletions == null) return null
+  // A side with nothing says nothing.
+  if (!file.additions && !file.deletions) return null
   return <View style={[row,{ gap:4 }]}>
-    <Hint mono color={t.good}>{'+' + (file.additions ?? 0)}</Hint>
-    <Hint mono color={t.bad}>{'−' + (file.deletions ?? 0)}</Hint>
+    {!!file.additions && <Hint mono color={t.good}>{'+' + file.additions}</Hint>}
+    {!!file.deletions && <Hint mono color={t.bad}>{'−' + file.deletions}</Hint>}
   </View>
 }
-export function DiffRows({ p,files,target,pull,privateReview,extra,selected }: {
-  p:Project; files:Change[]; selected?:string; target:(file:Change) => Target; pull?:number;privateReview?:boolean; extra?:(file:Change) => ReactNode
+type FileRows = {
+  p:Project; files:Change[]; selected?:string; target:(file:Change) => Target; note?:(file:Change) => string|undefined
+}
+function DiffRow({ p,file,target,entries,selected,note }: {
+  p:Project;file:Change;target:Target;entries:Target[];selected?:string;note?:string
 }) {
+  return <Row selected={selected===file.path} title={<FileName file={file} />} note={note}
+    label={join('Ver diff de ' + file.path,fileMarks[file.status][1],lineCounts(file),note)} end={<Stats file={file} />}
+    onPress={() => show({ kind:'diff',target,entries },p.id,undefined,selected!==undefined)} />
+}
+// The same rows for a LongList, which only draws those near the screen.
+export function diffRows({ p,files,target,selected,note }:FileRows,name=''):Piece[] {
   const entries = files.map(target)
-  return files.map((file,i) => <Row key={file.path} selected={selected===file.path} title={<FileName file={file} />} label={'Ver diff de ' + file.path}
-    end={<View style={row}><Stats file={file} />{extra?.(file)}</View>}
-    onPress={() => show({ kind:'diff',target:entries[i],entries,pull,privateReview },p.id,undefined,selected!==undefined)} />)
+  return files.map((file,i) => ({ key:name+'/'+file.path,
+    view:() => <DiffRow p={p} file={file} target={entries[i]} entries={entries} selected={selected} note={note?.(file)} /> }))
+}
+export function DiffRows(props:FileRows) {
+  return diffRows(props).map(r => <Fragment key={r.key}>{r.view()}</Fragment>)
+}
+// A file Git shows here which only the Mac can add, with the reason.
+export function OutsideRow({ file,prepared }: { file:Change;prepared?:boolean }) {
+  const reason = file.macOnly && macReasons[file.macOnly]
+  return <Row title={<FileName file={file} />} note={join('Solo desde el Mac',reason,prepared && 'ya preparado')} />
 }
 export function CommitRow({ p,commit,note,choose }: {
   p:Project;commit:Pick<Commit,'sha'|'subject'>;note?:string;choose?:()=>unknown
@@ -110,26 +131,34 @@ export async function confirmGit(p:Project,w:Workspace,action:Action,label:strin
   if (!await confirm(label,projectLabel(p) + '\n' + note,label,danger)) return
   return git(p,w,action)
 }
+// A screen reader reaches one button inside another as a single one. A row
+// that opens something has its own button beside it.
+export function Beside({button,children}:{button?:ReactNode;children:ReactNode}) {
+  return <View style={[row,{gap:0,paddingRight:button?16:0}]}><View style={fill}>{children}</View>{button}</View>
+}
+export async function askName(...question:Parameters<typeof ask>) { return typedName(await ask(...question)) }
+// A long list of names has a field to find one, a short one just shows them.
+export const finder = (list:{length:number},words:string) => list.length>10 ? words : undefined
 export async function pickRef(title:string,refs:Ref[],note?:string) {
   if (!refs.length) { notify('No hay referencias disponibles.'); return }
   const value = await choose(title,refs.map(r => ({
-    label:r.name,value:r.fullName,note:join(r.type === 'tag' && 'Tag',r.isHead && 'HEAD',short(r.sha),r.upstream),icon:GitBranch
-  })),note)
+    label:r.name,value:r.fullName,note:join(r.type === 'tag' && 'Tag',r.isHead && 'HEAD',short(r.sha),r.upstream),icon:r.type === 'tag' ? TagIcon : GitBranch
+  })),note,finder(refs,'Buscar rama o tag'))
   return refs.find(r => r.fullName === value)
 }
 export async function newBranch(p:Project,w:Workspace,sha?:string) {
-  const name = await ask('Crear rama','Nombre de la nueva rama','',{ mono:true })
+  const name = await askName('Crear rama','Nombre de la nueva rama','',{ mono:true })
   if (!name) return
   const choice = await choose(name,[
     { value:'checkout',label:'Crear y cambiar a la rama' },{ value:'branch',label:'Crear sin cambiar de rama' }
   ],projectLabel(p) + '\nDesde ' + short(sha ?? w.head.sha))
-  if (choice) return git(p,w,{kind:'branch',name:name.trim(),from:sha,checkout:choice === 'checkout'})
+  if (choice) return git(p,w,{kind:'branch',name,from:sha,checkout:choice === 'checkout'})
 }
 export async function newTag(p:Project,w:Workspace,sha:string) {
-  const name = await ask('Crear tag','Nombre del tag','',{mono:true})
+  const name = await askName('Crear tag','Nombre del tag','',{mono:true})
   if (!name) return
   const message = await ask('Anotación','Déjalo vacío para crear un tag ligero','',{multiline:true,allowEmpty:true,note:name + ' · ' + sha})
-  if (message !== null) await git(p,w,{kind:'tag', name:name.trim(),sha,message:message || undefined})
+  if (message !== null) await git(p,w,{kind:'tag', name,sha,message:message || undefined})
 }
 export async function stashChanges(p:Project,w:Workspace,initial?:string[]) {
   if (!w.head.sha) return notify('Crea el primer commit antes de guardar en stash.')
@@ -149,7 +178,7 @@ export async function stashChanges(p:Project,w:Workspace,initial?:string[]) {
   if (paths && paths.length>5000) return notify('Elige como máximo 5.000 archivos a la vez.')
   const detail=paths ? [paths.length===1?'Se guarda el archivo completo.':'Se guardan '+paths.length+' archivos completos.',
     ...paths.slice(0,8),...(paths.length>8?['Y '+(paths.length-8)+' más.']:[])].join('\n') :
-    choice==='staged'?(w.status.staged.length===1?'Solo lo preparado en 1 archivo.':'Solo lo preparado en '+w.status.staged.length+' archivos.'):
+    choice==='staged'?'Solo lo preparado en '+pluralize(w.status.staged.length,'archivo')+'.':
     choice==='keep'?'Se guardará todo y se conservará lo preparado en el Mac.':'Se guardarán todos los cambios, incluidos los archivos nuevos.'
   const message = await ask('Guardar en stash','Mensaje opcional','',{allowEmpty:true,confirm:'Guardar',note:where+'\n'+detail})
   if (message === null) return

@@ -1,4 +1,6 @@
+import CryptoKit
 import Foundation
+import Security
 import XCTest
 @testable import AdarWire
 
@@ -21,6 +23,36 @@ final class AdarWireTests: XCTestCase {
       XCTAssertNil(Destination(ip, pin, route, ""))
       XCTAssertNil(Destination(ip, pin, route, token + "\r\n"))
     }
+  }
+
+  // A throwaway certificate, valid from January to June 2024. Its key is gone.
+  private let certificate = """
+    MIIBpDCCAUqgAwIBAgIUJWz8rx3mwg8vj4CMFgq99bL4kLUwCgYIKoZIzj0EAwIwFjEUMBIGA1UEAwwLQWRhciBNb2JpbGUwHhcN
+    MjQwMTAxMDAwMDAwWhcNMjQwNjAxMDAwMDAwWjAWMRQwEgYDVQQDDAtBZGFyIE1vYmlsZTBZMBMGByqGSM49AgEGCCqGSM49AwEH
+    A0IABNabf4YpxlY4ATRFo64zmiW9cAyR2Etd9B3iz7cGU/+asGHn1vAcCpSC1w1mdvDO8eRafxctqpkt9TVAIEzNYTWjdjB0MB0G
+    A1UdDgQWBBQg5SH6hGIOAA+YaNx3Yjl9juvdOzAfBgNVHSMEGDAWgBQg5SH6hGIOAA+YaNx3Yjl9juvdOzAPBgNVHREECDAGhwRk
+    QAAFMBMGA1UdJQQMMAoGCCsGAQUFBwMBMAwGA1UdEwEB/wQCMAAwCgYIKoZIzj0EAwIDSAAwRQIhAK0tGeFN7SAiBGkMWzNBNG+Y
+    tEF1BeJGCn61/s58lUk4AiAyyKt4DGpvEChSugQDqvhF/tqwvZqS32NY1DU9TEIW9A==
+    """
+
+  private func check(_ pin: String?, _ date: String, ip: String = "100.64.0.5") throws -> Destination.Check {
+    let der = try XCTUnwrap(Data(base64Encoded: certificate, options: .ignoreUnknownCharacters))
+    let leaf = try XCTUnwrap(SecCertificateCreateWithData(nil, der as CFData))
+    let own = SHA256.hash(data: der).map { String(format: "%02x", $0) }.joined()
+    var trust: SecTrust?
+    XCTAssertEqual(SecTrustCreateWithCertificates(leaf, SecPolicyCreateBasicX509(), &trust), errSecSuccess)
+    XCTAssertEqual(SecTrustSetVerifyDate(try XCTUnwrap(trust), try XCTUnwrap(ISO8601DateFormatter().date(from: date)) as CFDate), errSecSuccess)
+    return try XCTUnwrap(Destination(ip, pin ?? own, "act", token)).verify(try XCTUnwrap(trust))
+  }
+
+  func testAnExpiredCertificateIsNotAnotherMac() throws {
+    XCTAssertEqual(try check(nil, "2024-03-01T00:00:00Z"), .valid)
+    XCTAssertEqual(try check(nil, "2024-07-01T00:00:00Z"), .date)
+    XCTAssertEqual(try check(nil, "2023-12-01T00:00:00Z"), .date)
+    // A stranger's certificate stays a stranger's, also when it has expired.
+    XCTAssertEqual(try check(pin, "2024-03-01T00:00:00Z"), .mismatch)
+    XCTAssertEqual(try check(pin, "2024-07-01T00:00:00Z"), .mismatch)
+    XCTAssertEqual(try check(nil, "2024-03-01T00:00:00Z", ip: "100.64.0.6"), .mismatch)
   }
 
   func testIPAndPathAreCanonical() {

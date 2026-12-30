@@ -1,4 +1,4 @@
-import { existsSync, lstatSync, readFileSync, realpathSync } from 'node:fs'
+import { existsSync, lstatSync, readFileSync, realpathSync, type Stats } from 'node:fs'
 import { basename, dirname, join, relative, sep } from 'node:path'
 import { randomUUID } from 'node:crypto'
 import { reminderTime } from '@shared/reminders'
@@ -12,7 +12,14 @@ import type { AppSettings, RepoInfo, WorkingStatus } from '@shared/types'
 import type { Backend } from '../backend'
 import { allows, forbidden, hash, invalid, type Paired } from './access'
 
-export type Folder = Pick<LocalProject, 'id' | 'path' | 'name' | 'plain'> & { gitDir: string; owner:string; groupId?:string; parentId?:string }
+export type Folder = Pick<LocalProject, 'id' | 'path' | 'name' | 'plain'> & { gitDir: string; owner:string; groupId?:string; parentId?:string; disk:string }
+
+/** Saved grants that still name a folder as Adar 0.43 and before did. */
+export interface EarlierGrants {
+  earlier(): ReadonlySet<string>
+  /** `latest` is the one of `earlier` made in this boot, if there was one. */
+  adopt(project: string, earlier: ReadonlySet<string>, latest: string): void
+}
 
 // A vanished path is not by itself proof of a deletion. When a volume
 // disappears, the same parent must still be there on the original device.
@@ -25,27 +32,57 @@ function parentId(path:string,original?:number) {
   } catch { return }
 }
 
-// Opaque, stable under app restarts, invalid if the worktree or its .git
-// changes identity. In particular a replacement folder cannot inherit a grant.
+// Opaque, stable under restarts of the app and of the Mac, invalid if the
+// worktree or its .git changes identity. In particular a replacement folder
+// cannot inherit a grant. macOS numbers its disks again at every boot, so
+// device numbers never reach the id, which is saved. While Adar runs, `disk`
+// still tells a folder apart from one on a volume mounted later in its place.
 function identity(path: string, gitDir: string, groupId?:string, justInitialized = false) {
   const stat = lstatSync(path)
   if (!stat.isDirectory() || path !== realpathSync(path)) throw forbidden()
-  const parts: (number | string)[] = [path, stat.dev, stat.ino, stat.birthtimeMs]
-  if (groupId) parts.push(groupOwner(groupId))
-  else if (gitDir) {
+  const own: string[] = groupId ? [groupOwner(groupId)] : []
+  let repo: { entry: Stats; git: Stats } | undefined
+  if (!groupId && gitDir) {
     const marker = join(path, '.git')
     const entry = lstatSync(marker)
     if (entry.isSymbolicLink() || (!entry.isFile() && !entry.isDirectory())) throw forbidden()
     if (entry.isFile()) {
       if (entry.size > 4096) throw forbidden()
-      parts.push(hash(readFileSync(marker)))
+      own.push(hash(readFileSync(marker)))
     }
     const git = lstatSync(gitDir)
     if (!git.isDirectory()) throw forbidden()
-    parts.push(gitDir, entry.dev, entry.ino, git.dev, git.ino)
-  } else if (!justInitialized && existsSync(join(path, '.git'))) throw forbidden()
-  return hash(JSON.stringify(parts)).slice(0, 32)
+    repo = { entry, git }
+  } else if (!groupId && !justInitialized && existsSync(join(path, '.git'))) throw forbidden()
+  const id = (length: number, dev: number[] = [], gitDev: number[] = []) => hash(JSON.stringify([
+    path, ...dev, stat.ino, stat.birthtimeMs, ...own, ...(repo ? [gitDir, ...dev, repo.entry.ino, ...gitDev, repo.git.ino] : [])
+  ])).slice(0, length)
+  return {
+    id: id(ID_LENGTH), dev: stat.dev, gitDev: repo?.git.dev ?? stat.dev,
+    disk: [stat.dev, repo?.entry.dev, repo?.git.dev].join(),
+    // As Adar 0.43 and before made it, with the numbers of that boot.
+    earlier: (dev: number, gitDev: number) => id(EARLIER_LENGTH, [dev], [gitDev])
+  }
 }
+type Seen = ReturnType<typeof identity>
+// The two are told apart by their length (see earlierId in access.ts).
+const ID_LENGTH = 40, EARLIER_LENGTH = 32
+
+/** The ids this same folder had in other boots. Device numbers are small and
+ * consecutive, so the ones around today's are enough. All the rest must match. */
+function earlierIds(seen: Seen, waiting: ReadonlySet<string>) {
+  const found = new Set<string>()
+  const match = (dev: number, gitDev: number) => {
+    const id = seen.earlier(dev, gitDev)
+    if (waiting.has(id)) found.add(id)
+  }
+  if (seen.gitDev === seen.dev) for (let d = -64; d <= 64; d++) match(seen.dev + d, seen.dev + d)
+  // A linked worktree with its repository on another disk: each has its own.
+  else for (let d = -16; d <= 16; d++) for (let g = -16; g <= 16; g++) match(seen.dev + d, seen.gitDev + g)
+  return found
+}
+
+const STATUS_MS = 15_000
 
 export class Catalog {
   private readonly launchKey=randomUUID()
@@ -59,17 +96,19 @@ export class Catalog {
   // reopened by opening a tab. Settings must grant the new identity.
   private replaced = new Set<string>()
   private recent=new Map<string,{at:number;value:Promise<[RepoInfo,WorkingStatus]>}>()
-  // Snapshots for several connected screens and terminal changes can arrive
-  // together. Only the display cache is shared. Writes always re-read Git.
+  // Every title a terminal sets asks for a snapshot, which must not cost a
+  // Git process per project. The watcher says when a repository changed, so
+  // the last reading is good until then, or for a while where nothing watches
+  // (its tab was closed). Only for display: writes always re-read Git.
   status(f:Folder,fresh=false) {
     this.verify(f)
     const previous=this.recent.get(f.id)
-    if (!fresh && previous && Date.now()-previous.at<1800) return previous.value
+    if (!fresh && previous && Date.now()-previous.at<STATUS_MS) return previous.value
     const value=Promise.all([this.backend.getRepoInfo(f.path),this.backend.getStatus(f.path)])
     this.recent.set(f.id,{at:Date.now(),value})
     const clear=()=>{if (this.recent.get(f.id)?.value===value) this.recent.delete(f.id)}
     void value.catch(clear)
-    setTimeout(clear,2000).unref()
+    setTimeout(clear,STATUS_MS).unref()
     return value
   }
   invalidate(path?:string) {
@@ -79,7 +118,18 @@ export class Catalog {
       if (f) this.recent.delete(f.id)
     }
   }
-  constructor(readonly backend: Backend, private removed:(ids:string[])=>void=()=>{}) {}
+  constructor(readonly backend: Backend, private removed:(ids:string[])=>void=()=>{}, private grants?:EarlierGrants) {}
+
+  // Grants given before the ids stopped depending on the disk's number go on
+  // with this folder. Only while a saved grant is still waiting for its folder.
+  private inherit(seen: Seen) {
+    const waiting = this.grants?.earlier()
+    if (!waiting?.size) return
+    const earlier = earlierIds(seen, waiting)
+    if (!earlier.size) return
+    // If this cannot be saved the old grants stay, for the next time it is opened.
+    try { this.grants!.adopt(seen.id, earlier, seen.earlier(seen.dev, seen.gitDev)) } catch { /* Not saved. */ }
+  }
 
   /** Only called after Desktop has opened (and trust-checked) the project. */
   admit(info: RepoInfo): Folder | undefined {
@@ -87,11 +137,16 @@ export class Catalog {
     try {
       const path = info.path
       const gitDir = info.plain ? '' : info.gitDir
-      const folder = { id: identity(path, gitDir), path, owner:path, name: basename(path), plain: !!info.plain, gitDir,
-        parentId:parentId(path,lstatSync(path).dev) }
+      const seen = identity(path, gitDir)
+      const folder = { id: seen.id, disk: seen.disk, path, owner:path, name: basename(path), plain: !!info.plain, gitDir,
+        parentId:parentId(path,seen.dev) }
       const current = this.folders.get(path)
-      if (current?.id === folder.id) return current
-      if (current) {
+      this.inherit(seen)
+      if (current?.id === folder.id && current.disk === folder.disk) return current
+      // Its volume was mounted again: the folder keeps its grant, but a read
+      // or a change that was under way does not go on.
+      if (current?.id === folder.id) this.recent.delete(folder.id)
+      else if (current) {
         this.replaced.add(current.id)
         this.removed([current.id])
       }
@@ -111,12 +166,15 @@ export class Catalog {
       if (!path || !group.id) continue
       const owner=groupOwner(group.id)
       try {
-        const id=identity(path,'',group.id)
+        const seen=identity(path,'',group.id)
+        const {id,disk}=seen
         active.add(owner)
         const old=this.folders.get(owner)
+        if (old?.id===id && old.disk===disk) continue
         if (old && old.id!==id) removed.push(old.id)
-        if (old?.id!==id) this.folders.set(owner,{
-          id,owner,path,groupId:group.id,name:basename(path) || path,plain:true,gitDir:''
+        this.inherit(seen)
+        this.folders.set(owner,{
+          id,disk,owner,path,groupId:group.id,name:basename(path) || path,plain:true,gitDir:''
         })
       } catch { /* Missing or replaced folders are removed below. */ }
     }
@@ -133,7 +191,10 @@ export class Catalog {
       // Only after our own git init may the same plain folder have a new
       // .git directory. Check all the other parts of its original identity.
       if (justInitialized && (!f.plain || f.groupId || !lstatSync(join(f.path, '.git')).isDirectory())) throw forbidden()
-      if (this.folders.get(f.owner) === f && identity(f.path, f.gitDir, f.groupId, justInitialized) === f.id) return
+      if (this.folders.get(f.owner) === f) {
+        const seen = identity(f.path, f.gitDir, f.groupId, justInitialized)
+        if (seen.id === f.id && seen.disk === f.disk) return
+      }
     } catch { /* moved, removed or replaced */ }
     throw forbidden()
   }
@@ -180,7 +241,7 @@ export class Catalog {
     })
   }
 
-  private async describe(f: Folder, settings: AppSettings, grants: Grant[]): Promise<Project> {
+  private async describe(f: Folder, settings: AppSettings, grants: Grant[], d: Paired): Promise<Project> {
     const group = settings.tabGroups.find(g => f.groupId ? g.id===f.groupId : g.repos.includes(f.path))
     const row: Project = {
       id: f.id, name: f.groupId?'Terminales del grupo':f.name, group: group?.name ?? '', groupId: group?.id ?? '',
@@ -197,6 +258,11 @@ export class Catalog {
       if (!f.plain) {
         const [info, status] = await this.status(f)
         this.verify(f)
+        if (info.mainWorktree) {
+          // Its repository is only named to a device it is shared with too.
+          const main = this.byPath(info.mainWorktree)
+          row.worktreeOf = main && allows(d, main.id) ? main.name : ''
+        }
         row.sha = info.head.sha
         row.branch = info.head.branch
         row.operation = info.state
@@ -240,7 +306,7 @@ export class Catalog {
     for (let i = 0; i < selected.length; i += 3) {
       const rows = await Promise.all(selected.slice(i, i + 3).map(a => {
         const f = this.byId(a.project)
-        return f && this.describe(f, settings, a.grants)
+        return f && this.describe(f, settings, a.grants, d)
       }))
       for (const row of rows) if (row) projects.push(row)
     }

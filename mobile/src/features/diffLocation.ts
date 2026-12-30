@@ -1,6 +1,6 @@
 import { remapSelection } from '@adar/core'
 import type { Target, Workspace } from '@adar/mobile-protocol'
-import { diffRows, keyFor, lineSelection, selectionFor, type Cell, type Diff, type Line, type Selection } from './diffModel'
+import { atLine, diffRows, keyFor, lineSelection, selectionFor, type Cell, type Diff, type Line, type Selection } from './diffModel'
 
 type Side='LEFT'|'RIGHT'
 export type Fragment={line:number;startLine?:number;side:Side;quote?:string[];version?:string}
@@ -60,16 +60,31 @@ export function relocate(text:string,location:Location) {
   return at>=0 && rows.lastIndexOf(content)===at ? at+1 : undefined
 }
 
+// More or fewer lines around the same change. The marked line keeps its own
+// number, and one that a link asked for may only come into view now.
+export type Asked={line:number;side?:Side}
+export type Kept={from:Diff;top?:Place;line?:Asked;hidden?:boolean}
+export const askedFor=({oldLine,newLine}:ReadingPoint):Asked=>newLine!=null?{line:newLine,side:'RIGHT'}:{line:oldLine??0,side:'LEFT'}
+export function keepPlace({from,top,line,hidden}:Kept,to:Diff,rows:ReturnType<typeof diffRows>['rows']) {
+  const same=sameChange(from,to)
+  const marked=line && same ? atLine(rows,line.line,line.side) : undefined
+  return {marked,top:hidden && marked ? marked.key : top && visiblePlace(top,rows) || marked?.key,
+    asked:same && !marked ? line : undefined,changed:!!line && !same}
+}
+
 function edited(diff:Diff) {
   return diff.hunks.flatMap(h=>h.lines.filter(l=>l.type!=='context'))
 }
-export function resizeSelection(from:Diff,to:Diff,saved:Selection,stable:boolean):Selection|undefined {
-  if (!stable || from.version!==saved.version || from.path!==to.path || from.status!==to.status ||
+function sameChange(from:Diff,to:Diff) {
+  if (from.path!==to.path || from.status!==to.status ||
     from.oldPath!==to.oldPath || from.oldMode!==to.oldMode || from.newMode!==to.newMode ||
-    to.tooLarge || to.binary || to.encodingLossy) return
+    to.tooLarge || to.binary || to.encodingLossy) return false
   const a=edited(from),b=edited(to)
-  if (a.length!==b.length || a.some((l,i)=>l.type!==b[i].type || l.content!==b[i].content ||
-    l.oldLine!==b[i].oldLine || l.newLine!==b[i].newLine || l.crlf!==b[i].crlf || l.noNewline!==b[i].noNewline)) return
+  return a.length===b.length && !a.some((l,i)=>l.type!==b[i].type || l.content!==b[i].content ||
+    l.oldLine!==b[i].oldLine || l.newLine!==b[i].newLine || l.crlf!==b[i].crlf || l.noNewline!==b[i].noNewline)
+}
+export function resizeSelection(from:Diff,to:Diff,saved:Selection,stable:boolean):Selection|undefined {
+  if (!stable || from.version!==saved.version || !sameChange(from,to)) return
   const {picked}=selectionFor(saved,from.version)
   const before=lineSelection(diffRows(from,false).changes,picked)
   const {selection,complete}=remapSelection(from,before,to)

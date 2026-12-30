@@ -1,9 +1,8 @@
 import { createContext, useContext, useEffect, useRef } from 'react'
 import { create } from 'zustand'
-import type { Division } from '../theme/geometry'
+import type { Division, Rail } from '../theme/geometry'
 
 export type Shortcut = 'palette'|'terminal'|'graph'|'files'|'agents'|'waiting'|'find'|'split'|'focus'|'next'
-export type Rail = { x:number; y:number; width:number; height:number }
 interface WindowState {
   rail?: Rail
   reviews?: number

@@ -31,6 +31,8 @@ const review = z.discriminatedUnion('kind', [
 ])
 const where = { provider:z.enum(['github','gitlab','bitbucket-cloud','bitbucket-server','azure']), remote, viewer: label, host: label, owner: label, repo: label }
 const request = { ...where, number: positive, head: sha, headRef: ref, headFork: label.nullable(), base: ref, baseSha: sha.nullable() }
+// Only names the merge commit. What is merged is always the reviewed commit.
+const fullRef = ref.refine(name => /^refs\/(?:heads|remotes|tags)\/./.test(name))
 const act = <K extends string, T extends z.ZodRawShape>(kind: K, fields: T) => z.strictObject({ kind: z.literal(kind), ...fields })
 
 export const action = z.discriminatedUnion('kind', [
@@ -60,7 +62,7 @@ export const action = z.discriminatedUnion('kind', [
   act('checkout', { branch: ref, remote:remote.optional(), expected:sha.optional() }), act('detach', { sha }), act('rename', { branch: ref, name: ref }),
   act('deleteBranch', { branch: ref, sha, force: bit }), act('upstream', { branch: ref, upstream: ref.nullable() }),
   act('keep', { branch: label.refine(v=>ref.safeParse(v.replaceAll('*','x')).success), keep: bit }), act('advance', { branch: ref, to: sha }), act('move', { branch: ref, from: sha, to: sha }),
-  act('merge', { from: sha, mode: z.enum(['normal','no-ff','ff-only','squash']), message: body.optional() }),
+  act('merge', { from: sha, ref: fullRef.optional(), mode: z.enum(['normal','no-ff','ff-only','squash']), message: body.optional() }),
   act('rebase', { onto: sha, plan:digest }), act('reword', { sha, message: body }),
   act('interactive', { base: sha, plan:digest, flatten: bit, todo: z.strictObject({
     action: z.enum(['pick','reword','edit','squash','fixup','drop']), sha, message: body.optional()

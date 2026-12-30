@@ -1,10 +1,11 @@
-import { useRef, useState, type ReactNode, type Ref, type ComponentRef } from 'react'
+import { createContext, useContext, useEffect, useRef, useState, type ComponentType, type ReactNode, type Ref, type ComponentRef } from 'react'
 import {
-  AccessibilityInfo, ActivityIndicator, Pressable, ScrollView, Text, TextInput, View,
+  AccessibilityInfo, ActivityIndicator, Animated, Easing, Pressable, ScrollView, Text, TextInput, View,
   type StyleProp, type TextInputProps, type TextProps, type TextStyle, type ViewStyle
 } from 'react-native'
-import { AlertCircle, ArrowLeft, ChevronRight, LockKeyhole, Search, X, type LucideIcon } from 'lucide-react-native'
-import Svg, { Path } from 'react-native-svg'
+import { AlertCircle, ArrowLeft, ChevronLeft, ChevronRight, LockKeyhole, Search, X } from './icons'
+import Svg, { Circle, Path } from 'react-native-svg'
+import { useReducedMotion } from 'react-native-reanimated'
 import { accessHelp } from '../connection/permissions'
 import { grantNames, type Grant } from '@adar/mobile-protocol'
 import { usePreferences } from '../stores/preferences'
@@ -12,10 +13,20 @@ import { useShortcut } from '../stores/window'
 import { pop, useNavigation } from '../stores/navigation'
 import { notify } from '../connection/session'
 import { message } from '../connection/transport'
-import { fonts, pillBackground, touch, useTheme } from '../theme'
+import { android, fonts, pillBackground, touch, useScale, useTheme } from '../theme'
+import { barScale, capped, large, titleShare } from '../theme/geometry'
+import { Covered } from './keyboard'
+import { spoken } from './spoken'
+export { age } from './dates'
 
-export type Icon = LucideIcon
+// Lucide's, or a drawing of Adar's own such as an agent's mark.
+export type Icon = ComponentType<{ size?: number; color?: string; strokeWidth?: number }>
 export type Run = () => unknown
+// Set by the sheet that draws a page over another one on a phone. "tall" is
+// a sheet of a fixed height, for a list that changes while the user types.
+export const SheetContext = createContext<{ close: Run; target: TapRef; tall?: boolean } | undefined>(undefined)
+// From here on, what sits at the end of a line needs a line of its own.
+export const useLarge = () => useScale() >= large
 export const fill: ViewStyle = { flex: 1, minWidth: 0 }
 export const inset: ViewStyle = { paddingHorizontal: 16 }
 export const row: ViewStyle = { flexDirection: 'row', alignItems: 'center', gap: 10 }
@@ -26,13 +37,16 @@ export function perform(fn?: Run) {
   catch (e) { notify(message(e)) }
 }
 
-export function Label({ size = 16, color, mono, strong, medium, style, lines, ...props }: TextProps & {
-  size?: number; color?: string; mono?: boolean; strong?: boolean; medium?: boolean; lines?: number
+// "cap" is the most a label on a bar can grow, counting both the device's text
+// size and Adar's own. Leave it out for anything there is to read.
+export function Label({ size = 16, color, mono, strong, medium, style, lines, cap, ...props }: TextProps & {
+  size?: number; color?: string; mono?: boolean; strong?: boolean; medium?: boolean; lines?: number; cap?: number
 }) {
   const t = useTheme()
-  const scale = usePreferences(s => s.scale)
+  const own = usePreferences(s => s.scale)
+  const scale = cap ? Math.min(own, cap) : own
   const fontFamily = mono ? strong ? fonts.monoStrong : fonts.mono : strong ? fonts.strong : medium ? fonts.medium : fonts.normal
-  return <Text numberOfLines={lines} {...props} style={[{ color: color ?? t.text, fontSize: size * scale,
+  return <Text numberOfLines={lines} maxFontSizeMultiplier={cap && cap / scale} {...props} style={[{ color: color ?? t.text, fontSize: size * scale,
     fontFamily, lineHeight: Math.round(size * scale * 1.33), letterSpacing: mono ? 0 : size >= 20 ? -.48 : -.12 }, style]} />
 }
 export function Hint(props: Parameters<typeof Label>[0]) {
@@ -55,9 +69,10 @@ export function focusTap(target?:TapRef) {
     AccessibilityInfo.sendAccessibilityEvent(target.current,'focus')
   }
 }
-export function Tap({ onPress, onLongPress, longPressLabel, children, label, style, disabled, selected, checked, expanded, radio, testID, hitSlop, target }: {
+export function Tap({ onPress, onLongPress, longPressLabel, children, label, style, disabled, selected, checked, expanded, radio, box, testID, hitSlop, target }: {
   onPress?: Run; onLongPress?: Run; longPressLabel?: string; children: ReactNode; label?: string; style?: StyleProp<ViewStyle>
-  disabled?: boolean; selected?: boolean; checked?:boolean; expanded?:boolean; radio?:boolean; testID?: string; hitSlop?: number; target?:TapRef
+  // "checked" is a switch, or one ticked item of a list with "box".
+  disabled?: boolean; selected?: boolean; checked?:boolean; expanded?:boolean; radio?:boolean; box?:boolean; testID?: string; hitSlop?: number; target?:TapRef
 }) {
   const t = useTheme()
   const [focus, setFocus] = useState(false)
@@ -72,8 +87,8 @@ export function Tap({ onPress, onLongPress, longPressLabel, children, label, sty
     onLongPress={onLongPress ? () => press(onLongPress) : undefined} testID={testID}
     accessibilityActions={alternate ? [{ name:'secondary', label:longPressLabel }] : undefined}
     onAccessibilityAction={alternate ? e=>{ if (e.nativeEvent.actionName==='secondary') press(alternate) } : undefined}
-    accessibilityRole={radio?'radio':checked!==undefined?'switch':onPress ? 'button' : undefined} accessibilityLabel={label}
-    accessibilityState={{ disabled, selected, expanded, checked: radio ? !!selected : checked }} onFocus={() => setFocus(true)} onBlur={() => setFocus(false)}
+    accessibilityLabel={label} {...spoken({ disabled,selected,checked,expanded,radio,box,press:!!onPress },!android)}
+    onFocus={() => setFocus(true)} onBlur={() => setFocus(false)}
     onHoverIn={() => setHover(true)} onHoverOut={() => setHover(false)}
     style={({ pressed }) => [selected && { backgroundColor: t.selected }, hover && !inactive && { backgroundColor: t.hover },
       style, disabled && { opacity: .46 }, pressed && { opacity: .66 },
@@ -81,19 +96,19 @@ export function Tap({ onPress, onLongPress, longPressLabel, children, label, sty
     {children}
   </Pressable>
 }
-export function IconButton({ icon: Glyph, label, onPress, size = 20, color, selected, disabled, width = touch, style, target }: {
-  icon: Icon; label: string; onPress: Run; size?: number; color?: string; selected?: boolean; disabled?: boolean
+export function IconButton({ icon: Glyph, label, onPress, size = 20, color, selected, expanded, disabled, width = touch, style, target }: {
+  icon: Icon; label: string; onPress: Run; size?: number; color?: string; selected?: boolean; expanded?: boolean; disabled?: boolean
   width?: number; style?: StyleProp<ViewStyle>; target?: TapRef
 }) {
   const t = useTheme()
-  return <Tap target={target} label={label} onPress={onPress} disabled={disabled} selected={selected}
+  return <Tap target={target} label={label} onPress={onPress} disabled={disabled} selected={selected} expanded={expanded}
     style={[center, { width, height: touch, borderRadius: 10 }, style]}>
     <Glyph color={color ?? t.mid} size={size} strokeWidth={1.75} />
   </Tap>
 }
 type Variant = 'normal' | 'main' | 'quiet' | 'danger' | 'link'
-export function Button({ children, icon: Glyph, onPress, variant = 'normal', disabled, busy, small, style, label, testID }: {
-  children: ReactNode; icon?: Icon; onPress: Run; variant?: Variant; disabled?: boolean; busy?: boolean
+export function Button({ children, icon: Glyph, onPress, variant = 'normal', disabled, busy, small, style, label, cap = 2, testID }: {
+  children: ReactNode; icon?: Icon; onPress: Run; variant?: Variant; disabled?: boolean; busy?: boolean; cap?: number
   small?: boolean; style?: StyleProp<ViewStyle>; label?: string; testID?: string
 }) {
   const t = useTheme()
@@ -106,7 +121,7 @@ export function Button({ children, icon: Glyph, onPress, variant = 'normal', dis
         : variant === 'main' && !t.dark ? t.accent + '70' : 'transparent', backgroundColor: bg
     }, style]}>
     {busy ? <ActivityIndicator size="small" color={color} /> : Glyph && <Glyph size={17} color={color} strokeWidth={1.85} />}
-    <Label style={{ flexShrink: 1, textAlign: 'center' }} size={small ? 14 : 15} color={color} strong={variant === 'main'} medium={variant !== 'main'}>{children}</Label>
+    <Label cap={cap} style={{ flexShrink: 1, textAlign: 'center' }} size={small ? 14 : 15} color={color} strong={variant === 'main'} medium={variant !== 'main'}>{children}</Label>
   </Tap>
 }
 export function TextBox({ style, mono, ...props }: TextInputProps & { mono?: boolean; ref?: Ref<ComponentRef<typeof TextInput>> }) {
@@ -158,15 +173,17 @@ export function Toggle({ title, note, value, change }: { title:string; note?:str
   </Tap>
 }
 
-export function Row({ icon: Glyph, color, title, note, onPress, end, selected, radio, style, mono, lines, divider, disabled, label, onLongPress }: {
+export function Row({ icon: Glyph, color, title, note, onPress, end, selected, checked, radio, expanded, style, mono, lines, divider, disabled, label, onLongPress }: {
   icon?: Icon; color?: string; title: ReactNode; note?: ReactNode; onPress?: Run; end?: ReactNode
-  selected?: boolean; radio?:boolean; mono?: boolean; lines?: number; style?: StyleProp<ViewStyle>; divider?: boolean; disabled?: boolean; label?: string; onLongPress?: Run
+  selected?: boolean; checked?:boolean; radio?:boolean; expanded?:boolean; mono?: boolean; lines?: number; style?: StyleProp<ViewStyle>; divider?: boolean; disabled?: boolean; label?: string; onLongPress?: Run
 }) {
   const t = useTheme()
-  return <Tap onPress={onPress} radio={radio} selected={selected} disabled={disabled} label={label} onLongPress={onLongPress}
-    style={[row, inset, { minHeight: touch + (note ? 14 : 4), paddingVertical: 9, borderBottomWidth: divider ? 1 : 0, borderBottomColor: t.line }, style]}>
+  const scale = useScale()
+  const wrap = scale >= large && !!end
+  return <Tap onPress={onPress} radio={radio} selected={selected} checked={checked} box expanded={expanded} disabled={disabled} label={label} onLongPress={onLongPress}
+    style={[row, inset, wrap && { flexWrap: 'wrap', alignContent: 'center' }, { minHeight: touch + (note ? 14 : 4), paddingVertical: 9, borderBottomWidth: divider ? 1 : 0, borderBottomColor: t.line }, style]}>
     {Glyph && <Glyph size={20} color={color ?? t.mid} strokeWidth={1.65} />}
-    <View style={[fill, { gap: 2 }]}>
+    <View style={[fill, { gap: 2 }, wrap && { minWidth: titleShare(scale) }]}>
       {typeof title === 'string' ? <Label color={color} medium mono={mono} size={mono ? 14 : 16} lines={lines}>{title}</Label> : title}
       {typeof note === 'string' ? <Hint lines={lines}>{note}</Hint> : note}
     </View>
@@ -181,29 +198,95 @@ export function Tag({ children, color, solid, mono }: { children: ReactNode; col
     <Label mono={mono} color={solid ? t.ink : ink} strong={solid} size={12} lines={1}>{children}</Label>
   </View>
 }
-export function Dot({ color, halo, hollow }: { color?: string; halo?: boolean; hollow?: boolean }) {
+// Solid for what is there, a ring for the rest, an arc that turns while an
+// agent works and a dashed ring only when its state is not known.
+export function Dot({ color, halo, hollow, working, unknown }: {
+  color?: string; halo?: boolean; hollow?: boolean; working?: boolean; unknown?: boolean
+}) {
   const t = useTheme()
   const c = color ?? t.accent
   return <View style={[center, { width: 16, height: 16, borderRadius: 8, backgroundColor: halo ? c + '40' : 'transparent' }]}>
-    <View style={{ height: 8, width: 8, backgroundColor: hollow ? 'transparent' : c, borderColor: c,
-      borderWidth: 1, borderStyle: hollow ? 'dashed' : 'solid', borderRadius: 4 }} />
+    {working ? <Turning color={c} /> : unknown ? <Ring color={c} dashes={[2.6, 1.69]} /> :
+      <View style={hollow ? { height: 9, width: 9, borderColor: c, borderWidth: 1.5, borderRadius: 5 } :
+        { height: 8, width: 8, backgroundColor: c, borderRadius: 4 }} />}
+  </View>
+}
+// The dashes add up to a whole circle, so none is cut short.
+function Ring({ color, dashes }: { color: string; dashes: [number, number] }) {
+  return <Svg width={11} height={11} viewBox="0 0 11 11">
+    <Circle cx={5.5} cy={5.5} r={4.1} fill="none" stroke={color} strokeWidth={1.6} strokeDasharray={dashes} />
+  </Svg>
+}
+function Turning({ color }: { color: string }) {
+  const still = useReducedMotion()
+  const [turn] = useState(() => new Animated.Value(0))
+  useEffect(() => {
+    if (still) return
+    const loop = Animated.loop(Animated.timing(turn, {
+      toValue: 1, duration: 1100, easing: Easing.linear, useNativeDriver: true, isInteraction: false
+    }))
+    loop.start()
+    return () => loop.stop()
+  }, [still, turn])
+  return <Animated.View style={{ transform: [{ rotate: turn.interpolate({ inputRange: [0, 1], outputRange: ['0deg', '360deg'] }) }] }}>
+    <Ring color={color} dashes={[18.4, 7.36]} />
+  </Animated.View>
+}
+// A number on a tab or a segment. It keeps its shape at any text size.
+export function Count({ n, quiet }: { n: number; quiet?: boolean }) {
+  const t = useTheme()
+  const height = 18 * capped(useScale())
+  return <View style={[center, { minWidth: height, height, paddingHorizontal: 5, borderRadius: height / 2, backgroundColor: quiet ? t.edge : t.fill }]}>
+    <Label cap={barScale} color={quiet ? t.mid : t.ink} size={12} strong>{n > 99 ? '99+' : n}</Label>
   </View>
 }
 export function Section({ title, children, end, style }: { title: string; children?: ReactNode; end?: ReactNode; style?: StyleProp<ViewStyle> }) {
   const t = useTheme()
-  return <View style={[row, inset, { minHeight: 42, marginTop: 10 }, style]}>
-    {children}<Label accessibilityRole="header" style={fill} size={13} medium color={t.mid}>{title}</Label>{end}
+  // Like a banner, an action that no longer fits goes below the whole title
+  // instead of leaving it a column one letter wide.
+  const width = titleShare(useScale())
+  return <View style={[row, inset, { flexWrap: 'wrap', alignContent: 'center', rowGap: 2, minHeight: 42, marginTop: 10 }, style]}>
+    <View style={[row, fill, { gap: 6, minWidth: width }]}>
+      {children}<Label accessibilityRole="header" style={fill} size={13} medium color={t.mid}>{title}</Label>
+    </View>
+    {end}
   </View>
 }
 export function Bar({ children, style, panel }: { children: ReactNode; style?: StyleProp<ViewStyle>; panel?: boolean }) {
   const t = useTheme()
+  const sheet = useContext(SheetContext)
   return <View style={[row, { minHeight: touch + 4, paddingHorizontal: 12, paddingVertical: 4, gap: 6,
-    borderBottomWidth: 1, borderBottomColor: t.line, backgroundColor: panel ? t.panel : t.bg }, style]}>{children}</View>
+    borderBottomWidth: 1, borderBottomColor: t.line, backgroundColor: panel || sheet ? t.panel : t.bg }, style]}>{children}</View>
 }
+export const backIcon = android ? ArrowLeft : ChevronLeft
 export function Title({ title, subtitle, end, back = pop }: { title: string; subtitle?: string; end?: ReactNode; back?: Run | false }) {
-  return <Bar style={{ paddingLeft: back ? 2 : 16, paddingRight: 6, gap: 4 }}>
-    {back && <IconButton label="Volver" icon={ArrowLeft} onPress={back} />}
-    <View style={fill}><Label accessibilityRole="header" medium lines={1}>{title}</Label>{!!subtitle && <Hint lines={1}>{subtitle}</Hint>}</View>
+  const scale = useScale()
+  const sheet = useContext(SheetContext)
+  const inner = back && (!sheet || back !== pop) ? <IconButton label="Volver" icon={backIcon} size={android ? 20 : 24} onPress={back} /> : null
+  const lines = scale >= large ? 2 : 1
+  if (sheet) {
+    const below = !!end && scale >= large
+    return <View style={{ paddingVertical: 6, paddingLeft: inner ? 2 : 18, paddingRight: 6 }}>
+      <View style={[row, { gap: 4 }]}>
+        {inner}
+        <View style={fill}>
+          <Label accessibilityRole="header" cap={2} size={19} strong lines={2}>{title}</Label>
+          {!!subtitle && <Hint cap={2} lines={lines}>{subtitle}</Hint>}
+        </View>
+        {!below && end}
+        <IconButton target={sheet.target} label="Cerrar" icon={X} onPress={sheet.close} />
+      </View>
+      {below && <View style={row}>{end}</View>}
+    </View>
+  }
+  return <Bar style={{ paddingLeft: back ? 2 : 16, paddingRight: 6, gap: 4, flexWrap: 'wrap', alignContent: 'center' }}>
+    <View style={[row, fill, { gap: 4, minWidth: titleShare(scale, 33) }]}>
+      {inner}
+      <View style={fill}>
+        <Label accessibilityRole="header" cap={2} medium lines={lines}>{title}</Label>
+        {!!subtitle && <Hint cap={2} lines={lines}>{subtitle}</Hint>}
+      </View>
+    </View>
     {end}
   </Bar>
 }
@@ -215,21 +298,27 @@ export function Scroll({ children, style, id, horizontal, keepKeyboard }: {
   children: ReactNode; style?: StyleProp<ViewStyle>; id?: string; horizontal?: boolean; keepKeyboard?: boolean
 }) {
   const initial = id ? useNavigation.getState().positions[id] ?? 0 : 0
-  return <ScrollView horizontal={horizontal} style={horizontal ? { flexGrow: 0 } : fill}
-    keyboardShouldPersistTaps="handled" keyboardDismissMode={keepKeyboard ? 'none' : 'on-drag'} automaticallyAdjustKeyboardInsets
+  const sheet = useContext(SheetContext)
+  // iOS moves what a list shows when any keyboard opens, even a sheet's.
+  const covered = useContext(Covered)
+  // A sheet is as high as what it shows, and scrolls when that is too much.
+  return <ScrollView horizontal={horizontal} style={horizontal ? { flexGrow: 0 } : sheet && !sheet.tall ? { flexGrow: 0, flexShrink: 1 } : fill}
+    keyboardShouldPersistTaps="handled" keyboardDismissMode={keepKeyboard ? 'none' : 'on-drag'} automaticallyAdjustKeyboardInsets={!covered}
     contentOffset={{ x: horizontal ? initial : 0, y: horizontal ? 0 : initial }}
     onScroll={id ? e => { const { x, y } = e.nativeEvent.contentOffset; useNavigation.getState().positions[id] = horizontal ? x : y } : undefined}
     scrollEventThrottle={100} contentContainerStyle={[!horizontal && { paddingBottom: 26 }, style]}>{children}</ScrollView>
 }
-export function Options<T extends string>({ value, values, onChange }: { value: T; values: [T, string][]; onChange: (v: T) => unknown }) {
+// The number after a title is drawn in a pill and spoken with it.
+export function Options<T extends string>({ value, values, onChange }: { value: T; values: [T, string, number?][]; onChange: (v: T) => unknown }) {
   const t = useTheme()
   // Measure each label at its natural width. A single wrapping row avoids
   // reserving an empty second line after a font or pane size change.
   return <View style={{ flexDirection:'row', flexWrap:'wrap', gap:2, borderRadius:12,
     backgroundColor:t.panel, padding:3, borderWidth:1, borderColor:t.line }}>
-    {values.map(([k, title]) => <Tap key={k} radio label={title} selected={k === value} onPress={() => onChange(k)}
-      style={[center, { flexGrow: 1, minWidth: touch, maxWidth: '100%', paddingHorizontal: 6, paddingVertical: 6, borderRadius: 9, minHeight: touch }]}>
-      <Label style={{ textAlign: 'center' }} size={14} color={k === value ? t.text : t.dim} medium>{title}</Label>
+    {values.map(([k, title, count]) => <Tap key={k} radio label={title + (count ? ', ' + count : '')} selected={k === value} onPress={() => onChange(k)}
+      style={[row, center, { gap: 5, flexGrow: 1, minWidth: touch, maxWidth: '100%', paddingHorizontal: 6, paddingVertical: 6, borderRadius: 9, minHeight: touch }]}>
+      <Label style={{ flexShrink: 1, textAlign: 'center' }} size={14} color={k === value ? t.text : t.dim} medium>{title}</Label>
+      {!!count && <Count quiet n={count} />}
     </Tap>)}
   </View>
 }
@@ -238,11 +327,12 @@ export function Banner({ children, title, details, icon: Glyph = AlertCircle, co
 }) {
   const t = useTheme()
   const ink = color ?? t.warn
+  const width = titleShare(useScale(), 40)
   // Keep the icon and the whole message together. Wrap a wide action below
   // instead of letting it take the title's last column in a narrow pane.
   const style: ViewStyle[] = [row, inset, { flexWrap: 'wrap', minHeight: onPress ? touch : 42, paddingVertical: 9,
     backgroundColor: ink+'12', borderBottomWidth: 1, borderBottomColor: ink+'47' }]
-  const message: ViewStyle[] = [row, { flexBasis: 154, flexGrow: 1, flexShrink: 1, minWidth: 0 }]
+  const message: ViewStyle[] = [row, fill, { minWidth: width }]
   const text = <>
     <Glyph size={18} color={ink} />
     <View style={[fill, { gap: 4 }]}>
@@ -275,20 +365,9 @@ export function Denied({ grant }: { grant: Grant }) {
 }
 export function Busy({ label }: { label?: string }) {
   const t = useTheme()
-  return <View style={[fill, center, { padding: 20, gap: 10 }]}><ActivityIndicator color={t.accent} />{!!label && <Hint>{label}</Hint>}</View>
+  const sheet = useContext(SheetContext)
+  return <View style={[sheet && !sheet.tall ? { minHeight: 200 } : fill, center, { padding: 20, gap: 10 }]}><ActivityIndicator color={t.accent} />{!!label && <Hint>{label}</Hint>}</View>
 }
 export function Failure({ error, retry }: { error: unknown; retry?: Run }) {
   return <Empty title={message(error)} icon={AlertCircle}>{retry && <Button onPress={retry}>Volver a comprobar</Button>}</Empty>
-}
-// Reuse the formatter across virtualized lists. Building a new one per
-// commit is especially expensive when first opening an older history.
-let shortDate: Intl.DateTimeFormat | undefined
-export function age(at: number) {
-  const timestamp = at < 1e12 ? at * 1000 : at
-  if (!Number.isFinite(timestamp) || Math.abs(timestamp) > 8.64e15) return 'Sin fecha'
-  const seconds = Math.max(0, (Date.now() - timestamp) / 1000)
-  return seconds < 60 ? 'ahora' : seconds < 3600 ? Math.floor(seconds / 60) + ' min' :
-    seconds < 86400 ? Math.floor(seconds / 3600) + ' h' : seconds < 172800 ? 'ayer' :
-    seconds < 604800 ? Math.floor(seconds / 86400) + ' d' :
-      (shortDate ??= new Intl.DateTimeFormat('es', { day: 'numeric', month: 'short' })).format(timestamp)
 }

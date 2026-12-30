@@ -1,15 +1,16 @@
 import { useEffect, useState } from 'react'
+import { pluralize } from '@adar/core/plural'
 import { View } from 'react-native'
 import {
   Activity, ArrowDown, ArrowUp, Bell, Bot, CloudDownload, Columns2, FileCode, FileDiff, FolderOpen, GitBranch,
   GitCommitHorizontal, GitFork, GitPullRequest, History, Laptop, Maximize, Plus, Search, Settings, SquareTerminal, Tags
-} from 'lucide-react-native'
+} from '../components/icons'
 import type { Project, Snapshot } from '@adar/mobile-protocol'
 import { Bar, Button, Dot, Empty, Find, Hint, Row, Scroll, Section, Title, inset, type Icon } from '../components/ui'
 import { branch, toggleFocus } from '../components/navigation'
 import { permitted, sessionName, useRead } from '../connection/session'
-import { here, home, navigate, pop, put, selectProject, show, type Detail, type Section as Tab, type StatusPage } from '../stores/navigation'
-import { agents, goAgent } from './agents'
+import { here, home, navigate, pop, put, selectProject, show, useHeld, type Detail, type Section as Tab, type StatusPage } from '../stores/navigation'
+import { agentIcon, agents, goAgent } from './agents'
 import { pickProject, projectLabel } from './projects'
 import { documentPage } from './files'
 import { openTerminal } from './terminal'
@@ -20,7 +21,7 @@ interface Command { label:string; note?:string; icon:Icon; run:() => unknown }
 export function Palette({ data,p }: { data:Snapshot; p?:Project }) {
   // A palette search is scoped to the visible project. A query from the
   // home screen never fans out to repositories or their hosting services.
-  const [query,set]=useState('')
+  const [query,set]=useHeld('palette','')
   const text=query.trim()
   const [needle,search]=useState('')
   useEffect(()=>{
@@ -51,7 +52,7 @@ export function Palette({ data,p }: { data:Snapshot; p?:Project }) {
   }
   if (p?.available) {
     if (git) {
-      add('Commit',GitCommitHorizontal,{kind:'commitForm'},p.changes + ' cambios · ' + branch(p))
+      add('Commit',GitCommitHorizontal,{kind:'commitForm'},pluralize(p.changes,'cambio') + ' · ' + branch(p))
       add('Push de ' + branch(p),ArrowUp,{kind:'sync',mode:'push'},p.upstream ?? 'Elegir destino')
       add('Pull',ArrowDown,{kind:'sync',mode:'pull'},p.upstream ?? '')
       add('Fetch',CloudDownload,{kind:'sync',mode:'fetch'})
@@ -85,7 +86,7 @@ export function Palette({ data,p }: { data:Snapshot; p?:Project }) {
     const project=byId.get(s.project)
     return {label:sessionName(s),note:join(project && projectLabel(project),s.agent?s.name:'Terminal',
       new Date(s.startedAt).toLocaleTimeString('es',{hour:'2-digit',minute:'2-digit'})),
-      icon:s.agent?Bot:SquareTerminal,run:()=>s.agent?goAgent(s):openTerminal(s)}
+      icon:s.agent?agentIcon(s.agent):SquareTerminal,run:()=>s.agent?goAgent(s):openTerminal(s)}
   }
   const pending=agents(data).filter(t=>t.state==='needs-you').map(session)
   const terminals=data.terminals.filter(t=>!(t.agent && t.state==='needs-you')).map(session)

@@ -1,24 +1,25 @@
 import { View } from 'react-native'
-import { Ellipsis, Folder, FolderGit2, LockKeyhole, Plus } from 'lucide-react-native'
+import { Ellipsis, Folder, FolderGit2, LockKeyhole, Plus } from '../components/icons'
 import { finishedWorktreePull } from '@adar/core/cleanup'
 import type { Data, Project, Workspace } from '@adar/mobile-protocol'
+import { pluralize } from '@adar/core/plural'
 import { Banner, Button, Card, Hint, IconButton, Label, Row, Scroll, Title, inset } from '../components/ui'
-import { ask, choose, confirm } from '../components/dialogs'
+import { choose, confirm } from '../components/dialogs'
 import { currentSession, notify, permitted, projectOf, useLink, useOnline, useRead } from '../connection/session'
 import { selectProject, show } from '../stores/navigation'
 import { useTheme } from '../theme'
 import { chooseCommit } from './commitActions'
-import { Wait, confirmGit, git, join, newBranch, pickRef, short } from './git'
+import { Wait, askName, confirmGit, git, join, newBranch, pickRef, short } from './git'
 import { desktopTab, pickProject, projectLabel } from './projects'
 import { locationsFor, shortProject } from './projectModel'
 import { codeOf, destination, where } from './reviewModel'
 import { useBuffers } from '../stores/buffers'
 
 type Tree = Data['worktrees'][number]
-const ignored=(n:number)=>n===1?'1 entrada ignorada':n+' entradas ignoradas'
-const changes=(n:number)=>n===1?'1 archivo sin commit':n+' archivos sin commit'
-const sessions=(n:number)=>n===1?'1 sesión abierta':n+' sesiones abiertas'
-const detached=(n:number)=>n===1?'1 commit sin otra referencia':n+' commits sin otra referencia'
+const ignored=(n:number)=>pluralize(n,'entrada ignorada','entradas ignoradas')
+const changes=(n:number)=>pluralize(n,'archivo')+' sin commit'
+const sessions=(n:number)=>pluralize(n,'sesión abierta','sesiones abiertas')
+const detached=(n:number)=>pluralize(n,'commit')+' sin otra referencia'
 export async function makeTree(p:Project,w:Workspace,from?:string,branch?:string) {
   const available = locationsFor(useLink.getState().data?.projects ?? [],'clone')
   if (!available.length) {
@@ -43,9 +44,9 @@ export async function makeTree(p:Project,w:Workspace,from?:string,branch?:string
       if (!base) return
     }
   }
-  const name = existing || await ask('Nueva rama','Nombre de la rama','',{mono:true,note:'Desde '+short(base)})
+  const name = existing || await askName('Nueva rama','Nombre de la rama','',{mono:true,note:'Desde '+short(base)})
   if (!name) return
-  const folder = await ask('Carpeta de trabajo','Nueva carpeta',name.replaceAll('/','-'),{
+  const folder = await askName('Carpeta de trabajo','Nueva carpeta',name.replaceAll('/','-'),{
     note:projectLabel(location),mono:true,confirm:'Revisar'
   })
   if (!folder) return

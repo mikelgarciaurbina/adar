@@ -25,13 +25,40 @@ async function movesFor(ctx: GitContext, repo: string, refs: string[], limit: nu
   return res.code === 0 ? parseReflog(res.stdout) : []
 }
 
+/** The names a commit changed from `before`, or everything in a first one. */
+export async function committedNames(ctx:GitContext, repo:string, before:string|null, sha:string) {
+  const res=await ctx.git(repo,['diff-tree','-r','-z','--name-only','--no-commit-id','--no-renames','--no-ext-diff',
+    ...(before?[before,sha]:['--root',sha]),'--'])
+  return res.stdout.split('\0').filter(Boolean)
+}
+
 /** A post-commit hook can advance HEAD again before the caller reads it.
- * The receipt must not attribute another program's new tip to the phone. */
-export async function confirmedCommit(ctx:GitContext, repo:string, before:string|null, branch:string|null, sha:string, amend:boolean) {
+ * The receipt must not attribute another program's new tip to the phone.
+ * The reflog says so. Where it was off or has expired, the commit itself has
+ * to match: its parents and, with no entry at all, its message and files. */
+export async function confirmedCommit(ctx:GitContext, repo:string, before:string|null, branch:string|null, sha:string, amend:boolean,
+                                      asked?:{message:string;names:string[]}) {
+  if ((await currentBranch(ctx,repo))!==branch) return false
   const [last,prior]=await movesFor(ctx,repo,['HEAD'],2)
-  if (!last || last.sha!==sha || (prior?.sha??null)!==before || (await currentBranch(ctx,repo))!==branch) return false
-  const kind=describeMove(last.move).kind
-  return amend ? kind==='amend' : kind==='commit'||(kind==='merge' && last.move.startsWith('commit (merge):'))
+  if (last) {
+    const kind=describeMove(last.move).kind
+    if (last.sha!==sha || (amend ? kind!=='amend' : kind!=='commit' && !(kind==='merge' && last.move.startsWith('commit (merge):')))) return false
+    if ((prior?.sha??null)===before) return true
+    // The first commit of an orphan branch. HEAD was on another one before.
+    if (before===null) return last.move.startsWith('commit (initial):')
+    if (prior) return false
+  }
+  const parentsOf=async (commit:string)=>(await ctx.git(repo,['rev-list','--parents','-n','1',commit,'--'])).stdout.trim().split(' ').slice(1)
+  const parents=await parentsOf(sha)
+  if (amend ? !before || sha===before || parents.join()!==(await parentsOf(before)).join() : (parents[0]??null)!==before) return false
+  if (last) return true
+  if (!asked) return false
+  // `--signoff` adds lines at the end, and Git tidies the blank ones.
+  const words=(text:string)=>text.split(/\s+/).filter(Boolean).join(' ')
+  const {stdout}=await ctx.git(repo,['log','-1','--no-show-signature','--format=%B',sha,'--'])
+  const names=new Set(asked.names)
+  const found=await committedNames(ctx,repo,before,sha)
+  return words(stdout).startsWith(words(asked.message)) && found.length===names.size && found.every(name=>names.has(name))
 }
 
 // A commit's author date can be years in the past. Only the time of the

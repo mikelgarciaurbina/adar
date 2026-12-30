@@ -1,7 +1,7 @@
 import { create } from 'zustand'
 import { z } from 'zod'
 import { allAlerts } from '../connection/activity'
-import { keep, load } from '../connection/vault'
+import { fieldByField, keep, recover } from '../connection/vault'
 import { panelSizes, type PanelLayout } from '../theme/geometry'
 
 const fraction = z.number().min(0).max(1)
@@ -43,7 +43,10 @@ export async function setLocalLock(lock:boolean) {
   usePreferences.setState({lock})
 }
 export async function initializePreferences() {
-  const saved = await load('preferences', settings, defaults, true)
-  const lock=await load('localLock',z.boolean(),saved.lock,true)
+  const saved = await recover('preferences', fieldByField(settings,defaults), defaults, defaults)
+  // The lock protects what the app shows. Where its value cannot be read
+  // ask for authentication, whatever happened to the display settings.
+  const earlier = await recover('preferences', settings.pick({lock:true}), {lock:false}, {lock:true})
+  const lock = await recover('localLock', z.boolean(), earlier.lock, true)
   usePreferences.setState({...saved,lock})
 }

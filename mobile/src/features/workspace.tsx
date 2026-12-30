@@ -1,20 +1,21 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { BackHandler, Keyboard, ScrollView, View } from 'react-native'
-import { ArrowLeft, Minimize } from 'lucide-react-native'
+import { ArrowLeft, Minimize } from '../components/icons'
 import type { Project, Snapshot } from '@adar/mobile-protocol'
 import { Bar, Button, Empty, Hint, IconButton, Label, Title, fill } from '../components/ui'
 import { stashKey } from '@adar/git-graph/display'
-import { useKeyboard } from '../components/keyboard'
+import { Covered, useKeyboard } from '../components/keyboard'
+import { PageSheet, sheetPane } from '../components/sheet'
 import { LowerNavigation } from '../components/foldActions'
 import { Panels, type Pane } from '../components/panels'
 import { Bottom, Connectivity, Header, Top, toggleFocus } from '../components/navigation'
 import { DialogHost, closeDialog } from '../components/dialogs'
 import { localShortcut, useWindowState, type Shortcut } from '../stores/window'
-import { notify, terminals, useLink } from '../connection/session'
-import { activateAgent, displayedPage, home, pinAgent, pop, selectProject, show, useNavigation, type Page, type GraphChoice } from '../stores/navigation'
+import { notify, terminals, unopened, useLink } from '../connection/session'
+import { activateAgent, displayedPage, home, pageUnder, pinAgent, pop, selectProject, show, useNavigation, type Page, type GraphChoice } from '../stores/navigation'
 import { usePreferences } from '../stores/preferences'
 import { displayProjects, groupList, useGroups } from '../stores/groups'
-import { keepPane, panelLayout } from '../theme/geometry'
+import { keepPane, measured, panelLayout } from '../theme/geometry'
 import { hue, useSize, useTheme } from '../theme'
 import { Agents, AgentInfo, Launcher, agents, goAgent } from './agents'
 import { Terminal, Sessions } from './terminal'
@@ -40,6 +41,7 @@ import { CommitDetail, Compare } from './commitDetail'
 import { References } from './refs'
 import { Graph } from './graph'
 import { Changes } from './changes'
+import { Unopened } from './unopened'
 import { CommitForm, Committed, Synchronize } from './commit'
 
 type Detail = NonNullable<Page['detail']>
@@ -90,11 +92,14 @@ function projectDetail(data: Snapshot, d: Detail, p: Project) {
     case 'session': return <Terminal p={p} data={data} id={d.session} startedAt={d.startedAt} split={!!d.other} />
     case 'turn': {
       const s=data.terminals.find(t=>t.id===d.session && t.project===p.id && t.startedAt===d.startedAt && (!d.agentRun || t.agentRun===d.agentRun) && t.agent)
-      return s ? <AgentInfo key={s.id} s={s} p={p} close={pop}/> : <Missing/>
+      return s ? <AgentInfo key={s.id} s={s} p={p} close={pop}/> : <><Title title="Cambios durante este turno"/><Missing/></>
     }
     case 'agent': return <Terminal p={p} data={data} id={d.session} startedAt={d.startedAt} agentRun={d.agentRun} agent />
     default: return <Missing />
   }
+}
+function sheetContent(data:Snapshot,{detail:d}:Page,inbox:InboxData,p?:Project) {
+  return d && (globalDetail(data,d,inbox,p) || (p ? projectDetail(data,d,p) : <Missing/>))
 }
 function projectContent({ data,p,page }: Screen) {
   if (!p) return <Missing />
@@ -133,7 +138,7 @@ function surfaces(screen: Screen, count: number, sidebar: boolean): Pane[] {
   const global = d && globalDetail(data,d,screen.inbox,p)
   if (global) return single(d.kind,<View style={{flex:1,width:'100%',maxWidth:780,alignSelf:'center'}}>{global}</View>)
   if (!page.project) return single(page.home,globalContent(screen))
-  if (!p?.available) return single('missing',<Missing />)
+  if (!p?.available) return single('missing',unopened(page.project)?<Unopened />:<Missing />)
   const base = (content?: ReactNode) => pane(p.id + '-' + page.section,content ?? projectContent(screen))
   if (d?.kind === 'agent') {
     const s = data.terminals.find(t => t.id === d.session && t.project === p.id && t.agent && (!d.startedAt || d.startedAt===t.startedAt) && (!d.agentRun || d.agentRun===t.agentRun))
@@ -223,18 +228,24 @@ function surfaces(screen: Screen, count: number, sidebar: boolean): Pane[] {
 export function WorkspaceApp({ data: raw }: { data: Snapshot }) {
   const t = useTheme()
   const keyboard = useKeyboard()
-  const { insets, panels, compact, book, table, h, scale, controls } = useSize()
-  const [available, measure] = useState(h)
-  const tiny = keyboard && !controls && (h < 520*scale || available - insets.top < 360*scale)
+  const { insets, panels, compact, book, table, fold, w, h, scale, controls } = useSize()
+  const [frame, measure] = useState({ window:'',height:h,full:h })
   const groups = useGroups()
   const data = useMemo(() => ({ ...raw, projects: displayProjects(groups,raw.projects) }),[raw,groups])
-  const route = useNavigation(s => s.pages.at(-1)!)
+  const pages = useNavigation(s => s.pages)
+  const route = pages[pages.length-1]
   const serial = useNavigation(s => s.serial)
   const focused = useNavigation(s => s.focused)
   const sidebar = usePreferences(s => s.sidebar)
   const adaptive = usePreferences(s => s.autoSplit)
   const count = adaptive && !focused ? panels : 1
-  const page=displayedPage(route,count)
+  // On a phone some pages are a sheet over the one that opened them. That one
+  // is drawn as it was, by the same tree, so it neither reloads nor scrolls.
+  const drawable = (page:Page) => !page.project || !!data.projects.find(p=>p.id===page.project)?.available
+  const under = compact && !fold && drawable(route) ? pageUnder(pages,drawable) : undefined
+  const page=under ?? displayedPage(route,count)
+  const typing = keyboard && !under
+  const tiny = typing && !controls && (h < 520*scale || frame.height - insets.top < 360*scale)
   const p = data.projects.find(p => p.id === page.project)
   const d = page.detail
   const root = !d || d.kind === 'session'
@@ -248,7 +259,7 @@ export function WorkspaceApp({ data: raw }: { data: Snapshot }) {
   const pullCount = inbox.count
   const rail = useWindowState(s=>s.rail)
   const lower = useWindowState(s=>s.lower)
-  const tabletop = !!table && !keyboard && table.after>=215 && table.before>=240
+  const tabletop = !!table && !typing && table.after>=215 && table.before>=240
   const spread = !!lower && tabletop
   useEffect(()=>{ useWindowState.setState({reviews:pullCount}) },[pullCount])
 
@@ -284,9 +295,9 @@ export function WorkspaceApp({ data: raw }: { data: Snapshot }) {
     return true
   }
   useEffect(() => {
-    const listener = BackHandler.addEventListener('hardwareBackPress',()=>alternate ? restore() : pop())
+    const listener = BackHandler.addEventListener('hardwareBackPress',()=>alternate && !under ? restore() : pop())
     return () => listener.remove()
-  },[alternate])
+  },[alternate,under])
 
   const active = content.find(c=>c.id===wanted?.id) ?? content.find(c=>c.id.startsWith('agent-')) ??
     (d?.kind==='session' || !d ? content.find(c=>c.id===p?.id+'-'+page.section) : undefined) ??
@@ -305,9 +316,10 @@ export function WorkspaceApp({ data: raw }: { data: Snapshot }) {
   }
   const handle = useRef<(command:Shortcut)=>void>(()=>{})
   handle.current = command => {
+    if (under && (command==='next' || command==='split' || command==='focus')) return
     switch (command) {
       case 'next': switchPane(content[(content.indexOf(active)+1)%content.length].id,true);break
-      case 'palette': if (d?.kind!=='palette') show({kind:'palette'});break
+      case 'palette': if (route.detail?.kind!=='palette') show({kind:'palette'});break
       case 'focus': if (page!==route && active.id!=='agents') activateAgent(route);toggleFocus();break
       case 'agents': home('agents');break
       case 'waiting': {
@@ -327,7 +339,8 @@ export function WorkspaceApp({ data: raw }: { data: Snapshot }) {
         break
       }
       case 'find':
-        if (!localShortcut(command,active.id) && !content.some(c=>c!==active && localShortcut(command,c.id)) && d?.kind!=='palette') show({kind:'palette'})
+        if (!localShortcut(command,under ? sheetPane : active.id) &&
+          (under || !content.some(c=>c!==active && localShortcut(command,c.id))) && route.detail?.kind!=='palette') show({kind:'palette'})
         break
       case 'split':
         if (!localShortcut(command,active.id)) notify('Para dividir, abre dos sesiones del mismo proyecto en una ventana amplia.')
@@ -347,9 +360,13 @@ export function WorkspaceApp({ data: raw }: { data: Snapshot }) {
     <IconButton icon={Minimize} label="Mostrar barras" onPress={toggleFocus} />
   </Bar>
   const oneSide = book && { width: Math.max(book.before,book.after),alignSelf:book.after>book.before?'flex-end' as const:'flex-start' as const }
-  return <View onLayout={e=>measure(e.nativeEvent.layout.height)} style={[fill,{ paddingTop: insets.top, paddingBottom:keyboard ? 0 : insets.bottom,
+  return <View onLayout={e=>{ const {height}=e.nativeEvent.layout;measure(f=>measured(f,w+'x'+h,height)) }}
+    style={[fill,{ paddingTop: insets.top, paddingBottom:typing ? 0 : insets.bottom,
     backgroundColor: !focused && compact && root ? t.panel : t.bg }]}>
-    <View style={[table && !spread ? { height:table.before,maxHeight:'100%' } : fill,{ backgroundColor:t.bg }]}>
+    <Covered.Provider value={!!under}>
+    <View pointerEvents={under ? 'none' : 'auto'} accessibilityElementsHidden={!!under} importantForAccessibility={under ? 'no-hide-descendants' : 'auto'}
+      style={[table && !spread ? { height:table.before,maxHeight:'100%' } : fill,{ backgroundColor:t.bg },
+        under && { flex:0,height:frame.full-insets.top-insets.bottom }]}>
       {!focused && !table && !tiny && (rail ? (!compact || root) && <View style={book ? {width:book.before} : undefined}>{header}</View> :
         compact ? (root || controls>0) && <View style={oneSide}>{root ? header :
           <Header data={data}/>}</View> : top)}
@@ -357,7 +374,7 @@ export function WorkspaceApp({ data: raw }: { data: Snapshot }) {
       {alternate && <View style={oneSide}>
         <Button variant="link" small icon={ArrowLeft} onPress={restore}>Volver al panel principal</Button>
       </View>}
-      <Connectivity>
+      <Connectivity covered={!!under}>
         {p?.available && !p.plain && (p.operation!=='none' || !!p.conflicts || d?.kind==='conflict') &&
           <View style={oneSide}><OperationBand p={p} inFile={d?.kind==='conflict'} /></View>}
         <LowerNavigation.Provider value={tabletop ? (focused ? <View/> : tabs) : null}>
@@ -366,9 +383,10 @@ export function WorkspaceApp({ data: raw }: { data: Snapshot }) {
             keyboard={!!wanted?.keyboard} focus={picked} accent={hue(t,p?.color)}/>
         </LowerNavigation.Provider>
       </Connectivity>
-      {!keyboard && !focused && compact && root && !table && !rail && <View style={oneSide}>{tabs}</View>}
+      {!typing && !focused && compact && root && !table && !rail && <View style={oneSide}>{tabs}</View>}
     </View>
-    {table && !spread && !keyboard && <ScrollView style={{marginTop:table.gap,backgroundColor:t.panel}} contentContainerStyle={{gap:8}}>
+    </Covered.Provider>
+    {table && !spread && !typing && <ScrollView style={{marginTop:table.gap,backgroundColor:t.panel}} contentContainerStyle={{gap:8}}>
       {header}
       {tabs}
       <View style={{padding:14,flexDirection:'row',gap:10,flexWrap:'wrap'}}>
@@ -378,6 +396,9 @@ export function WorkspaceApp({ data: raw }: { data: Snapshot }) {
         <Button onPress={alternate ? restore : pop} icon={ArrowLeft}>Atrás</Button>
       </View>
     </ScrollView>}
+    {under && <PageSheet page={route} available={frame.height}>
+      {sheetContent(data,route,inbox,data.projects.find(p=>p.id===route.project))}
+    </PageSheet>}
     <DialogHost />
   </View>
 }

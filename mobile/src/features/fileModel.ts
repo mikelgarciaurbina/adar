@@ -151,6 +151,24 @@ export function keepEndings(previous:string,text:string) {
   return result.join('')
 }
 
+// Which line of a run of equal ones was removed or added cannot be told. When
+// both sides did it to the same run it may be one change, not two.
+function sameRun(lines:string[],first:Edit,next:Edit) {
+  const removed=(e:Edit)=>lines.slice(e.start,e.end), added=(e:Edit)=>e.replacement
+  if ([first,next].every(e=>e.replacement.length===1 && e.end-e.start===1)) return false
+  return [removed,added].some(touched=>{
+    const before=touched(first), then=touched(next)
+    if (!then.length) return false
+    const run=[...before,...lines.slice(first.end,next.start),then[0]]
+    for(let step=1;step<=before.length;step++) {
+      let at=before.length
+      while(at<run.length && run[at]===run[at-step]) at++
+      if (at===run.length) return true
+    }
+    return false
+  })
+}
+
 function plan(original:string,local:string,remote:string,left='Tu versión',right='En el Mac') {
   if (local===remote || remote===original) return {text:local,conflict:false}
   if (local===original) return {text:remote,conflict:false}
@@ -173,7 +191,7 @@ function plan(original:string,local:string,remote:string,left='Tu versión',righ
       // either side (insert/delete) requires a human decision.
       const independent=next.start===end && next.start>start &&
         edge.replacement.length && next.replacement.length && next.end>next.start
-      if (next.start>end || independent) break
+      if ((next.start>end || independent) && !(edge.ours!==next.ours && sameRun(lines,edge,next))) break
       group.push(next)
       if (next.end>end) {end=next.end;edge=next}
       i++

@@ -1,13 +1,15 @@
 import { useEffect } from 'react'
 import { View } from 'react-native'
 import { accessHelp } from '../connection/permissions'
-import { AlertTriangle, ArrowRight, Check, ChevronRight } from 'lucide-react-native'
+import { AlertTriangle, ArrowRight, Check, ChevronRight } from '../components/icons'
 import type { Project, Workspace } from '@adar/mobile-protocol'
+import { pluralize } from '@adar/core/plural'
 import { Bar, Button, Hint, Label, fill, row } from '../components/ui'
 import { ask, choose, confirm } from '../components/dialogs'
 import { permitted, useOnline } from '../connection/session'
 import { here, put, selectProject, show, useNavigation } from '../stores/navigation'
-import { useTheme } from '../theme'
+import { useScale, useTheme } from '../theme'
+import { large, titleShare } from '../theme/geometry'
 import { confirmGit, git, join, short, useWorkspace } from './git'
 import { stepTitle,commitReview } from './commitModel'
 import { projectLabel } from './projects'
@@ -48,7 +50,7 @@ export async function operationMenu(p:Project,w:Workspace) {
   const draft=useBuffers.getState().messages[draftKey]
   const opt = await choose(operationName(w),[
     ...list.map(c=>({value:'path:'+c.path,label:c.path,note:'Resolver conflicto',disabled:!permitted(p,'files')})),
-    {value:'changes',label:'Revisar todos los cambios',note:w.status.staged.length===1?'1 archivo preparado':w.status.staged.length+' archivos preparados'},
+    {value:'changes',label:'Revisar todos los cambios',note:pluralize(w.status.staged.length,'archivo preparado','archivos preparados')},
     ...(w.state!=='none' ? [
       ...(w.state==='bisect'?[]:[{value:'continue',label:'Continuar '+labels[w.state].toLowerCase(),disabled:!ready,icon:ArrowRight}]),
       ...(editing ? [{value:'message',label:draft?'Retomar mensaje y continuar':'Editar el mensaje y continuar',disabled:!ready}]:[]),
@@ -89,6 +91,7 @@ export function OperationBand({p,inFile=false}:{p:Project;inFile?:boolean}) {
   const q = useWorkspace(p)
   const t = useTheme()
   const online = useOnline()
+  const scale = useScale()
   const w = q.data
   const canRead=permitted(p,'files')
   useEffect(()=>{
@@ -97,12 +100,16 @@ export function OperationBand({p,inFile=false}:{p:Project;inFile?:boolean}) {
   if (!w || (w.state==='none' && !w.status.conflicted.length)) return null
   const count = w.status.conflicted.length
   const c = count || blockedEdit(w)?t.warn:t.good
-  return <Bar style={{backgroundColor:c+'14',borderBottomColor:c+'30',gap:9}}>
-    {count || blockedEdit(w)?<AlertTriangle color={c} size={19}/>:<Check color={c} size={19}/>}
-    <View style={fill}>
-      <Label lines={2} medium size={14}>{operationName(w)}</Label>
-      {!!w.step?.progress && <Hint lines={1} size={12}>{stepTitle(w)}</Hint>}
-      <Hint lines={1} size={12}>{count ? count===1?'1 archivo en conflicto':count+' archivos en conflicto':w.state==='bisect'?'En curso':blockedEdit(w)?'Faltan archivos por preparar':'Sin conflictos pendientes'}</Hint>
+  // Both names are what the notice is about: with very large text the button
+  // goes below them instead of cutting them short.
+  return <Bar style={{backgroundColor:c+'14',borderBottomColor:c+'30',gap:9,flexWrap:'wrap'}}>
+    <View style={[row,fill,{gap:9,minWidth:titleShare(scale,40)}]}>
+      {count || blockedEdit(w)?<AlertTriangle color={c} size={19}/>:<Check color={c} size={19}/>}
+      <View style={fill}>
+        <Label lines={scale>=large?5:2} medium size={14}>{operationName(w)}</Label>
+        {!!w.step?.progress && <Hint lines={scale>=large?2:1} size={12}>{stepTitle(w)}</Hint>}
+        <Hint lines={scale>=large?2:1} size={12}>{count ? pluralize(count,'archivo')+' en conflicto':w.state==='bisect'?'En curso':blockedEdit(w)?'Faltan archivos por preparar':'Sin conflictos pendientes'}</Hint>
+      </View>
     </View>
     <Button small variant={inFile?'normal':'main'} disabled={!online} onPress={()=>operationMenu(p,w)}>{inFile?'Opciones':count?'Resolver':'Revisar'}</Button>
   </Bar>

@@ -3,7 +3,7 @@ import { Alert, BackHandler, Linking, Platform, ScrollView, View } from 'react-n
 import { router } from 'expo-router'
 import { PairingScanner } from './pairingScanner'
 import Constants from 'expo-constants'
-import { ArrowLeftRight, Check, CircleCheck, FolderGit2, Laptop, Lock, Plus, ScanLine, Smartphone, Trash2 } from 'lucide-react-native'
+import { ArrowLeftRight, Check, CircleCheck, FolderGit2, Laptop, Lock, Plus, ScanLine, Smartphone, Trash2 } from '../components/icons'
 import { grantOptions } from '../connection/permissions'
 import { grantNames, invitation, manualUrl, PIN_PREFIX, type Project, type Snapshot } from '@adar/mobile-protocol'
 import { beginPair, expired, message, probe, Problem, type Identity } from '../connection/transport'
@@ -67,6 +67,13 @@ export function GrantList({ project }: { project: Project }) {
   </View>
 }
 
+// The Mac may have accepted just before the user cancelled here. It takes the
+// device off its list when it is told, whether or not its answer had arrived.
+async function cancel(client: { withdraw(): Promise<boolean> }, stored?: string) {
+  if (stored) await vault.forget(stored).catch(() => {})
+  if (!await client.withdraw()) Alert.alert('El Mac no recibió la cancelación',
+    'Si ya habías aceptado allí, quita este dispositivo en Settings → Mobile.')
+}
 type Step = 'intro' | 'help' | 'camera' | 'manual' | 'match' | 'success' | 'error'
 export function Pairing() {
   const t = useTheme()
@@ -134,6 +141,7 @@ export function Pairing() {
     if (inFlight.current || (qr === undefined && (!canCheck || !hasCode))) return
     const ac = inFlight.current = new AbortController()
     let pending: Awaited<ReturnType<typeof beginPair>>['client'] | undefined
+    let stored: string | undefined
     fail('')
     setBusy(true)
     try {
@@ -162,12 +170,13 @@ export function Pairing() {
         if (Date.now() > until) throw expired()
         try {
           await client.link(ac.signal)
-          pending = undefined
           const data = await client.snapshot(ac.signal)
           if (ac.signal.aborted) return
-          try { await vault.remember({ id: data.deviceId, device: data.device, mac: data.mac, url }, client.credential) }
+          try { await vault.remember({ id: data.deviceId, device: data.device, mac: data.mac, url }, client.credential);stored = data.deviceId }
           catch { throw new Problem('STORAGE','No se pudo guardar el vínculo. Revoca esta entrada en Settings → Mobile del Mac y comprueba el almacenamiento de este dispositivo.') }
           if (ac.signal.aborted) return
+          // Until here the user can still say no, even if the Mac said yes.
+          pending = undefined
           useLink.setState({ reason: undefined })
           setLinked(data)
           setStep('success')
@@ -183,7 +192,7 @@ export function Pairing() {
       fail(e instanceof SyntaxError ? 'Este QR no pertenece a Adar.' : message(e))
       setStep('error')
     } finally {
-      if (pending && ac.signal.aborted) void pending.withdraw()
+      if (pending && ac.signal.aborted) void cancel(pending, stored)
       if (inFlight.current === ac) { inFlight.current = null; setBusy(false) }
     }
   }

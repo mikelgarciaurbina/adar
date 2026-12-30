@@ -133,6 +133,25 @@ test('missing history resubscribes by offset and reports an explicit gap without
   assert.equal(stream.binary(frame(88,0,16,'old')),true)
   assert.equal(text(),'latest')
 })
+test('a gap in the middle of a watch keeps the keyboard, under its new epoch', () => {
+  const {stream,calls,start,text,gaps,granted,keyboard} = fixture()
+  stream.take('s',0)
+  stream.event(granted)
+  stream.type('s','a')
+  stream.binary(frame(4,0,0,'one'))
+  const count=calls.length
+  // The Mac skips what this phone could not take in time, on the same channel.
+  stream.event({...start,reset:true,gap:true,from:900})
+  assert.equal(stream.type('s','x'),false)
+  stream.event({...granted,epoch:300,version:2})
+  stream.binary(frame(4,0,900,'latest'))
+  assert.equal(calls.length,count)
+  assert.equal(text(),'latest')
+  assert.equal(gaps(),1)
+  assert.equal(keyboard(),true)
+  assert.equal(stream.type('s','b'),true)
+  assert.deepEqual(decode(calls.at(-1) as ArrayBuffer,MAX_INPUT),{channel:4,epoch:300,seq:1,data:'b'})
+})
 test('malformed binary frames, bad UTF-8 and unbounded input fail closed', () => {
   const {stream} = fixture()
   for (const bad of [frame(0,0,0,'x'),frame(4,1,1,'bad'),frame(4,0,NaN,'x'),frame(4,0,1.3,'y'),new ArrayBuffer(16)]) {

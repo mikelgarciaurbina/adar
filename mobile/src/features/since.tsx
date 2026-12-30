@@ -1,7 +1,8 @@
 import { View } from 'react-native'
 import { useQueries } from '@tanstack/react-query'
-import { GitCommitHorizontal, GitPullRequest } from 'lucide-react-native'
+import { GitCommitHorizontal, GitPullRequest } from '../components/icons'
 import type { Data, MobileTerminal, Project, Snapshot } from '@adar/mobile-protocol'
+import { pluralize } from '@adar/core/plural'
 import { Button, Hint, Label, Row, Section, Tap, age, fill, inset, row } from '../components/ui'
 import { recentAgent, timely } from '../connection/activity'
 import { openNotice, readOptions, sessionName, useLink, useOnline } from '../connection/session'
@@ -33,13 +34,13 @@ function Turn({item:s,p}:{item:MobileTerminal;p:Project}) {
     </View>
     <View style={{alignItems:'flex-end',gap:6}}>
       <Hint>{age(s.since)}</Hint>
-      {!!count && <Hint>{count+(s.turn?.truncated?'+':'')+(count===1?' archivo':' archivos')}</Hint>}
+      {!!count && <Hint>{s.turn?.truncated?count+'+ archivos':pluralize(count,'archivo')}</Hint>}
     </View>
   </Tap>
 }
 
 export function Since({data,inbox}:{data:Snapshot;inbox:InboxData}) {
-  const {lastVisit,notices}=useLink()
+  const lastVisit=useLink(s=>s.lastVisit), notices=useLink(s=>s.notices)
   const online=useOnline()
   const t=useTheme()
   const projects=data.projects.filter(p=>p.available && !p.plain && !p.groupSession && p.sha && lastVisit)

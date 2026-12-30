@@ -1,9 +1,10 @@
 import type { Project, Workspace } from '@adar/mobile-protocol'
-import { ask, choose, confirm } from '../components/dialogs'
+import { pluralize } from '@adar/core/plural'
+import { choose, confirm } from '../components/dialogs'
 import { notify, permitted, projectOf, read } from '../connection/session'
 import { selectProject, show } from '../stores/navigation'
-import { merge } from './commitActions'
-import { allRefs, confirmGit, copy, git, join, locate, newBranch, openCommit, pickRef, short, stashChanges, type Ref } from './git'
+import { merge, moveBranch } from './commitActions'
+import { allRefs, askName, confirmGit, copy, finder, git, join, locate, newBranch, openCommit, pickRef, short, stashChanges, type Ref } from './git'
 import { shortProject } from './projectModel'
 import { projectLabel } from './projects'
 
@@ -64,7 +65,7 @@ export async function checkout(p:Project,w:Workspace,r:Ref):Promise<unknown> {
   }
   if (r.worktree && !r.isHead) {
     const other = projectOf(r.worktree)
-    if (!other?.available) { notify('Comparte ese worktree en Ajustes de Adar en el Mac.'); return }
+    if (!other?.available) { notify('Comparte ese worktree en Settings → Mobile en el Mac.'); return }
     if (await confirm('Ya está abierta en otro worktree',projectLabel(other),'Ir allí')) selectProject(r.worktree,'graph')
     return
   }
@@ -92,7 +93,7 @@ async function remove(p:Project,w:Workspace,r:Ref) {
       'Remoto · '+remote+'\nRama · '+branchName(r)+' · '+r.sha+'\n'+(w.remotes.find(m=>m.name===remote)?.pushUrl ?? remote)+'\nAfecta a las demás personas que usan el remoto.',true)
   }
   const own = await read(p.id,{kind:'own',branch:r.name})
-  const note = own ? 'Esta rama es la única que conserva '+(own===1?'1 commit':own+' commits')+'. Comprueba el grafo antes de continuar.' :
+  const note = own ? 'Esta rama es la única que conserva '+pluralize(own,'commit')+'. Comprueba el grafo antes de continuar.' :
     'Ningún commit depende solo de esta rama. Se conservará cualquier copia remota.'
   const ok = await confirm('Borrar '+r.name,projectLabel(p)+'\n'+r.sha+'\n'+note,own?'Borrar con sus commits':'Borrar rama local',true)
   if (ok) return git(p,w,{kind:'deleteBranch',branch:r.name,sha:r.sha,force:true})
@@ -155,7 +156,7 @@ export async function refMenu(p:Project,w:Workspace,r:Ref,filter:Filter) {
     case 'branch': return newBranch(p,w,sha)
     case 'tree': return show({kind:'refs',section:'worktrees',from:sha,branch:local&&!r.isHead&&!r.worktree?name:undefined},p.id)
     case 'tag': return remoteTag(p,w,r)
-    case 'merge': return merge(p,w,sha,name)
+    case 'merge': return merge(p,w,sha,name,r.fullName || undefined)
     case 'rebase': return show({kind:'rebase',interactive:false,base:sha},p.id)
     case 'checkout': return checkout(p,w,r)
     case 'delete': return remove(p,w,r)
@@ -163,7 +164,7 @@ export async function refMenu(p:Project,w:Workspace,r:Ref,filter:Filter) {
     case 'advance': return confirmGit(p,w,{kind:'advance',branch:name,to:tracked!.sha},'Avanzar sin merge',
       name+' → '+tracked!.name+'\n'+short(sha)+' → '+short(tracked!.sha))
     case 'rename': {
-      const to = await ask('Renombrar '+name,'Nombre de la rama',name,{mono:true})
+      const to = await askName('Renombrar '+name,'Nombre de la rama',name,{mono:true})
       if (to && to!==name) return git(p,w,{kind:'rename',branch:name,name:to})
       return
     }
@@ -171,18 +172,14 @@ export async function refMenu(p:Project,w:Workspace,r:Ref,filter:Filter) {
       const value = await choose('Upstream de '+name,[
         ...w.refs.remotes.filter(r=>!r.isSymbolic).map(x=>({value:x.name,label:x.name,note:short(x.sha),checked:x.name===r.upstream})),
         {value:'',label:'Sin seguimiento'}
-      ])
+      ],undefined,finder(w.refs.remotes,'Buscar rama remota'))
       if (value!==null) return git(p,w,{kind:'upstream',branch:name,upstream:value || null})
       return
     }
     case 'move': {
       const dest = await pickRef('Mover '+name+' a…',allRefs(w).filter(x=>x.sha!==sha))
       if (!dest) return
-      const count=await read(p.id,{kind:'own',branch:name,to:dest.sha})
-      const loss=count===1?'Se perderá 1 commit que solo conserva esta rama.':
-        count?'Se perderán '+count+' commits que solo conserva esta rama.':'Ningún commit quedará sin rama.'
-      return confirmGit(p,w,{kind:'move',branch:name,from:sha,to:dest.sha},'Mover '+name,
-        name+' → '+dest.name+'\n'+short(sha)+' → '+short(dest.sha)+'\n'+loss,true)
+      return moveBranch(p,w,r,dest)
     }
   }
 }

@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { FlatList, View } from 'react-native'
-import { CircleCheck, Cloud, Download, Ellipsis, Folder, Plus, Tag } from 'lucide-react-native'
+import { CircleCheck, Cloud, Download, Ellipsis, Folder, Plus, Tag } from '../components/icons'
 import { mobileRemoteName, overlapsRemote, remoteCaseClash } from '@adar/core/references'
 import { remoteAddress, type Data, type Project, type Workspace } from '@adar/mobile-protocol'
 import { Banner, Bar, Button, Empty, Find, Hint, IconButton, Row, Section, Title, inset, row } from '../components/ui'
@@ -10,21 +10,22 @@ import { StopButton } from './progress'
 import { permitted, useLink, useOnline, useRead } from '../connection/session'
 import { show } from '../stores/navigation'
 import { useTheme } from '../theme'
-import { Wait, confirmGit, join, newTag, short, type Ref } from './git'
+import { Wait, askName, confirmGit, join, newTag, short, type Ref } from './git'
 import { projectLabel } from './projects'
 import { refMenu } from './refActions'
 import { filterGraph } from './graph'
 
 type Remote=Workspace['remotes'][number]
 function remoteOptions(w:Workspace,previous?:string) {
-  return {mono:true,validate:(value:string)=>{
+  return {mono:true,validate:(text:string)=>{
+    const value=text.trim()
     if (!mobileRemoteName(value)) return 'Usa letras, números, guiones, puntos o barras entre nombres.'
     if (previous && remoteCaseClash(previous,value)) return 'Para cambiar solo las mayúsculas, revisa las referencias en el Mac.'
     if (w.remotes.some(r=>r.name!==previous && overlapsRemote(value,r.name))) return 'Ya hay un remoto con este nombre o prefijo.'
   }}
 }
 async function editRemote(p:Project,w:Workspace,r?:Remote) {
-  const name = r?.name ?? await ask('Añadir remoto','Nombre','',remoteOptions(w))
+  const name = r?.name ?? await askName('Añadir remoto','Nombre','',remoteOptions(w))
   if (!name) return
   const url = (await ask(r?'Editar URL de '+name:'URL del remoto','https:// o git@…',r && !r.fetchUrl.startsWith('Destino local') ? r.fetchUrl : '',{
     mono:true,note:'Usa HTTPS o SSH. Las credenciales y los accesos se gestionan en el Mac.',confirm:'Revisar',
@@ -48,7 +49,7 @@ async function actions(p:Project,w:Workspace,r:Remote) {
     case 'url': return editRemote(p,w,r)
     case 'remove': return confirmGit(p,w,{kind:'removeRemote',remote},'Quitar remoto',remote+' · '+r.fetchUrl+'\nSe quitarán sus referencias de seguimiento en el Mac.',true)
     case 'rename': {
-      const name = await ask('Renombrar remoto','Nombre',remote,remoteOptions(w,remote))
+      const name = await askName('Renombrar remoto','Nombre',remote,remoteOptions(w,remote))
       if (name && name!==remote) return confirmGit(p,w,{kind:'renameRemote',remote,name},'Renombrar',remote+' → '+name)
     }
   }

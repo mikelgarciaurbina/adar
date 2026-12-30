@@ -1,19 +1,21 @@
 import { useState } from 'react'
+import { pluralize } from '@adar/core/plural'
 import { Keyboard, View } from 'react-native'
 import Svg, { Path } from 'react-native-svg'
 import { chooseImage, pictureLabel } from './attachment'
-import { ArrowUp, Bot, Check, ChevronDown, ChevronUp, Clock, GitBranch, Keyboard as KeyboardIcon, Paperclip, Play, Plus, Square, SquareCheck, SquareTerminal, X } from 'lucide-react-native'
+import { ArrowUp, Bot, Check, ChevronDown, ChevronUp, Clock, GitBranch, Keyboard as KeyboardIcon, Paperclip, Play, Plus, Square, SquareCheck, SquareTerminal, X } from '../components/icons'
 import { acceptsImagePath, type MobileTerminal, type Project, type Snapshot, type Target } from '@adar/mobile-protocol'
 import { MARKS } from '@adar/core/marks'
 import { Banner, Bar, Button, Card, Denied, Dock, Dot, Empty, Hint, IconButton, Label, Line, Row, Scroll,
-  Section, Tag, Tap, TextBox, Title, age, fill, inset, row } from '../components/ui'
+  Section, Tag, Tap, TextBox, Title, age, fill, inset, row, useLarge, type Icon } from '../components/ui'
+import { due } from '../components/dates'
 import { usePanel } from '../components/panels'
 import { accessHelp } from '../connection/permissions'
 import { launcherPlan } from './sessionModel'
 import { choose, confirm, inform } from '../components/dialogs'
 import { branch } from '../components/navigation'
 import { notify, permitted, run, sessionName, sync, terminals, useLink, useOnline, useRead } from '../connection/session'
-import { here, pop, put, selectProject, show, useFilter, useNavigation } from '../stores/navigation'
+import { here, pop, put, selectProject, show, useFilter, useHeld, useNavigation } from '../stores/navigation'
 import { Problem } from '../connection/transport'
 import { agentKey, composerKey, composing, useBuffers, useText } from '../stores/buffers'
 import { composerText, eligibleAgent, launchedAgent, offerMessage, trackAgentDraft } from '../stores/workMessages'
@@ -39,6 +41,13 @@ export function AgentMark({ name, size = 24 }: { name: string; size?: number }) 
     <Path d={path} fillRule="evenodd" fill={name === 'claude' ? t.hues[4] : name === 'gemini' ? t.info : t.text} />
   </Svg> : <Bot size={size} color={t.mid} />
 }
+const marks = new Map<string,Icon>()
+// The same component each time, or a list would draw its icons again.
+export function agentIcon(name:string):Icon {
+  let icon = marks.get(name)
+  if (!icon) marks.set(name,icon = ({ size }) => <AgentMark name={name} size={size} />)
+  return icon
+}
 
 export function goAgent(s: MobileTerminal, line?: string,work?:WorkMessage) {
   const replace = here().detail?.kind === 'agent'
@@ -58,6 +67,7 @@ export function Agents({ data, selected }: { data: Snapshot; selected?: string }
   const t = useTheme()
   const sessions = agents(data)
   const { narrow } = usePanel()
+  const large = useLarge()
   async function launch() {
     const p = await pickProject('Lanzar en…',data.projects)
     if (p) show({ kind:'launcher' },p.id)
@@ -73,7 +83,8 @@ export function Agents({ data, selected }: { data: Snapshot; selected?: string }
       return <View key={status}>
         <Section title={names[status]} style={{ gap:6,paddingLeft:12 }}
           end={status === 'needs-you' && <Button small onPress={() => goAgent(next)}>Siguiente pendiente</Button>}>
-          <Dot color={status === 'idle' || status === 'unknown' ? t.dim : t.accent} halo={status === 'needs-you'} hollow={status === 'unknown' || status === 'working'} />
+          <Dot color={status === 'idle' || status === 'unknown' ? t.dim : t.accent} halo={status === 'needs-you'}
+            hollow={status === 'idle'} working={status === 'working'} unknown={status === 'unknown'} />
         </Section>
         {current.map(s => {
           const p = data.projects.find(p => p.id === s.project)!
@@ -91,11 +102,12 @@ export function Agents({ data, selected }: { data: Snapshot; selected?: string }
                 {similarName && ' · ' + s.name + ' ' + new Date(s.startedAt).toLocaleTimeString('es',{ hour:'2-digit', minute:'2-digit' })}</Hint>
               {s.reopened && <Hint color={t.info}>Terminal reabierta</Hint>}
               {s.message ? <Label color={t.mid} lines={1} size={13}>{s.message}</Label> : !permitted(p,'output') && <Hint>Solo estado</Hint>}
+              {large && <Hint>{[age(s.since),count && count + (s.turn?.truncated ? '+' : '') + (count === 1 ? ' archivo' : ' archivos')].filter(Boolean).join(' · ')}</Hint>}
             </View>
-            <View style={{ alignItems: 'flex-end', gap: 5 }}>
+            {!large && <View style={{ alignItems: 'flex-end', gap: 5 }}>
               <Hint>{age(s.since)}</Hint>
               {!!count && <Hint color={t.mid}>{count + (s.turn?.truncated ? '+' : '') + (count === 1 ? ' archivo' : ' archivos')}</Hint>}
-            </View>
+            </View>}
           </Tap>
         })}
       </View>
@@ -104,7 +116,7 @@ export function Agents({ data, selected }: { data: Snapshot; selected?: string }
   </Scroll>
 }
 export function Launcher({ p, shell, prompt, work }: { p: Project; shell?: boolean; prompt?: string; work?:WorkMessage }) {
-  const [picked,set] = useState(shell ? '' : p.launchers.find(l => !!l.agent)?.id)
+  const [picked,set] = useHeld('launcher',shell ? '' : p.launchers.find(l => !!l.agent)?.id)
   const [busy, running] = useState(false)
   const { width,h } = usePanel()
   const online = useOnline()
@@ -143,7 +155,7 @@ export function Launcher({ p, shell, prompt, work }: { p: Project; shell?: boole
     <Title title={shell ? 'Nueva terminal' : 'Lanzar un agente'} subtitle={projectLabel(p)} />
     <Scroll>
       <Section title="Sesión nueva en el Mac" />
-      {(prompt?p.launchers.filter(l=>l.agent):[{ id:'',name:'Terminal',agent:null },...p.launchers]).map(l => <Tap key={l.id} selected={picked === l.id} onPress={() => set(l.id)}
+      {(prompt?p.launchers.filter(l=>l.agent):[{ id:'',name:'Terminal',agent:null },...p.launchers]).map(l => <Tap key={l.id} radio selected={picked === l.id} onPress={() => set(l.id)}
         style={[row,inset,{ minHeight: 56 }]}>
         {l.agent ? <AgentMark name={l.agent} /> : <SquareTerminal size={22} color={t.mid} />}
         <Label style={fill} medium>{l.name}</Label>
@@ -218,6 +230,7 @@ export function AgentInfo({ s,p,close }: { s: MobileTerminal; p: Project; close?
             label={target?'Ver cambios de '+path:'Ver '+path}
             note={conflict?'En conflicto':partial?'Preparación parcial':!target && w.data?'Sin cambios pendientes':undefined}
             end={target && file?<View style={[row,{gap:6}]}><Stats file={file}/>{preview===path?<ChevronUp color={t.mid} size={16}/>:<ChevronDown color={t.mid} size={16}/>}</View>:undefined}
+            expanded={target && file && !conflict?preview===path:undefined}
             onPress={()=>conflict?show({kind:'conflict',path},p.id):target?expand(preview===path?'-':path):show({kind:'history',path},p.id)} />
           {canCommit && !!target && <IconButton icon={selected.includes(path)?SquareCheck:Square} selected={selected.includes(path)}
             label={(selected.includes(path)?'Quitar del commit ':'Incluir en el commit ')+path} onPress={()=>toggle(path)}/>}
@@ -232,13 +245,13 @@ export function AgentInfo({ s,p,close }: { s: MobileTerminal; p: Project; close?
           turn?.moved && 'Ahora '+branch(p)) || undefined} end={<Tag>{p.ahead+' por subir'}</Tag>}/>
         {!!turn && <Section title={'Commits del turno · '+turn.commits.length}/>}
         {turn?.commits.map(c=><CommitRow key={c.sha} p={p} commit={c} note={hour(c.at)}/>)}
-        {turn?.pushes.map((push,i)=><Row key={i} icon={ArrowUp} title={'Push a '+push.upstream} note={join(hour(push.at),push.count+(push.count===1?' commit':' commits'))}/>)}
-        <Row title="Ver todos los cambios del proyecto" note={p.changes+(p.changes===1?' archivo':' archivos')} onPress={()=>selectProject(p.id,'changes')}/>
+        {turn?.pushes.map((push,i)=><Row key={i} icon={ArrowUp} title={'Push a '+push.upstream} note={join(hour(push.at),pluralize(push.count,'commit'))}/>)}
+        <Row title="Ver todos los cambios del proyecto" note={pluralize(p.changes,'archivo')} onPress={()=>selectProject(p.id,'changes')}/>
       </>}
       {!!s.reminders?.length && <Section title="Recordatorios activos" />}
-      {s.reminders?.map(r => <Row icon={Clock} key={r.id} title={r.next ? new Date(r.next).toLocaleString('es') : 'Hora sin confirmar'}
-        note={(r.recurring ? 'Se repite · ' : 'Una vez · ') + r.schedule} />)}
-      {!!s.reminders?.length && <Hint color={t.warn} style={inset}>Al cerrar la terminal se perderán estos recordatorios.</Hint>}
+      {s.reminders?.map(r => <Row icon={Clock} key={r.id} title={r.next ? due(r.next) : 'Hora sin confirmar'}
+        note={r.recurring ? 'Se repite' : 'Una vez'} />)}
+      {!!s.reminders?.length && <Hint color={t.warn} style={inset}>{s.reminders.length === 1 ? 'Al cerrar la terminal se perderá este recordatorio.' : 'Al cerrar la terminal se perderán estos recordatorios.'}</Hint>}
     </Scroll>
     {!p.plain && <Dock>
       <Button style={fill} onPress={() => show({kind:'work',session:agentKey(s)},p.id)}>Revisar</Button>

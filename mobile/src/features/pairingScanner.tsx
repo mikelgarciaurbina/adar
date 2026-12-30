@@ -3,7 +3,7 @@ import { ActivityIndicator, AppState, Linking, Platform, ScrollView, View, type 
 import { requireNativeView } from 'expo'
 import { StatusBar } from 'expo-status-bar'
 import { Camera, CameraView } from 'expo-camera'
-import { CameraOff, X } from 'lucide-react-native'
+import { CameraOff, X } from '../components/icons'
 import { cameraAccess, scanAttempt, type ScanSignal } from '../connection/scanner'
 import { Busy, Button, Empty, IconButton, Label, Tap, center, fill, inset } from '../components/ui'
 import { touch, useSize } from '../theme'
@@ -109,7 +109,7 @@ export function PairingScanner({ read, manual, busy, cancel }: ScannerProps) {
       </View>
       <View style={[center, { gap: 22, maxWidth: 380, flexShrink: sideBySide ? 1 : 0 }]}>
         <Label strong size={20} color={night.text} accessibilityRole="header" style={{ textAlign: 'center' }}>Apunta al QR de tu Mac</Label>
-        <Label size={15} color={night.mid} style={{ textAlign: 'center' }}>Está en Adar, en Ajustes → Móvil. Caduca a los 2 minutos.</Label>
+        <Label size={15} color={night.mid} style={{ textAlign: 'center' }}>Está en Adar, en Settings → Mobile. Caduca a los 2 minutos.</Label>
       </View>
     </ScrollView>
     <View style={[inset, { paddingTop: 14, paddingBottom: 18, width: '100%', maxWidth: 500, alignSelf: 'center' }]}>

@@ -1,8 +1,9 @@
 import { useState } from 'react'
 import { View } from 'react-native'
 import { accessHelp } from '../connection/permissions'
-import { Bot, Check, ChevronRight, LockKeyhole, MessageSquare, Plus, RefreshCw } from 'lucide-react-native'
+import { Bot, Check, ChevronRight, LockKeyhole, MessageSquare, Plus, RefreshCw } from '../components/icons'
 import type { Data, Project } from '@adar/mobile-protocol'
+import { pluralize } from '@adar/core/plural'
 import { Banner, Button, Card, Denied, Dock, Empty, Hint, IconButton, Label, Options, Row, Scroll, Section, Tag, TextBox, Title, fill, inset, row } from '../components/ui'
 import { confirm } from '../components/dialogs'
 import { invalidate, notify, permitted, read, sessionName, useLink, useOnline, useRead } from '../connection/session'
@@ -52,20 +53,20 @@ export function WorkReview({p,session,selected,finish}:{p:Project;session?:strin
     {!allowed?<Denied grant="files"/>:!p.sha?<Empty title="Crea primero un commit" note="Cuando haya un punto de partida podrás revisar incluso lo que siga sin commit."/>:
       p.conflicts?<Empty title="Resuelve los conflictos para revisar el trabajo"><Button onPress={()=>selectProject(p.id,'changes')}>Ver conflictos</Button></Empty>:
       !range?<Wait query={result}/>:<>
-        <Scroll id={scope+'/'+mode}>
+        <ReviewFiles key={mode} id={scope+'/'+mode} p={p} scope={scope} from={onlyNew?range.since!:range.base} head={range.head} selected={selected} header={<>
           <View style={[inset,{gap:10,paddingTop:14,paddingBottom:6}]}>
             <View style={row}><LockKeyhole color={t.dim} size={16}/>
               <Label style={fill} size={15}>{(range.baseRef || short(range.base))+' frente a tu carpeta en el Mac'}</Label></View>
             <Hint mono>{join(short(range.base)+' → '+short(range.head),range.uncommitted+' sin commit')}</Hint>
             {range.sinceState==='ancestor' && !!range.since && <Options value={mode} values={[['all','Todo'],['new','Desde mi revisión']]} onChange={filter}/>}
           </View>
-          {!!range.uncommittedLeftOut && <Banner title={range.uncommittedLeftOut+' archivos sin commit se han quedado fuera por tamaño. Revísalos en el Mac.'}/>}
+          {!!range.uncommittedLeftOut && <Banner title={pluralize(range.uncommittedLeftOut,'archivo sin commit se ha quedado fuera por su tamaño. Revísalo','archivos sin commit se han quedado fuera por su tamaño. Revísalos')+' en el Mac.'}/>}
           {!!rangeLabel(range) && <Banner title={rangeLabel(range)} color={t.info}/>}
-          <ReviewFiles p={p} scope={scope} from={onlyNew?range.since!:range.base} head={range.head} selected={selected}/>
+        </>}>
           <Hint style={[inset,{paddingVertical:16}]}>Añade notas tocando una línea en el diff. Aquí solo las ves tú.</Hint>
-        </Scroll>
+        </ReviewFiles>
         <Dock>
-          <Hint style={fill}>{pending+(pending===1?' nota pendiente':' notas pendientes')+
+          <Hint style={fill}>{pluralize(pending,'nota pendiente','notas pendientes')+
             (pending<notes.length?' · '+(notes.length-pending)+' en terminal':'')}</Hint>
           <Button variant="main" onPress={()=>show({kind:'work',session:target,finish:workPair(scope,range)},p.id,undefined,!selected)}>Terminar</Button>
         </Dock>

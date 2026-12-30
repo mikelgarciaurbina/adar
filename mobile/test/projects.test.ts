@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { action, type Project } from '@adar/mobile-protocol'
-import { locationsFor, matchesProject, projectAction, projectRowLabel, shortProject } from '../src/features/projectModel'
+import { groupNote, locationsFor, matchesProject, projectAction, projectNote, projectRowLabel, restyle, shortProject } from '../src/features/projectModel'
 import { jobOnPage } from '../src/connection/receipts'
 
 const p={id:'folder',name:'api',group:'Tienda',branch:'revisión/facturas',location:'area/ventas/api',
@@ -25,6 +25,28 @@ test('Spoken project rows identify the group, agent dot and incoming and outgoin
     'api, Grupo Reservas, 2 sesiones en el Mac')
   assert.equal(projectRowLabel({...project,available:false},'Carpeta no disponible',true,false),
     'api, Grupo Tienda, Carpeta no disponible')
+})
+
+test('A linked worktree says whose it is, and only that it is one when its main repository is not shared',()=>{
+  const linked={...p,plain:false,location:undefined,worktreeOf:'api'} as Project
+  assert.equal(projectNote(linked),'revisión/facturas · worktree de api')
+  assert.equal(projectNote({...linked,worktreeOf:''}),'revisión/facturas · worktree')
+  assert.equal(projectNote({...linked,worktreeOf:undefined,location:'area/api'}),'revisión/facturas · area/api')
+  assert.equal(projectRowLabel(linked,projectNote(linked),false,false),'api, Grupo Tienda, revisión/facturas · worktree de api')
+})
+
+test('Groups with the same name are told apart by their projects',()=>{
+  const group=(id:string,name:string)=>({id,name,color:'fern',icon:'folder'})
+  const groups=[group('a','Tienda'),group('b','Tienda'),group('c','Reservas')]
+  const projects=[['a','api'],['a','web'],['a','app'],['b','api'],['c','notas']].map(([groupId,name])=>({...p,id:groupId+name,groupId,name}) as Project)
+  projects.push({...p,groupId:'b',name:'Tienda',groupSession:true} as Project)
+  assert.deepEqual(groups.map(g=>groupNote(g,groups,projects)),['api, web y 1 más','api',''])
+})
+
+test('Changing one thing of a group keeps an icon and a colour that are not on the lists',()=>{
+  const g={id:'a',name:'Tienda',color:'#a1b2c3',icon:'icons/logo.svg'}
+  assert.deepEqual(restyle(g,'name','Compras'),{...g,name:'Compras',local:undefined})
+  assert.deepEqual(restyle({...g,local:true},'color','sea'),{...g,color:'sea',local:true})
 })
 
 test('Only shared plain folders can host a new project. Opening requires fewer permissions',()=>{

@@ -9,9 +9,9 @@ import { Problem } from '../connection/transport'
 import { bufferKey, pendingDestination, receiveFile, updateBuffer, useBuffers, type BufferState } from '../stores/buffers'
 import { documentPage } from './files'
 import { baseName, directory } from './git'
+import { fileQuery, saveBuffer, serialization } from './saving'
 
-export const fileQuery=(path:string,draft?:string)=>draft ? {kind:'draft' as const,id:draft}:{kind:'text' as const,path}
-const serialization = (b:BufferState) => (b.bom?'\ufeff':'')+b.text
+export { fileQuery, saveBuffer }
 export function useDocument(p:Project,path:string,draft?:string) {
   const online=useOnline()
   const key=bufferKey(p.id,path,draft)
@@ -47,37 +47,13 @@ export function useDocument(p:Project,path:string,draft?:string) {
   return {file,result}
 }
 
-export async function saveBuffer(b:BufferState) {
-  const {project,path,draft,version}=b
-  const query=fileQuery(path,draft)
-  const opts=readOptions(project,query)
-  const current=await read(project,query)
-  if (current.version!==version) {
-    cache.setQueryData(opts.queryKey,current)
-    throw new Problem('CONFLICT','El archivo cambió en el Mac. Compara las versiones antes de guardar.')
-  }
-  const text=serialization(b)
-  if (new TextEncoder().encode(text).length>5_242_880) throw new Problem('TOO_LARGE','Reduce el archivo a 5 MB antes de guardar.')
-  const active=useBuffers.getState().all[b.key]
-  if (!active || active.version!==version || active.merge) return false
-  updateBuffer(b.key,{submitted:{text:b.text,version}})
-  const result=await run(project,draft?{kind:'saveDraft',id:draft,version,text}:{kind:'save',path,version,text})
-    .catch(e=>{
-      if (e instanceof Problem && e.code!=='UNKNOWN' && useBuffers.getState().all[b.key]?.submitted?.version===version)
-        updateBuffer(b.key,{submitted:undefined})
-      throw e
-    })
-  if (!result.version) throw new Problem('UNKNOWN','Comprueba la versión en el Mac.')
-  const fresh=useBuffers.getState().all[b.key]
-  if (!fresh || fresh.version!==version) return fresh?.version===result.version && fresh.original===b.text && fresh.text===b.text
-  // Input can continue while the Mac writes. Only acknowledge the exact
-  // submitted text. Newer edits remain dirty even when that save succeeds.
-  updateBuffer(b.key,{version:result.version,original:b.text,submitted:undefined})
-  const value:Data['text']={text:b.text,version:result.version,bom:b.bom,size:new TextEncoder().encode(text).length}
-  void cache.cancelQueries({queryKey:opts.queryKey},{revert:false})
-  cache.setQueryData(opts.queryKey,value)
-  notify(draft?'Borrador guardado en Adar en el Mac.':'Guardado en el Mac.')
-  return fresh.text===b.text
+// The confirmation names the path. The text is the one kept at that moment.
+export async function restoreFile(p:Project,b:BufferState) {
+  const page=here()
+  if (b.merge) { notify('Termina o abandona antes la combinación de versiones.'); return }
+  if (!await confirm('Volver a guardar',projectLabel(p)+'\n'+b.path+'\nEl archivo se creará de nuevo en el Mac con tu texto.','Guardar')) return
+  const latest=useBuffers.getState().all[b.key]
+  if (latest && here()===page) await saveBuffer(latest,true)
 }
 export async function saveCopy(p:Project,b:BufferState,text=b.text) {
   const page=here()

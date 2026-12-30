@@ -27,6 +27,9 @@ const settings = z.strictObject({
   claudeRequests:z.boolean().default(false),
   enabled: z.boolean(), consent: z.string(), awake: z.boolean(), acOnly: z.boolean(), devices: z.array(device).max(64)
 })
+// Up to Adar 0.43 an id carried the number macOS gave the disk in that boot.
+// The ones that last are longer.
+const earlierId = /^[0-9a-f]{32}$/
 type State = z.infer<typeof settings>
 type Invite = NonNullable<AdminState['invitation']>
 type Pending = NonNullable<AdminState['pending']>
@@ -56,6 +59,8 @@ export class Pairing {
   private offer?: Invite
   private waiting?: Pending & { proof: string; peer:string }
   private confirming?: { entry: Paired; expires: number }
+  /** The link just made. Its own phone can still take it back. */
+  private linked?: { id: string; expires: number }
   private attempts = 0
 
   constructor(private file: string, private invalidate: Invalidate, private now = Date.now) {
@@ -156,8 +161,17 @@ export class Pairing {
   withdraw(header: string | undefined, peer: string) {
     this.expire()
     const token = /^Bearer ([a-f0-9]{64})$/.exec(header ?? '')?.[1]
-    const pending = this.waiting ?? this.confirming?.entry
-    if (token && pending?.peer === peer && equal(pending.proof, hash(token))) this.cancel()
+    if (!token) return
+    const mine = (d?: { peer?: string; proof: string }) => d?.peer === peer && equal(d.proof, hash(token))
+    if (mine(this.waiting ?? this.confirming?.entry)) return this.cancel()
+    // Cancelled on the phone just as the Mac linked it, perhaps without the
+    // answer getting there: nobody would use that access, so it is revoked.
+    // Not later: a linked device is only removed on the Mac.
+    const { id, expires } = this.linked ?? {}
+    if (id && expires! > this.now() && mine(this.state.devices.find(d => d.id === id))) {
+      this.change(id)
+      this.linked = undefined
+    }
   }
 
   change(id: string, selections?: Selection[]) {
@@ -167,6 +181,34 @@ export class Pairing {
     if (selections) devices.push({ ...original, access: normalize(selections) })
     this.commit({ devices })
     this.invalidate(id, !selections)
+  }
+
+  /** Folder ids saved by Adar 0.43 and before, which changed when the Mac restarted. */
+  earlier(): ReadonlySet<string> {
+    return new Set(this.state.devices.flatMap(d => d.access.map(a => a.project)).filter(id => earlierId.test(id)))
+  }
+  /** The same folder, now under an id that lasts. Nobody gains a grant, so the
+   * device keeps its connection and what it was reading. */
+  adopt(project: string, earlier: ReadonlySet<string>, latest: string) {
+    const { devices } = this.state
+    const moved = new Map<Paired, Selection[]>()
+    for (const d of devices) {
+      const old = d.access.filter(a => earlier.has(a.project))
+      if (!old.length) continue
+      const rest = d.access.filter(a => !earlier.has(a.project))
+      if (!rest.some(a => a.project === project)) {
+        // Shared again after a restart: the latest choice counts. When it is
+        // not known which one that is, only what all of them allowed.
+        const last = old.find(a => a.project === latest)
+        const grants = last?.grants ?? old[0].grants.filter(g => old.every(a => a.grants.includes(g)))
+        rest.splice(d.access.indexOf(old[0]), 0, { project, grants })
+      }
+      moved.set(d, rest)
+    }
+    if (!moved.size) return
+    this.commit({ devices: devices.map(d => moved.has(d) ? { ...d, access: moved.get(d)! } : d) })
+    for (const [d, access] of moved) d.access = access
+    this.state = { ...this.state, devices }
   }
 
   // Identity, not just device id: replacing a grant invalidates every outstanding read.
@@ -185,6 +227,7 @@ export class Pairing {
         approval.lastSeen = this.now()
         this.commit({ devices: [...this.state.devices, approval] })
         this.cancel()
+        this.linked = { id: approval.id, expires: this.now() + 300_000 }
         return approval
       }
       const found = this.state.devices.find(d => d.peer===peer && equal(d.proof, proof))

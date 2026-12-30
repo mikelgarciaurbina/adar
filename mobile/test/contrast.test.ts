@@ -21,6 +21,9 @@ for (const t of [night,paper]) {
   const mode=t.dark?'dark':'light'
   test(mode+' labels, ref names, tags and project colours remain legible on selected rows',()=>{
     readable(t.ink,t.fill)
+    // The number beside a segment's title, chosen or not.
+    for (const bg of [t.bg,t.panel,t.hover,t.selected])
+      readable(t.mid,overlay(bg,t.edge.slice(0,7),parseInt(t.edge.slice(7),16)))
     for (const ink of [t.text,t.mid,t.dim,t.accent,t.info,t.good,t.warn,t.bad,...t.hues]) {
       for (const bg of [t.bg,t.panel,t.hover,t.selected]) readable(ink,bg)
       readable(ink,pillBackground(t,ink))

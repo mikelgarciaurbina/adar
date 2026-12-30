@@ -6,14 +6,14 @@ import {
   actRequest, LEASE_MS, MAX_REQUEST, needs, opaqueId, outbound, type Action, type Data, type Grant,
   type Inbound, type MobileTerminal, type Project, type Query, type Result, type Selection, type Snapshot
 } from '@adar/mobile-protocol'
-import { Client, incompatible, message, offline, pinMismatch, Problem, type Channel, type Identity } from './transport'
+import { Client, incompatible, message, offline, outdated, pinMismatch, Problem, type Channel, type Identity } from './transport'
 import { native } from './native'
 import * as vault from './vault'
 import { destinationOf, jobOnPage, matchesPending, pendingJobs, rejected, savedJob, unsettled, visibleJobs, type Job } from './receipts'
 import { Terminals } from './streams'
 import { accessHelp } from './permissions'
 import { namedSession, onReturn } from './activity'
-import { accessOf, narrow, reductions, refreshQueue, retainedSnapshot, type Scope } from './scope'
+import { accessOf, narrow, reductions, refreshQueue, retainedSnapshot, settle, type Scope } from './scope'
 import { initializeGroups, clearGroups } from '../stores/groups'
 import { reconcileAgents, restrictBuffers } from '../stores/buffers'
 import { finishAgentDraft, forgetEndedHandoffs } from '../stores/workMessages'
@@ -80,13 +80,23 @@ export const useSession = (id?: string) => useLink(s => s.data?.terminals.find(t
 export const useOnline = () => useLink(s => s.status === 'online')
 
 // Keep only the last verified scope while a reconnect is still pending.
-// A hidden project is still subject to further permission changes.
+// A hidden project is still subject to further permission changes. One the
+// Mac grants but has not opened stays here as not available.
 let authorized: Scope[] = []
 let discardedDocuments=0
 // Status-only summaries may survive an edit grant reduction while the updated
 // project list is reloaded. Never infer permission from a cached project name.
 export function retainsStatus(id:string) {
   return authorized.some(p=>p.id===id && p.available && p.grants.includes('status'))
+}
+/** Granted by the Mac, which has not opened it (again) yet. */
+export function unopened(id:string) {
+  return !projectOf(id) && authorized.some(p=>p.id===id && !p.available)
+}
+// git init gives the folder another identity and removing a worktree ends
+// it. Neither old grant can be listed again, so there is nothing to keep.
+function retired(id:string) {
+  return state().jobs.some(j=>j.result?.status==='done' && (j.kind==='init' ? j.project===id : j.removed===id))
 }
 let returning=false
 let client: Client | undefined
@@ -97,6 +107,15 @@ export function currentSession(device: string) {
   const serial = generation, epoch = state().epoch
   return () => serial === generation && epoch === state().epoch &&
     state().status === 'online' && state().data?.deviceId === device
+}
+// A newer Mac may tell more than this version knows about. Only a type of
+// event it does not have is skipped: one it knows must still be well formed,
+// and another protocol version is refused by the ready event and snapshot.
+const events = new Set<string>(outbound.options.map(o => o.shape.type.value))
+const named = z.looseObject({ type: z.string() })
+function unheard(frame: unknown) {
+  const event = named.safeParse(frame)
+  return event.success && !events.has(event.data.type)
 }
 function initGrants(access:Selection[]) {
   return access.filter(row => row.grants.includes('status') && row.grants.includes('git') && row.grants.includes('edit'))
@@ -274,6 +293,8 @@ export function foreground(unlocked = false) {
   if (!client || (state().status === 'locked' && !proven)) return
   if (!paused) return
   paused = false
+  // The waits grew while nobody was looking. Someone is again.
+  attempt = 0
   if (superseded) update({status:'lost',reason:displaced})
   else {
     update({status:'connecting'})
@@ -300,9 +321,11 @@ export async function reconnect() {
     const initial=!before && !authorized.length
     const location = initial ? await vault.load('visit.' + device.id, visit.nullable(), null) : null
     if (serial !== generation) return
-    restrictProjects(narrow(authorized,current.projects.map(p=>({project:p.id,grants:p.grants}))))
+    // The grants of what is not listed arrive with the ready event. Until
+    // then those folders stay hidden and nothing of theirs is discarded.
+    restrictProjects(settle(authorized,narrow(authorized,current.projects.map(p=>({project:p.id,grants:p.grants}))),undefined,retired))
     if (!before) {
-      restrictBuffers(current.projects)
+      restrictBuffers(authorized)
       if (initial) navigationStart(current, location)
     }
     const ws = client.socket()
@@ -320,6 +343,7 @@ export async function reconnect() {
         superseded = true
         update({status:'lost',reason:displaced})
       } else if (e.code === 4012) disconnected(pinMismatch())
+      else if (e.code === 4013) disconnected(outdated())
       else if (e.code === 4003) revoked()
       else if (e.code === 4001) permissionsChanged()
       else disconnected()
@@ -332,7 +356,9 @@ export async function reconnect() {
       }
       try {
         if (typeof e.data !== 'string') throw incompatible()
-        const event = outbound.parse(JSON.parse(e.data))
+        const frame: unknown = JSON.parse(e.data)
+        if (unheard(frame)) return
+        const event = outbound.parse(frame)
         switch (event.type) {
           case 'ready': {
             if (state().status!=='connecting') throw incompatible()
@@ -343,7 +369,7 @@ export async function reconnect() {
             }
             attempt = 0
             lastBeat = Date.now()
-            restrictProjects(current.projects)
+            restrictProjects(settle(authorized,current.projects,event.access,retired))
             reconcileAgents(current.terminals)
             forgetEndedHandoffs(current.terminals)
             update({ status: 'online', data: current, initGrants:initGrants(event.access), sampledAt, openedAt:Date.now(), reason: undefined })
@@ -435,7 +461,7 @@ function noteChanges(before: Snapshot, next: Snapshot) {
     if (t.agent && old?.state !== t.state && (t.state === 'needs-you' || t.state === 'finished')) {
       const alerts=usePreferences.getState().alerts
       const waiting=t.state==='needs-you'
-      const name=namedSession(t,next.terminals)
+      const name=namedSession(t,next.terminals,next.projects.find(p=>p.id===t.project)?.name)
       activity(name + (waiting ? ' necesita respuesta' : ' ha terminado'),
         { project:t.project, session:t.id, startedAt:t.startedAt, agentRun:t.agentRun },waiting ? !alerts.needs : !alerts.finished)
     }
@@ -457,7 +483,7 @@ async function loadSnapshot() {
     if (generation !== serial || !state().data) return
     const previous = state().data!
     if (next.deviceId !== previous.deviceId) return revoked()
-    const reset=restrictProjects(next.projects)
+    const reset=restrictProjects(settle(authorized,next.projects,undefined,retired))
     reconcileAgents(next.terminals)
     forgetEndedHandoffs(next.terminals)
     noteChanges(previous, next)
@@ -625,6 +651,7 @@ export async function run(project: string, action: Action, stamp?: string, start
   const epoch = state().epoch
   const job = { id, project, at: Date.now(), kind: action.kind, destination,
     ...(action.kind==='submodules' && action.path?{module:action.path}:{}),
+    ...(action.kind==='removeWorktree'?{removed:action.project}:{}),
     ...(['push','pushTag','deleteRemoteBranch','deleteRemoteTag'].includes(action.kind)?{lastSnapshot:state().data?.at}:{}),
     ...(action.kind==='fetch'?{fetched:action.remote??null}:{}),
     ...(action.kind==='push'?{push:{remote:action.remote,target:action.target,sha:reviewedHead,lease:action.lease}}:{}) }
@@ -644,7 +671,14 @@ export async function run(project: string, action: Action, stamp?: string, start
     if (!current) throw offline()
     can(current,action)
     sent = true
-    let response = await client.act(parsed.data, credentialController.signal)
+    let response = await client.act(parsed.data, credentialController.signal).catch(e => {
+      if (!(e instanceof Problem) || e.code!=='OFFLINE' || !client || serial!==generation) throw e
+      // A photo that took too long loses its own request, not the session,
+      // which has a heartbeat. The action is never sent again: ask for its
+      // receipt, and only when that fails too has the Mac been lost.
+      accepted = true
+      return client.result(project, id, false, credentialController.signal)
+    })
     accepted = true
     if (serial !== generation) throw offline()
     recorded(job, response)
@@ -674,5 +708,6 @@ export async function run(project: string, action: Action, stamp?: string, start
 }
 
 export function sessionName(t: MobileTerminal) {
-  return namedSession(t,state().data?.terminals ?? [])
+  const data=state().data
+  return namedSession(t,data?.terminals ?? [],data?.projects.find(p=>p.id===t.project)?.name)
 }

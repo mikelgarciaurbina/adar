@@ -1,12 +1,12 @@
 import { useMemo, useState } from 'react'
 import { FlatList, View } from 'react-native'
-import { GitCommitHorizontal, History } from 'lucide-react-native'
+import { GitCommitHorizontal, History } from '../components/icons'
 import type { Data, Project } from '@adar/mobile-protocol'
 import { Button, Dock, Empty, Hint, IconButton, Label, Tap, Title, age, fill, row } from '../components/ui'
 import { permitted, useRead } from '../connection/session'
 import { show } from '../stores/navigation'
 import { usePreferences } from '../stores/preferences'
-import { useTheme } from '../theme'
+import { touch, useTheme } from '../theme'
 import { CommitRow, Wait, join, openCommit, short } from './git'
 import { Code, parseCode } from '../components/code'
 import { syntax } from './syntax'
@@ -38,7 +38,7 @@ export function FileBlame({p,path,rev}:Props & {rev?:string}) {
     const name=saved?l.authorName.split(/\s+/).slice(0,2).map(s=>s.at(0)).join(''):'—'
     return <Tap selected={picked===i} label={join('Línea '+l.lineNo,saved?l.authorName:'Sin commit',l.content)}
       onPress={()=>select(i)} longPressLabel="Abrir commit" onLongPress={saved ? ()=>openCommit(p,l.sha) : undefined}
-      style={[row,{gap:7,paddingHorizontal:9,minHeight:36,borderLeftWidth:3,borderLeftColor:color}]}>
+      style={[row,{gap:7,paddingHorizontal:9,minHeight:touch,borderLeftWidth:3,borderLeftColor:color}]}>
       <Label style={{width:22}} color={t.mid} mono size={12} lines={1}>{name}</Label>
       <Hint mono size={11} style={{width:72}} lines={1}>{saved?short(l.sha):'Sin commit'}</Hint>
       <Hint mono style={{textAlign:'right',width:36}} size={12}>{l.lineNo}</Hint>

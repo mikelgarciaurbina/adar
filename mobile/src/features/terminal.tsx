@@ -3,9 +3,11 @@ import { AccessibilityInfo, AppState, Platform, View } from 'react-native'
 import * as Clipboard from 'expo-clipboard'
 import {
   ArrowDown, ArrowDownToLine, ArrowUp, Bot, ChevronDown, ClipboardPaste, Clock, Columns2, Copy, Ellipsis,
-  Eye, GitPullRequest, Keyboard as KeyboardIcon, Link, Lock, MessageSquare, Minus, Plus, Search, Settings,
+  Eye, FileDiff, GitPullRequest, Keyboard as KeyboardIcon, Link, Lock, MessageSquare, Minus, Plus, Search, Settings,
   SquareTerminal, Trash2, WrapText, X
-} from 'lucide-react-native'
+} from '../components/icons'
+import { isPicturePath } from '@adar/core'
+import { pluralize } from '@adar/core/plural'
 import type { MobileTerminal, Project, Snapshot } from '@adar/mobile-protocol'
 import { Banner, Bar, Button, Denied, Dock, Dot, Empty, Find, Hint, IconButton, Label, Row, Scroll, Section,
   Tag, Tap, Title, age, center, fill, inset, perform, row } from '../components/ui'
@@ -19,8 +21,8 @@ import { FoldActions } from '../components/foldActions'
 import { useKeyboard } from '../components/keyboard'
 import { WindowRef } from '../components/windowView'
 import { usePanel } from '../components/panels'
-import { notify, permitted, run, sessionName, sync, terminals, useLink, useOnline, useSession } from '../connection/session'
-import { here, pop, put, selectProject, show, useFilter, useNavigation } from '../stores/navigation'
+import { notify, permitted, run, sessionName, sync, terminals, useLink, useOnline, useRead, useSession } from '../connection/session'
+import { here, isSheet, pop, put, selectProject, show, useFilter, useNavigation } from '../stores/navigation'
 import { agentKey, composerKey } from '../stores/buffers'
 import { usePreferences, prefer } from '../stores/preferences'
 import { touch, useTheme } from '../theme'
@@ -29,6 +31,9 @@ import { MAX_INPUT } from '@adar/mobile-protocol'
 import { formatPaste, combine, InputGate, needsPasteReview, pasteSummary, pathLocation, shortcuts, type Modifier } from './terminalKeys'
 import { AgentComposer, AgentMark, agents, agentStatus, goAgent } from './agents'
 import { AgentPrompt } from './agentRequest'
+import { Stats } from './git'
+import { readClipboard } from './pastePrompt'
+import { turnSize } from './turnModel'
 import { afterClosing, replacePane, splitSelection, terminalTarget } from './sessionModel'
 import { bookmarkKey, reading, splitAt, terminalFit, type Reading } from './terminalPosition'
 import terminalHTML from '../generated/terminal'
@@ -36,7 +41,8 @@ import terminalHTML from '../generated/terminal'
 export function SessionState({ session }: { session: MobileTerminal }) {
   const t = useTheme()
   const color = session.state ? t.accent : t.dim
-  return <Dot color={color} halo={session.state === 'needs-you'} hollow={!session.state && !session.busy} />
+  return <Dot color={color} halo={session.state === 'needs-you'} working={session.state === 'working'}
+    unknown={!!session.agent && !session.state && !session.known} hollow={!session.state && !session.busy} />
 }
 export function openTerminal(s: MobileTerminal, secondary?:MobileTerminal, pane?:'first'|'second') {
   if (here().project !== s.project || here().section !== 'terminal') selectProject(s.project,'terminal')
@@ -79,7 +85,7 @@ async function close(s: MobileTerminal,p: Project) {
   const page=here()
   const n = s.reminders?.length ?? 0
   if (!await confirm('Cerrar terminal en el Mac', [projectLabel(p), sessionName(s),s.process,
-    s.busy ? 'Hay un proceso en curso.' : '', n ? 'Se perderán ' + n + ' recordatorios.' : '',
+    s.busy ? 'Hay un proceso en curso.' : '', n ? n === 1 ? 'Se perderá 1 recordatorio.' : 'Se perderán ' + n + ' recordatorios.' : '',
     'Cerrar terminará la sesión para todos los dispositivos. Para salir sin detenerla, vuelve atrás.'].filter(Boolean).join('\n'), 'Cerrar en el Mac', true)) return
   const result = await run(p.id,{ kind: 'closeTerminal', session: s.id, startedAt: s.startedAt,
     agentRun:s.agentRun,busy:s.busy,reminders:n })
@@ -175,6 +181,34 @@ export function Terminal({ data, p, id, agent, second, split, startedAt, agentRu
 }
 
 let lastAnnouncement = 0
+// Under a dialog, or a sheet drawn over the terminal.
+const covered = () => useWindowState.getState().modal || isSheet(here())
+const appStates = {
+  current:()=>AppState.currentState,
+  listen(change:(state:string)=>void) {
+    const listener=AppState.addEventListener('change',change)
+    return ()=>listener.remove()
+  }
+}
+
+// The lines this turn has written, in the place of the clock. The page it
+// opens also has the reminders, so the clock stays on it while there are any.
+function TurnButton({s,p,info}:{s:MobileTerminal;p:Project;info:()=>void}) {
+  const t=useTheme()
+  const { narrow }=usePanel()
+  const {data}=useRead(p.id,{kind:'workspace'},!p.plain && !!s.turn?.paths.length)
+  const size=turnSize(s.turn,data?.status)
+  if (!size) return <IconButton icon={Clock} label="Actividad y recordatorios" onPress={info}/>
+  const {files,additions,deletions}=size
+  const count=pluralize(files,'archivo')
+  const Glyph=s.reminders?.length?Clock:FileDiff
+  return <Tap onPress={info} style={[row,{gap:6,minHeight:touch,paddingHorizontal:8,borderRadius:10}]}
+    label={['Cambios durante este turno',count,additions && '+'+additions,deletions && '−'+deletions,
+      s.reminders?.length && 'Con recordatorios'].filter(Boolean).join(', ')}>
+    <Glyph size={16} color={t.dim} strokeWidth={1.75}/>
+    {additions===undefined ? <Hint>{narrow?files:count}</Hint> : <Stats file={{additions,deletions}}/>}
+  </Tap>
+}
 
 function Surface({ s, p, agent, second, sessions, info, split, divided, device }: {
   s: MobileTerminal; p: Project; agent?: boolean; second?: boolean; device: string
@@ -313,7 +347,7 @@ function Surface({ s, p, agent, second, sessions, info, split, divided, device }
           setError('La salida ha avanzado más rápido que la vista. Vuelve a cargar el tramo reciente.')
           return
         }
-        if (announce.current && Date.now()-lastAnnouncement >= 10_000 && AppState.currentState==='active' && !useWindowState.getState().modal) {
+        if (announce.current && Date.now()-lastAnnouncement >= 10_000 && AppState.currentState==='active' && !covered()) {
           lastAnnouncement=Date.now()
           AccessibilityInfo.announceForAccessibility('Hay salida nueva en '+sessionName(s)+' de '+shortProject(p)+'.')
         }
@@ -337,7 +371,7 @@ function Surface({ s, p, agent, second, sessions, info, split, divided, device }
             closeControlDialog(s.id)
             notify(who ? 'Ahora controla ' + who : 'Control devuelto al Mac')
           }
-        } else if (!previous && typing.current && AppState.currentState==='active' && !useWindowState.getState().modal) {
+        } else if (!previous && typing.current && AppState.currentState==='active' && !covered()) {
           port.current?.focus()
           send('focus')
         }
@@ -366,7 +400,7 @@ function Surface({ s, p, agent, second, sessions, info, split, divided, device }
     if (!terminals.take(s.id,version)) notify('Espera a que la sesión esté en directo.')
   }
   function inputAllowed() {
-    return active.current && AppState.currentState==='active' && !useWindowState.getState().modal && typing.current
+    return active.current && AppState.currentState==='active' && !covered() && typing.current
   }
   function interrupted() {
     release()
@@ -386,7 +420,7 @@ function Surface({ s, p, agent, second, sessions, info, split, divided, device }
     const current = () => pending.current() && terminals.lease(s.id) === lease && AppState.currentState === 'active'
     setModifier()
     try {
-      const text = value ?? await Clipboard.getStringAsync()
+      const text = value ?? await readClipboard(Clipboard.getStringAsync,appStates,()=>terminals.release())
       if (!text || !current()) return
       const mode = bracketed.current
       const valueToPaste = formatPaste(text,mode)
@@ -423,7 +457,7 @@ function Surface({ s, p, agent, second, sessions, info, split, divided, device }
     if (!position) { notify('Abre esa ruta directamente en el Mac.'); return }
     if (!await confirm('Abrir archivo', projectLabel(p)+'\n'+value,'Abrir archivo')) return
     release()
-    if (/\.(png|jpe?g|gif|webp|bmp)$/i.test(position.path)) show({ kind:'image',path:position.path,origin },p.id)
+    if (isPicturePath(position.path)) show({ kind:'image',path:position.path,origin },p.id)
     else show({ kind:'editor', ...position,origin },p.id)
   }
   function incoming(type: string, value: unknown) {
@@ -583,7 +617,7 @@ function Surface({ s, p, agent, second, sessions, info, split, divided, device }
         </View>
         <ChevronDown size={16} color={t.dim} />
       </Tap>
-      {s.agent && <IconButton icon={Clock} label="Actividad y recordatorios" onPress={info} />}
+      {s.agent && <TurnButton s={s} p={p} info={info}/>}
       {focused && <FocusButton />}
       <IconButton label="Opciones de terminal" icon={Ellipsis} onPress={options} />
     </Bar>
@@ -612,7 +646,7 @@ function Surface({ s, p, agent, second, sessions, info, split, divided, device }
       <Button small onPress={copySelection}>Copiar</Button>
       <IconButton label="Cancelar selección" icon={X} onPress={()=>send('deselect')}/>
     </Bar> : <>
-    {s.agent==='claude' && online && <AgentPrompt s={s} p={p}
+    {s.agent==='claude' && online && <AgentPrompt s={s} p={p} short={short} typing={keyboard}
       inspect={()=>show({kind:'turn',session:s.id,startedAt:s.startedAt,agentRun:s.agentRun},p.id)}/>}
     {!!agent && !s.request && !control && !compose && (s.state === 'needs-you' ?
       <Banner title="El agente espera. Revisa la petición en su terminal o continúa en el Mac." color={t.accent} /> :
@@ -632,11 +666,13 @@ function Surface({ s, p, agent, second, sessions, info, split, divided, device }
               <Hint size={12} lines={1}>{(modifier ? (modifier==='ctrl' ? 'Ctrl' : 'Alt') + ' activo · ' : '') + shortProject(p)}</Hint>
             </View>
           </Tap>
+          {!!grid && layout.local<font && <IconButton icon={WrapText} selected={!!fitted} onPress={()=>fit(fitted?'':'fit')}
+            label={fitted?'Volver al tamaño de texto habitual':'Ajustar al ancho, solo en este dispositivo'}/>}
           {s.agent && <IconButton icon={MessageSquare} label="Redactar para el agente" onPress={() => setCompose(true)} />}
           <Button small onPress={release}>Soltar</Button>
         </Dock>
         <TerminalKeys modifier={modifier} input={data=>send('shortcut',{ data,ticket:ticket() })} dismiss={release} />
-      </> : <Dock style={{ gap:7 }}>
+      </> : !(short && online && s.request) && <Dock style={{ gap:7 }}>
         <Eye color={t.dim} size={19} />
         <View style={fill}>
           <Label size={13} medium>{!online ? 'Sin conexión' : live ? 'Estás leyendo' : 'Recuperando…'}</Label>

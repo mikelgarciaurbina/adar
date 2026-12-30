@@ -16,6 +16,7 @@ private final class AdarWindowView: ExpoView {
   let onDivision = EventDispatcher()
   let onRail = EventDispatcher()
   private var lastBar = CGRect.zero
+  private var lastCenter: CGFloat = 0
   private var previous: CGRect?
   private weak var owner: UIViewController?
   private var commands: [UIKeyCommand] = []
@@ -44,7 +45,7 @@ private final class AdarWindowView: ExpoView {
     add("find", "Buscar en la vista", "f")
     add("split", "Dividir la terminal", "d")
     add("focus", "Concentración", ".")
-    add("next", "Siguiente panel", "\u{F709}", [])
+    add("next", "Siguiente panel", UIKeyCommand.f6, [])
     add("next", "Siguiente panel", "]")
   }
 
@@ -71,16 +72,23 @@ private final class AdarWindowView: ExpoView {
     let right = safeAreaInsets.right >= safeAreaInsets.left
     let extent = right ? safeAreaInsets.right : safeAreaInsets.left
     var bar = CGRect.zero
+    var center: CGFloat = 0
     if extent >= 60 && bounds.height > 480 {
       let edge: UIRectEdge = right ? .right : .left
-      let guide = layoutGuide(for: .bar(onEdge: edge, extent: extent))
       let side = CGRect(x: right ? bounds.maxX - extent : 0, y: 0, width: extent, height: bounds.height)
-      let frame = guide.layoutFrame.intersection(side)
-      if frame.width >= 52 && frame.height >= 240 { bar = frame }
+      // The strip is not symmetric: the display curves on one side only. UIKit
+      // centers a bar this narrow on the axis its clock and controls share, and
+      // pushes one as wide as the strip towards the page.
+      let frame = layoutGuide(for: .bar(onEdge: edge, extent: 44)).layoutFrame.intersection(side)
+      if frame.width >= 40 && frame.height >= 240 {
+        bar = CGRect(x: side.minX, y: frame.minY, width: extent, height: frame.height)
+        center = frame.midX
+      }
     }
-    guard bar != lastBar else { return }
+    guard bar != lastBar || center != lastCenter else { return }
     lastBar = bar
-    onRail(["x":bar.minX, "y":bar.minY, "width":bar.width, "height":bar.height])
+    lastCenter = center
+    onRail(["x":bar.minX, "y":bar.minY, "width":bar.width, "height":bar.height, "center":center])
   }
   #endif
 

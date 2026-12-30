@@ -3,7 +3,7 @@
 import { create } from 'zustand'
 import { z } from 'zod'
 import type { Project } from '@adar/mobile-protocol'
-import { keep, load } from '../connection/vault'
+import { fieldByField, keep, recover } from '../connection/vault'
 import { shortProject } from '../features/projectModel'
 
 const group = z.object({ id: z.string(), name: z.string(), color: z.string(), icon: z.string(), local:z.boolean().optional() })
@@ -27,7 +27,9 @@ export function clearGroups() {
 export async function initializeGroups(device: string) {
   clearGroups()
   const serial = generation
-  const values = await load('groups.' + device, settings, initial(), true)
+  // How folders are arranged on this device must never keep the Mac out of
+  // reach. What cannot be read of it goes back to the Mac's own groups.
+  const values = await recover('groups.' + device, fieldByField(settings,initial()), initial(), initial())
   if (generation !== serial) return
   // Older clients could save a style for the empty ID. "Sin grupo" must
   // always use each project's own name, color and icon.

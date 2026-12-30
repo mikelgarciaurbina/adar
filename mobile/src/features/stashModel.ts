@@ -1,8 +1,11 @@
 import type { Workspace } from '@adar/mobile-protocol'
+import { selectable } from './changeModel'
+import type { Change } from './git'
 
 // Stashing a path includes its whole worktree file. Show it once even if
-// it also has staged changes. The Mac resolves both sides of a rename.
-export function stashChoices({staged,unstaged}:Workspace['status']) {
+// it also has staged changes, and never one only the Mac can touch. The Mac resolves both sides of a rename.
+export function stashChoices(status:Workspace['status']) {
+  const staged:Change[]=status.staged.filter(selectable),unstaged:Change[]=status.unstaged.filter(selectable)
   const ready=new Map(staged.map(f=>[f.path,f]))
   const other=new Map(unstaged.map(f=>[f.path,f]))
   return [...new Set([...ready.keys(),...other.keys()])].sort((a,b)=>a.localeCompare(b)).map(path=>{

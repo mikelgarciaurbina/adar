@@ -3,7 +3,8 @@ import { Alert, View } from 'react-native'
 import { useBuffers } from '@mobile/stores/buffers'
 import { router, useLocalSearchParams } from 'expo-router'
 import * as LocalAuthentication from 'expo-local-authentication'
-import { Fingerprint, Laptop, RefreshCw, ShieldOff } from 'lucide-react-native'
+import { useShallow } from 'zustand/react/shallow'
+import { Fingerprint, Laptop, RefreshCw, ShieldOff } from '../../src/components/icons'
 import { profiles } from '@mobile/connection/vault'
 import { Busy, Button, Empty, Hint } from '@mobile/components/ui'
 import { disconnect, foreground, initialize, reconnect, useLink } from '@mobile/connection/session'
@@ -12,7 +13,9 @@ import { WorkspaceApp } from '@mobile/features/workspace'
 
 export default function Computer() {
   const { id } = useLocalSearchParams<{ id: string }>()
-  const { status, data, identity, reason, contentEpoch } = useLink()
+  // Notices, jobs and their progress change often and are not shown here.
+  const { status, data, identity, reason, contentEpoch } = useLink(useShallow(
+    ({ status, data, identity, reason, contentEpoch }) => ({ status, data, identity, reason, contentEpoch })))
   const [delayed, delay] = useState(false)
   const [auth, authError] = useState('')
   const [opening, setOpening] = useState(false)
@@ -54,7 +57,9 @@ export default function Computer() {
       const current=useLink.getState()
       if (current.status!=='locked' || current.identity!==identity || identity?.id!==id) return
       if (value.success) { authError(''); foreground(true) }
-      else authError('No se pudo desbloquear. Inténtalo otra vez.')
+      else authError(value.error==='not_enrolled' || value.error==='passcode_not_set'
+        ? 'Configura un código o la biometría en los ajustes del dispositivo para poder desbloquear Adar.'
+        : 'No se pudo desbloquear. Inténtalo otra vez.')
     } catch {authError('Comprueba el bloqueo del dispositivo y vuelve a intentarlo.')}
     finally {setOpening(false)}
   }

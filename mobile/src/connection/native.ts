@@ -2,7 +2,7 @@ import { NativeModule, requireNativeModule } from 'expo'
 import * as Crypto from 'expo-crypto'
 import { fromByteArray, toByteArray } from 'base64-js'
 import { endpoint } from '@adar/mobile-protocol'
-import { incompatible, offline, pinMismatch, Problem, type Channel, type Transport } from './transport'
+import { incompatible, offline, outdated, pinMismatch, Problem, type Channel, type Transport } from './transport'
 
 type SocketEvent = { id: string; code: number } | { id: string; value: string; binary?: true }
 declare class PinnedTransport extends NativeModule<{ onSocket: (event: SocketEvent) => void }> {
@@ -27,6 +27,7 @@ export const native: Transport = {
       return { status, ok: status >= 200 && status < 300, text: async () => body }
     } catch (e) {
       if (errorCode(e) === 'PIN') throw pinMismatch()
+      if (errorCode(e) === 'CERTIFICATE') throw outdated()
       if (errorCode(e) === 'VERSION') throw incompatible()
       // Both native modules return INVALID only before creating a request.
       if (errorCode(e) === 'INVALID') throw new Problem('INVALID', 'Revisa el destino y el contenido antes de enviar.', 400)
@@ -62,7 +63,8 @@ export const native: Transport = {
         channel.onmessage?.({ data: event.binary ? toByteArray(event.value).buffer : event.value })
       } catch { finish(1002) }
     })
-    void bridge.start(id, address(url), pin, 'events', token, '').catch(e => finish(errorCode(e) === 'PIN' ? 4012 : 1006))
+    void bridge.start(id, address(url), pin, 'events', token, '')
+      .catch(e => finish(errorCode(e) === 'PIN' ? 4012 : errorCode(e) === 'CERTIFICATE' ? 4013 : 1006))
     return channel
   },
   random: async () => Array.from(await Crypto.getRandomBytesAsync(32), n => n.toString(16).padStart(2, '0')).join(''),

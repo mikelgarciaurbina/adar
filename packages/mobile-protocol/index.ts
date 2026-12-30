@@ -10,6 +10,9 @@ export const LEASE_MS = 15_000
 export const MAX_INPUT = 64 * 1024
 export const MAX_REQUEST = 6 * 1024 * 1024
 export const MAX_RESPONSE = 16 * 1024 * 1024
+/** How long a request of this many bytes may take to reach the Mac: 20 KB/s
+ * at worst, after the time any request has. The Mac hangs up later than that. */
+export const uploadMs = (bytes: number) => 20_000 + Math.ceil(Math.min(bytes, MAX_REQUEST) / 20)
 export const name = z.string().trim().min(1).max(80).regex(/^[^\p{Cc}\u202a-\u202e\u2066-\u2069]+$/u)
 export const grant = z.enum(['status', 'files', 'output', 'edit', 'git', 'publish', 'agents', 'terminal'])
 export type Grant = z.infer<typeof grant>
@@ -31,6 +34,8 @@ export const selection = z.strictObject({ project: opaqueId, grants: permissions
 export type Selection = z.infer<typeof selection>
 export const MAX_SHARED_PROJECTS = 200
 export const access = z.array(selection).max(MAX_SHARED_PROJECTS)
+// The same grants as the phone hears them.
+const sharedAccess = z.array(z.object(selection.shape)).max(MAX_SHARED_PROJECTS)
 
 // Tailscale assigns IPv4 addresses from 100.64.0.0/10. Syntax alone
 // never authenticates a device. Desktop also verifies the node with Tailscale.
@@ -108,14 +113,18 @@ export interface AdminState {
 }
 export type MobileAdmin = { mobileAdmin(command: AdminRequest): Promise<AdminState> }
 
-export const power = z.strictObject({
+// What the phone reads. A later Mac may say more than this phone knows, and
+// Desktop updates by itself: z.object ignores those fields. It also means that
+// parsing on the Mac leaves out whatever is not listed here. Everything the
+// Mac receives is a z.strictObject.
+export const power = z.object({
   awake: z.boolean(), acOnly: z.boolean(), onBattery: z.boolean(), preventingSleep: z.boolean()
 })
 export type Power = z.infer<typeof power>
-const reminder = z.strictObject({
+const reminder = z.object({
   id: z.string(), schedule: z.string(), recurring: z.boolean(), since: z.number(), next: z.number().nullable().optional()
 })
-export const turn=z.strictObject({
+export const turn=z.object({
   since:z.number(),until:z.number().optional(),partial:z.boolean(),worktree:z.boolean(),branch:z.string().nullable(),
   head:z.string().nullable(),moved:z.boolean(),paths:z.string().array(),truncated:z.boolean(),
   commits:z.object({sha:z.string(),subject:z.string(),at:z.number()}).array(),
@@ -124,11 +133,11 @@ export const turn=z.strictObject({
 export type Turn=z.infer<typeof turn>
 // Only an outstanding, authenticated CLI hook can create a request. Its
 // opaque id selects the one live reply channel. Never derive one from output.
-export const agentRequest=z.strictObject({
+export const agentRequest=z.object({
   id:z.uuid(),expires:z.number(),cwd:z.string().min(1).max(4096),
   tool:z.enum(['Bash','Read','Edit','Write','AskUserQuestion']),
   args:z.string().min(2).max(12000),
-  question:z.strictObject({
+  question:z.object({
     text:z.string(),options:z.array(z.object({label:z.string(),description:z.string()}))
   }).optional()
 })
@@ -137,9 +146,9 @@ export type AgentRequest=z.infer<typeof agentRequest>
 // The agent may still need the user to allow access to the image on the Mac.
 export const acceptsImagePath=(agent:string|null)=>agent==='claude'||agent==='codex'
 export const MAX_IMAGE_BYTES=4*1024*1024
-const pendingImage=z.strictObject({id:opaqueId,file:z.string().max(200),bytes:z.int().positive().max(MAX_IMAGE_BYTES),
+const pendingImage=z.object({id:opaqueId,file:z.string().max(200),bytes:z.int().positive().max(MAX_IMAGE_BYTES),
   format:z.enum(['JPEG','PNG'])})
-export const terminal = z.strictObject({
+export const terminal = z.object({
   request:agentRequest.optional(),
   pendingImages:pendingImage.array().max(32).optional(),
   agentRun:z.uuid().optional(),
@@ -149,16 +158,18 @@ export const terminal = z.strictObject({
   process: z.string().optional(), reminders: z.array(reminder).optional(), controller: z.string().optional()
 })
 export type MobileTerminal = z.infer<typeof terminal>
-export const project = z.strictObject({
+export const project = z.object({
   id: opaqueId, name: z.string(), group: z.string(), groupId: z.string(), color: z.string(), grants: permissions,
   groupSession: z.boolean().optional(), groupIcon:z.string().optional(), location:z.string().optional(), parent:opaqueId.optional(), open:z.boolean().optional(),
+  // The main repository of a linked worktree, by name. Empty when it is not shared with this device.
+  worktreeOf:z.string().optional(),
   plain: z.boolean(), active: z.boolean(), available: z.boolean(), gitPending: z.boolean().optional(), branch: z.string().nullable(),
   sha: z.string().nullable(), operation: z.string(), ahead: z.number(), behind: z.number(),
   staged: z.number(), changes: z.number(), conflicts: z.number(), upstream: z.string().nullable(),
-  launchers: z.array(z.strictObject({ id: opaqueId, name: z.string(), agent: z.string().nullable().optional() }))
+  launchers: z.array(z.object({ id: opaqueId, name: z.string(), agent: z.string().nullable().optional() }))
 })
 export type Project = z.infer<typeof project>
-export const snapshot = z.strictObject({
+export const snapshot = z.object({
   v: z.literal(VERSION), mac: z.string(), device: z.string(), deviceId: opaqueId, power,
   projects: z.array(project), unopened: z.number().int().min(0).optional(), terminals: z.array(terminal), at: z.number()
 })
@@ -168,18 +179,18 @@ export const checked = z.strictObject({
   id:z.uuid(),project:opaqueId,outcome:z.enum(['done','none','partial','verifyPush']),lastSnapshot:z.int().nonnegative().optional()
 })
 export type Checked = z.infer<typeof checked>
-export const result = z.strictObject({
+export const result = z.object({
   id: opaqueId, status: z.enum(['running', 'done', 'failed', 'unknown', 'paused']),
   message: z.string(), code: z.string().optional(), sha: z.string().nullable().optional(),
   // Only for a locally verified move. A returned SHA alone can name a tag,
   // another branch, or a middle commit whose message was rewritten.
   previous: sha.optional(), indexStamp:digest.optional(), branch: z.string().optional(), head: z.string().optional(), number: z.number().optional(), path: z.string().optional(),
-  modules: z.array(z.strictObject({path:z.string(),message:z.string()})).optional(),
+  modules: z.array(z.object({path:z.string(),message:z.string()})).optional(),
   version: z.string().optional(), session: z.string().optional(), startedAt:z.int().positive().optional(), agentRun:z.uuid().optional(),
   createdProject:opaqueId.optional(), conflicts: z.array(z.string()).optional()
 })
 export type Result = z.infer<typeof result>
-export const failure = z.strictObject({ code: z.string(), message: z.string() })
+export const failure = z.object({ code: z.string(), message: z.string() })
 export type Failure = z.infer<typeof failure>
 
 export const subscription = z.strictObject({
@@ -197,19 +208,19 @@ export const inbound = z.discriminatedUnion('type', [
 ])
 export type Inbound = z.infer<typeof inbound>
 export const outbound = z.discriminatedUnion('type', [
-  z.strictObject({ type: z.literal('ready'), v: z.literal(VERSION), access }),
-  z.strictObject({ type: z.literal('pong') }),
-  z.strictObject({ type: z.literal('refresh'), project: opaqueId.optional(), topic: z.enum(['git','terminals','operations','projects']) }),
-  z.strictObject({ type: z.literal('progress'), id: opaqueId, percent: z.number().optional(), done: z.boolean().optional() }),
-  z.strictObject({ type: z.literal('permission'), access }),
-  z.strictObject({ type: z.literal('revoked') }),
-  z.strictObject({ type: z.literal('stream'), id: opaqueId, channel: z.uint32(), cols: z.number(), rows: z.number(),
+  z.object({ type: z.literal('ready'), v: z.literal(VERSION), access: sharedAccess }),
+  z.object({ type: z.literal('pong') }),
+  z.object({ type: z.literal('refresh'), project: opaqueId.optional(), topic: z.enum(['git','terminals','operations','projects']) }),
+  z.object({ type: z.literal('progress'), id: opaqueId, percent: z.number().optional(), done: z.boolean().optional() }),
+  z.object({ type: z.literal('permission'), access: sharedAccess }),
+  z.object({ type: z.literal('revoked') }),
+  z.object({ type: z.literal('stream'), id: opaqueId, channel: z.uint32(), cols: z.number(), rows: z.number(),
     initial: z.string().max(80).regex(/^(?:\x1b\[\?(?:1|6|7|25|45|66|1049|2004)[hl]){1,8}$/).optional(),
     from: z.int().nonnegative(), reset: z.boolean(), gap: z.boolean(), startedAt: z.number(), temporary:z.boolean().optional() }),
-  z.strictObject({ type: z.literal('end'), id: opaqueId }),
-  z.strictObject({ type: z.literal('resize'), id: opaqueId, cols: z.number(), rows: z.number(), temporary:z.boolean().optional() }),
-  z.strictObject({ type: z.literal('control'), id: opaqueId, epoch: z.uint32(), by: z.string(), version: z.uint32(), request: z.uint32().optional() }),
-  z.strictObject({ type: z.literal('error'), id: opaqueId.optional(), message: z.string(), op: z.enum(['watch','take','width','input']).optional() })
+  z.object({ type: z.literal('end'), id: opaqueId }),
+  z.object({ type: z.literal('resize'), id: opaqueId, cols: z.number(), rows: z.number(), temporary:z.boolean().optional() }),
+  z.object({ type: z.literal('control'), id: opaqueId, epoch: z.uint32(), by: z.string(), version: z.uint32(), request: z.uint32().optional() }),
+  z.object({ type: z.literal('error'), id: opaqueId.optional(), message: z.string(), op: z.enum(['watch','take','width','input']).optional() })
 ])
 export type Outbound = z.infer<typeof outbound>
 export * from './frames'

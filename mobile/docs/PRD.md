@@ -37,7 +37,7 @@ Tras verificar el estado del equipo autorizado, abrir Agentes si hay una respues
 | --- | --- |
 | Equipo | **Agentes**, **Proyectos** y **Revisiones**. El nombre del Mac abre Conexión, dispositivos y ajustes. Mostrar siempre el estado de conexión. |
 | Proyecto | **Terminal**, **Grafo**, **Cambios** y **Archivos**. Recordar la última sección por proyecto. El selector de rama abre referencias y worktrees. |
-| Detalle | Agente, sesión, commit, archivo, diff o revisión. Mostrar el detalle a pantalla completa o junto a su origen según el espacio disponible. Una hoja breve permite elegir, filtrar o confirmar. |
+| Detalle | Agente, sesión, commit, archivo, diff o revisión. Mostrar el detalle a pantalla completa o junto a su origen según el espacio disponible. Una hoja breve permite elegir, filtrar o confirmar. En un teléfono, la paleta, el lanzador, la sincronización, el merge de una revisión, los cambios del turno y la conexión se abren como hoja sobre la pantalla de origen, que se conserva debajo. |
 | Acciones globales | Buscar y ejecutar acciones desde una paleta accesible sin teclado físico. Buscar proyectos, sesiones, archivos, ramas y commits. Mostrar el destino antes de ejecutar. |
 
 ### Distribuciones adaptativas obligatorias

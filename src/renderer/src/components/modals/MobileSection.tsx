@@ -64,7 +64,7 @@ export function MobileSettings({ state, busy, send, edit, setEdit }: {
   return (
     <>
       <SettingGroup title="Adar Mobile" description="Keep Adar open and your Mac awake. You can close the window and lock the screen. Quitting with ⌘Q disconnects every device.">
-        <SettingRow label="Remote access" description={state.running ? state.host : state.enabled ? 'Waiting for Tailscale' : 'Requires Tailscale on both devices.'}>
+        <SettingRow label="Remote access" description={state.running ? state.host : state.enabled ? state.problem ? 'Not available right now' : 'Starting…' : 'Requires Tailscale on both devices.'}>
           <Switch label="Remote access" checked={state.enabled} disabled={busy} onChange={v => {
             if (v) refresh()
             else { setConsent(false); void send({ action: 'disable' }) }

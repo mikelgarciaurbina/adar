@@ -17,7 +17,7 @@ import javax.net.ssl.*
 
 // Use only the exact, paired leaf as a trust anchor. Keep OkHttp's IP SAN
 // verifier and TLS defaults intact. Never install a process-wide trust manager.
-private class LeafTrust(private val pin: String) : X509TrustManager {
+internal class LeafTrust(private val pin: String) : X509TrustManager {
   override fun getAcceptedIssuers(): Array<X509Certificate> = emptyArray()
 
   override fun checkClientTrusted(chain: Array<out X509Certificate>?, authType: String?) {
@@ -26,8 +26,8 @@ private class LeafTrust(private val pin: String) : X509TrustManager {
 
   override fun checkServerTrusted(chain: Array<out X509Certificate>?, authType: String?) {
     val leaf = chain?.firstOrNull() ?: throw CertificateException("Missing certificate")
-    leaf.checkValidity()
     if (!leaf.encoded.toByteString().sha256().hex().startsWith(pin)) throw CertificateException("Unexpected certificate")
+    leaf.checkValidity()
   }
 }
 
@@ -53,10 +53,6 @@ private fun pinnedClient(pin: String): OkHttpClient {
     .build()
 }
 
-private fun pinError(error: Throwable) =
-  error is SSLPeerUnverifiedException || (error is SSLHandshakeException &&
-    generateSequence<Throwable>(error) { it.cause }.any { it is CertificateException })
-
 class AdarTransportModule : Module() {
   private var last: Pair<String, String>? = null
   private var client: OkHttpClient? = null
@@ -79,7 +75,7 @@ class AdarTransportModule : Module() {
     call.enqueue(object : Callback {
       override fun onFailure(call: Call, e: IOException) {
         calls.remove(id, call)
-        promise.reject(if (pinError(e)) "PIN" else "OFFLINE", "Unable to complete request", null)
+        promise.reject(refusal(e), "Unable to complete request", null)
       }
 
       override fun onResponse(call: Call, response: Response) {
@@ -128,7 +124,11 @@ class AdarTransportModule : Module() {
 
         override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) {
           response?.close()
-          if (current(webSocket)) closed(id, webSocket, if (pinError(t)) 4012 else 1006)
+          if (current(webSocket)) closed(id, webSocket, when (refusal(t)) {
+            "PIN" -> 4012
+            "CERTIFICATE" -> 4013
+            else -> 1006
+          })
         }
       })
     }

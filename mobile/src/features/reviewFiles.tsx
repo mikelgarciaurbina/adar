@@ -1,15 +1,18 @@
 import { useQueries } from '@tanstack/react-query'
-import { useEffect, type ReactNode } from 'react'
+import { useEffect, type ReactElement, type ReactNode } from 'react'
 import { View } from 'react-native'
-import { CheckCheck, Circle, Ellipsis, FileDiff, MessageSquare, RefreshCw, Trash2 } from 'lucide-react-native'
+import { CheckCheck, Circle, Ellipsis, FileDiff, MessageSquare, RefreshCw, Trash2 } from '../components/icons'
 import type { Data, Project, Target } from '@adar/mobile-protocol'
+import { pluralize } from '@adar/core/plural'
+import { LongList, type Piece } from '../components/sourceList'
 import { ask, choose, confirm } from '../components/dialogs'
-import { Banner, Bar, Button, Hint, IconButton, Label, Row, Section, Tag, Tap, fill, inset, row } from '../components/ui'
+import { Banner, Bar, Button, Hint, IconButton, Label, Row, Scroll, Section, Tag, Tap, fill, inset, row, useLarge } from '../components/ui'
 import { notify, permitted, readOptions, run, useLink, useOnline, useRead } from '../connection/session'
 import { here, pop, put, show, type Detail, useNavigation } from '../stores/navigation'
 import { touch, useTheme } from '../theme'
+import { fileMarks, lineCounts } from './changeModel'
 import { FileName, Stats, Wait, join, short } from './git'
-import { asTarget, comparisonId, destination, keyForPull, matches, noteTitle, privateKey, requestFor,
+import { asTarget, destination, keyForPull, matches, noteTitle, privateKey, requestFor,
   staleNote, viewedState, noteTarget, otherVersion, reference, type Note, type Review, type ReviewTarget, type Viewed } from './reviewModel'
 
 export type Service={ref:ReviewTarget; review:Review}
@@ -50,7 +53,7 @@ export function Notes({scope,head,locked,files,service,onlyNew,stamp}:{scope:str
   }
   if (!notes.length) return null
   return <>
-    <Section title={notes.length+(notes.length===1?' nota':' notas')+(service?(notes.length===1?' pendiente':' pendientes'):(notes.length===1?' privada':' privadas'))}/>
+    <Section title={service?pluralize(notes.length,'nota pendiente','notas pendientes'):pluralize(notes.length,'nota privada','notas privadas')}/>
     {notes.map(n=><Row key={n.id} title={n.body} icon={MessageSquare} lines={5} onPress={()=>edit(n)}
       note={join(noteTitle(n),n.prepared && 'Preparada en la terminal',stale(n) && 'Otra versión · '+short(n.local?.version??n.commit??head))}
       color={stale(n)?t.warn:undefined} end={<Ellipsis size={18} color={t.dim}/>}/>)}
@@ -67,23 +70,23 @@ export async function publishMark(service:Service,path:string,viewed:boolean) {
   notify(result.message)
   return true
 }
-export function useViewed(p:Project,scope:string,from:string,head:string,service?:Service) {
+export function useViewed(p:Project,scope:string,head:string,service?:Service) {
   const marks=useNavigation(s=>s.reviewed[scope] ?? noMarks)
   const remote=!!service && service.review.features.viewed==='service' && permitted(p,'publish') && !!service.ref.repo.viewer
-  const comparison=comparisonId(from,service?.ref.pr,service?.review)
-  const version={head,comparison,remote}
+  const base=service?.ref.pr.baseRef
+  const version={head,base,remote}
   const providerMarks=remote?service.review.viewed:undefined
   useEffect(()=>{
-    if (!providerMarks || !head || !from) return
+    if (!providerMarks || !head) return
     // Keep the first known version of provider marks during this session.
     // Later responses can still report "viewed" for a changed file.
     const saved=useNavigation.getState().reviewed[scope]??noMarks
     const added=Object.entries(providerMarks).filter(([path,state])=>state==='viewed' && !Object.hasOwn(saved,path))
     if (added.length) put('reviewed',scope,{...saved,...Object.fromEntries(added.map(([path])=>[path,version]))})
-  },[providerMarks,scope,head,from,comparison])
+  },[providerMarks,scope,head,base])
   const online=useOnline()
   useLink(s=>s.epoch)
-  const earlier=Array.from(new Set(Object.values(marks).filter(m=>m.comparison===comparison && m.remote===remote)
+  const earlier=Array.from(new Set(Object.values(marks).filter(m=>m.remote===remote)
     .map(m=>m.head))).filter(h=>h && h!==head).slice(-4)
   const comparisons=useQueries({queries:earlier.map(from=>readOptions(p.id,{kind:'compare',from,to:head},!!head && online))})
   const changed=earlier.map((_,i)=>comparisons[i].data ? new Set((comparisons[i].data as Data['compare']).flatMap(f=>[f.oldPath,f.path])):undefined)
@@ -105,47 +108,53 @@ export function useViewed(p:Project,scope:string,from:string,head:string,service
   return {state,toggle,remote}
 }
 
-export function ReviewFiles({p,scope,from,head,service,selected,empty,onlyNew,children}:{
-  p:Project;scope:string;from:string;head:string;service?:Service;selected?:string;empty?:string;onlyNew?:boolean;children?:ReactNode
+export function ReviewFiles({p,scope,from,head,service,selected,empty,onlyNew,id,header,children}:{
+  p:Project;scope:string;from:string;head:string;service?:Service;selected?:string;empty?:string;onlyNew?:boolean
+  id:string;header:ReactElement;children?:ReactNode
 }) {
   const q=useRead(p.id,{kind:'compare',from,to:head})
   const work=useRead(p.id,{kind:'workspace'},!service)
   const t=useTheme()
+  const large=useLarge()
   const notes=useNotes(scope)
-  const marks=useViewed(p,scope,from,head,service)
-  if (!q.data) return <Wait query={q}/>
+  const marks=useViewed(p,scope,head,service)
+  if (!q.data) return <Scroll>{header}<Wait query={q}/></Scroll>
   const files=q.data
   const targets=files.map(f=>asTarget(from,head,f))
   const viewed=files.filter(f=>marks.state(f.path)==='viewed').length
   function go(target:Target,replace=false) {
     show({kind:'diff',target,entries:targets,pull:service?.ref.pr.number,privateReview:!service,reviewId:scope,onlyNew,base:service?.ref.pr.baseRef,baseSha:service?.review.baseSha || null},p.id,undefined,replace)
   }
-  return <>
-    <Section title={files.length?viewed+' de '+files.length+' vistos':'Archivos'}
+  const rows=files.map((file,i):Piece=>({key:file.path,view:()=>{
+    const state=marks.state(file.path)
+    const seen=state==='viewed'
+    const count=notes.filter(n=>n.path===file.path).length
+    return <View style={[row,{minHeight:54,paddingHorizontal:6,gap:4,backgroundColor:selected===file.path?t.selected:undefined}]}>
+      <IconButton label={(seen?'Quitar visto de ':'Marcar visto ')+file.path} icon={seen?CheckCheck:state==='changed'?RefreshCw:Circle}
+        color={seen?t.good:state==='changed'?t.warn:t.dim} onPress={()=>marks.toggle(file.path)} size={18}/>
+      <Tap style={[row,fill,{minHeight:touch,paddingVertical:6},large && {flexWrap:'wrap',rowGap:2}]} onPress={()=>go(targets[i],!!selected)}
+        label={join('Ver diff de '+file.path,fileMarks[file.status][1],seen && 'Visto',state==='changed' && 'Cambió después de verlo',
+          !!count && pluralize(count,'nota'),lineCounts(file))}>
+        <View style={[fill,{gap:3},large && {minWidth:'100%'}]}>
+          <View style={row}><FileName file={file}/></View>
+          {state==='changed' && <Hint color={t.warn}>Cambió después de verlo</Hint>}
+        </View>
+        {count>0 && <Tag>{count+' ✎'}</Tag>}
+        <Stats file={file}/>
+      </Tap>
+    </View>
+  }}))
+  return <LongList id={id} rows={rows} header={<>
+    {header}
+    <Section title={files.length?viewed+' de '+pluralize(files.length,'visto'):'Archivos'}
       end={files.length?<Button small variant="link" onPress={()=>go(targets.find(f=>marks.state(f.path)!=='viewed') ?? targets[0],!!selected)}>Revisar</Button>:undefined}/>
     {service && !marks.remote && !!files.length && <Hint style={[inset,{marginBottom:8}]}>Marcas de visto solo en este dispositivo.</Hint>}
     {onlyNew && !!service && <Banner title="Para comentar elige el cambio completo de la solicitud." color={t.info}/>}
     {!files.length && <Hint style={inset}>{empty ?? 'No hay diferencias en esta comparación.'}</Hint>}
-    {files.map((file,i)=>{
-      const state=marks.state(file.path)
-      const seen=state==='viewed'
-      const count=notes.filter(n=>n.path===file.path).length
-      return <View style={[row,{minHeight:54,paddingHorizontal:6,gap:4,backgroundColor:selected===file.path?t.selected:undefined}]} key={file.path}>
-        <IconButton label={(seen?'Quitar visto de ':'Marcar visto ')+file.path} icon={seen?CheckCheck:state==='changed'?RefreshCw:Circle}
-          color={seen?t.good:state==='changed'?t.warn:t.dim} onPress={()=>marks.toggle(file.path)} size={18}/>
-        <Tap style={[row,fill,{minHeight:touch,paddingVertical:6}]} onPress={()=>go(targets[i],!!selected)}>
-          <View style={[fill,{gap:3}]}>
-            <View style={row}><FileName file={file}/></View>
-            {state==='changed' && <Hint color={t.warn}>Cambió después de verlo</Hint>}
-          </View>
-          {count>0 && <Tag>{count+' ✎'}</Tag>}
-          <Stats file={file}/>
-        </Tap>
-      </View>
-    })}
+  </>} footer={<>
     <Notes scope={scope} head={head} files={targets} service={service} onlyNew={onlyNew} stamp={work.data?.stamp}/>
     {q.isError?<Banner title="No se pudo actualizar la comparación." action={<Button small onPress={()=>q.refetch()}>Reintentar</Button>}/>:children}
-  </>
+  </>}/>
 }
 
 // In an open diff, keep the mark and drafts attached to the exact version
@@ -168,7 +177,7 @@ export function ReviewBar({p,d}:{p:Project;d:Extract<Detail,{kind:'diff'}>}) {
   const t=useTheme()
   const path=d.target.path
   const {service,pending,scope,head}=useDiffService(p,d)
-  const marks=useViewed(p,scope,d.target.kind==='compare'?d.target.from:'',head,service)
+  const marks=useViewed(p,scope,head,service)
   const notes=useNotes(scope)
   const seen=marks.state(path)==='viewed'
   const count=notes.filter(n=>!n.prepared).length
@@ -177,7 +186,7 @@ export function ReviewBar({p,d}:{p:Project;d:Extract<Detail,{kind:'diff'}>}) {
   return <Bar panel>
     <View style={fill}>
       <Label medium color={t.info} size={13}>{d.pull?'Revisión · '+d.pull:'Solo tú · en privado'}</Label>
-      <Hint lines={1}>{changed?'Cambió después de verlo':count+(count===1?' nota pendiente':' notas pendientes')}</Hint>
+      <Hint lines={1}>{changed?'Cambió después de verlo':pluralize(count,'nota pendiente','notas pendientes')}</Hint>
     </View>
     <Button small onPress={()=>marks.toggle(path)} icon={seen?CheckCheck:Circle} variant={seen?'link':'normal'}>Visto</Button>
     <Button small onPress={pop} variant="main">Volver</Button>

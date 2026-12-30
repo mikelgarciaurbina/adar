@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { ActivityIndicator, View } from 'react-native'
-import { CheckCircle, CircleAlert, GitFork } from 'lucide-react-native'
+import { CheckCircle, CircleAlert, GitFork } from '../components/icons'
 import type { Project } from '@adar/mobile-protocol'
 import { Button, Hint, Label, Line, Row, Section, Title, Empty, inset, row, fill } from '../components/ui'
 import type { useReviewConfirm } from '../components/dialogs'
@@ -96,7 +96,7 @@ export function PushOutcome({p,job,review,repo}:{p:Project;job:Job;review:()=>vo
   const detail=here().detail
   const title=running?'Enviando al remoto…':trackingWarning?'Revisa el seguimiento':done?'Push confirmado':unknown?
     (sha?'Guardado en el Mac · Push sin confirmar':'Push sin confirmar'):
-    result?.code==='PUSH_MISSING'?'El commit no figura en el destino':result?.code==='PUSH_NOT_SENT'?'El Mac no envió el push':'No se completó el push'
+    result?.code==='PUSH_MISSING'?'El push no llegó al destino':result?.code==='PUSH_NOT_SENT'?'El Mac no envió el push':'No se completó el push'
   const message=pushMessage(result,sha)
   const current=repo && repo.remote===push?.remote && repo.viewer ? repo : null
   const pr=current?.pulls.find(x=>isOpen(x) && !x.headFork && x.headRef===push?.target && x.headSha===sha)

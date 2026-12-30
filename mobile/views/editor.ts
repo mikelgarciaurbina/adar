@@ -1,7 +1,7 @@
 import { Compartment, EditorState, type Extension } from '@codemirror/state'
 import { EditorView, keymap, lineNumbers, highlightActiveLine, highlightActiveLineGutter, drawSelection } from '@codemirror/view'
 import { history, historyField, defaultKeymap, historyKeymap, indentMore, indentWithTab, undo, redo } from '@codemirror/commands'
-import { syntaxHighlighting, HighlightStyle, bracketMatching } from '@codemirror/language'
+import { syntaxHighlighting, HighlightStyle, bracketMatching, indentUnit } from '@codemirror/language'
 import { tags } from '@lezer/highlight'
 import { javascript } from '@codemirror/lang-javascript'
 import { markdown } from '@codemirror/lang-markdown'
@@ -17,6 +17,7 @@ import { yaml } from '@codemirror/lang-yaml'
 import { cpp } from '@codemirror/lang-cpp'
 import { SearchQuery, findNext, findPrevious, replaceAll, replaceNext, selectNextOccurrence, search, setSearchQuery } from '@codemirror/search'
 import { listen, root, tell as post } from './channel'
+import { indentFor } from '../../packages/core/indent'
 import { asLF, endings, type EditorPosition, type Endings } from '../src/features/editorModel'
 
 interface Options extends EditorPosition {
@@ -125,6 +126,8 @@ function historyJSON(state:EditorState) {
   return JSON.stringify({done:recent(done),undone:recent(undone)})
 }
 function sync() {
+  clearTimeout(waiting)
+  waiting=0
   if (!view) return
   const { state, scrollDOM } = view
   const cursor = state.selection.main.head
@@ -136,7 +139,18 @@ function sync() {
     line: line.number, column: cursor - line.from + 1,
     ...(serial!==acknowledged ? { text:serialize(state), undo:historyJSON(state) } : {}) })
 }
+// Each change sends the whole text and its history to the app. With a long
+// file do it when the typing pauses, or every two seconds. Saving, leaving
+// and losing the focus still send it at once.
+let waiting=0, since=0
 function schedule() {
+  if (view && serial!==acknowledged && view.state.doc.length>50_000) {
+    const now=performance.now()
+    if (!waiting) since=now
+    clearTimeout(waiting)
+    waiting=window.setTimeout(sync,Math.max(0,Math.min(350,since+2000-now)))
+    return
+  }
   if (last) return
   last = requestAnimationFrame(() => { last = 0; sync() })
 }
@@ -183,6 +197,8 @@ listen<Options>(m => {
   if (m.type === 'init') {
     settling++
     if (last) {cancelAnimationFrame(last);last=0}
+    clearTimeout(waiting)
+    waiting=0
     view?.destroy()
     instance=m.instance ?? 0
     revision=m.revision ?? 0
@@ -193,7 +209,9 @@ listen<Options>(m => {
     separator=endings(text)
     original=separator==='mixed'?text:''
     const doc=asLF(text)
+    const indent=indentFor(m.path ?? '',doc)
     const extensions = [
+        indentUnit.of(indent.tabs?'\t':' '.repeat(indent.size)), EditorState.tabSize.of(indent.tabs?indent.size:Math.max(2,indent.size)),
         lineNumbers(), history({minDepth:40}), drawSelection(), highlightActiveLine(), highlightActiveLineGutter(),
         bracketMatching(), search(), EditorState.allowMultipleSelections.of(true),
         EditorState.changeFilter.of(tr=>{
@@ -220,7 +238,7 @@ listen<Options>(m => {
     state??=EditorState.create({doc,selection:{anchor:Math.max(0,Math.min(doc.length,m.cursor ?? 0))},extensions})
     view = new EditorView({ state, parent: root })
     view.scrollDOM.addEventListener('scroll', schedule)
-    view.contentDOM.addEventListener('blur',schedule)
+    view.contentDOM.addEventListener('blur',()=>waiting?sync():schedule())
     if (m.line) go(m.line, m.column)
     else {
       view.scrollDOM.scrollLeft = m.left ?? 0
@@ -293,12 +311,12 @@ listen<Options>(m => {
     case 'tab':
       if (!view.state.readOnly) {
         if (view.state.selection.ranges.some(r=>!r.empty)) indentMore(view)
-        else view.dispatch(view.state.replaceSelection('  '))
+        else view.dispatch(view.state.replaceSelection(view.state.facet(indentUnit)))
         view.focus()
       }
       break
     case 'ask': sync(); tell('ask'); break
     case 'save': save(); break
-    case 'blur': view.contentDOM.blur(); break
+    case 'blur': view.contentDOM.blur(); if (waiting) sync(); break
   }
 })

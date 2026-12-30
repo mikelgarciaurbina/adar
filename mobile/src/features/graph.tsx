@@ -1,38 +1,41 @@
 import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { FlatList, View } from 'react-native'
 import { Canvas, Circle, DashPathEffect, Path, RoundedRect } from '@shopify/react-native-skia'
-import { CheckCircle, ChevronLeft, ChevronRight, Cloud, GitBranch, ListFilter, LocateFixed, Tag, X } from 'lucide-react-native'
+import { CheckCircle, ChevronLeft, ChevronRight, Cloud, GitBranch, ListFilter, LocateFixed, Tag, X } from '../components/icons'
 import type { Project, Workspace } from '@adar/mobile-protocol'
 import { stashKey, type DisplayRow } from '@adar/git-graph/display'
+import { pluralize } from '@adar/core/plural'
 import { Banner, Bar, Button, Dock, Dot, Empty, Failure, Find, Hint, IconButton, Label, Tap, age, fill, row } from '../components/ui'
 import { choose } from '../components/dialogs'
 import { usePanel } from '../components/panels'
 import { usePreferences } from '../stores/preferences'
 import { here, put, selectProject, show, useFilter, useNavigation } from '../stores/navigation'
 import { notify, permitted } from '../connection/session'
-import { pillBackground, useTheme, type Theme } from '../theme'
+import { hue, pillBackground, useTheme, type Theme } from '../theme'
+import { night } from '../theme/palette'
 import { Wait, allRefs, openCommit, pickRef, short, useWorkspace, type Commit, type Ref } from './git'
-import { authorBadge, chunk, graphDescription, graphModel, graphSize, linePath, historyPages, modes, referenceDescription, type LogMode, type GraphBlock } from './graphModel'
+import { authorBadge, chunk, graphDescription, graphModel, graphSize, laneColours, linePath, historyPages, modes, referenceDescription, type LogMode, type GraphBlock } from './graphModel'
 import { useHistory } from './history'
 import { cherryPick } from './commitActions'
 import { refMenu } from './refActions'
 
-const color = (t:Theme,index:number) => index < 0 ? t.dim : t.lanes[index % t.lanes.length]
+const paint = (t:Theme,list:string[],index:number) => index < 0 ? t.dim : list[index % list.length]
 
-export function RefPill({r,ink,primary,label}:{r:Ref;ink?:string;primary?:boolean;label?:string}) {
+// `solid` fills the pill of the current branch with its project's colour.
+export function RefPill({r,ink,solid,label}:{r:Ref;ink?:string;solid?:string;label?:string}) {
   const t = useTheme()
-  const fg = primary ? t.ink : ink ?? t.accent
+  const fg = solid ? t.ink : ink ?? t.accent
   const Glyph = r.type==='tag' ? Tag : r.type==='remote' ? Cloud : null
-  return <View style={[row,{ gap:5, maxWidth:'100%', flexShrink:1, backgroundColor:primary ? t.fill : pillBackground(t,fg),
-    borderColor:primary ? t.fill : fg + '55', borderWidth:1,borderRadius:6,paddingHorizontal:7,paddingVertical:2 }]}>
+  return <View style={[row,{ gap:5, maxWidth:'100%', flexShrink:1, backgroundColor:solid ?? pillBackground(t,fg),
+    borderColor:solid ?? fg + '55', borderWidth:1,borderRadius:6,paddingHorizontal:7,paddingVertical:2 }]}>
     {Glyph && <Glyph size={12} color={fg} />}
-    <Label style={{flexShrink:1}} mono strong={primary} lines={label?2:undefined} size={12} color={fg}>{label ?? r.name}</Label>
+    <Label style={{flexShrink:1}} mono strong={!!solid} lines={label?2:undefined} size={12} color={fg}>{label ?? r.name}</Label>
   </View>
 }
 
 // One native surface per virtualized block keeps long, multi-lane graphs inexpensive.
-const Lanes = memo(function Lanes({block,head,selected,t,step,first,count}:{
-  block:GraphBlock;head:string|null;selected:string;t:Theme;step:number;first:number;count:number
+const Lanes = memo(function Lanes({block,head,selected,t,lanes,step,first,count}:{
+  block:GraphBlock;head:string|null;selected:string;t:Theme;lanes:string[];step:number;first:number;count:number
 }) {
   const x = (lane:number) => 16 + (lane-first)*step
   const width = x(first+count-1)+16
@@ -41,7 +44,7 @@ const Lanes = memo(function Lanes({block,head,selected,t,step,first,count}:{
   const strokes = new Map<string,{ink:string;dashed:boolean;path:string}>()
   for (const {item,y,height} of block.cells) for(const edge of item.edges) {
     if (Math.max(edge.from,edge.to)<first || Math.min(edge.from,edge.to)>=first+count) continue
-    const ink=color(t,edge.color)
+    const ink=paint(t,lanes,edge.color)
     const id=ink+(edge.dashed?'d':'s')
     const entry=strokes.get(id) ?? {ink,dashed:!!edge.dashed,path:''}
     entry.path+=linePath(edge,y,height,x)
@@ -56,7 +59,7 @@ const Lanes = memo(function Lanes({block,head,selected,t,step,first,count}:{
       if (item.lane<first || item.lane>=first+count) return null
       const cy = y + height/2, cx = x(item.lane)
       const current = item.key === head
-      const ink = color(t,item.color)
+      const ink = paint(t,lanes,item.color)
       const radius = item.kind==='commit' && item.isMerge ? 5 : 6
       return <GroupNode key={item.key} cx={cx} cy={cy} ink={ink} radius={radius} item={item} t={t}
         current={current} active={item.key===selected} />
@@ -135,6 +138,8 @@ function History({p,w,selected,implicit}:{p:Project;w:Workspace;selected?:string
   const commits = useMemo(() => historyPages(log.data?.pages ?? []),[log.data])
   const last = useRef<ReturnType<typeof graphModel> | null>(null)
   const model = useMemo(() => graphModel(commits,w,scale,filtered,!!needle,last.current?.page,{width,zoom:!!zoom,limit}),[commits,w,scale,filtered,needle,width,zoom,limit])
+  const headColour = model.rows[model.index.get(w.head.sha ?? '') ?? -1]?.color
+  const {lanes,inks} = useMemo(() => laneColours(t,p.color,headColour),[t,p.color,headColour])
   const old = model.index.get(previous) ?? -1
   const listRef = useRef<FlatList<GraphBlock>>(null)
   const positions = useNavigation.getState().positions
@@ -261,13 +266,13 @@ function History({p,w,selected,implicit}:{p:Project;w:Workspace;selected?:string
       const active = r.key===picked || !!list?.some(c=>c.sha===r.key)
       const ref = refs[0]
       const subject = r.kind==='commit' ? r.commit.subject : r.kind==='stash' ? r.stash.message :
-        model.changes===1 ? '1 archivo sin commit' : model.changes+' archivos sin commit'
+        pluralize(model.changes,'archivo')+' sin commit'
       const at = commit?.authorDate ?? (r.kind==='stash'?r.stash.date:0)
       const date = at ? age(at) : ''
       const badge=commit && (width-left)/scale>=320 ? authorBadge(commit.authorName) : undefined
       const authorColour=t.hues[badge?.colour??0]
       const hidden = r.lane<first || r.lane>=first+count
-      const ink = r.color < 0 ? t.dim : t.hues[r.color % t.lanes.length]
+      const ink = paint(t,inks,r.color)
       return <Tap key={r.key} onPress={() => open(r)} selected={active} longPressLabel="Ver referencias"
         onLongPress={ref ? () => openRef(refs) : undefined}
         label={[current && 'HEAD',ref && referenceDescription(refs),graphDescription(r,model.rows,model.index,subject),commit?.authorName,date].filter(Boolean).join(' · ')}
@@ -279,7 +284,7 @@ function History({p,w,selected,implicit}:{p:Project;w:Workspace;selected?:string
         <View style={[fill,inline?row:{gap:4}]}>
           {ref && <Tap label={'Ver referencias · '+refs.map(r=>r.name).join(', ')} hitSlop={9} onPress={() => openRef(refs)}
             style={[row,{alignSelf:inline?'center':'flex-start',maxWidth:inline?'55%':'100%',gap:6}]}>
-            <RefPill r={ref} ink={ink} label={label} primary={current && ref.isHead} />
+            <RefPill r={ref} ink={ink} label={label} solid={current && ref.isHead ? hue(night,p.color) : undefined} />
             {refs.length>1 && <Hint style={{paddingHorizontal:6,borderRadius:10,backgroundColor:t.hover}}>{'+'+(refs.length-1)}</Hint>}
           </Tap>}
           {r.kind==='stash' && <Hint style={{alignSelf:inline?'center':'flex-start',backgroundColor:t.hover,borderRadius:4,paddingHorizontal:6}}>stash</Hint>}
@@ -297,8 +302,8 @@ function History({p,w,selected,implicit}:{p:Project;w:Workspace;selected?:string
         </View>
       </Tap>
     })}
-    <Lanes block={b} head={w.head.sha} selected={picked} t={t} first={first} count={count} step={step} />
-  </View>,[w.head.sha,picked,list,model,width,left,scale,t,first,count,open,openRef,filtered,old,step])
+    <Lanes block={b} head={w.head.sha} selected={picked} t={t} lanes={lanes} first={first} count={count} step={step} />
+  </View>,[w.head.sha,picked,list,model,width,left,scale,t,lanes,inks,p.color,first,count,open,openRef,filtered,old,step])
   return <>
     <Bar style={{gap:0,paddingRight:2}}>
       <Find value={text} set={setText} placeholder={by==='all'?'Buscar en el grafo':modes[mode]} onSubmit={() => search(text.trim())} />
@@ -309,10 +314,10 @@ function History({p,w,selected,implicit}:{p:Project;w:Workspace;selected?:string
       <Label style={fill} size={14} lines={1}>{target ? (scope==='sha'?'Desde '+short(target):(scope==='only'?'Solo ':'Sin ')+(ref?.name ?? 'referencia eliminada')) : modes[mode]}</Label>
       <Button small variant="link" onPress={clear}>Mostrar todo</Button>
     </Bar>}
-    {matching.length>0 && <Button small variant="quiet" onPress={() => openRef(matching)} icon={GitBranch}>{matching.length+' referencias'}</Button>}
+    {matching.length>0 && <Button small variant="quiet" onPress={() => openRef(matching)} icon={GitBranch}>{pluralize(matching.length,'referencia')}</Button>}
     {(beyond>0 || !!zoom) && <Bar style={{gap:3,paddingHorizontal:3}}>
       <IconButton label="Carriles anteriores" icon={ChevronLeft} onPress={() => setFrom(String(Math.max(0,first-count)))} disabled={!first} />
-      <Hint style={fill} size={12}>{beyond>0?`Carriles ${first+1}–${first+count} de ${model.maxLanes}`:model.maxLanes+' carriles'}</Hint>
+      <Hint style={fill} size={12}>{beyond>0?`Carriles ${first+1}–${first+count} de ${model.maxLanes}`:pluralize(model.maxLanes,'carril','carriles')}</Hint>
       <Button small variant="link" onPress={() => setZoom(zoom?'':'yes')}>{zoom?'Reducir':'Ampliar'}</Button>
       <IconButton label="Carriles siguientes" icon={ChevronRight} onPress={() => setFrom(String(Math.min(beyond,first+count)))} disabled={first===beyond} />
     </Bar>}

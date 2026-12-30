@@ -9,15 +9,17 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { z } from 'zod'
 import { agentRequest, type Action, type AgentRequest } from '@shared/mobile'
-import { agentIn, type TerminalInfo } from '@shared/terminal'
+import { agentIn, groupOwner, type TerminalInfo } from '@shared/terminal'
 import { claudeHooks } from '../terminal/manager'
 import { allows, stale, type Paired } from './access'
 import type { Catalog, Folder } from './catalog'
 
 type Decision=Extract<Action,{kind:'agentDecision'}>
-type Slot={session:string; folder:Folder; settings:string; header:string; token:string; typed:number}
+// `project` is the folder it started in, once that is known: Adar opens its
+// terminals again before its folders, when it starts.
+type Slot={session:string; owner:string; project?:string; settings:string; header:string; token:string; typed:number}
 type Offer={
-  slot:Slot; request:AgentRequest; response:ServerResponse; startedAt:number; agentRun?:string
+  slot:Slot; folder:Folder; request:AgentRequest; response:ServerResponse; startedAt:number; agentRun?:string
   clients:Set<Paired>; seen:boolean; input:Record<string,unknown>; timer:NodeJS.Timeout
 }
 const hook=z.object({
@@ -34,6 +36,7 @@ const question=z.strictObject({
   })])
 })
 const MAX_BODY=64*1024
+const hookGrants=['output','agents','terminal'] as const
 const quoted=(path:string)=>"'" + path.replaceAll("'","'\\''") + "'"
 const remove=(file:string)=>{try {unlinkSync(file)} catch { /* already closed */ }}
 export function asRequest(body:unknown,cwd:string,now:number) {
@@ -66,21 +69,27 @@ export class ClaudeRequests {
   private slots=new Map<string,Slot>()
   private offers=new Map<string,Offer>()
   private reconnects=new Map<Paired,NodeJS.Timeout>()
+  /** `devices` are the ones that may answer now, none while the service is
+   * down. `linked` are the ones that could once it is back. */
   constructor(private catalog:Catalog,private devices:()=>readonly Paired[],
-    private present:(d:Paired)=>boolean,private changed:(project:string)=>void,private now=Date.now) {}
+    private present:(d:Paired)=>boolean,private changed:(project:string)=>void,private now=Date.now,
+    private linked=devices) {}
 
   private allowed(f:Folder,tool?:AgentRequest['tool']) {
     if (f.groupId) return []
-    return this.devices().filter(d=>allows(d,f.id,'output','agents','terminal') &&
+    return this.devices().filter(d=>allows(d,f.id,...hookGrants) &&
       (tool!=='Read' || allows(d,f.id,'files')) &&
       (tool!=='Edit' && tool!=='Write' || allows(d,f.id,'files','edit')))
   }
+  private socket() {
+    this.root ||= mkdtempSync(join(tmpdir(),'adar-hooks-'))
+    const path=join(this.root,'ask')
+    if (Buffer.byteLength(path)>100) throw stale()
+    return path
+  }
   private open() {
     if (this.listener) return
-    const root=this.root || mkdtempSync(join(tmpdir(),'adar-hooks-'))
-    this.root=root
-    const path=join(root,'ask')
-    if (Buffer.byteLength(path)>100) throw stale()
+    const path=this.socket()
     const listener=createServer({requestTimeout:3000,headersTimeout:3000,maxHeaderSize:4096},(req,res)=>{
       res.on('error',()=>{})
       void this.accept(req,res).catch(()=>{if (!res.destroyed) res.end()})
@@ -97,16 +106,24 @@ export class ClaudeRequests {
       try {this.open()} catch {this.stop()}
     }
   }
+  // Claude reads its hooks once, when it starts. A session started with the
+  // service down gets them too: the command ends at once while nothing listens,
+  // and who may answer is looked at again with every request.
+  private eligible(owner:string,f?:Folder) {
+    return this.linked().some(d=>f ? !f.groupId && allows(d,f.id,...hookGrants) :
+      !owner.startsWith(groupOwner('')) && d.access.some(a=>!this.catalog.byId(a.project) && allows(d,a.project,...hookGrants)))
+  }
   settings(id:string,owner:string):string|undefined {
     const f=this.catalog.byPath(owner)
-    if (!f || !this.allowed(f).length || process.platform==='win32') return
+    if (process.platform==='win32' || !this.eligible(owner,f)) return
     try {
-      this.catalog.verify(f)
-      this.open()
+      if (f) this.catalog.verify(f)
+      const path=this.socket()
+      if (this.devices().length) this.open()
       const key=join(this.root,randomUUID())
       const header=key+'.header', settings=key+'.json'
       const token='Bearer '+randomBytes(32).toString('hex')
-      const socket=quoted(join(this.root,'ask'))
+      const socket=quoted(path)
       // No inherited proxy, curlrc, retries or redirects. Only a successful
       // complete response is printed. Failure always leaves Claude's UI alone.
       const cmd='[ -S '+socket+' ] || exit 0; reply=$(/usr/bin/curl --disable --silent --fail --noproxy '+quoted('*')+
@@ -118,14 +135,22 @@ export class ClaudeRequests {
       } catch {
         remove(header);remove(settings);return
       }
-      this.slots.set(id,{session:id,folder:f,settings,header,token,typed:0})
+      this.slots.set(id,{session:id,owner,project:f?.id,settings,header,token,typed:0})
       return settings
     } catch {return}
   }
+  // A folder that takes the place of the one the session started in never
+  // speaks for it, even if it is shared too.
+  private folder(slot:Slot) {
+    const f=this.catalog.byPath(slot.owner)
+    if (!f || (slot.project ??= f.id)!==f.id) throw stale()
+    this.catalog.verify(f)
+    return f
+  }
   private terminal(slot:Slot) {
-    this.catalog.verify(slot.folder)
+    const f=this.folder(slot)
     const t=this.catalog.backend.terminals?.list().find(t=>t.id===slot.session)
-    return t && t.owner===slot.folder.owner && agentIn(t)==='claude'?t:undefined
+    return t && t.owner===f.owner && agentIn(t)==='claude'?t:undefined
   }
   private async accept(req:IncomingMessage,res:ServerResponse) {
     res.setHeader('Connection','close')
@@ -140,20 +165,21 @@ export class ClaudeRequests {
       parts.push(part)
     }
     const now=this.now()
-    const pending=asRequest(JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(Buffer.concat(parts))),slot.folder.path,now)
+    const folder=this.folder(slot)
+    const pending=asRequest(JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(Buffer.concat(parts))),folder.path,now)
     const t=this.terminal(slot)
     if (!t || !pending || res.destroyed || now-slot.typed<1000 || this.slots.get(t.id)!==slot) return res.end()
-    const clients=new Set(this.allowed(slot.folder,pending.request.tool).filter(this.present))
+    const clients=new Set(this.allowed(folder,pending.request.tool).filter(this.present))
     if (!clients.size) return res.end()
     // Parallel prompts are ambiguous to a person at the keyboard. Leave
     // both on the Mac instead of silently substituting the latest request.
     if (this.offers.has(t.id)) {this.cancel(t.id);return res.end()}
-    const offer:Offer={slot,...pending,clients,startedAt:t.startedAt,agentRun:t.agentRun,response:res,seen:t.state==='needs-you',
+    const offer:Offer={slot,folder,...pending,clients,startedAt:t.startedAt,agentRun:t.agentRun,response:res,seen:t.state==='needs-you',
       timer:setTimeout(()=>this.finish(offer),pending.request.expires-now)}
     offer.timer.unref()
     this.offers.set(t.id,offer)
     res.once('close',()=>this.finish(offer))
-    this.changed(slot.folder.id)
+    this.changed(folder.id)
   }
   private finish(o:Offer,decision?:object) {
     if (this.offers.get(o.slot.session)!==o) return
@@ -161,12 +187,12 @@ export class ClaudeRequests {
     clearTimeout(o.timer)
     if (!o.response.destroyed && !o.response.writableEnded) o.response.end(decision?
       JSON.stringify({hookSpecificOutput:{hookEventName:'PermissionRequest',decision}}):'')
-    this.changed(o.slot.folder.id)
+    this.changed(o.folder.id)
   }
   private valid(o:Offer,t:TerminalInfo,d:Paired) {
-    return t.startedAt===o.startedAt && t.agentRun===o.agentRun && t.owner===o.slot.folder.owner && agentIn(t)==='claude' &&
+    return t.startedAt===o.startedAt && t.agentRun===o.agentRun && t.owner===o.folder.owner && agentIn(t)==='claude' &&
       this.now()<o.request.expires && !o.response.writableEnded && !o.response.destroyed && !o.response.socket?.destroyed &&
-      o.clients.has(d) && this.present(d) && this.allowed(o.slot.folder,o.request.tool).includes(d)
+      o.clients.has(d) && this.present(d) && this.allowed(o.folder,o.request.tool).includes(d)
   }
   request(t:TerminalInfo,d:Paired) {
     const offer=this.offers.get(t.id)
@@ -174,7 +200,7 @@ export class ClaudeRequests {
   }
   decide(f:Folder,d:Paired,a:Decision) {
     const o=this.offers.get(a.session)
-    if (!o || o.slot.folder!==f || a.request!==o.request.id || a.startedAt!==o.startedAt) throw stale()
+    if (!o || o.folder!==f || a.request!==o.request.id || a.startedAt!==o.startedAt) throw stale()
     const t=this.terminal(o.slot)
     if (!t || !this.valid(o,t,d)) throw stale()
     const q=o.request.question, reply=a.reply

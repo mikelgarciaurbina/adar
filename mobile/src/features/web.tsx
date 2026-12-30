@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ComponentType, type RefAttributes } from 'react'
 import { ActivityIndicator, Linking, View, type NativeSyntheticEvent, type ViewProps } from 'react-native'
 import { requireNativeView } from 'expo'
-import { ArrowLeft, ArrowRight, ExternalLink, Globe, LockKeyhole, RotateCw, X } from 'lucide-react-native'
+import { ArrowLeft, ArrowRight, ExternalLink, Globe, LockKeyhole, RotateCw, X } from '../components/icons'
 import { SERVICE_PORT, type Project } from '@adar/mobile-protocol'
 import { confirm, inform } from '../components/dialogs'
 import { Bar, Button, Dock, Empty, Hint, IconButton, Label, Tap, Title, fill, inset, row } from '../components/ui'

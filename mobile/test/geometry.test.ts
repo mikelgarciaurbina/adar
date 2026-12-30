@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { keepPane, halves, paneWidths, panelCount, sheetMargins, sheetPadding, movedDivider, panelLayout, panelSizes, keyboardPadding, noticeFrame } from '../src/theme/geometry'
+import { keepPane, halves, paneWidths, panelCount, sheetMargins, sheetPadding, movedDivider, panelLayout, panelSizes, keyboardPadding, noticeFrame, capped, measured, sheetHeight, titleShare, railMargins } from '../src/theme/geometry'
 
 const flat = {left:0,right:0,top:0,bottom:0}
 const safe = {left:12,right:22,top:44,bottom:26}
@@ -114,4 +114,45 @@ test('The tablet graph, commit diff and split PTYs keep independent proportions'
   assert.equal(last[1],256)
   assert.equal(last[2],end[2])
   assert.deepEqual(movedDivider([346,425],1,0,12),[256/771,0])
+})
+
+test('Very large text moves an action below its section title and never lets a badge outgrow its tab',()=>{
+  const room=390-32
+  // What is left beside the title, which keeps its share of the row.
+  const beside=(scale:number,action:number)=>room*(1-parseFloat(titleShare(scale))/100)-10>=action*Math.min(scale,2)
+  // "Siguiente pendiente" and its button measure some 160 pt at normal size.
+  assert.equal(beside(1,160),true)
+  for (const scale of [1.5,2.35,3.57]) assert.equal(beside(scale,160),false,String(scale))
+  // An icon beside a title stays where it was.
+  for (const scale of [1,1.35,3.57]) assert.equal(beside(scale,44),true,String(scale))
+  for (const scale of [.9,1,1.3]) assert.equal(capped(scale),scale)
+  assert.equal(capped(3.57),1.35)
+  assert.equal(capped(3.57,2),2)
+})
+
+test('A sheet leaves part of its page in sight, except on a short window or above the keyboard',()=>{
+  assert.equal(sheetHeight(844,47),844*.92)
+  assert.equal(sheetHeight(844,120),716)
+  assert.equal(sheetHeight(508,47),461)
+  assert.equal(sheetHeight(390,0),390)
+  assert.equal(sheetHeight(20,47),0)
+})
+
+test('The page under a sheet keeps its height while the keyboard is open, until the window changes',()=>{
+  const start=measured({window:'',height:0,full:0},'390x844',844)
+  const typing=measured(start,'390x844',508)
+  assert.deepEqual(typing,{window:'390x844',height:508,full:844})
+  assert.equal(measured(typing,'390x844',508),typing)
+  assert.equal(measured(typing,'390x844',844).height,844)
+  assert.equal(measured(typing,'844x390',300).full,300)
+})
+
+test('The side tabs share the axis of the clock and keep a margin on both sides',()=>{
+  // What iOS reports on an iPhone Duo, closed and open.
+  for (const duo of [{x:382,y:174,width:84,height:470,center:418},{x:867,y:124,width:84,height:511,center:903}]) {
+    const {paddingLeft:left,paddingRight:right}=railMargins(duo)
+    assert.deepEqual([left,right],[3,15])
+    assert.equal(duo.x+left+(duo.width-left-right)/2,duo.center)
+  }
+  assert.deepEqual(railMargins({x:0,y:0,width:84,height:400}),{paddingLeft:4,paddingRight:4})
 })

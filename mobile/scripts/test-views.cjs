@@ -99,6 +99,8 @@ async function terminalKeyboard(web) {
       field.dispatchEvent(new InputEvent('input', { bubbles:true, inputType:'insertText', data:'x' }))
     `)
     assert.deepEqual(await read(), [])
+    // WebKit puts the caret before a space the style collapses.
+    assert.equal(await web.executeJavaScript("getComputedStyle(document.querySelector('.xterm-helper-textarea')).whiteSpace"), 'pre')
     const text = 'abcdef0123456789'.repeat(2)
     await Promise.all([...text].map(insert))
     assert.deepEqual(await read(), [...text].map(letter => ['input', letter]))
@@ -310,5 +312,23 @@ async function editor({ send, last, frames, until, ok, root }) {
   await frames(6)
   post('sync')
   const after=last('state')
+  const large='Una línea de un documento largo\n'.repeat(2000)
+  post('init',{revision:12,text:large,editable:true})
+  await frames(5)
+  const quiet=last('state')
+  for (let i=0;i<4;i++) {post('insert',{text:'x'});await frames(2)}
+  ok(last('state')===quiet,'A long text was sent again on each key')
+  await until('state',v=>v.serial===4)
+  ok(last('state').text==='xxxx'+large,'A long text lost what was typed')
+  post('insert',{text:'y'})
+  post('blur')
+  ok(last('state').text==='xxxxy'+large,'Leaving the editor did not send its last changes')
+  for (const [path,text,unit] of [['Makefile','all:\n','\t'],['main.go','package main\n','\t'],['a.py','x = 1\n','    '],
+    ['a.py','if x:\n  y()\n','  '],['a.txt','a\n','  '],['a.ts','a {\n    b\n}\n','    ']]) {
+    post('init',{revision:10,path,text,editable:true})
+    post('tab')
+    post('sync')
+    ok(last('state').text===unit+text,'Tab does not indent '+path+' as the file is')
+  }
   ok(Math.abs(after.scroll-before.scroll)<32,'Scrolled twice restoring an existing offset: '+before.scroll+' to '+after.scroll)
 }

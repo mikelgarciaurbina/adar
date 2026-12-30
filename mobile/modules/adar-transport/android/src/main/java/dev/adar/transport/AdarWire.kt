@@ -7,6 +7,11 @@ import okio.BufferedSink
 import java.io.EOFException
 import java.io.IOException
 import java.nio.charset.CharacterCodingException
+import java.security.cert.CertificateException
+import java.security.cert.CertificateExpiredException
+import java.security.cert.CertificateNotYetValidException
+import javax.net.ssl.SSLHandshakeException
+import javax.net.ssl.SSLPeerUnverifiedException
 
 private const val responseLimit = 16L * 1024 * 1024
 internal const val frameLimit = 2L * 1024 * 1024
@@ -21,6 +26,18 @@ internal fun validDestination(ip: String, pin: String, route: String, token: Str
     parts.any { it.toIntOrNull() !in 0..255 || it.toInt().toString() != it }) return false
   if (route !in routes || !(digest.matches(pin) || (route == "ping" && prefix.matches(pin)))) return false
   return if (route == "ping" || route == "claim") token.isEmpty() else digest.matches(token)
+}
+
+// The paired certificate can also be out of date, or this device's clock wrong.
+internal fun refusal(error: Throwable): String {
+  if (error is SSLPeerUnverifiedException) return "PIN"
+  if (error !is SSLHandshakeException) return "OFFLINE"
+  val causes = generateSequence<Throwable>(error) { it.cause }
+  return when {
+    causes.any { it is CertificateExpiredException || it is CertificateNotYetValidException } -> "CERTIFICATE"
+    causes.any { it is CertificateException } -> "PIN"
+    else -> "OFFLINE"
+  }
 }
 
 // A library retry must never turn a failed write into a second POST.

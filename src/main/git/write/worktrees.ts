@@ -30,6 +30,44 @@ async function newFolder(value: unknown): Promise<string> {
   return abs
 }
 
+/** Where disks are mounted: a folder missing right there is a disk that is not connected. */
+const MOUNT_PARENTS = process.platform === 'darwin' ? [/^\/Volumes$/, /^\/Network(?:\/.*)?$/, /^\/System\/Volumes$/]
+  : process.platform === 'win32' ? [/^\\\\wsl(?:\$|\.localhost)\\[^\\]+\\mnt$/i]
+  : [/^\/mnt$/, /^\/media(?:\/[^/]+)?$/, /^\/run\/media(?:\/[^/]+)?$/, /^\/net(?:\/[^/]+)?$/]
+
+/**
+ * Why a worktree's folder may be missing without having been deleted, or null when it was: the nearest folder above it
+ * that is still there tells. In doubt it is its disk, since git would forget a worktree whose work is still on it.
+ */
+export async function missingDisk(target: string): Promise<string | null> {
+  const unplugged = `The disk of ${target} is not connected. Reconnect it before pruning.`
+  const parent = path.dirname(path.resolve(target))
+  let above = parent
+  for (;;) {
+    try {
+      // Through links: one that leads nowhere is a folder that is not there.
+      if ((await fs.stat(above)).isDirectory()) break
+      return null
+    } catch (err) {
+      const code = (err as NodeJS.ErrnoException).code
+      if (code !== 'ENOENT' && code !== 'ENOTDIR') return unplugged
+    }
+    const to = await fs.readlink(above).catch(() => null)
+    if (to !== null) return missingDisk(path.join(path.resolve(path.dirname(above), to), path.relative(above, target))).then((why) => why && unplugged)
+    // A drive or a network share that does not answer.
+    if (above === path.dirname(above)) return unplugged
+    above = path.dirname(above)
+  }
+  const real = await fs.realpath(above).catch(() => null)
+  if (real === null || MOUNT_PARENTS.some((re) => re.test(real))) return unplugged
+  if (above === parent) return null
+  // Folders at the top of the disk are mounted more often than deleted.
+  if (process.platform !== 'win32' && real === '/') return unplugged
+  // A disk can be mounted anywhere, on a folder that stays there with nothing in it.
+  const names = await fs.readdir(above).catch(() => [])
+  return names.length ? null : `${above} is empty. Reconnect the disk of ${target} or, if its folder was deleted, delete ${above} too before pruning.`
+}
+
 /** A scoped caller rechecks its grants and reviewed metadata at the last
  * possible point, after list/realpath calls and after the repository lock. */
 export function createWorktreeWriteOps(ctx: GitContext, check?: (entries: ListedWorktree[])=>void): WorktreeOps {
@@ -107,8 +145,8 @@ export function createWorktreeWriteOps(ctx: GitContext, check?: (entries: Listed
         if (!list.length) throw invalid('Could not inspect the worktrees')
         for (const w of list) {
           if (!w.prunable || w.locked) continue
-          const parent = await fs.lstat(path.dirname(w.path)).catch(() => undefined)
-          if (!parent?.isDirectory()) throw invalid('A worktree parent folder is unavailable. Reconnect its disk before pruning.')
+          const why = await missingDisk(w.path)
+          if (why) throw invalid(why)
         }
         check?.(list)
         await ctx.git(repo, ['worktree', 'prune'])

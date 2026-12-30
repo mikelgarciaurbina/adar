@@ -5,7 +5,7 @@ import { beginCombination, buildTree, conflictDraft, incorporate, keepEndings, l
 import { pageAddress, privatePage } from '../src/features/webModel'
 import { indexMarkdown, bookmark, recordPosition, readingY } from '../src/features/markdownPosition'
 import { parseMarkdown } from '@adar/core/markdown'
-import { bufferKey, pendingDestination, receiveFile, restrictBuffers, updateBuffer, useBuffers } from '../src/stores/buffers'
+import { bufferKey, pendingDestination, putAway, receiveFile, restrictBuffers, updateBuffer, useBuffers } from '../src/stores/buffers'
 
 const listing:Data['files']={
   files:['README.md','src/api.ts','src/v2/util.ts','src/v1/util.ts','nested/.git/config'],
@@ -108,6 +108,28 @@ test('Dirty files keep their own base and cursor. Only authorized buffers surviv
   restrictBuffers([])
   assert.deepEqual(useBuffers.getState().all,{})
 })
+test('A closed file keeps its place and not its text, unless there is something to save',()=>{
+  const key=bufferKey('p','notes.md')
+  const file=(text:string,version:string)=>({text,version,size:text.length,bom:false})
+  const state=()=>useBuffers.getState()
+  const open=()=>receiveFile('p','notes.md',undefined,file('SECRET','1'))
+  open()
+  updateBuffer(key,{text:'mine'})
+  putAway(key)
+  assert.equal(state().all[key].text,'mine')
+  updateBuffer(key,{text:'SECRET',cursor:3,scroll:90,mode:'source',undo:'SECRET'})
+  putAway(key)
+  assert.equal(state().all[key],undefined)
+  assert.ok(!JSON.stringify(state()).includes('SECRET'))
+  open()
+  assert.deepEqual([state().all[key].cursor,state().all[key].scroll,state().all[key].mode],[3,90,'source'])
+  putAway(key)
+  receiveFile('p','notes.md',undefined,file('other','2'))
+  assert.deepEqual([state().all[key].cursor,state().all[key].mode],[0,'source'])
+  putAway(key)
+  restrictBuffers([])
+  assert.deepEqual(state().places,{})
+})
 test('Late Mac acknowledgement preserves newer typing and an unavailable folder preserves authorized work',()=>{
   const text=(text:string,version:string)=>({text,version,size:text.length,bom:false})
   const key=bufferKey('p','draft','5')
@@ -137,6 +159,16 @@ test('Overlaps retain both proposals, ordinary Markdown underlines never count a
   assert.equal(incorporate('a\nb\n','a\n','a\nB\n'),undefined)
   assert.equal(incorporate('a\nb\n','A\nb\n','a\nB\n'),'A\nB\n')
   assert.equal(incorporate('a\nb\n','A\nb\n','a\nextra\nb\n'),undefined)
+})
+test('A line both sides removed from, or added to, a run of equal ones is not removed or added twice',()=>{
+  const j=(lines:string)=>lines.split(' ').map(line=>line+'\n').join('')
+  assert.equal(incorporate(j('a c y y b b b d b x d d d c y'),j('c y y b b d b x d d d c y'),j('a c y y b b d b x d d d c y')),undefined)
+  assert.equal(incorporate(j('a b b d'),j('A b b b d'),j('a b b b d')),undefined)
+  assert.equal(incorporate(j('} a a a - a } a a b a b } }'),j('} a a - a a } a a b a b } }'),j('} a a a - a a } a a b a } }')),undefined)
+  // Two replaced lines, or changes in other places, are still combined.
+  assert.equal(incorporate(j('b b b'),j('c b b'),j('b b d')),j('c b d'))
+  assert.equal(incorporate(j('x b b d'),j('y b b d'),j('x b d')),j('y b d'))
+  assert.equal(incorporate(j('a b c d e'),j('b c d e'),j('a b c d')),j('b c d'))
 })
 test('Typing after leaving the comparison and later Mac changes cannot be overwritten by a stale combination',()=>{
   const data=(text:string,version:string)=>({text,version,size:text.length,bom:false})

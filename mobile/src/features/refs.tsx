@@ -1,16 +1,19 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { FlatList, View } from 'react-native'
-import { Archive, ChevronLeft, Cloud, Ellipsis, Folder, FolderGit2, GitBranch, GitBranchPlus, History, Plus, Tag } from 'lucide-react-native'
+import { Archive, ChevronDown, ChevronLeft, Cloud, Ellipsis, Folder, FolderGit2, GitBranch, GitBranchPlus, History, Plus, Tag } from '../components/icons'
 import type { Project, Workspace } from '@adar/mobile-protocol'
+import { pluralize } from '@adar/core/plural'
 import { Bar, Button, Card, Dot, Empty, Find, Hint, IconButton, Label, Row, Scroll, Section, Tag as Badge, Tap, Title, Toggle, age, fill, inset, row } from '../components/ui'
-import { ask, choose } from '../components/dialogs'
+import { choose } from '../components/dialogs'
 import { permitted, useOnline, useRead } from '../connection/session'
 import { pop, selectProject, show, useFilter, useNavigation, type RefSection } from '../stores/navigation'
-import { useTheme } from '../theme'
+import { hue, useTheme } from '../theme'
 import { stashTitle } from './stashModel'
-import { DiffRows, Wait, confirmGit, join, newBranch, newTag, openCommit, short, stashChanges, useWorkspace, type Ref } from './git'
+import { DiffRows, Wait, askName, confirmGit, join, newBranch, newTag, openCommit, short, stashChanges, useWorkspace, type Ref } from './git'
 import { refDescription, refMenu, stashMenu, worktreeTitle, type Stash } from './refActions'
 import { filterGraph } from './graph'
+import { historyPages, laneColours, tipColours } from './graphModel'
+import { useHistory } from './history'
 import { Cleanup } from './cleanup'
 import { Trees } from './worktrees'
 import { Remotes } from './remotes'
@@ -78,11 +81,11 @@ function Stashes({p,w}:{p:Project;w:Workspace}) {
     {(!text && w.refs.stashes.length<4)?null:<Bar><Find value={text} set={set} placeholder="Buscar por mensaje o rama" /></Bar>}
     <FlatList style={[fill,{width:'100%',maxWidth:760,alignSelf:'center'}]} data={entries} keyboardShouldPersistTaps="handled"
       keyExtractor={s=>s.ref+'/'+s.sha}
-      ListHeaderComponent={entries.length?<Section title={entries.length===1?'1 guardado':entries.length+' guardados'}/>:undefined}
+      ListHeaderComponent={entries.length?<Section title={pluralize(entries.length,'guardado')}/>:undefined}
       renderItem={({item:s})=>
         <View style={[inset,{marginBottom:10}]}>
           <View style={[row,{gap:0,backgroundColor:t.panel,borderRadius:12}]}>
-            <View style={fill}><Row title={stashTitle(s)} selected={s===selected} end={false}
+            <View style={fill}><Row title={stashTitle(s)} expanded={s===selected} style={s===selected && {backgroundColor:t.selected}} end={false}
               note={join(age(s.date),'sobre '+short(s.baseSha),s.branch)} lines={2}
               onPress={()=>s===selected?openCommit(p,s.sha,false,s.index):expand(s.sha)}/></View>
             <IconButton icon={Ellipsis} color={t.mid} label={'Acciones de '+s.ref} onPress={()=>stashMenu(p,w,s)}/>
@@ -100,6 +103,15 @@ function Branches({p,w,embedded}:{p:Project;w:Workspace;embedded?:boolean}) {
   const [filter,set] = useFilter(p.id+'.branches')
   const [folders,group] = useFilter(p.id+'.folders')
   const [expanded,toggle] = useState<Set<string>>(new Set())
+  // Only what the graph has already read: this list asks for nothing else.
+  const log = useHistory(p.id,{history:w.history},false)
+  const colours = useMemo(()=>tipColours(historyPages(log.data?.pages??[]),w),[log.data,w])
+  const {lanes} = laneColours(t,p.color,colours.get(w.head.sha??''))
+  const dot = (r:Ref) => {
+    if (r.isHead) return hue(t,p.color)
+    const lane = colours.get(r.sha)
+    return lane===undefined ? t.dim : lanes[lane%lanes.length]
+  }
   const test = (s:string) => s.toLowerCase().includes(filter.trim().toLowerCase())
   const allowed = permitted(p,'git')
   const local = w.refs.branches.filter(r=>test(r.name))
@@ -134,12 +146,12 @@ function Branches({p,w,embedded}:{p:Project;w:Workspace;embedded?:boolean}) {
           ...w.keptBranches.map(r=>({label:r,value:r,note:'Toca para retirar la regla'}))
         ])
         if (rule===null) return
-        const pattern = rule || await ask('Nunca limpiar','Por ejemplo, release/*','',{mono:true})
+        const pattern = rule || await askName('Nunca limpiar','Por ejemplo, release/*','',{mono:true})
         if (pattern) return confirmGit(p,w,{kind:'keep',branch:pattern,keep:!rule},rule?'Retirar regla':'Guardar regla',pattern,!!rule)
       }
     }
   }
-  type Item = {id:string;header:string;menu?:boolean}|{id:string;r:Ref;i:number}|{id:string;folder:string;count:number}
+  type Item = {id:string;header:string;menu?:boolean}|{id:string;r:Ref}|{id:string;folder:string;count:number}
   const entries:Item[] = []
   function add(list:Ref[],header:string,menu=false) {
     if (!list.length && !menu) return
@@ -150,14 +162,13 @@ function Branches({p,w,embedded}:{p:Project;w:Workspace;embedded?:boolean}) {
       const found = groups.get(prefix)
       if (!found) groups.set(prefix,[r]); else found.push(r)
     }
-    let i=0
     for (const [prefix,rs] of groups) {
       if (prefix) {
         const id=header+prefix
         entries.push({id,folder:prefix,count:rs.length})
         if (!expanded.has(id)) continue
       }
-      for (const r of rs) entries.push({id:r.fullName,r,i:i++})
+      for (const r of rs) entries.push({id:r.fullName,r})
     }
   }
   add(local,'Locales',true)
@@ -165,7 +176,7 @@ function Branches({p,w,embedded}:{p:Project;w:Workspace;embedded?:boolean}) {
   if (filter) add(tags,'Tags')
   return <>
     <Bar style={{gap:3,paddingLeft:embedded?12:2,paddingRight:4}}>
-      {!embedded && <IconButton icon={ChevronLeft} label="Volver" width={34} onPress={pop} />}
+      {!embedded && <IconButton icon={ChevronLeft} label="Volver" onPress={pop} />}
       <Find value={filter} set={set} placeholder="Buscar rama o tag" />
       <IconButton icon={GitBranchPlus} label="Crear rama" disabled={!allowed} onPress={()=>newBranch(p,w)} />
     </Bar>
@@ -177,16 +188,17 @@ function Branches({p,w,embedded}:{p:Project;w:Workspace;embedded?:boolean}) {
       renderItem={({item})=>{
         if ('header' in item) return <Section title={item.header}
           end={item.menu && <IconButton label="Acciones de ramas" icon={Ellipsis} onPress={options} />} />
-        if ('folder' in item) return <Row icon={Folder} title={item.folder} note={item.count===1?'1 rama':item.count+' ramas'} selected={expanded.has(item.id)} onPress={()=>{
+        if ('folder' in item) return <Row icon={Folder} title={item.folder} note={pluralize(item.count,'rama')} expanded={expanded.has(item.id)}
+          end={expanded.has(item.id)?<ChevronDown size={18} color={t.dim}/>:undefined} onPress={()=>{
           const next = new Set(expanded)
           if (next.has(item.id)) next.delete(item.id); else next.add(item.id)
           toggle(next)
         }} />
-        const {r,i} = item
+        const {r} = item
         const diff = join(!!r.ahead && '↑'+r.ahead,!!r.behind && '↓'+r.behind)
         return <Tap style={[row,inset,{minHeight:50,paddingVertical:8}]} onPress={()=>refMenu(p,w,r,filterGraph)}
           label={r.name+' · '+refDescription(r)}>
-          <Dot color={t.lanes[i%t.lanes.length]} halo={r.isHead} hollow={!r.isHead} />
+          <Dot color={dot(r)} halo={r.isHead} hollow={!r.isHead} />
           <View style={[fill,{gap:2}]}>
             <Label mono strong={r.isHead} size={14} lines={2}>{r.name}</Label>
             {r.type==='branch' ? <Hint lines={1} size={12}>
@@ -196,7 +208,7 @@ function Branches({p,w,embedded}:{p:Project;w:Workspace;embedded?:boolean}) {
           {r.worktree ? <Badge>worktree</Badge> : !!diff && <Hint color={t.accent}>{diff}</Hint>}
         </Tap>
       }}
-      ListFooterComponent={filter ? <Hint style={[inset,{paddingVertical:16}]}>{results===1?'1 resultado':results+' resultados'}</Hint> : <>
+      ListFooterComponent={filter ? <Hint style={[inset,{paddingVertical:16}]}>{pluralize(results,'resultado')}</Hint> : <>
         <Section title="Worktrees" end={<IconButton icon={Plus} label="Gestionar worktrees" onPress={()=>open('worktrees')} />} />
         {trees.data?.map(r=><Row key={r.project} icon={r.isCurrent?FolderGit2:Folder} title={r.name} color={r.isCurrent?t.accent:t.mid}
           note={r.isCurrent?'Esta carpeta':r.branch ?? short(r.sha)} onPress={()=>open('worktrees')} />)}
