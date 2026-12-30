@@ -758,6 +758,8 @@ private hosts). Clean-room implementation: never copy GitKraken code, assets or 
   (`{"size":[1200,700]}`), or cut to the dialog it shows. Agents in them are stand-ins: `terminalLaunchers` in the seeded
   settings pointing at scripts named `claude` and `codex` that print a session, set the terminal's title and append
   `"$ADAR_TERMINAL" working` or `asks <text>` to `"$ADAR_SIGNALS"`, then wait (`exec cat`). Never the real programs.
+  `scripts/screenshots/` (macOS) does this for most of them: `projects.sh <workdir>` takes the ones with agents and
+  `guides.sh <workdir>` eleven of the guides'. Look at them, then `projects-install.py` or `guides-install.py` puts them in place.
 - Pull requests without touching GitHub, GitLab, Bitbucket or Azure DevOps: unpackaged builds send API calls to
   `ADAR_GITHUB_API=http://127.0.0.1:<port>` / `ADAR_BITBUCKET_API=http://127.0.0.1:<port>` / `ADAR_GITLAB_URL=http://127.0.0.1:<port>`
   (gitlab.com's stand-in; its API under `/api/v4`) / `ADAR_AZURE_URL=http://127.0.0.1:<port>` (dev.azure.com's stand-in;
