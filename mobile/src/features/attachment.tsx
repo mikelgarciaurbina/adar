@@ -64,7 +64,7 @@ export async function chooseImage(target:string,current:()=>boolean) {
   const image=format && Skia.Image.MakeImageFromEncoded(Skia.Data.fromBase64(data))
   if (!format || !image || image.width()*image.height()>MAX_PIXELS) { notify('Could not read the image. Choose a PNG or JPEG.');return }
   const suggested=(asset.fileName??'').replace(/[\/\\\p{Cc}\p{Cf}]/gu,'-').trim()
-  const file=!suggested || suggested.length>200 || checkNewPath(suggested) ? 'captura.'+(format==='PNG'?'png':'jpg'):suggested
+  const file=!suggested || suggested.length>200 || checkNewPath(suggested) ? 'screenshot.'+(format==='PNG'?'png':'jpg'):suggested
   const meta=pictureLabel({format,bytes:byteLength(data)})
   const approved=await transfer('Send a screenshot to the Mac',<View style={[inset,{gap:14}]}>
     <View style={row}>

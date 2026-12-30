@@ -8,7 +8,7 @@ export const fileMarks:Record<Change['status'],readonly [letter:string,name:stri
   copied:['C','Copied'],typechange:['T','Type changed'],conflicted:['!','Conflicted']
 }
 export function lineCounts({additions,deletions,binary}:Pick<Change,'additions'|'deletions'|'binary'>) {
-  if (binary) return 'binario'
+  if (binary) return 'binary'
   return [additions && pluralize(additions,'added line'),
     deletions && pluralize(deletions,'deleted line')].filter(Boolean).join(', ')
 }

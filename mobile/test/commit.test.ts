@@ -369,7 +369,7 @@ test('a new file is marked A, and only the counts that the Mac sent are said',()
   assert.equal(lineCounts({}),'')
   assert.equal(lineCounts({additions:1,deletions:0}),'1 added line')
   assert.equal(lineCounts({additions:6,deletions:2}),'6 added lines, 2 deleted lines')
-  assert.equal(lineCounts({binary:true}),'binario')
+  assert.equal(lineCounts({binary:true}),'binary')
 })
 test('moving a branch says what it leaves behind, wherever it was asked from',()=>{
   const from={name:'topic',sha:a}
