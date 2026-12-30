@@ -55,17 +55,17 @@ class Socket extends EventEmitter {
 const KEEP = 300_000
 function setup() {
   let now = 1_000_000
-  let output = '', offset = 0
+  let output = '', offset = 0, cut = false
   const typed: string[] = []
   const folder = { id: 'project', path: '/repo', owner: '/repo' }
   const device = { id: 'phone', name: 'Phone', access: [{ project: 'project', grants: ['status', 'output', 'terminal'] }] } as unknown as Paired
   const info = { id: 't1', owner: '/repo', title: 'one', state: 'working', reminders: [] } as unknown as TerminalInfo
   let sessions = [info]
   const manager = {
-    observe: vi.fn(), restoreDesktopGrid: vi.fn(), list: () => sessions,
+    observe: vi.fn(), restoreDesktopGrid: vi.fn(), redraw: vi.fn(), list: () => sessions,
     snapshot: () => {
       if (!sessions.length) throw new Error('Terminal ended')
-      return { cols: 80, rows: 24, owner: '/repo', startedAt: 5, offset, replay: output, initial: '', temporary: false }
+      return { cols: 80, rows: 24, owner: '/repo', startedAt: 5, offset, replay: output, initial: '', mouse: cut ? '\x1b[?1000h\x1b[?1006h' : '', cut, temporary: false }
     },
     writeRemote: vi.fn((_: string, data: string) => { typed.push(data) })
   }
@@ -85,7 +85,7 @@ function setup() {
     streams.accept(ws as unknown as WebSocket, device, () => true)
     return ws
   }
-  return { streams, manager, typed, print, connect, info, all: () => output, offset: () => offset,
+  return { streams, manager, typed, print, connect, info, all: () => output, offset: () => offset, fullScreen: () => { cut = true },
     end: () => { streams.exit('t1', manager.snapshot()); sessions = [] }, pass: (ms: number) => { now += ms }, revoke: () => { current = false } }
 }
 const watch: Inbound = { type: 'watch', id: 't1', project: 'project' }
@@ -159,6 +159,22 @@ describe('a program that prints more than the phone can read', () => {
       if (revoke) expect(ws.last('end')).toBeUndefined()
       else expect(ws.last('end')?.gap).toBe(true)
     }
+  })
+
+  it('has a full-screen program drawn again instead of calling its old drawing a gap', () => {
+    const f = setup()
+    f.fullScreen()
+    f.print('x'.repeat(KEEP + 10))
+    const ws = f.connect()
+    ws.say(watch)
+    expect(ws.last('stream')).toMatchObject({ reset: true, gap: false, mouse: '\x1b[?1000h\x1b[?1006h' })
+    expect(f.manager.redraw).toHaveBeenCalledTimes(1)
+    // One that goes on where it was has its screen whole.
+    ws.read()
+    ws.say({ ...watch, from: ws.next, startedAt: 5 })
+    expect(ws.last('stream')).toMatchObject({ reset: false })
+    expect(ws.last('stream')).not.toHaveProperty('mouse')
+    expect(f.manager.redraw).toHaveBeenCalledTimes(1)
   })
 
   it('goes on without a gap while the replay still has what is missing', () => {

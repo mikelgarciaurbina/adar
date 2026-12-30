@@ -4,6 +4,8 @@ const MAX = 400_000
 const KEEP = 300_000
 type State = 'text' | 'escape' | 'intermediate' | 'csi' | 'osc' | 'string'
 const TOGGLES = [1, 6, 7, 25, 45, 66, 1049, 2004] as const
+// How a program asks to hear of the mouse. Whoever starts drawing it late has to know, or its wheel reaches nobody.
+const MOUSE = [1000, 1002, 1003, 1006] as const
 
 export class TerminalReplay {
   text = ''
@@ -19,6 +21,15 @@ export class TerminalReplay {
       if (on !== undefined && on !== (n === 7 || n === 25)) result += '\x1b[?' + n + (on ? 'h' : 'l')
     }
     return result
+  }
+
+  get mouse(): string {
+    return MOUSE.filter((n) => this.modes.get(n)).map((n) => '\x1b[?' + n + 'h').join('')
+  }
+
+  /** A program that draws the whole screen says once what does not change. That was cut: what is left has holes in it. */
+  get cut(): boolean {
+    return !!this.modes.get(1049) && !this.text.includes('\x1b[?1049')
   }
 
   append(value: string) {
@@ -65,7 +76,7 @@ export class TerminalReplay {
       if ((c === 'h' || c === 'l') && this.params.length <= 96 && /^\?[\d;]+$/.test(this.params)) {
         for (const value of this.params.slice(1).split(';')) {
           const n = value === '47' || value === '1047' ? 1049 : Number(value)
-          if (TOGGLES.some(mode => mode === n)) this.modes.set(n, c === 'h')
+          if ([...TOGGLES, ...MOUSE].some(mode => mode === n)) this.modes.set(n, c === 'h')
         }
       }
       this.state = 'text'

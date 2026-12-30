@@ -207,10 +207,10 @@ Con permiso, un toque en la terminal basta para escribir en ella. Salir de la ap
 
 | Situación | Comportamiento esperado |
 | --- | --- |
-| Teclado abierto | Cursor y última línea visibles. Fila accesoria para Esc, Tab, Ctrl, Alt, flechas y combinaciones como Ctrl+C para interrumpir. Indicador de modificador activo y forma de cancelarlo. |
+| Teclado abierto | Cursor y última línea visibles. Esc, Tab, Ctrl, Alt, flechas y combinaciones como Ctrl+C para interrumpir se despliegan sobre la barra con un botón. Indicador de modificador activo y forma de cancelarlo. |
 | Entrada directa | Teclas al programa enfocado, sin autocorrección. El mensaje a un agente se escribe en su propia terminal. Allí el Intro del teclado añade una línea y un botón en pantalla envía. En una shell, Intro ejecuta. Probar acentos y teclado físico. |
 | Pegar y copiar | Selección táctil y copia explícita. En una shell, previsualizar pegados de varias líneas o con saltos finales y advertir si pueden ejecutar comandos. En el mensaje de un agente entran sin preguntar. Rechazar los caracteres de control. |
-| Salida continua | Leer hacia atrás sin saltos. Botón «Ir al final» y marca de nueva salida. Señalar si falta historial. Reconectar sin duplicar texto ni bloquear el proceso del Mac. |
+| Salida continua | Leer hacia atrás sin saltos, también en un programa a pantalla completa que guarda su propio historial. Botón «Ir al final» y marca de nueva salida. Señalar si falta historial. Reconectar sin duplicar texto ni bloquear el proceso del Mac. |
 
 ### T03 · Espacio y herramientas · B
 

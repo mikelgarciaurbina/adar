@@ -1033,7 +1033,9 @@ describe('what a terminal and its agent say, without a real shell', () => {
     const dir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), 'adar-fake-')))
     let say: (s: string) => void = () => {}
     let exit: (e: { exitCode: number }) => void = () => {}
-    const pty = { pid: 1, process: 'claude', onData: (f: typeof say) => (say = f), onExit: (f: typeof exit) => (exit = f), write() {}, resize() {}, pause() {}, resume() {}, kill: () => exit({ exitCode: 0 }) }
+    const pty = { pid: 1, process: 'claude', onData: (f: typeof say) => (say = f), onExit: (f: typeof exit) => (exit = f), write() {}, cols: 80, rows: 24, sizes: [] as string[],
+      resize(cols: number, rows: number) { Object.assign(pty, { cols, rows }); pty.sizes.push(cols + 'x' + rows) },
+      pause() {}, resume() {}, kill: () => exit({ exitCode: 0 }) }
     const states: Array<string | null> = []
     const manager = new TerminalManager({
       emit: (e) => void (e.type === 'terminal-info' && states.push(e.info.state)),
@@ -1044,7 +1046,7 @@ describe('what a terminal and its agent say, without a real shell', () => {
       load: async () => ({ spawn: () => pty }) as never
     })
     const info = await manager.open({ owner: dir, cwd: dir, cols: 80, rows: 24 })
-    return { dir, manager, id: info.id, states, say: (s: string) => say(s), done: () => (manager.dispose(), fs.rmSync(dir, { recursive: true, force: true })) }
+    return { dir, manager, pty, id: info.id, states, say: (s: string) => say(s), done: () => (manager.dispose(), fs.rmSync(dir, { recursive: true, force: true })) }
   }
 
   it('says whether it was drawn before', async () => {
@@ -1053,6 +1055,28 @@ describe('what a terminal and its agent say, without a real shell', () => {
     expect(t.manager.attach(t.id)).toMatchObject({ replay: 'hello', again: false })
     t.manager.detachAll()
     expect(t.manager.attach(t.id)).toMatchObject({ again: true })
+    t.done()
+  })
+
+  it('has a program that draws the whole screen draw it again when its first drawing is gone', async () => {
+    const t = await setup()
+    t.say('\x1b[?1049h\x1b[?1000h\x1b[?1006h' + 'x'.repeat(300_000))
+    t.manager.attach(t.id)
+    expect(t.pty.sizes).toEqual([])
+    t.say('y'.repeat(200_000))
+    // One row less and back, which nobody is told: to them it has the size it had.
+    expect(t.manager.attach(t.id).replay).toMatch(/^\x1b\[\?1049h\x1b\[\?1000h\x1b\[\?1006hx/)
+    expect(t.manager.snapshot(t.id)).toMatchObject({ cols: 80, rows: 24, cut: true })
+    // A window that draws it says the size it has: that is no reason to stop.
+    t.manager.resize(t.id, 80, 24)
+    t.manager.redraw(t.id)
+    expect(t.pty.sizes).toEqual(['80x23'])
+    await vi.waitFor(() => expect(t.pty.sizes).toEqual(['80x23', '80x24']))
+    // Another size is: it draws itself again for that one.
+    t.manager.redraw(t.id)
+    t.manager.resize(t.id, 100, 40)
+    await new Promise((done) => setTimeout(done, 200))
+    expect(t.pty.sizes.slice(2)).toEqual(['80x23', '80x24', '100x40'])
     t.done()
   })
 

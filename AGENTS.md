@@ -97,7 +97,8 @@ private hosts). Clean-room implementation: never copy GitKraken code, assets or 
   - `terminal/` — the terminals Adar runs: `manager.ts` (`TerminalManager`: a pseudo-terminal with the user's login shell
     per terminal, node-pty loaded on first use; a launcher's program runs first and the shell takes over when it ends;
     recent output is kept for a UI that starts drawing later and sent on in batches, held back when far ahead of the
-    window; the output is read for signals and the state sent as 'terminal-info' events; Claude Code is started with
+    window; a program that draws the whole screen, once its first drawing is no longer kept, is made to draw it again:
+    `redraw`, one row less for a moment; the output is read for signals and the state sent as 'terminal-info' events; Claude Code is started with
     `--settings <userData>/terminal/claude-hooks.json`, hooks that append a line to `<userData>/terminal/signals`
     (`$ADAR_SIGNALS`: a hook has no terminal to print to), which the manager watches (its Stop hook also passes on
     `session_crons`, what the session has set for later, without what each reminder will ask or anything else the hook

@@ -220,6 +220,8 @@ export const outbound = z.discriminatedUnion('type', [
   z.object({ type: z.literal('revoked') }),
   z.object({ type: z.literal('stream'), id: opaqueId, channel: z.uint32(), cols: z.number(), rows: z.number(),
     initial: z.string().max(80).regex(/^(?:\x1b\[\?(?:1|6|7|25|45|66|1049|2004)[hl]){1,8}$/).optional(),
+    // Apart from the other modes, which an earlier phone checks one by one.
+    mouse: z.string().max(40).regex(/^(?:\x1b\[\?100[0236]h){1,4}$/).optional(),
     from: z.int().nonnegative(), reset: z.boolean(), gap: z.boolean(), startedAt: z.number(), temporary:z.boolean().optional() }),
   z.object({ type: z.literal('end'), id: opaqueId, gap: z.boolean().optional() }),
   z.object({ type: z.literal('resize'), id: opaqueId, cols: z.number(), rows: z.number(), temporary:z.boolean().optional() }),

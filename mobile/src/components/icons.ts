@@ -48,6 +48,7 @@ export { default as CloudDownload } from 'lucide-react-native/icons/cloud-downlo
 export { default as Code } from 'lucide-react-native/icons/code'
 export { default as Coffee } from 'lucide-react-native/icons/coffee'
 export { default as Columns2 } from 'lucide-react-native/icons/columns-2'
+export { default as Command } from 'lucide-react-native/icons/command'
 export { default as Copy } from 'lucide-react-native/icons/copy'
 export { default as CornerDownLeft } from 'lucide-react-native/icons/corner-down-left'
 export { default as Database } from 'lucide-react-native/icons/database'

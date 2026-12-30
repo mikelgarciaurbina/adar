@@ -259,6 +259,81 @@ async function terminal({ send, last, frames, until, ok, messages, root }) {
   send('init', { size: 13, family: 'geist', alt: false, ticket: 0 })
   await frames()
   ok(!last('input'), 'Changing the terminal font sent input')
+
+  // A program that draws the whole screen keeps what is above to itself, and
+  // has to be asked for it. The view says so and never which keys to type.
+  const wait = ms => new Promise(resolve => setTimeout(resolve, ms))
+  const wheels = () => messages.filter(m => m.type === 'wheel').map(m => m.value)
+  const rows = up => wheels().filter(w => w.up === up).reduce((n, w) => n + w.count, 0)
+  const page = n => '\x1b[H' + Array.from({ length: 20 }, (_, i) => 'row ' + (n + i) + '\x1b[K').join('\r\n')
+  const draw = async data => {
+    messages.length = 0
+    send('write', { data, end: 1, generation: 3 })
+    await until('drawn', d => d?.length === data.length)
+  }
+  const swipe = async (from, to, { ms = 8, hold = 0 } = {}) => {
+    touch('touchstart', 30, from)
+    for (let i = 1; i <= 10; i++) { await wait(ms); touch('touchmove', 30, from + (to - from) * i / 10) }
+    if (hold) await wait(hold)
+    touch('touchend', 30, to)
+  }
+  root.style.height = '415px'
+  send('reset', { generation: 3 })
+  send('resize', { cols: 40, rows: 20 })
+  await draw('\x1b[?1049h\x1b[?1000h\x1b[?1003h' + page(50))
+  await swipe(60, 260, { hold: 90 })
+  await wait(60)
+  ok(!wheels().length, 'The wheel was told in words this program does not know')
+  await draw('\x1b[?1006h')
+  await swipe(60, 260, { ms: 20, hold: 90 })
+  await wait(80)
+  ok(!wheels().length && !last('away'), 'Someone who may only read was offered what is above')
+  send('init', { size: 13, family: 'geist', alt: false, ticket: 0, wheel: true })
+  await frames()
+  await swipe(60, 260, { ms: 20, hold: 90 })
+  await wait(80)
+  const height = screen.clientHeight / 20
+  ok(Math.abs(rows(true) - 200 / height) <= 1.5 && !rows(false), 'The text did not keep to the finger: ' + rows(true) + ' of ' + 200 / height)
+  ok(wheels().length <= 6, 'So many turns of the wheel make Claude Code run: ' + wheels().length)
+  ok(wheels().every(w => w.hears === 'wheel' && w.x > 0 && w.x <= 40 && w.y > 0 && w.y <= 20), 'The wheel turned outside the terminal')
+  await draw(page(38))
+  ok(!messages.some(m => m.type === 'away' && m.value === 'new') && !messages.some(m => m.type === 'tap'), 'Scrolling passed for new output or a tap')
+  // Back at the end in one step, further than it went.
+  send('bottom')
+  ok(rows(false) > 200 / height && last('away') === false, 'There was no way back to the end')
+  // One that has nothing above moves nothing, so there is nowhere to go back.
+  messages.length = 0
+  await swipe(60, 260, { ms: 20, hold: 90 })
+  await until('away', away => away === true)
+  await wait(800)
+  ok(last('away') === false, 'It offers to go back from where nothing moved')
+  ok(new Set(wheels().map(w => w.gesture)).size === 1, 'What goes on by itself cannot be told from another touch')
+  // A flick goes on after the finger, slows down and stops at a touch, which
+  // is no tap.
+  messages.length = 0
+  await swipe(100, 260)
+  await wait(60)
+  const lifted = rows(true)
+  await wait(400)
+  ok(rows(true) > lifted + 5, 'A flick stopped with the finger')
+  touch('touchstart', 30, 100)
+  touch('touchend', 30, 100)
+  await wait(70)
+  const caught = rows(true)
+  await wait(200)
+  ok(rows(true) === caught && !messages.some(m => m.type === 'tap'), 'A touch did not stop it, or opened the keyboard')
+  root.dispatchEvent(new WheelEvent('wheel', { deltaY: 60, clientX: 30, clientY: 60, bubbles: true, cancelable: true }))
+  await wait(70)
+  ok(rows(false) > 0, 'A trackpad does not scroll the program')
+  // less hears no mouse. Outside the whole screen the history is here.
+  await draw('\x1b[?1000l\x1b[?1003l\x1b[?1006l')
+  await swipe(60, 160, { hold: 90 })
+  await wait(60)
+  ok(wheels().length && wheels().every(w => w.hears === 'arrows'), 'A pager does not scroll')
+  await draw('\x1b[?1049l' + 'line\r\n'.repeat(90))
+  await swipe(60, 260, { hold: 90 })
+  await wait(60)
+  ok(!wheels().length && last('position')?.point?.behind > 0, 'The history of the terminal is not scrolled here')
 }
 
 async function editor({ send, last, frames, until, ok, root }) {

@@ -234,9 +234,11 @@ export class Streams implements TerminalObserver {
     w.next = from ?? first
     send(p, {
       type: 'stream', id: w.id, channel: w.channel, cols: s.cols, rows: s.rows, from: w.next, reset,
-      gap: reset && first > 0, startedAt: s.startedAt, temporary: s.temporary,
-      initial: reset && s.initial ? s.initial : undefined
+      // What a program drew on the whole screen is not lost: it draws it again.
+      gap: reset && first > 0 && !s.cut, startedAt: s.startedAt, temporary: s.temporary,
+      initial: reset && s.initial ? s.initial : undefined, mouse: reset && s.mouse ? s.mouse : undefined
     })
+    if (reset && s.cut) this.manager?.redraw(w.id)
   }
 
   private reads(p: Peer, w: Watch) {

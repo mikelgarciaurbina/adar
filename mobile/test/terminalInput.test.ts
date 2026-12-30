@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { barKeys, closesMenu, InputGate, inMenu, needsPasteReview, NEW_LINE, shortcuts, TerminalInput, typedKey } from '../src/features/terminalKeys'
+import { arrows, barKeys, closesMenu, InputGate, inMenu, needsPasteReview, NEW_LINE, padKeys, shortcuts, TerminalInput, typedKey, wheelKeys } from '../src/features/terminalKeys'
 
 test('Android IME commits rapid input before the next browser task, without replaying older edits', () => {
   const keys = new TerminalInput()
@@ -307,7 +307,22 @@ test('only an answer closes an agent’s menu, not moving in it nor writing a me
 
 test('the bar has every key once, and never a second way to send', () => {
   const codes = (agent: boolean) => barKeys(agent).map(([,code]) => code)
-  const every = shortcuts.map(([,code]) => code).filter(code => code !== '\r')
+  const every = [...shortcuts.map(([,code]) => code).filter(code => code !== '\r'),'paste']
   for (const agent of [true,false]) assert.deepEqual(codes(agent).sort(),[...every].sort())
+  // Unfolded they are the same ones, each in its place.
+  assert.deepEqual([...padKeys.flat(),...arrows].map(([,code]) => code).sort(),[...every].sort())
   assert.deepEqual(barKeys(true).slice(0,3).map(([name]) => name),['Esc','↑','↓'])
+})
+
+test('a finger that scrolls turns the wheel of a program, and presses no key in an agent', () => {
+  const wheel = { up:true, count:2, x:7, y:3, hears:'wheel' }
+  for (const agent of [true,false]) assert.equal(wheelKeys(wheel,agent),'\x1b[<64;7;3M\x1b[<64;7;3M')
+  assert.equal(wheelKeys({...wheel,up:false,count:1},true),'\x1b[<65;7;3M')
+  // less, or vim without a mouse: what the Mac's own wheel sends them.
+  assert.equal(wheelKeys({...wheel,hears:'arrows'},false),'\x1b[A\x1b[A')
+  assert.equal(wheelKeys({...wheel,hears:'application',up:false},false),'\x1bOB\x1bOB')
+  for (const hears of ['arrows','application']) assert.equal(wheelKeys({...wheel,hears},true),undefined)
+  // The view shows what a program printed. It cannot choose what is typed.
+  for (const bad of [null,'\r',{...wheel,hears:'\r'},{...wheel,hears:undefined},{...wheel,count:0},{...wheel,count:1001},{...wheel,count:1.5},
+    {...wheel,x:'1M\r'},{...wheel,y:-1},{...wheel,up:1}]) assert.equal(wheelKeys(bad,false),undefined)
 })

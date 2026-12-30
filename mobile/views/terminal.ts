@@ -26,6 +26,7 @@ interface Options {
   family?: 'geist' | 'system'
   alt?: boolean
   screenReader?: boolean
+  wheel?: boolean
   ticket?: number
 }
 const surface = document.createElement('div')
@@ -67,6 +68,9 @@ let unread = false
 let generation = 0
 let offset = 0
 let lastAway: boolean | 'new' | undefined
+// Rows a program that draws the whole screen was asked to go up. It keeps what
+// is above: there is nothing of it in this terminal's own history.
+let climbed = 0
 const jumps: IMarker[] = []
 let jump = 0
 // onData includes replies to output from the Mac, mouse and focus reports
@@ -106,7 +110,11 @@ function commit() {
   } finally { committing = false }
 }
 function bar(key: string) {
-  if (key === '\r') commit()
+  if (key === '\r') {
+    commit()
+    // Whoever sends a message is taken to where it is answered.
+    climbed = 0
+  }
   const text = keys.choosing ? 'composing' : key
   if (!keys.choosing) {
     modified = (text==='alt' || text==='ctrl') && modified !== text ? text : ''
@@ -198,6 +206,13 @@ term.parser.registerOscHandler(7717, value => {
     jump = jumps.length
   }
   return true
+})
+// xterm tells whether a program hears the mouse, not in which words. Only the
+// newer ones (SGR) are used: to any other program they would be typed text.
+let sgr = false
+for (const final of ['h','l']) term.parser.registerCsiHandler({ prefix:'?', final }, params => {
+  if (params.includes(1006)) sgr = final === 'h'
+  return false
 })
 term.registerLinkProvider({
   provideLinks(y, done) {
@@ -321,8 +336,8 @@ function position() {
     return
   }
   const b = term.buffer.active
-  const { y,h } = cursor()
-  const away = b.viewportY < b.baseY || (!control && root.scrollLeft>1) ||
+  const { y,x,w,h } = cursor()
+  const away = b.viewportY < b.baseY || (control ? x - w < root.scrollLeft || x > root.scrollLeft + root.clientWidth : root.scrollLeft>1) ||
     y - root.clientHeight - root.scrollTop > 2 || y - h < root.scrollTop - 2
   if (manualScroll || !writing) {
     follow = !away
@@ -333,7 +348,7 @@ function position() {
 }
 let queued=false
 function remember() {
-  const away=follow?false:unread?'new':true
+  const away=follow && !climbed ? false : unread ? 'new' : true
   if (away!==lastAway) {
     lastAway=away
     tell('away',away)
@@ -410,6 +425,7 @@ listen<Options>(m => {
   switch (m.type) {
     case 'init':
       term.options.screenReaderMode = !!m.screenReader
+      turns = !!m.wheel
       // Preserve xterm's list of navigable lines, but never read process output
       // out loud on arrival. The native host announces new output at most once
       // per ten seconds across all panes.
@@ -434,6 +450,9 @@ listen<Options>(m => {
     case 'reset':
       term.write('', () => {
         term.reset()
+        sgr=false
+        climbed=0
+        if (gliding) settle()
         jumps.length=0
         jump=0
         generation=m.generation ?? 0
@@ -460,7 +479,8 @@ listen<Options>(m => {
           if (reflow) resize(current)
         }
         else if (follow && !manualScroll) bottom()
-        else { restoreRow(); unread=true; remember() }
+        // Going up makes a program draw too. That is nothing new.
+        else { restoreRow(); if (!climbed) unread=true; remember() }
         tell('drawn', { length: m.data!.length, generation: m.generation, bracketed: term.modes.bracketedPasteMode })
       })
       break
@@ -479,7 +499,15 @@ listen<Options>(m => {
       }
       break
     case 'blur': term.blur(); break
-    case 'bottom': bottom(); break
+    case 'bottom':
+      if (gliding) settle()
+      if (climbed) {
+        // More than it went up, as nobody says how far that was.
+        tell('wheel', { up:false, count:Math.min(MAX_WHEEL,climbed+term.rows), ...finger, hears:hears(), gesture:++gesture })
+        climbed=0
+      }
+      bottom()
+      break
     case 'clear': forgetRow(); term.clear(); bottom(); break
     case 'copy':
       tell('selection', term.getSelection())
@@ -562,6 +590,7 @@ let selecting=false
 let anchor: Cell | undefined
 let longPress: number | undefined
 let moved=false
+let stopped=false
 let horizontal=false
 let scrollY=0
 function hit(x:number,y:number) {
@@ -595,31 +624,118 @@ function deselect() {
 }
 function drag(dy:number) {
   const {h}=cursor()
-  if (!h) return
+  if (!h) return false
   const b=term.buffer.active
   const max=b.baseY*h+Math.max(0,root.scrollHeight-root.clientHeight)
-  scrollY=Math.max(0,Math.min(max,scrollY+dy))
+  const to=scrollY+dy
+  scrollY=Math.max(0,Math.min(max,to))
   const line=Math.min(b.baseY,Math.floor(scrollY/h))
   if (line!==b.viewportY) term.scrollToLine(line)
   root.scrollTop=scrollY-line*h
+  // This terminal ends here. A program that draws the whole screen may not.
+  const further=to!==scrollY && !!hears()
+  if (further) wheel((to-scrollY)/h)
+  position()
+  return to===scrollY || further
+}
+// Claude Code, less or vim scroll what they show by themselves, as they do on
+// the Mac: with the wheel or, without a mouse, the arrows xterm turns it into.
+const MAX_WHEEL=1000
+// Claude Code moves further and further when it hears the wheel faster than
+// every 40 ms. Told together and less often, the text keeps to the finger.
+const WHEEL_MS=50
+let finger={x:1,y:1}
+// Which touch the wheel comes from. The Mac may take the keyboard back while a
+// flick goes on, and only another touch can ask for it again.
+let gesture=0
+let rolled=0
+// Someone who may only read has nothing to tell a program.
+let turns=false
+let turned=0
+let told=-WHEEL_MS
+let telling:number|undefined
+let arriving:number|undefined
+let touched={rows:[] as string[],climbed:0}
+const picture=()=>Array.from({length:term.rows},(_,i)=>term.buffer.active.getLine(i)?.translateToString(true) ?? '')
+// A clock or a mark that turns changes a few rows, moving the text nearly all.
+const still=(rows:string[])=>picture().filter((row,i)=>row!==rows[i]).length<=term.rows/4
+function hears() {
+  if (!turns || term.buffer.active.type!=='alternate') return
+  const mode=term.modes.mouseTrackingMode
+  if (mode==='none') return term.modes.applicationCursorKeysMode ? 'application' : 'arrows'
+  return sgr && mode!=='x10' ? 'wheel' : undefined
+}
+function wheel(rows:number) {
+  turned+=rows
+  telling??=window.setTimeout(()=>{
+    telling=undefined
+    const count=Math.min(MAX_WHEEL,Math.trunc(Math.abs(turned)))
+    const to=hears()
+    if (!count || !to) return
+    const up=turned<0
+    turned-=up?-count:count
+    told=performance.now()
+    if (to==='wheel') {
+      climbed=Math.max(0,Math.min(MAX_WHEEL,climbed+(up?count:-count)))
+      const before=up?touched:{rows:picture(),climbed:0}
+      clearTimeout(arriving)
+      arriving=window.setTimeout(()=>{
+        // It moved nothing: it was at that end already.
+        if (still(before.rows)) climbed=before.climbed
+        remember()
+      },700)
+    }
+    tell('wheel',{up,count,...finger,hears:to,gesture})
+    remember()
+  },Math.max(0,told+WHEEL_MS-performance.now()))
+}
+// A flick goes on by itself and slows down, as any list does here.
+let gliding=0
+let speed=0
+let movedAt=0
+function glide() {
+  let at=performance.now()
+  const step=(now:number)=>{
+    const ms=Math.min(50,Math.max(0,now-at))
+    at=now
+    speed*=.998**ms
+    if (Math.abs(speed)>.04 && drag(speed*ms)) gliding=requestAnimationFrame(step)
+    else settle()
+  }
+  gliding=requestAnimationFrame(step)
+}
+function settle() {
+  cancelAnimationFrame(gliding)
+  gliding=0
+  manualScroll=false
   position()
 }
 root.addEventListener('touchstart',ev=>{
   clearTimeout(longPress)
   start=undefined
+  // To stop what still moves is no tap, nor does it point at anything.
+  const stops=!!gliding
+  if (stops) settle()
   if (ev.touches.length!==1) return
   const {clientX:x,clientY:y}=ev.touches[0]
   start={x,y}
+  gesture++
   manualScroll=true
   moved=false
+  stopped=stops
+  horizontal=false
+  speed=0
+  movedAt=ev.timeStamp
+  if (!telling && hears()==='wheel') touched={rows:picture(),climbed}
   scrollY=term.buffer.active.viewportY*cursor().h+root.scrollTop
   const at=hit(x,y)
-  candidate=at ? tapped(at) : undefined
+  if (at) finger={x:at.x+1,y:at.y-term.buffer.active.viewportY+1}
+  candidate=at && !stops ? tapped(at) : undefined
   if (selecting) {
     ev.preventDefault()
     ev.stopImmediatePropagation()
     extend(at)
-  } else if (at) longPress=window.setTimeout(()=>selectMode(at),460)
+  } else if (at && !stops) longPress=window.setTimeout(()=>selectMode(at),460)
 },{passive:false,capture:true})
 root.addEventListener('contextmenu',ev=>{ev.preventDefault()})
 root.addEventListener('touchmove',ev=>{
@@ -634,7 +750,12 @@ root.addEventListener('touchmove',ev=>{
   moved=true
   if (selecting) extend(hit(x,y))
   else if (horizontal) root.scrollLeft+=dx
-  else drag(dy)
+  else {
+    const ms=Math.max(1,ev.timeStamp-movedAt)
+    speed+=(dy/ms-speed)*Math.min(1,ms/40)
+    drag(dy)
+  }
+  movedAt=ev.timeStamp
   start={x,y}
 },{passive:false,capture:true})
 for (const name of ['touchend','touchcancel']) root.addEventListener(name,ev=>{
@@ -644,7 +765,7 @@ for (const name of ['touchend','touchcancel']) root.addEventListener(name,ev=>{
     if (cell && candidate===tapped(cell)) openLink(candidate)
     ev.preventDefault()
     ev.stopImmediatePropagation()
-  } else if (start && (moved || selecting)) {
+  } else if (start && (moved || selecting || stopped)) {
     ev.preventDefault()
     ev.stopImmediatePropagation()
   } else if (start && ev.type==='touchend') {
@@ -656,9 +777,23 @@ for (const name of ['touchend','touchcancel']) root.addEventListener(name,ev=>{
     }
     tell('tap')
   }
+  const flicked=!!start && moved && !selecting && !horizontal && ev.type==='touchend' && ev.timeStamp-movedAt<60 && Math.abs(speed)>.1
   start=undefined
-  manualScroll=false
-  position()
+  if (flicked) glide()
+  else settle()
+},{passive:false,capture:true})
+// The same with a trackpad or a mouse, which xterm would answer by itself.
+root.addEventListener('wheel',ev=>{
+  if (!hears() || ev.ctrlKey || Math.abs(ev.deltaX)>Math.abs(ev.deltaY)) return
+  ev.preventDefault()
+  ev.stopImmediatePropagation()
+  if (ev.timeStamp-rolled>200) gesture++
+  rolled=ev.timeStamp
+  const at=hit(ev.clientX,ev.clientY)
+  if (at) finger={x:at.x+1,y:at.y+1}
+  if (!telling && hears()==='wheel') touched={rows:picture(),climbed}
+  scrollY=root.scrollTop
+  drag(ev.deltaY)
 },{passive:false,capture:true})
 // A mouse or a trackpad sends no touches. A touch without control ends above.
 root.addEventListener('click',ev=>{

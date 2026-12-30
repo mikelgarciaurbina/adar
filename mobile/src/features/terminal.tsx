@@ -1,8 +1,9 @@
 import { useContext, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { AccessibilityInfo, AppState, Platform, View } from 'react-native'
 import * as Clipboard from 'expo-clipboard'
+import Animated, { FadeIn } from 'react-native-reanimated'
 import {
-  ArrowDown, ArrowDownToLine, ArrowUp, Bot, ChevronDown, ClipboardPaste, Clock, Columns2, Copy, Ellipsis,
+  ArrowDown, ArrowDownToLine, ArrowUp, Bot, ChevronDown, ChevronLeft, ChevronRight, ChevronUp, ClipboardPaste, Clock, Columns2, Command, Copy, Ellipsis,
   CornerDownLeft, FileDiff, GitPullRequest, Image, Keyboard as KeyboardIcon, KeyboardOff, Link, Lock, Minus, Plus, Search, Settings,
   SquareTerminal, Trash2, WrapText, X
 } from '../components/icons'
@@ -28,7 +29,8 @@ import { usePreferences, prefer } from '../stores/preferences'
 import { touch, useTheme } from '../theme'
 import { projectLabel, shortProject } from './projectModel'
 import { MAX_INPUT } from '@adar/mobile-protocol'
-import { barKeys, closesMenu, combine, formatPaste, inMenu, InputGate, needsPasteReview, pasteSummary, pathLocation, shortcuts, typedKey, type Modifier } from './terminalKeys'
+import { arrows, barKeys, closesMenu, combine, formatPaste, inMenu, InputGate, needsPasteReview, padKeys, pasteSummary, pathLocation, shortcuts, spokenKey, typedKey,
+  wheelKeys, type Modifier } from './terminalKeys'
 import { settled } from './requestModel'
 import { AgentMark, agents, agentStatus, goAgent } from './agents'
 import { AgentPrompt } from './agentRequest'
@@ -105,44 +107,72 @@ async function close(s: MobileTerminal,p: Project) {
   notify(result.message)
   await sync()
 }
+type Key = readonly [title: string, code: string]
+function Keycap({ of:[title, code], held, ready, press, strip }: {
+  of: Key; held: boolean; ready: boolean; press: (key: string) => void; strip?: boolean
+}) {
+  const t = useTheme()
+  // Keep the entire cell tappable, including the space between keycaps.
+  return <Tap label={spokenKey(title)} selected={held} disabled={!ready} onPress={() => press(code)}
+    style={[{ minWidth:touch, minHeight:touch, padding:strip ? 2 : 3, borderRadius:12 }, !strip && fill]}>
+    <View style={[center,{ flexGrow:1, backgroundColor:held ? t.fill : t.hover,
+      borderColor:held ? t.accent : t.edge, borderWidth:1, borderRadius:strip ? 8 : 10, paddingHorizontal:strip ? 5 : 3 }]}>
+      {strip && code==='paste' ? <ClipboardPaste size={18} color={t.mid} strokeWidth={1.75} /> :
+        <Label cap={strip ? 2 : 1.4} lines={1} adjustsFontSizeToFit size={strip ? 15 : 14} medium color={held ? t.ink : t.text}>{strip && title==='Ctrl+C' ? '^C' : title}</Label>}
+    </View>
+  </Tap>
+}
+const directions = [ChevronUp,ChevronLeft,ChevronRight,ChevronDown]
+const places = [{ top:0, left:touch },{ top:touch, left:0 },{ top:touch, left:2*touch },{ top:2*touch, left:touch }]
+function Arrows({ ready, press }: { ready: boolean; press: (key: string) => void }) {
+  const t = useTheme()
+  const side = 3*touch, middle = 30
+  return <View style={{ width:side, height:side, borderRadius:side/2, backgroundColor:t.hover, borderWidth:1, borderColor:t.edge }}>
+    <View pointerEvents="none" style={{ position:'absolute', left:(side-middle)/2-1, top:(side-middle)/2-1, width:middle, height:middle,
+      borderRadius:middle/2, backgroundColor:t.panel, borderWidth:1, borderColor:t.edge }} />
+    {arrows.map(([title, code], i) => <IconButton key={code} icon={directions[i]} size={22} color={t.text} label={spokenKey(title)}
+      disabled={!ready} onPress={() => press(code)} style={[{ position:'absolute', borderRadius:touch/2, margin:-1 }, places[i]]} />)}
+  </View>
+}
 // One bar whatever happens, so that nothing has to be turned on to write: the
-// keyboard, the keys a phone does not have and, under the thumb, what sends.
-function TerminalKeys({ agent, menu, ready, open, modifier, press, keyboard, hide, attach, busy, fit }: {
-  agent: boolean; menu: boolean; ready: boolean; open: boolean; modifier?: Modifier
+// keyboard and, under the thumb, what sends. The keys a phone does not have
+// unfold over it when they are asked for, or while an agent waits for them.
+function TerminalKeys({ agent, menu, asks, ready, open, low, modifier, press, keyboard, hide, attach, busy, fit }: {
+  agent: boolean; menu: boolean; asks: boolean; ready: boolean; open: boolean; low: boolean; modifier?: Modifier
   press: (key: string) => void; keyboard: () => void; hide: () => void
   attach?: () => unknown; busy: boolean; fit?: { on: boolean; toggle: () => void }
 }) {
   const t = useTheme()
   const large = useLarge()
+  const { width,scale } = usePanel()
   // The menu can come up under a finger that was going to Send.
   const shown = useRef(-Infinity)
   useLayoutEffect(()=>{ shown.current = menu ? performance.now() : -Infinity },[menu])
   const enter = () => { if (settled(shown.current,performance.now())) press('\r') }
-  function key([title, code]: typeof shortcuts[number]) {
-    const active = modifier === code
-    // Keep the entire cell tappable, including the space between keycaps.
-    return <Tap key={code} label={title} selected={active} disabled={!ready} onPress={() => press(code)}
-      style={{ minWidth:touch, minHeight:touch, padding:2, borderRadius:9 }}>
-      <View style={[center,{flexGrow:1, backgroundColor:active ? t.fill : t.hover,
-        borderColor:active ? t.accent : t.edge, borderWidth:1, borderRadius:8, paddingHorizontal:5 }]}>
-        <Label cap={2} size={15} medium color={active ? t.ink : t.text}>{title==='Ctrl+C' ? '^C' : title}</Label>
-      </View>
-    </Tap>
-  }
-  return <View style={[row, { backgroundColor: t.panel, borderTopColor: t.edge, borderTopWidth: 1, gap: 4, paddingVertical:4, paddingHorizontal:6 }]}>
-    {open ? <IconButton icon={KeyboardOff} label="Hide the keyboard" onPress={hide} /> :
-      large ? <IconButton icon={KeyboardIcon} label={agent ? 'Write' : 'Type'} disabled={!ready} onPress={keyboard} /> : <Button icon={KeyboardIcon} disabled={!ready} onPress={keyboard} cap={1.4} style={{ paddingHorizontal:11 }}>{agent ? 'Write' : 'Type'}</Button>}
-    {attach && <IconButton icon={Image} label="Attach a picture from this device" disabled={!ready || busy} onPress={attach} />}
-    <View style={fill}>
-      <Scroll horizontal keepKeyboard style={{ alignItems: 'center', gap: 2 }}>
-        {barKeys(agent).map(key)}
-        <IconButton icon={ClipboardPaste} label="Paste" disabled={!ready} onPress={() => press('paste')} />
-        {fit && <IconButton icon={WrapText} selected={fit.on} onPress={fit.toggle}
-          label={fit.on ? 'Back to the usual text size' : 'Fit to width, on this device only'} />}
-      </Scroll>
+  const [wanted, want] = useState<boolean>()
+  useEffect(()=>want(undefined),[asks])
+  const keys = wanted ?? asks
+  const cap = (key: Key, strip?: boolean) => <Keycap key={key[1]} of={key} strip={strip} held={modifier===key[1]} ready={ready} press={press} />
+  return <View style={{ backgroundColor: t.panel, borderTopColor: t.edge, borderTopWidth: 1 }}>
+    {keys && (low || width/scale >= 600 ? <Scroll horizontal keepKeyboard style={{ alignItems:'center', gap:2, paddingTop:4, paddingHorizontal:6 }}>
+      {barKeys(agent).map(key => cap(key,true))}
+    </Scroll> : <Animated.View entering={FadeIn.duration(140)} style={[row,{ gap:14, paddingTop:12, paddingBottom:6, paddingLeft:9, paddingRight:14 }]}>
+      <View style={fill}>{padKeys.map((line,i) => <View key={i} style={[row,{ gap:0 }]}>{line.map(key => cap(key))}</View>)}</View>
+      <Arrows ready={ready} press={press} />
+    </Animated.View>)}
+    <View style={[row, { gap: 4, paddingVertical:4, paddingHorizontal:6 }]}>
+      {open ? <IconButton icon={KeyboardOff} label="Hide the keyboard" onPress={hide} /> :
+        large || width < 370 ? <IconButton icon={KeyboardIcon} label={agent ? 'Write' : 'Type'} disabled={!ready} onPress={keyboard} /> :
+          <Button icon={KeyboardIcon} disabled={!ready} onPress={keyboard} cap={1.4} style={{ paddingHorizontal:11 }}>{agent ? 'Write' : 'Type'}</Button>}
+      {attach && <IconButton icon={Image} label="Attach a picture from this device" disabled={!ready || busy} onPress={attach} />}
+      {fit && <IconButton icon={WrapText} selected={fit.on} onPress={fit.toggle}
+        label={fit.on ? 'Back to the usual text size' : 'Fit to width, on this device only'} />}
+      <IconButton icon={Command} label={modifier ? 'Keys, '+(modifier==='ctrl' ? 'Ctrl' : 'Alt')+' is held' : 'Keys'} expanded={keys} onPress={() => want(!keys)}
+        color={modifier ? t.accent : keys ? t.text : undefined} style={keys && { backgroundColor:t.selected }} />
+      <View style={fill} />
+      {agent && !menu ? <Button variant="main" icon={ArrowUp} disabled={!ready} onPress={() => press('\r')} cap={1.4} style={{ paddingHorizontal:13 }}>Send</Button> :
+        <Button icon={CornerDownLeft} disabled={!ready} onPress={enter} cap={1.4} style={{ paddingHorizontal:11 }}>Enter</Button>}
     </View>
-    {agent && !menu ? <Button variant="main" icon={ArrowUp} disabled={!ready} onPress={() => press('\r')} cap={1.4} style={{ paddingHorizontal:13 }}>Send</Button> :
-      <Button icon={CornerDownLeft} disabled={!ready} onPress={enter} cap={1.4} style={{ paddingHorizontal:11 }}>Enter</Button>}
   </View>
 }
 export function Terminal({ data, p, id, agent, second, split, startedAt, agentRun, activity }: {
@@ -238,6 +268,7 @@ function Surface({ s, p, agent, second, sessions, info, split, divided }: {
   const keyboard = useKeyboard()
   const [short,setShort] = useState(false)
   const squeezed = short && keyboard
+  const [tall,setTall] = useState(true)
   const online = useOnline()
   const [ready, setReady] = useState<LocalPort|null>(null)
   const [live, setLive] = useState(false)
@@ -328,13 +359,13 @@ function Surface({ s, p, agent, second, sessions, info, split, divided }: {
   },[])
   useEffect(() => {
     if (!ready) return
-    send('init',{ size: displayFont, family, alt, cursor, screenReader, ticket: ticket(),
+    send('init',{ size: displayFont, family, alt, cursor, screenReader, wheel: canWrite, ticket: ticket(),
       theme: {
         foreground: t.text, background: t.bg, cursor: t.accent, cursorAccent: t.bg, selectionBackground: t.accent + '59',
         red: t.bad, green: t.accent, blue: t.info, yellow: t.warn, cyan: t.good, magenta: t.hues[3],
         brightRed: t.bad, brightGreen: t.accent, brightBlue: t.info, brightYellow: t.warn
       } })
-  },[displayFont,family,alt,cursor,t,ready,screenReader])
+  },[displayFont,family,alt,cursor,t,ready,screenReader,canWrite])
   useEffect(()=>{
     if (!typing.current) setKeyboardReady(false)
     if (ready && active.current) send('control',{ticket:ticket()})
@@ -382,6 +413,7 @@ function Surface({ s, p, agent, second, sessions, info, split, divided }: {
         setControl(value)
         send('control',{ ticket: ticket() })
         if (!value) {
+          yielded.current = gesture.current
           writing.current = false
           setKeyboardReady(false)
           setModifier()
@@ -425,6 +457,13 @@ function Surface({ s, p, agent, second, sessions, info, split, divided }: {
   }
   async function press(key: string) {
     if (await hold()) send('shortcut',{ data:key,ticket:ticket() })
+  }
+  const gesture = useRef<number>(undefined)
+  const yielded = useRef<number>(undefined)
+  // What scrolls the program asks for the keyboard as any key does. It says
+  // nothing when it is not given: nobody was writing.
+  async function turn(keys: string) {
+    if (await terminals.acquire(s.id) && shown.current && AppState.currentState==='active' && !covered()) terminals.type(s.id,keys)
   }
   function inputAllowed() {
     return active.current && AppState.currentState==='active' && !covered() && typing.current
@@ -531,6 +570,16 @@ function Surface({ s, p, agent, second, sessions, info, split, divided }: {
         if (keyboardReady) showKeyboard()
         else if (canWrite && usable) perform(write)
         break
+      case 'wheel': {
+        const keys = canWrite && usable && wheelKeys(value,!!s.agent)
+        // A flick goes on by itself. It does not ask again for a keyboard that
+        // the Mac took back meanwhile.
+        if (keys) {
+          gesture.current = (value as {gesture?:number}).gesture
+          if (gesture.current!==yielded.current) perform(()=>turn(keys))
+        }
+        break
+      }
       case 'selecting':
         if (value) release()
         setSelecting(value===true)
@@ -635,7 +684,7 @@ function Surface({ s, p, agent, second, sessions, info, split, divided }: {
       case 'close': await close(s,p); break
     }
   }
-  return <View onLayout={e=>setShort(e.nativeEvent.layout.height<310*scale)} style={[fill, control && divided && {
+  return <View onLayout={e=>{ setShort(e.nativeEvent.layout.height<310*scale);setTall(e.nativeEvent.layout.height>=460*scale) }} style={[fill, control && divided && {
     outlineColor:t.accent, outlineWidth:1, outlineOffset:-1
   }]}>
     <Bar style={[{ gap:4, paddingLeft:agent ? 4 : 12, paddingRight:4 },squeezed && {minHeight:touch,paddingVertical:0}]}>
@@ -685,7 +734,7 @@ function Surface({ s, p, agent, second, sessions, info, split, divided }: {
     {s.agent==='claude' && online && <AgentPrompt s={s} p={p} short={short} typing={keyboard}
       inspect={()=>show({kind:'turn',session:s.id,startedAt:s.startedAt,agentRun:s.agentRun},p.id)}/>}
     {strip && !squeezed && <PromptStrip strip={strip} ready={usable}/>}
-    {canWrite ? !(short && online && s.request) && <TerminalKeys agent={!!s.agent} menu={menu} ready={usable}
+    {canWrite ? !(short && online && s.request) && <TerminalKeys agent={!!s.agent} menu={menu} asks={menu && !s.request} ready={usable} low={keyboard || !tall}
       open={keyboard && keyboardReady} modifier={modifier} press={key=>perform(()=>press(key))} keyboard={()=>perform(write)} hide={()=>send('blur')}
       attach={attach} busy={busy} fit={grid && layout.local<font ? {on:!!fitted,toggle:()=>fit(fitted?'':'fit')} : undefined} /> :
       <Dock style={{ gap:7 }}>

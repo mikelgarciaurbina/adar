@@ -35,6 +35,17 @@ test('a session ending with incomplete output is explicit and drops control', ()
   assert.equal(keyboard(),false)
 })
 
+test('what a program asked of its terminal arrives before its output', () => {
+  const calls: (string|undefined)[] = []
+  const stream = new Terminals(() => true)
+  stream.watch('project','s',{ reset:(...given) => { calls.push(given[5]) }, data() {}, resize() {}, control() {}, error() {} })
+  stream.open()
+  const start = { type:'stream',id:'s',channel:4,cols:80,rows:24,from:9,reset:true,gap:false,startedAt:1 } as const
+  stream.event({...start,initial:'\x1b[?1049h',mouse:'\x1b[?1000h\x1b[?1006h'})
+  stream.event({...start,initial:'\x1b[?1049h'})
+  assert.deepEqual(calls,['\x1b[?1049h\x1b[?1000h\x1b[?1006h','\x1b[?1049h'])
+})
+
 test('no keyboard before the grant, duplicate request, or keystrokes after revocation', () => {
   const {stream,calls,keyboard,granted} = fixture()
   assert.equal(stream.type('s','danger'),false)

@@ -161,7 +161,7 @@ export class Terminals {
           w.sink.error('The process changed on the Mac. Open the current session again.','watch')
           return
         }
-        if (e.reset) w.sink.reset(e.cols, e.rows, e.gap, e.from, e.temporary, e.initial)
+        if (e.reset) w.sink.reset(e.cols, e.rows, e.gap, e.from, e.temporary, (e.initial ?? '') + (e.mouse ?? ''))
         else w.sink.resize(e.cols, e.rows,e.temporary)
         w.channel = e.channel
         w.started = e.startedAt

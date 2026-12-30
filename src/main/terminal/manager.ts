@@ -89,6 +89,8 @@ const FIRST_PROMPT_MS = 4000
 const CODEX_LOOK_MS = 1500
 /** What is open is written down this long after it changed. */
 const KEEP_MS = 400
+/** How long a program is left with one row less, for it to notice and draw everything again. */
+const REDRAW_MS = 120
 const MAX_WRITE = 2_000_000
 
 const invalid = (message: string) => new AdarError({ message, code: 'INVALID_ARGUMENT' })
@@ -110,6 +112,8 @@ interface Session {
   pty: IPty
   /** Dimensions to restore when a mobile width override ends. */
   desktopGrid?: { cols:number; rows:number }
+  /** Its real rows, while it has one less to be drawn again. */
+  redrawing?: { rows: number; timer: NodeJS.Timeout }
   scan: ScanState
   run: RunState
   /** The shell's own name ("zsh"): anything else in front is a program running. */
@@ -377,8 +381,8 @@ export class TerminalManager {
     const s = this.get(id)
     if (s.ended) throw invalid('Terminal ended')
     return {
-      owner: s.info.owner, startedAt: s.info.startedAt, replay: s.replay.text, initial: s.replay.initial, offset: s.outputOffset,
-      cols: s.pty.cols || 80, rows: s.pty.rows || 24, temporary: !!s.desktopGrid
+      owner: s.info.owner, startedAt: s.info.startedAt, replay: s.replay.text, initial: s.replay.initial, mouse: s.replay.mouse, cut: s.replay.cut, offset: s.outputOffset,
+      cols: s.pty.cols || 80, rows: s.redrawing?.rows || s.pty.rows || 24, temporary: !!s.desktopGrid
     }
   }
 
@@ -719,8 +723,9 @@ export class TerminalManager {
     const again = s.drawn
     s.attached = s.drawn = true
     s.unacked = 0
-    return { info: { ...s.info }, replay: s.replay.initial + s.replay.text, again,
-      ...(s.desktopGrid ? { mobileGrid: {cols:s.pty.cols,rows:s.pty.rows} } : {}) }
+    if (s.replay.cut) this.redraw(s.info.id)
+    return { info: { ...s.info }, replay: s.replay.initial + s.replay.mouse + s.replay.text, again,
+      ...(s.desktopGrid ? { mobileGrid: {cols:s.pty.cols,rows:s.redrawing?.rows ?? s.pty.rows} } : {}) }
   }
 
   /** The window went away or reloads: nothing draws the terminals now, so nothing may hold them back. */
@@ -829,6 +834,9 @@ export class TerminalManager {
     const s = this.get(id)
     if (s.ended) return
     const grid = {cols:clamp(cols, 2, 500, 80),rows:clamp(rows, 1, 300, 24)}
+    // The size it has already, said again by a window that starts drawing it.
+    if (s.redrawing && !s.desktopGrid && grid.cols === s.pty.cols && grid.rows === s.redrawing.rows) return
+    this.settle(s)
     if (s.desktopGrid) {
       s.desktopGrid=grid
       return
@@ -845,6 +853,7 @@ export class TerminalManager {
    * font changes and window rotation never resize a shared terminal. */
   narrowForMobile(id: string, expected: number, cols: number): void {
     const s = this.get(id)
+    this.settle(s)
     if (s.ended || s.desktopGrid || !Number.isInteger(cols) || cols<20 || cols>=expected || s.pty.cols!==expected)
       throw invalid('Terminal size has changed')
     this.flush(s)
@@ -857,12 +866,35 @@ export class TerminalManager {
   restoreDesktopGrid(id: string): void {
     const s = this.sessions.get(id)
     if (!s?.desktopGrid || s.ended) return
+    this.settle(s)
     const {cols,rows}=s.desktopGrid
     this.flush(s)
     s.desktopGrid=undefined
     try { s.pty.resize(cols,rows) }
     catch { /* The process can exit while the phone disconnects. */ }
     this.gridChanged(s)
+  }
+
+  /** Have a program that draws the whole screen draw it all again: it does so when its size changes, and only then. */
+  redraw(id: string): void {
+    const s = this.sessions.get(id)
+    if (!s || s.ended || s.redrawing) return
+    const { cols, rows } = s.pty
+    try { s.pty.resize(cols, rows > 2 ? rows - 1 : rows + 1) }
+    catch { return /* It ended between the check and the call. */ }
+    const timer = setTimeout(() => this.settle(s), REDRAW_MS)
+    timer.unref?.()
+    s.redrawing = { rows, timer }
+  }
+
+  private settle(s: Session): void {
+    if (!s.redrawing) return
+    const { rows, timer } = s.redrawing
+    clearTimeout(timer)
+    s.redrawing = undefined
+    if (s.ended) return
+    try { s.pty.resize(s.pty.cols, rows) }
+    catch { /* It ended between the check and the call. */ }
   }
 
   private gridChanged(s: Session) {

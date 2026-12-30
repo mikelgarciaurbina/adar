@@ -249,11 +249,30 @@ export const typedKey = (text: string, agent: boolean) => agent && text === '\r'
 export const inMenu = (s: { state: string | null; request?: object }, left: boolean) =>
   s.state === 'needs-you' || !!s.request || left && s.state === 'working'
 export const closesMenu = (code: string) => /^[\r\x1b\d]$/.test(code)
-// An agent's questions are answered with the arrows, so they go first.
+// Unfolded, the arrows have a place of their own and the rest is a grid.
+const named = (names: string[]) => names.map(name => name === 'Paste' ? ['Paste','paste'] as const : shortcuts.find(([title]) => title === name)!)
+export const padKeys = [['Esc','Tab','Ctrl+C'],['Ctrl','Alt','Paste'],['Home','End','Del']].map(named)
+export const arrows = named(['↑','←','→','↓'])
+const spokenKeys: Record<string,string> = { '←':'Left arrow', '→':'Right arrow', '↑':'Up arrow', '↓':'Down arrow' }
+export const spokenKey = (title: string) => spokenKeys[title] ?? title
+// In one row an agent's questions, which the arrows answer, go first.
 const first = ['Esc','↑','↓','Tab','Ctrl+C']
 export function barKeys(agent: boolean) {
-  const keys = shortcuts.filter(([,code]) => code !== '\r')
+  const keys = [...shortcuts.filter(([,code]) => code !== '\r'), ...named(['Paste'])]
   return agent ? [...first.map(name => keys.find(([title]) => title === name)!), ...keys.filter(([title]) => !first.includes(title))] : keys
+}
+// The view only says how far a finger went and what the program listens to.
+// Which keys that makes is decided here. Nobody typed them: to the Mac the
+// wheel is no answer to an agent.
+export function wheelKeys(value: unknown, agent: boolean) {
+  if (!value || typeof value !== 'object') return
+  const { up, count, x, y, hears } = value as Record<string, unknown>
+  const within = (n: unknown, max: number): n is number => Number.isInteger(n) && (n as number) > 0 && (n as number) <= max
+  if (typeof up !== 'boolean' || !within(count,1000) || !within(x,500) || !within(y,300)) return
+  if (hears === 'wheel') return ('\x1b[<' + (up ? 64 : 65) + ';' + x + ';' + y + 'M').repeat(count)
+  // In an agent an arrow picks another answer, or brings an earlier message.
+  if (agent || hears !== 'arrows' && hears !== 'application') return
+  return ((hears === 'arrows' ? '\x1b[' : '\x1bO') + (up ? 'A' : 'B')).repeat(count)
 }
 export function combine(text: string, modifier?: Modifier) {
   if (!modifier || !text) return text
