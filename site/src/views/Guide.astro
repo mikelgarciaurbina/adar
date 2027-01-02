@@ -142,6 +142,7 @@ const article = JSON.stringify({
               <p class="directory-method">{directory.method}</p>
             </>
           )}
+          <a class="ag-next__link guide-phone" href={pageUrl('mobile', lang)}><Icon name="phone" size={16} />{home[lang].pocket.link}<Icon name="arrow-right" size={16} /></a>
           <details class="guide-sources">
             <summary>{copy.checked} <time datetime={checkedOn}>{formatDateIn(checkedOn, lang)}</time></summary>
             {products.map((id) => (
@@ -205,6 +206,7 @@ const article = JSON.stringify({
             </div>
           ))}
         </dl>
+        {page === 'mac' && <a class="ag-next__link guide-phone" href={pageUrl('mobile', lang)}><Icon name="phone" size={16} />{home[lang].pocket.link}<Icon name="arrow-right" size={16} /></a>}
         {(page === 'worktrees' || page === 'recovery') && <GuideMeta page={page} lang={lang}/>}
       </div>
     </section>

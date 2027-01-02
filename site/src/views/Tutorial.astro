@@ -74,6 +74,7 @@ const crumbs = JSON.stringify({
           <div class="learn-crumb"><a href={pageUrl('home', lang)}>Adar</a> / <a href={index}>{ui[lang].guides.title}</a> / <span>{group}</span></div>
           <h1>{t.question}</h1>
           <p><GuideText text={t.answer} /></p>
+          {page === 'terminals' && <a class="learn-jump" href={pageUrl('mobile', lang)}>{home[lang].pocket.link}<Icon name="arrow-right" size={16} /></a>}
           <nav aria-label={l.contents}>{sections.map(([key, title]) =>
             <a href={`#${anchor(key, lang)}`}>{title}<Icon name="arrow-down" size={14} /></a>)}
           </nav>

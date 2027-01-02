@@ -81,6 +81,7 @@ function guideText(page: GuideKey, lang: Locale) {
   if (page === 'worktrees' || page === 'recovery') {
     for (const [question, answer] of field(page, lang).questions) parts.push('### ' + question, answer);
   }
+  if ('table' in t || 'directory' in t || page === 'mac') parts.push(`[${home[lang].pocket.link}](${absoluteUrl('mobile', lang)})`);
   parts.push(`[${t.related[1]}](${absoluteUrl(t.related[0], lang)})`,
     `[${home[lang].hero.download}](${new URL(downloadUrl(page, lang), SITE_URL).href})`);
 

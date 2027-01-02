@@ -3,7 +3,7 @@ import type { Tutorial } from './types';
 export const terminals: Tutorial = {
   icon: 'terminal',
   commands: ['claude --version', 'codex --version', 'claude --resume'],
-  docs: ['iterm', 'ghostty', 'warp', 'warpResume', 'vscode'],
+  docs: ['iterm', 'ghostty', 'warp', 'warpResume', 'vscode', 'claudePhone', 'codexPhone', 'warpPhone'],
   related: ['notify', 'parallel', 'agents'],
   copy: {
     en: {
@@ -11,7 +11,7 @@ export const terminals: Tutorial = {
       title: 'Adar or your current terminal for Claude Code? | Adar',
       description: 'iTerm2, Ghostty, Warp and VS Code already run Claude Code and Codex. See what each one tells you about your agents and when Adar is worth opening.',
       question: 'Adar or your current terminal for Claude Code and Codex?',
-      answer: 'Keep yours if you run one agent at a time and read its changes somewhere else. Open Adar when you run several: every agent in one list, the files each one has left to commit, and the graph, line staging and pull request review in the same tab. You can use both, since each runs your own shell and your own Git.',
+      answer: 'Keep yours if you run one agent at a time and read its changes somewhere else. Open Adar when you run several: every agent in one list, the files each one has left to commit, and the graph, line staging and pull request review in the same tab. You can use both, since each runs your own shell and your own Git. With Adar on a Mac, its app for iPhone, iPad and Android takes that list of agents with you.',
       prompt: 'Which one do you use today?',
       rows: [
         ['iTerm2 or Ghostty', 'With its Claude Code integration, iTerm2 (macOS) shows each session’s status and can notify you when one waits. Ghostty (macOS and Linux) shows the notifications Claude Code sends. Keep yours if you live in its splits, profiles and shortcuts. Adar adds Git around the agent: what it changed, the graph and a review before the pull request.'],
@@ -29,6 +29,7 @@ export const terminals: Tutorial = {
       faq: [
         ['Do I have to give up my shell setup?', 'No. Adar runs your login shell, such as zsh, bash or fish, with your own configuration. Colour themes and profiles belong to each terminal app and do not come along.'],
         ['What happens when I quit?', 'On macOS and Linux, Adar opens its terminals again and takes Claude Code and Codex back to their conversations. Other programs are not started again. Warp’s documentation recommends `claude --resume` after closing it.'],
+        ['Can I answer an agent from my phone?', 'Yes, and not only with Adar. Claude Code’s Remote Control continues a session in the Claude app from any terminal, with a Claude subscription. Codex does it in the ChatGPT app, paired with ChatGPT on your computer. Warp publishes a session to its cloud and opens it in the phone’s browser. Adar’s app connects to Adar on your Mac over your own Tailscale network, with no Adar server in between. It shows every agent in one list, and you can read and commit what each one changed. It sends no push notifications.'],
         ['Is it the same on Windows?', 'Terminals run your agents there too. Agent states, their alerts, the card with what is still to commit and terminals that open again are for macOS and Linux.'],
       ],
       cta: 'Try it on one project',
@@ -38,7 +39,7 @@ export const terminals: Tutorial = {
       title: '¿Adar o tu terminal actual para Claude Code? | Adar',
       description: 'iTerm2, Ghostty, Warp y VS Code ya ejecutan Claude Code y Codex. Mira qué te dice cada uno de tus agentes y cuándo compensa abrir Adar.',
       question: '¿Adar o tu terminal actual para Claude Code y Codex?',
-      answer: 'Quédate con la tuya si lanzas un agente cada vez y miras sus cambios en otro sitio. Abre Adar cuando lances varios: todos los agentes en una lista, los archivos que cada uno tiene sin commit y el grafo, el staging por líneas y la revisión de pull requests en la misma pestaña. Puedes usar las dos, porque ambas ejecutan tu propio shell y tu propio Git.',
+      answer: 'Quédate con la tuya si lanzas un agente cada vez y miras sus cambios en otro sitio. Abre Adar cuando lances varios: todos los agentes en una lista, los archivos que cada uno tiene sin commit y el grafo, el staging por líneas y la revisión de pull requests en la misma pestaña. Puedes usar las dos, porque ambas ejecutan tu propio shell y tu propio Git. Con Adar en un Mac, su app para iPhone, iPad y Android te deja llevarte esa lista de agentes.',
       prompt: '¿Cuál usas hoy?',
       rows: [
         ['iTerm2 o Ghostty', 'Con su integración para Claude Code, iTerm2 (macOS) muestra el estado de cada sesión y puede avisarte cuando una espera. Ghostty (macOS y Linux) muestra las notificaciones que envía Claude Code. Quédate con la tuya si vives en sus paneles, perfiles y atajos. Adar añade Git alrededor del agente: qué ha cambiado, el grafo y una revisión antes del pull request.'],
@@ -56,6 +57,7 @@ export const terminals: Tutorial = {
       faq: [
         ['¿Tengo que renunciar a la configuración de mi shell?', 'No. Adar ejecuta tu shell de inicio de sesión, como zsh, bash o fish, con tu configuración. Los temas de color y los perfiles son de cada aplicación de terminal y no vienen contigo.'],
         ['¿Qué pasa cuando cierro la aplicación?', 'En macOS y Linux, Adar abre de nuevo sus terminales y devuelve a Claude Code y Codex a su conversación. Los demás programas no se vuelven a lanzar. La documentación de Warp recomienda `claude --resume` después de cerrarlo.'],
+        ['¿Puedo contestar a un agente desde el móvil?', 'Sí, y no solo con Adar. Remote Control, de Claude Code, continúa una sesión en la app de Claude desde cualquier terminal, con una suscripción de Claude. Codex lo hace en la app de ChatGPT, vinculada con ChatGPT en tu ordenador. Warp publica la sesión en su nube y la abre en el navegador del móvil. La app de Adar se conecta con Adar en tu Mac por tu propia red de Tailscale, sin un servidor de Adar por medio. Muestra todos los agentes en una lista, y puedes leer lo que ha cambiado cada uno y hacer commit. No envía notificaciones push.'],
         ['¿Es igual en Windows?', 'Las terminales también ejecutan allí tus agentes. Los estados de los agentes, sus avisos, la tarjeta con lo que falta por commitear y las terminales que se abren de nuevo son para macOS y Linux.'],
       ],
       cta: 'Pruébalo con un proyecto',
@@ -65,7 +67,7 @@ export const terminals: Tutorial = {
       title: 'Adar ala zure oraingo terminala Claude Coderako? | Adar',
       description: 'iTerm2k, Ghosttyk, Warpek eta VS Codek badakite Claude Code eta Codex exekutatzen. Ikusi bakoitzak zer dioen zure agenteez eta noiz ireki Adar.',
       question: 'Adar ala zure oraingo terminala Claude Code eta Codexerako?',
-      answer: 'Jarraitu zurearekin agente bakarra abiarazten baduzu aldi bakoitzean eta haren aldaketak beste nonbait begiratzen badituzu. Ireki Adar hainbat abiarazten dituzunean: agente guztiak zerrenda batean, bakoitzak commitik gabe dituen fitxategiak, eta grafoa, lerrokako staginga eta pull requesten berrikuspena fitxa berean. Biak erabil ditzakezu, bakoitzak zure shella eta zure Git exekutatzen baititu.',
+      answer: 'Jarraitu zurearekin agente bakarra abiarazten baduzu aldi bakoitzean eta haren aldaketak beste nonbait begiratzen badituzu. Ireki Adar hainbat abiarazten dituzunean: agente guztiak zerrenda batean, bakoitzak commitik gabe dituen fitxategiak, eta grafoa, lerrokako staginga eta pull requesten berrikuspena fitxa berean. Biak erabil ditzakezu, bakoitzak zure shella eta zure Git exekutatzen baititu. Adar Mac batean baduzu, iPhone, iPad eta Androiderako aplikazioarekin agenteen zerrenda hori aldean eraman dezakezu.',
       prompt: 'Zein erabiltzen duzu gaur?',
       rows: [
         ['iTerm2 edo Ghostty', 'Claude Coderako integrazioarekin, iTerm2k (macOS) saio bakoitzaren egoera erakusten du eta bat zain dagoenean abisa zaitzake. Ghosttyk (macOS eta Linux) Claude Codek bidaltzen dituen jakinarazpenak erakusten ditu. Jarraitu zurearekin haren panel, profil eta lasterbideetan bizi bazara. Adarrek Git gehitzen du agentearen inguruan: zer aldatu duen, grafoa eta pull requestaren aurreko berrikuspena.'],
@@ -83,6 +85,7 @@ export const terminals: Tutorial = {
       faq: [
         ['Nire shellaren konfigurazioari uko egin behar al diot?', 'Ez. Adarrek zure saio-hasierako shella exekutatzen du, hala nola zsh, bash edo fish, zure konfigurazioarekin. Kolore-gaiak eta profilak terminal-aplikazio bakoitzarenak dira eta ez datoz zurekin.'],
         ['Zer gertatzen da aplikazioa ixtean?', 'macOS eta Linuxen, Adarrek bere terminalak berriro irekitzen ditu eta Claude Code eta Codex beren elkarrizketetara itzultzen ditu. Beste programak ez dira berriro abiarazten. Warpen dokumentazioak `claude --resume` gomendatzen du itxi ondoren.'],
+        ['Agente bati mugikorretik erantzun diezaioket?', 'Bai, eta ez Adarrekin bakarrik. Claude Coderen Remote Controlek edozein terminaletako saioa Clauderen aplikazioan jarraitzen du, Clauderen harpidetzarekin. Codexek ChatGPTren aplikazioan egiten du, zure ordenagailuko ChatGPTrekin lotuta. Warpek saioa bere hodeian argitaratzen du eta mugikorraren nabigatzailean irekitzen du. Adarren aplikazioa zure Maceko Adarrekin konektatzen da zure Tailscale sarearen bidez, Adarren zerbitzaririk gabe tartean. Agente guztiak zerrenda batean erakusten ditu, eta bakoitzak aldatu duena irakurri eta commita egin dezakezu. Ez du push jakinarazpenik bidaltzen.'],
         ['Windowsen berdin al da?', 'Terminalek han ere exekutatzen dituzte zure agenteak. Agenteen egoerak, haien abisuak, commita egiteko dagoenaren txartela eta berriro irekitzen diren terminalak macOS eta Linuxerako dira.'],
       ],
       cta: 'Probatu proiektu batekin',

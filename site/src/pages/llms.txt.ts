@@ -8,9 +8,10 @@ import { library, tutorials } from '../i18n/tutorials';
 import { roadmap } from '../i18n/roadmap';
 import { design } from '../i18n/design';
 import { privacy } from '../i18n/privacy';
+import { mobile } from '../i18n/mobile';
 import { REPO_URL } from '../lib/url';
 
-const pages = { home, roadmap, design, privacy };
+const pages = { home, mobile, roadmap, design, privacy };
 const link = (name: string, href: string, note: string) => `- [${name}](${href}): ${note}`;
 
 export function GET() {
@@ -32,7 +33,7 @@ export function GET() {
 
   const text = [
     '# Adar', '> ' + identity.en.summary,
-    'Adar is an MIT-licensed desktop terminal with a Git client and a file editor, for macOS (Apple silicon), Windows x64 and Linux x86-64. The app interface is in English. Its website is available in English, Spanish and Basque.',
+    'Adar is an MIT-licensed desktop terminal with a Git client and a file editor, for macOS (Apple silicon), Windows x64 and Linux x86-64. Adar Mobile, for iPhone, iPad and Android, shows and answers the agents that run in Adar on a Mac. The app interface is in English. Its website is available in English, Spanish and Basque.',
     ...sections,
     '## Optional',
     [link('GitHub', REPO_URL, 'Source code and build instructions.'),

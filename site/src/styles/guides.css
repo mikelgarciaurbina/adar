@@ -56,6 +56,9 @@
   justify-content: space-between; gap: 12px 24px; margin-bottom: var(--space-5); }
 .guide-matrix .section-head h2 { font-size: var(--text-2xl); }
 .guide-matrix .ag-next__link { margin: 0; font-size: var(--text-sm); }
+/* The way to Adar on the phone: under a table, or under the last answer of the Mac guide. */
+.guide-matrix .guide-phone { margin-top: 20px; }
+.guide-questions .guide-phone { grid-column: -2; justify-self: start; margin-top: 0; }
 .guide-matrix .card { overflow: clip; }
 .guide-matrix table { width: 100%; table-layout: fixed; border-collapse: collapse; text-align: left; }
 .guide-matrix th, .guide-matrix td { padding: 18px 22px; vertical-align: top; overflow-wrap: anywhere; }

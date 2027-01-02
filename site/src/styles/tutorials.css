@@ -24,6 +24,7 @@
 .learn-top > div > p, .library-hero p, .learn-extra__copy > p:last-child {
   font-size: clamp(1.05rem, 1.38vw, 1.2rem); line-height: 1.63; margin-top: 24px; max-width: 62ch;
 }
+.learn-top > div > .learn-jump { margin-top: 14px; }
 .learn-top nav { margin-top: 28px; }
 .learn-top nav a, .learn-refs a, .library-other a, .learn-next__title a {
   display: inline-flex; gap: 7px; align-items: center; font-size: var(--text-sm);

@@ -51,6 +51,9 @@ de una clave SSH, Adar te lo pide en un diálogo y git lo guarda con tu helper d
   menú **+** o la paleta.
 - **Un color y un icono para cada proyecto**: su propio logo, uno de una lista corta o tu SVG o PNG, desde el menú de la
   pestaña.
+- **Desde el móvil**: [Adar para iPhone, iPad y Android](https://adargit.com/es/movil) te enseña los agentes que trabajan en tu Mac.
+  Contéstales, lee lo que han cambiado y haz commit. En la [App Store](https://apps.apple.com/app/id6854216494) y en
+  [Google Play](https://play.google.com/store/apps/details?id=com.overlayon.adar). Necesita Adar en macOS, y Tailscale en los dos dispositivos.
 
 ### Git
 

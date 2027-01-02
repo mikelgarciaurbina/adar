@@ -108,6 +108,7 @@ export function tutorialText(page: TutorialKey, lang: Locale) {
     ...commandText(commands, lang),
     '### ' + l.check, t.after, ...fieldText(page, lang), ...checklist, '## ' + l.faq,
     ...faqText(page, lang, [...t.faq, ...field(page, lang).questions]),
+    ...(page === 'terminals' ? [`[${home[lang].pocket.link}](${absoluteUrl('mobile', lang)})`] : []),
     ...further(lang, docs, related), download(page, lang),
   ];
 }

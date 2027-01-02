@@ -127,6 +127,7 @@ const parts = { run: { id: anchor('how', lang), ...t.run }, read: { id: anchor('
         <div class="reveal">
           <h2 id="yours-title">{t.yours.title}</h2>
           <p>{t.yours.text}</p>
+          <a class="ag-next__link" href={pageUrl('mobile', lang)}><Icon name="phone" size={18} />{t.yours.mobile}<Icon name="arrow-right" size={16} /></a>
         </div>
         <ul class="ticks ag-ticks reveal" style="--delay:80ms">
           {['key', 'pull-request', 'terminal', 'heart'].map((icon, i) => <li><Icon name={icon} /><span>{t.yours.ticks[i]}</span></li>)}

@@ -8,3 +8,7 @@ export const SITE_URL = new URL(BASE, import.meta.env.SITE).href;
 
 export const REPO = 'mikelgarciaurbina/adar';
 export const REPO_URL = `https://github.com/${REPO}`;
+
+// Adar for phones and tablets, without a country in the address so each store opens the visitor's own.
+export const APP_STORE_URL = 'https://apps.apple.com/app/id6854216494';
+export const PLAY_URL = 'https://play.google.com/store/apps/details?id=com.overlayon.adar';

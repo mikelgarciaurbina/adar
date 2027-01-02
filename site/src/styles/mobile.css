@@ -1,0 +1,81 @@
+/* Adar for phones and tablets: its page (mob- prefix), and the phones and store buttons the landing shows too. */
+
+/* A phone is as wide as --w says: its corners follow, and the screen's are the frame's less the gap. */
+.phone {
+  --w: 280px; --gap: calc(var(--w) * 0.024); --corner: calc(var(--w) * 0.165);
+  flex: none; width: var(--w); padding: var(--gap); border-radius: var(--corner);
+  background: linear-gradient(140deg, #6f746f, #2b2f2c 20%, #161917 48%, #2b2f2c 80%, #7d827c);
+  box-shadow: 0 50px 90px -40px rgb(0 0 0 / 0.9), 0 0 0 1px rgb(0 0 0 / 0.6);
+}
+.phone img { width: 100%; height: auto; border-radius: calc(var(--corner) - var(--gap)); }
+
+/* The stores' badges are as tall as --badge; a quarter of it is their clear space. */
+.stores { --badge: 52px; list-style: none; display: flex; flex-wrap: wrap; gap: 16px; padding: 0; margin: 0; }
+.store { display: block; height: var(--badge); border-radius: 8px; }
+.store img { width: auto; height: 100%; max-width: none; }
+.store--play { --s: calc(var(--badge) / var(--h)); width: calc(var(--w) * var(--s)); }
+.store--play img { height: calc(250 * var(--s)); margin: calc(var(--y) * var(--s) * -1) 0 0 calc(var(--x) * var(--s) * -1); }
+@media (max-width: 400px) { .stores { --badge: 46px; gap: 12px; } }
+
+/* ── Hero ────────────────────────────────────────────────── */
+.mob-hero { padding-bottom: 0; }
+.mob-hero .stores { justify-content: center; }
+.mob-needs { font-size: var(--text-sm); color: var(--text-3); }
+.mob-trio { display: flex; justify-content: center; align-items: flex-start; overflow: hidden; height: clamp(484px, 54vw, 664px); padding-top: 12px;
+  -webkit-mask: linear-gradient(#000 88%, transparent); mask: linear-gradient(#000 88%, transparent); }
+.mob-trio .phone { --w: clamp(218px, 25vw, 300px); position: relative; }
+.mob-trio .phone:nth-child(2) { z-index: 1; }
+.mob-trio .phone:nth-child(odd) { --w: clamp(196px, 22vw, 264px); margin: 56px -14px 0; }
+
+/* ── What it does ────────────────────────────────────────── */
+.mob-work { list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+.mob-work > li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 28px; height: 440px; padding: 0 32px 0 30px; overflow: hidden; }
+.mob-work__copy { align-self: start; padding-top: 34px; }
+.mob-work h3 { font-size: var(--text-xl); margin-bottom: 12px; }
+.mob-work p { color: var(--text-3); font-size: var(--text-sm); }
+.mob-work p i { font-style: normal; color: var(--text); }
+.mob-work__art { display: flex; flex-direction: column; min-height: 0; padding-top: 34px; }
+.mob-work .phone { --w: 236px; }
+/* The ones whose point is at the foot of the screen hang from the top of the card. */
+.mob-work .is-foot .mob-work__art { justify-content: flex-end; padding: 0 0 34px; }
+@media (max-width: 1100px) { .mob-work { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 560px) {
+  .mob-work > li { grid-template-columns: minmax(0, 1fr); height: auto; gap: 24px; padding: 26px 22px 0; }
+  .mob-work__copy { padding-top: 0; }
+  .mob-work__art, .mob-work .is-foot .mob-work__art { align-items: center; height: 360px; padding: 0; }
+  .mob-work > .is-foot { padding-bottom: 26px; }
+  .mob-work .is-foot .mob-work__art { overflow: hidden; -webkit-mask: linear-gradient(transparent, #000 22%); mask: linear-gradient(transparent, #000 22%); }
+}
+
+/* ── Tablet ──────────────────────────────────────────────── */
+.mob-tablet { background: radial-gradient(50% 60% at 50% 60%, color-mix(in srgb, var(--goroldio) 9%, transparent), transparent 75%), var(--bg); }
+.tablet { max-width: 1040px; margin: 0 auto; padding: 12px; border-radius: 34px;
+  background: linear-gradient(140deg, #6f746f, #2b2f2c 12%, #161917 48%, #2b2f2c 88%, #7d827c); box-shadow: var(--shadow-3); }
+.tablet img { width: 100%; height: auto; border-radius: 22px; }
+@media (max-width: 760px) { .tablet { padding: 6px; border-radius: 16px; } .tablet img { border-radius: 10px; } }
+
+/* ── Linking ─────────────────────────────────────────────── */
+.mob-steps { list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 32px; }
+.mob-steps li { padding-top: 22px; border-top: 1px solid var(--line-strong); }
+.mob-steps li > span { color: var(--accent-text); font-size: var(--text-sm); }
+.mob-steps h3 { margin: 12px 0 8px; font-size: var(--text-lg); }
+.mob-steps p { color: var(--text-3); font-size: var(--text-sm); }
+.mob-steps p i { font-style: normal; color: var(--text); }
+@media (max-width: 1000px) { .mob-steps { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 560px) { .mob-steps { grid-template-columns: minmax(0, 1fr); gap: 26px; } }
+.ag-cta p.mob-again { display: flex; gap: 22px; margin: 0; font-size: var(--text-sm); }
+
+/* ── On the landing ──────────────────────────────────────── */
+.pocket__grid { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: var(--space-8); align-items: center; }
+.pocket .part { margin-bottom: 34px; }
+.pocket__note { margin-top: 20px; font-size: var(--text-sm); color: var(--text-4); }
+.pocket__art { display: flex; justify-content: center; align-items: flex-start; height: 656px; overflow: hidden; padding-top: 8px;
+  -webkit-mask: linear-gradient(#000 90%, transparent); mask: linear-gradient(#000 90%, transparent); }
+.pocket__art .phone { --w: 268px; }
+.pocket__art .phone + .phone { margin: 64px 0 0 -44px; }
+@media (max-width: 960px) { .pocket__grid { grid-template-columns: minmax(0, 1fr); gap: 44px; } }
+@media (max-width: 560px) {
+  .pocket__art { height: 520px; }
+  .pocket__art .phone { --w: 208px; }
+  .pocket__art .phone + .phone { margin-left: -64px; }
+}

@@ -8,13 +8,18 @@ import viewGraph from '../assets/screenshot.png';
 import viewTerminal from '../assets/terminal.png';
 import viewFiles from '../assets/files.png';
 import board from '../assets/board.png';
+import pocketAgents from '../assets/mobile-agents.png';
+import pocketAnswer from '../assets/mobile-permission.png';
 import Fireflies from '../components/Fireflies.astro';
 import Rail from '../components/Rail.astro';
 import Sky from '../components/Sky.astro';
 import Rings from '../components/Rings.astro';
 import Antlers from '../components/Antlers.astro';
+import Phone from '../components/Phone.astro';
+import Stores from '../components/Stores.astro';
 import '../styles/home.css';
 import '../styles/story.css';
+import '../styles/mobile.css';
 import { url, REPO_URL, SITE_URL } from '../lib/url';
 import { getReleases, getLatest, formatSize, type Asset } from '../lib/releases';
 import { chaptersFor } from '../lib/story';
@@ -22,6 +27,7 @@ import { DEFAULT_LOCALE, LOCALES, absoluteUrl, formatDateIn, pageUrl, type Local
 import { application, author, offer, latestReleaseUrl } from '../lib/product';
 import { identity } from '../i18n/product/identity';
 import { home } from '../i18n/home';
+import { mobile } from '../i18n/mobile';
 import { ui } from '../i18n/ui';
 
 interface Props { lang: Locale }
@@ -297,6 +303,24 @@ const jsonLd = JSON.stringify({
       </div>
     </section>
 
+    <section class="section pocket" aria-labelledby="pocket-title">
+      <div class="wrap pocket__grid">
+        <div>
+          <header class="part">
+            <h2 class="big" id="pocket-title">{t.pocket.title}</h2>
+            <p>{t.pocket.lead}</p>
+          </header>
+          <Stores lang={lang} />
+          <p class="pocket__note">{t.pocket.note}</p>
+          <a class="feat__link" href={pageUrl('mobile', lang)}>{t.pocket.link}<Icon name="arrow-right" size={16} /></a>
+        </div>
+        <div class="pocket__art reveal" style="--delay:80ms">
+          <Phone image={pocketAgents} alt={mobile[lang].hero.alts[0]} />
+          <Phone image={pocketAnswer} alt={mobile[lang].hero.alts[1]} />
+        </div>
+      </div>
+    </section>
+
     <section class="name" id={C[3].id} aria-labelledby="name-title" data-name-section>
       <div class="name__sticky">
         <div class="wrap name__inner">
@@ -551,7 +575,7 @@ $ adar ~/code/shop</code></pre>
                 <p class="dl__req" set:html={t.dawn.req[b.os]} />
               </div>
             ))}
-            {builds.length > 0 && <p class="dl__platform" data-dl="platform" hidden>{t.dawn.noBuild}</p>}
+            {builds.length > 0 && <p class="dl__platform" data-dl="platform" hidden>{t.dawn.noBuild} <a href={pageUrl('mobile', lang)}>{t.dawn.onPhone}</a></p>}
             {sums.length > 0 && (
               <details class="dl__sums">
                 <summary>{t.dawn.sums}</summary>

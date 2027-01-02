@@ -9,9 +9,9 @@ const { lang, page } = Astro.props;
 const names = identity[lang];
 const { nav, footer: f, guides } = ui[lang];
 const columns: [string, [string, string][]][] = [
-  [f.product, [[names.features, pageUrl('features', lang)], [names.pricing, pageUrl('pricing', lang)], [nav.agents, pageUrl('agents', lang)], [guides.title, pageUrl('library', lang)]]],
+  [f.product, [[names.features, pageUrl('features', lang)], [names.pricing, pageUrl('pricing', lang)], [nav.agents, pageUrl('agents', lang)], [f.mobile, pageUrl('mobile', lang)], [guides.title, pageUrl('library', lang)]]],
   [f.project, [[nav.changelog, page === 'roadmap' ? `#${anchor('changelog', lang)}` : pageUrl('roadmap', lang, 'changelog')], [nav.roadmap, pageUrl('roadmap', lang)], [names.about, pageUrl('about', lang)], [names.security, pageUrl('security', lang)]]],
-  [f.openSource, [[f.github, REPO_URL], [f.contributing, `${REPO_URL}/blob/main/CONTRIBUTING.md`], [f.license, `${REPO_URL}/blob/main/LICENSE`], [f.design, pageUrl('design', lang)]]],
+  [f.openSource, [[f.github, REPO_URL], [f.contributing, `${REPO_URL}/blob/main/CONTRIBUTING.md`], [f.license, `${REPO_URL}/blob/main/LICENSE`]]],
 ];
 ---
 <footer class="footer">

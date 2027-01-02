@@ -55,6 +55,9 @@ passphrase, Adar asks for it in a dialog and git stores it with your usual crede
 - **Tab groups**: keep a project's repositories (say api, app and landing) together under a named, coloured chip;
   collapse them, and reopen the whole group in one click from the welcome screen, the **+** menu or the palette.
 - **A colour and an icon for each project**: its own logo, one from a short list or your SVG or PNG, from the tab's menu.
+- **From your phone**: [Adar for iPhone, iPad and Android](https://adargit.com/mobile) shows the agents running on your Mac. Answer
+  them, read what they changed and commit it. On the [App Store](https://apps.apple.com/app/id6854216494) and
+  [Google Play](https://play.google.com/store/apps/details?id=com.overlayon.adar). Needs Adar on macOS, and Tailscale on both devices.
 
 ### Git
 

@@ -84,6 +84,7 @@ const en = {
     caption: 'Everything waiting for you, in one place. The blue dot is what changed since you looked.',
   },
   yours: {
+    mobile: 'Answer them from your phone',
     title: 'You keep the keys.',
     text: 'Adar drives the git already on your machine, with the credentials you already use. It has no account, no servers and no telemetry, and talks to GitHub, GitLab, Bitbucket or Azure DevOps only when you turn pull requests on.',
     ticks: [
@@ -186,6 +187,7 @@ const es: AgentsCopy = {
     caption: 'Todo lo que te espera, en un solo sitio. El punto azul es lo que ha cambiado desde que miraste.',
   },
   yours: {
+    mobile: 'Contéstales desde el móvil',
     title: 'Las llaves son tuyas.',
     text: 'Adar usa el git que ya tienes, con las credenciales que ya usas. No tiene cuenta, ni servidores, ni telemetría, y solo habla con GitHub, GitLab, Bitbucket o Azure DevOps cuando activas los pull requests.',
     ticks: [
@@ -286,6 +288,7 @@ const eu: AgentsCopy = {
     caption: 'Zure zain dagoen guztia, toki bakarrean. Puntu urdina begiratu zenuenetik aldatu dena da.',
   },
   yours: {
+    mobile: 'Erantzun mugikorretik',
     title: 'Giltzak zureak dira.',
     text: 'Adarrek dagoeneko duzun git-a erabiltzen du, dagoeneko erabiltzen dituzun kredentzialekin. Ez du konturik, ez zerbitzaririk, ez telemetriarik, eta pull requestak aktibatzen dituzunean bakarrik hitz egiten du GitHub, GitLab, Bitbucket edo Azure DevOpsekin.',
     ticks: [

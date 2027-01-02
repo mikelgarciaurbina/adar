@@ -17,9 +17,10 @@ export type Edition = (typeof EDITIONS)[number];
 export function isTutorial(key: Edition): key is TutorialKey {
   return TUTORIAL_KEYS.some(page => page === key);
 }
-export type PageKey = 'home' | 'roadmap' | 'design' | 'privacy' | Edition;
+export type PageKey = 'home' | 'mobile' | 'roadmap' | 'design' | 'privacy' | Edition;
 export const ROUTES: Record<PageKey, Record<Locale, string>> = {
   home: { en: '', es: 'es', eu: 'eu' },
+  mobile: { en: 'mobile', es: 'es/movil', eu: 'eu/mugikorra' },
   pricing: { en: 'pricing', es: 'es/precios', eu: 'eu/prezioak' },
   features: { en: 'features', es: 'es/funcionalidades', eu: 'eu/ezaugarriak' },
   security: { en: 'security', es: 'es/seguridad', eu: 'eu/segurtasuna' },

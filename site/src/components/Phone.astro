@@ -1,0 +1,11 @@
+---
+// A screenshot of Adar Mobile in the frame of a phone. Its width is --w, set by whoever places it.
+import { Picture } from 'astro:assets';
+
+interface Props { image: ImageMetadata; alt: string; class?: string; eager?: boolean }
+const { image, alt, class: className, eager = false } = Astro.props;
+---
+<div class:list={['phone', className]}>
+  <Picture src={image} formats={['avif', 'webp']} widths={[320, 480, 640, 900]} sizes="(max-width: 560px) 70vw, 300px"
+    loading={eager ? 'eager' : 'lazy'} decoding="async" alt={alt} />
+</div>

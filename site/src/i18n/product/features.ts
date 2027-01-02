@@ -133,7 +133,7 @@ export const everything: Record<Locale, { title: string; items: [string, string]
       ["Command palette", "Every action, branch and file a few keystrokes away: press ⌘P and type a part of its name."],
       ["Tabs & tab groups", "Keep a project’s repositories together under a named, coloured group and reopen them in one click."],
     ],
-    more: ["Unified & split diffs", "Intra-line highlights", "Image diffs", "Markdown preview", "Built-in file editor", "Amend", "Stashes", "Submodules", "Tags", "Background fetch", "Pull: ff-only, merge or rebase", "Force-push with lease", "Clone with progress", "Dark & light themes", "In-app updates", "Keyboard first", "Clean up merged branches", "macOS menu bar panel", "Authors’ pictures from GitHub", "Built-in terminal with splits"],
+    more: ["Unified & split diffs", "Intra-line highlights", "Image diffs", "Markdown preview", "Built-in file editor", "Amend", "Stashes", "Submodules", "Tags", "Background fetch", "Pull: ff-only, merge or rebase", "Force-push with lease", "Clone with progress", "Dark & light themes", "In-app updates", "Keyboard first", "Clean up merged branches", "macOS menu bar panel", "Adar Mobile for iPhone, iPad and Android", "Authors’ pictures from GitHub", "Built-in terminal with splits"],
   },
   es: {
     title: "Todo lo que hace Adar",
@@ -143,7 +143,7 @@ export const everything: Record<Locale, { title: string; items: [string, string]
       ["Paleta de comandos", "Cada acción, rama y archivo a unas pocas teclas: pulsa ⌘P y escribe una parte de su nombre."],
       ["Pestañas y grupos", "Mantén juntos los repositorios de un proyecto en un grupo con nombre y color, y vuelve a abrirlos con un clic."],
     ],
-    more: ["Diffs unificados y en paralelo", "Cambios dentro de la línea", "Diffs de imágenes", "Vista previa de Markdown", "Editor de archivos integrado", "Amend", "Stashes", "Submódulos", "Tags", "Fetch en segundo plano", "Pull: ff-only, merge o rebase", "Force-push with lease", "Clonado con progreso", "Temas claro y oscuro", "Actualizaciones integradas", "Pensado para el teclado", "Limpieza de ramas mergeadas", "Panel en la barra de menús de macOS", "Fotos de los autores desde GitHub", "Terminal integrada con splits"],
+    more: ["Diffs unificados y en paralelo", "Cambios dentro de la línea", "Diffs de imágenes", "Vista previa de Markdown", "Editor de archivos integrado", "Amend", "Stashes", "Submódulos", "Tags", "Fetch en segundo plano", "Pull: ff-only, merge o rebase", "Force-push with lease", "Clonado con progreso", "Temas claro y oscuro", "Actualizaciones integradas", "Pensado para el teclado", "Limpieza de ramas mergeadas", "Panel en la barra de menús de macOS", "Adar Mobile para iPhone, iPad y Android", "Fotos de los autores desde GitHub", "Terminal integrada con splits"],
   },
   eu: {
     title: "Adarrek egiten duen guztia",
@@ -153,6 +153,6 @@ export const everything: Record<Locale, { title: string; items: [string, string]
       ["Komando-paleta", "Ekintza, adar eta fitxategi guztiak tekla gutxira: sakatu ⌘P eta idatzi izenaren zati bat."],
       ["Fitxak eta fitxa-taldeak", "Eduki proiektu baten biltegiak elkarrekin, izena eta kolorea dituen talde batean, eta ireki berriro klik bakarrarekin."],
     ],
-    more: ["Diff bateratuak eta alboz albokoak", "Lerro barneko aldaketak", "Irudien diffak", "Markdown aurrebista", "Fitxategi-editore integratua", "Amend", "Stashak", "Azpimoduluak", "Etiketak", "Atzeko planoko fetch-a", "Pull: ff-only, merge edo rebase", "Force-push with lease", "Klonazioa aurrerapenarekin", "Gai argia eta iluna", "Aplikazio barneko eguneraketak", "Teklatuz erabiltzeko", "Mergeatutako adarren garbiketa", "macOSeko menu-barrako panela", "Egileen argazkiak GitHub-etik", "Terminal integratua, splitekin"],
+    more: ["Diff bateratuak eta alboz albokoak", "Lerro barneko aldaketak", "Irudien diffak", "Markdown aurrebista", "Fitxategi-editore integratua", "Amend", "Stashak", "Azpimoduluak", "Etiketak", "Atzeko planoko fetch-a", "Pull: ff-only, merge edo rebase", "Force-push with lease", "Klonazioa aurrerapenarekin", "Gai argia eta iluna", "Aplikazio barneko eguneraketak", "Teklatuz erabiltzeko", "Mergeatutako adarren garbiketa", "macOSeko menu-barrako panela", "Adar Mobile iPhone, iPad eta Androiderako", "Egileen argazkiak GitHub-etik", "Terminal integratua, splitekin"],
   },
 };

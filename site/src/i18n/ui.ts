@@ -19,7 +19,7 @@ export const ui = {
     footer: {
       metrics: 'This website counts page views and download clicks without cookies.',
       product: 'Product', project: 'Project', openSource: 'Open source',
-      github: 'GitHub', contributing: 'Contributing', license: 'MIT license', design: 'Design system',
+      github: 'GitHub', contributing: 'Contributing', license: 'MIT license', mobile: 'iPhone, iPad & Android',
       legal: 'Mikel García · MIT · Made in Euskal Herria',
       free: 'Free, and it stays free.',
     },
@@ -44,7 +44,7 @@ export const ui = {
     footer: {
       metrics: 'Esta web cuenta páginas vistas y clics de descarga sin cookies.',
       product: 'Producto', project: 'Proyecto', openSource: 'Código abierto',
-      github: 'GitHub', contributing: 'Contribuir', license: 'Licencia MIT', design: 'Sistema de diseño',
+      github: 'GitHub', contributing: 'Contribuir', license: 'Licencia MIT', mobile: 'iPhone, iPad y Android',
       legal: 'Mikel García · MIT · Hecho en Euskal Herria',
       free: 'Gratis, y seguirá siéndolo.',
     },
@@ -69,7 +69,7 @@ export const ui = {
     footer: {
       metrics: 'Webgune honek orri ikustaldiak eta deskarga klikak zenbatzen ditu cookierik gabe.',
       product: 'Produktua', project: 'Proiektua', openSource: 'Kode irekia',
-      github: 'GitHub', contributing: 'Laguntzea', license: 'MIT lizentzia', design: 'Diseinu-sistema',
+      github: 'GitHub', contributing: 'Laguntzea', license: 'MIT lizentzia', mobile: 'iPhone, iPad eta Android',
       legal: 'Mikel García · MIT · Euskal Herrian egina',
       free: 'Ez dizugu adarrik jotzen: doakoa da, benetan.',
     },

@@ -60,11 +60,13 @@ export function sourcesFor(lang: Locale): Record<Client, [label: string, href: s
       [t.clone, desktop + 'adding-and-cloning-repositories/adding-a-repository-from-your-local-computer-to-github-desktop'],
       [t.lines, desktop + 'making-changes-in-a-branch/committing-and-reviewing-changes-to-your-project-in-github-desktop#creating-a-partial-commit'],
       [t.history, desktop + 'making-changes-in-a-branch/viewing-the-branch-history-in-github-desktop'],
+      ['GitHub Mobile', 'https://docs.github.com/en/get-started/using-github/github-mobile'],
     ],
     comparison: [
       [t.plans, 'https://www.gitkraken.com/pricing'], [t.platforms, kraken + 'how-to-install/'],
       ['Worktrees', kraken + 'worktrees/'], ['Launchpad', kraken + 'gitkraken-launchpad/'],
       [t.review, kraken + 'pull-requests/'], [t.agents, kraken + 'agents/'],
+      ['Kepler', 'https://help.gitkraken.com/kepler/kepler-approve-agent-requests-from-your-phone/'],
     ],
     smartgit: [
       [t.plans, 'https://www.smartgit.dev/pricing/'], [t.features, 'https://www.smartgit.dev/'],
@@ -77,6 +79,7 @@ export function sourcesFor(lang: Locale): Record<Client, [label: string, href: s
       [t.version, atlassian + 'using-embedded-git-or-system-git-in-sourcetree/'],
       [t.clone, atlassian + 'add-an-existing-repository-into-sourcetree/'],
       [t.mac, notes + 'ReleaseNotes/Sourcetree_4.2.21.html'], [t.win, notes + 'windows/ga/ReleaseNotes_3.4.33.html'],
+      ['SRCTREE-7285', 'https://jira.atlassian.com/browse/SRCTREE-7285'],
     ],
     tower: [[t.plans, 'https://www.git-tower.com/pricing'], [t.features, 'https://www.git-tower.com/features/all-features'],
       ['gittower', 'https://www.git-tower.com/release-notes']],

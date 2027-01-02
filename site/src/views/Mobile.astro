@@ -1,0 +1,134 @@
+---
+// Adar for phones and tablets: what it does, what it needs and how to link it, with the two stores it is in.
+import Base from '../layouts/Base.astro';
+import GuideFAQ from '../components/GuideFAQ.astro';
+import Icon from '../components/Icon.astro';
+import Phone from '../components/Phone.astro';
+import Stores from '../components/Stores.astro';
+import { Picture } from 'astro:assets';
+import agents from '../assets/mobile-agents.png';
+import permission from '../assets/mobile-permission.png';
+import diff from '../assets/mobile-diff.png';
+import terminal from '../assets/mobile-terminal.png';
+import commit from '../assets/mobile-commit.png';
+import graph from '../assets/mobile-graph.png';
+import review from '../assets/mobile-review.png';
+import tablet from '../assets/mobile-tablet.png';
+import '../styles/home.css';
+import '../styles/agents.css';
+import '../styles/tutorials.css';
+import '../styles/guide-lab.css';
+import '../styles/mobile.css';
+import { APP_STORE_URL, PLAY_URL, SITE_URL, url } from '../lib/url';
+import { answerSchema } from '../lib/guide-faq';
+import { author } from '../lib/product';
+import { absoluteUrl, anchor, downloadUrl, pageUrl, type Locale } from '../i18n/config';
+import { mobile } from '../i18n/mobile';
+
+interface Props { lang: Locale }
+const { lang } = Astro.props;
+const t = mobile[lang];
+const canonical = absoluteUrl('mobile', lang);
+const trio = [agents, permission, diff];
+const shots = [terminal, commit, graph, review];
+const jsonLd = JSON.stringify({
+  '@context': 'https://schema.org', '@type': 'WebPage', url: canonical, inLanguage: lang,
+  name: t.hero.title, description: t.meta.description,
+  mainEntity: {
+    '@type': 'MobileApplication', '@id': SITE_URL + '#adar-mobile', name: 'Adar: Agents, Terminal & Git',
+    applicationCategory: 'DeveloperApplication', operatingSystem: ['iOS', 'iPadOS', 'Android'],
+    isAccessibleForFree: true, offers: { '@type': 'Offer', price: '0', priceCurrency: 'EUR' },
+    installUrl: [APP_STORE_URL, PLAY_URL], author, isRelatedTo: { '@id': SITE_URL + '#adar' },
+  },
+  hasPart: answerSchema(t.questions, canonical, lang),
+}).replace(/</g, '\\u003c');
+---
+<Base lang={lang} page="mobile" title={t.meta.title} description={t.meta.description}>
+  <script slot="head" type="application/ld+json" is:inline set:html={jsonLd} />
+  <main id="main" tabindex="-1">
+    <section class="ag-hero mob-hero" aria-labelledby="mob-title">
+      <div class="wrap ag-hero__inner">
+        <h1 id="mob-title" class="rise">{t.hero.title}</h1>
+        <p class="ag-hero__lede rise" style="--delay:80ms">{t.hero.lede}</p>
+        <Stores lang={lang} />
+        <p class="mob-needs rise" style="--delay:220ms">{t.hero.needs} <a class="link" href={`#${anchor('how', lang)}`}>{t.hero.how}</a></p>
+      </div>
+      <div class="mob-trio rise" style="--delay:260ms">
+        {trio.map((image, i) => <Phone image={image} alt={t.hero.alts[i]} eager />)}
+      </div>
+    </section>
+
+    <section class="section" aria-labelledby="work-title">
+      <div class="wrap">
+        <header class="section-head">
+          <h2 id="work-title">{t.work.title}</h2>
+          <p>{t.work.text}</p>
+        </header>
+        <ul class="mob-work">
+          {t.work.items.map(([title, text, alt], i) => (
+            <li class:list={['card reveal', { 'is-foot': i % 3 === 0 }]} style={`--delay:${(i % 2) * 70}ms`}>
+              <div class="mob-work__copy"><h3>{title}</h3><p set:html={text} /></div>
+              <div class="mob-work__art"><Phone image={shots[i]} alt={alt} /></div>
+            </li>
+          ))}
+        </ul>
+      </div>
+    </section>
+
+    <section class="section mob-tablet" aria-labelledby="tablet-title">
+      <div class="wrap">
+        <header class="section-head section-head--center reveal">
+          <h2 id="tablet-title">{t.tablet.title}</h2>
+          <p>{t.tablet.text}</p>
+        </header>
+        <div class="tablet reveal">
+          <Picture src={tablet} formats={['avif', 'webp']} widths={[720, 1080, 1440, 2160]} sizes="(max-width: 1100px) calc(100vw - 32px), 1040px" loading="lazy" decoding="async" alt={t.tablet.alt} />
+        </div>
+      </div>
+    </section>
+
+    <section class="section" id={anchor('how', lang)} aria-labelledby="link-title">
+      <div class="wrap">
+        <header class="section-head">
+          <h2 id="link-title">{t.connect.title}</h2>
+          <p>{t.connect.text}</p>
+        </header>
+        <ol class="mob-steps">
+          {t.connect.steps.map(([title, text], i) => (
+            <li class="reveal" style={`--delay:${i * 70}ms`}><span class="mono" aria-hidden="true">{i + 1}</span><h3>{title}</h3><p set:html={text} /></li>
+          ))}
+        </ol>
+      </div>
+    </section>
+
+    <section class="section ag-yours" aria-labelledby="own-title">
+      <div class="wrap ag-yours__grid">
+        <div class="reveal">
+          <h2 id="own-title">{t.own.title}</h2>
+          <p>{t.own.text}</p>
+          <a class="ag-next__link" href={pageUrl('privacy', lang)}>{t.own.privacy}<Icon name="arrow-right" size={16} /></a>
+        </div>
+        <ul class="ticks ag-ticks reveal" style="--delay:80ms">
+          {['laptop', 'key', 'command', 'shield'].map((icon, i) => <li><Icon name={icon} /><span>{t.own.ticks[i]}</span></li>)}
+        </ul>
+      </div>
+    </section>
+
+    <div class="wrap guide-support"><GuideFAQ lang={lang} questions={t.questions} /></div>
+
+    <section class="section ag-cta" aria-labelledby="cta-title">
+      <div class="wrap ag-cta__inner reveal">
+        <img src={url('assets/adar-mark.svg')} width="56" height="56" alt="" aria-hidden="true">
+        <h2 id="cta-title">{t.cta.title}</h2>
+        <p>{t.cta.text}</p>
+        <a class="btn btn--primary btn--lg" href={downloadUrl('mac', lang)}><Icon name="download" />{t.cta.download}</a>
+        <p class="mob-again"><a class="link" href={APP_STORE_URL}>App Store</a><a class="link" href={PLAY_URL}>Google Play</a></p>
+        <p class="tx-legal">{t.legal}</p>
+      </div>
+    </section>
+  </main>
+</Base>
+
+<script>
+  import '../scripts/site.js';
+</script>

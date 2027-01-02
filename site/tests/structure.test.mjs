@@ -78,7 +78,7 @@ test('the home page opens the window on the terminal, then shows the agents and 
     for (const part of ['view', 'say', 'pic', 'note']) for (const view of ['graph', 'terminal', 'files'])
       assert.equal(page.split('data-' + part + '="' + view + '"').length, 2, lang + ' ' + part + ' ' + view);
     assert.match(page, /data-view="terminal" aria-pressed="true"/);
-    const order = ['data-win', 'class="why"', 'data-name-section', 'grp--daily'].map((part) => page.indexOf(part));
+    const order = ['data-win', 'class="why"', 'class="section pocket"', 'data-name-section', 'grp--daily'].map((part) => page.indexOf(part));
     assert.deepEqual(order, [...order].sort((a, b) => a - b), lang);
     assert.ok(order[0] > 0, lang);
     assert.equal(page.match(/<ol class="why__list">.*?<\/ol>/s)[0].match(/<li\b/g).length, 3);
@@ -125,4 +125,47 @@ test('a guide says who wrote it and when at its end', () => {
 test('the editor card of the home page leaves its tree out on a phone', () => {
   const css = readFileSync(new URL('../src/styles/home.css', import.meta.url), 'utf8');
   assert.match(css, /@media \(max-width: 560px\) \{\s*\.edx__tree \{ display: none; \}/);
+});
+
+test('the app for phones and tablets leads to both stores, from its page and from the home page', () => {
+  const stores = ['https://apps.apple.com/app/id6854216494', 'https://play.google.com/store/apps/details?id=com.overlayon.adar'];
+  const shape = LOCALES.map((lang) => {
+    const page = main(html(ROUTES.mobile[lang]));
+    const home = main(html(ROUTES.home[lang]));
+    for (const store of stores) for (const [name, text] of [['mobile', page], ['home', home]]) assert.ok(text.includes('href="' + store + '"'), lang + ' ' + name);
+    assert.ok(home.match(/<section class="section pocket".*?<\/section>/s)[0].includes(link(ROUTES.mobile[lang])));
+    assert.ok(home.match(/data-dl="platform" hidden>.*?<\/p>/s)?.[0].includes(link(ROUTES.mobile[lang])) ?? true, lang);
+    assert.ok(page.includes(link(ROUTES.privacy[lang])));
+    assert.match(page, /class="mob-needs[^>]*>[^<]*\bMac\b[^<]*Tailscale/, lang);
+    const schema = JSON.parse(html(ROUTES.mobile[lang]).match(/<script[^>]+application\/ld\+json[^>]*>(.*?)<\/script>/s)[1]);
+    assert.deepEqual(schema.mainEntity.installUrl, stores);
+    return ['h2', 'h3', 'li', 'p', 'a', 'dt', 'img'].map((tag) => page.split('<' + tag).length);
+  });
+  for (const counts of shape) assert.deepEqual(counts, shape[0]);
+});
+
+test('the stores’ badges are their own, one of each in a page and never moving', () => {
+  for (const lang of LOCALES) for (const key of ['home', 'mobile']) {
+    const page = main(html(ROUTES[key][lang]));
+    const badges = [...page.matchAll(/assets\/stores\/([a-z-]+)-(\w\w)\.(?:svg|png)/g)];
+    assert.deepEqual(badges.map(([, store, l]) => [store, l]), ['app-store', 'google-play'].map((store) => [store, lang === 'es' ? 'es' : 'en']), key + ' ' + lang);
+    // Apple asks for a badge that does not move: what it is in may not come in with an animation.
+    const open = [];
+    for (const [tag, close, name, attrs] of page.slice(0, page.indexOf('<ul class="stores"')).matchAll(/<(\/?)(div|section|header|ul|li|p)\b([^>]*)>/g)) close ? open.pop() : open.push(attrs);
+    assert.ok(!open.some((attrs) => /class="[^"]*\b(?:rise|reveal)\b/.test(attrs)), key + ' ' + lang);
+  }
+});
+
+test('the comparisons and the Mac guide lead to Adar on the phone, and the Linux and Windows ones do not offer it', () => {
+  const read = (path) => readFileSync(new URL('../dist/markdown/' + path + '.md', import.meta.url), 'utf8');
+  for (const lang of LOCALES) {
+    for (const key of ['comparison', 'githubDesktop', 'sourcetree', 'alternatives', 'terminals', 'mac']) {
+      const page = main(html(ROUTES[key][lang]));
+      assert.ok(page.includes(link(ROUTES.mobile[lang])), key + ' ' + lang);
+      assert.ok(read(ROUTES[key][lang]).includes('](' + new URL(ROUTES.mobile[lang], site).href + ')'), key + ' ' + lang);
+      // It only links to Adar on a Mac, and that is said where it is offered.
+      assert.match(page, /\bMac(?:en)?\b/, key + ' ' + lang);
+    }
+    for (const key of ['linux', 'win']) assert.ok(!/iPhone|iPad/.test(main(html(ROUTES[key][lang]))), key + ' ' + lang);
+  }
 });

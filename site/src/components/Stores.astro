@@ -1,0 +1,20 @@
+---
+// The two stores' own badges, as the stores give them (toolbox.marketingtools.apple.com and play.google.com) and as
+// their rules ask: never redrawn, Apple's first and once in a page, as tall as each other, a quarter of that clear
+// around them, and never moving, so never inside .rise or .reveal. In Basque they are the English ones: Apple has none
+// and Google's still shows its old logo.
+import { APP_STORE_URL, PLAY_URL, url } from '../lib/url';
+import { mobile } from '../i18n/mobile';
+import type { Locale } from '../i18n/config';
+
+interface Props { lang: Locale }
+const { lang } = Astro.props;
+const { stores: t } = mobile[lang];
+const badge = lang === 'es' ? 'es' : 'en';
+// Google's files (646 x 250) have a transparent margin, another in each language: where the badge is in them.
+const [x, y, w, h] = { en: [41, 41, 564, 168], es: [0, 29, 646, 192] }[badge];
+---
+<ul class="stores" aria-label={t.aria}>
+  <li><a class="store" href={APP_STORE_URL}><img src={url(`assets/stores/app-store-${badge}.svg`)} width="120" height="40" alt={t.apple}></a></li>
+  <li><a class="store store--play" href={PLAY_URL} style={`--x:${x};--y:${y};--w:${w};--h:${h}`}><img src={url(`assets/stores/google-play-${badge}.png`)} width="646" height="250" alt={t.google}></a></li>
+</ul>

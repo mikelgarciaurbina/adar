@@ -55,6 +55,12 @@ const en = {
     note: 'Agent states, their notifications, the card with what is still to commit and terminals that open again work on macOS and Linux. On Windows, terminals run your agents without them.',
     whyLink: 'Adar or your current terminal?',
   },
+  pocket: {
+    title: 'Leave the desk. They keep working.',
+    lead: 'Adar for iPhone, iPad and Android shows the same agents that run on your Mac. See who waits, answer, read the changes and commit them from wherever you are.',
+    link: 'Adar on your phone',
+    note: 'Needs a Mac with Adar, turned on, and Tailscale on both devices.',
+  },
   branches: {
     title: 'And all of Git, in the same tab.',
     lead: 'Branches split to reach the light, grow on their own and come back together. So does your work, and your team’s.',
@@ -127,7 +133,7 @@ const en = {
       linux: 'Needs a 64-bit (x86-64) distribution and Git 2.26 or newer (<code>sudo apt install git</code> or your package manager’s equivalent). The AppImage also needs FUSE 2 (<code>libfuse2</code>).',
     },
     releasesLink: 'Download the latest release on GitHub',
-    noBuild: 'You seem to be on another system, and there’s no Adar build for it yet.',
+    noBuild: 'These installers are for a computer.', onPhone: 'On a phone or a tablet? See Adar for iPhone, iPad and Android.',
     sums: 'SHA-256 checksums',
     steps: {
       mac: [
@@ -211,6 +217,12 @@ const es: HomeContent = {
     note: 'Los estados de los agentes, sus avisos, la tarjeta con lo que falta por commitear y las terminales que se abren de nuevo funcionan en macOS y Linux. En Windows, las terminales ejecutan tus agentes sin todo eso.',
     whyLink: '¿Adar o tu terminal actual?',
   },
+  pocket: {
+    title: 'Levántate de la mesa. Ellos siguen.',
+    lead: 'Adar para iPhone, iPad y Android te enseña los mismos agentes que trabajan en tu Mac. Mira quién espera, contéstale, lee los cambios y haz commit desde donde estés.',
+    link: 'Adar en el móvil',
+    note: 'Necesita un Mac encendido con Adar, y Tailscale en los dos dispositivos.',
+  },
   branches: {
     title: 'Y todo Git, en la misma pestaña.',
     lead: 'Las ramas se separan para buscar la luz, crecen por su cuenta y vuelven a unirse. Igual que tu trabajo y el de tu equipo.',
@@ -282,7 +294,7 @@ const es: HomeContent = {
       linux: 'Necesita una distribución de 64 bits (x86-64) y Git 2.26 o posterior (<code>sudo apt install git</code> o el equivalente de tu gestor de paquetes). El AppImage también necesita FUSE 2 (<code>libfuse2</code>).',
     },
     releasesLink: 'Descargar la última versión en GitHub',
-    noBuild: 'Parece que usas otro sistema, y Adar aún no tiene una versión para él.',
+    noBuild: 'Estos instaladores son para un ordenador.', onPhone: '¿Usas un móvil o una tableta? Mira Adar para iPhone, iPad y Android.',
     sums: 'Sumas SHA-256',
     steps: {
       mac: [
@@ -364,6 +376,12 @@ const eu: HomeContent = {
     note: 'Agenteen egoerek, haien abisuek, commita egiteko dagoenaren txartelak eta berriro irekitzen diren terminalek macOS eta Linuxen funtzionatzen dute. Windowsen, terminalek horiek gabe exekutatzen dituzte zure agenteak.',
     whyLink: 'Adar ala zure oraingo terminala?',
   },
+  pocket: {
+    title: 'Altxa mahaitik. Haiek lanean jarraitzen dute.',
+    lead: 'iPhone, iPad eta Androiderako Adarrek zure Macen lanean ari diren agente berberak erakusten dizkizu. Ikusi nor dagoen zain, erantzun, irakurri aldaketak eta egin commita zauden lekutik.',
+    link: 'Adar mugikorrean',
+    note: 'Adar duen Mac bat behar du, piztuta, eta Tailscale bi gailuetan.',
+  },
   branches: {
     title: 'Eta Git osoa, fitxa berean.',
     lead: 'Adarrak argi bila bereizten dira, beren kabuz hazten dira eta berriro elkartzen dira. Zure lana eta zure taldearena bezala.',
@@ -435,7 +453,7 @@ const eu: HomeContent = {
       linux: '64 biteko (x86-64) banaketa bat eta Git 2.26 edo berriagoa behar ditu (<code>sudo apt install git</code> edo zure pakete-kudeatzailearen baliokidea). AppImage-ak FUSE 2 ere behar du (<code>libfuse2</code>).',
     },
     releasesLink: 'Deskargatu azken bertsioa GitHubetik',
-    noBuild: 'Badirudi beste sistema bat erabiltzen duzula, eta Adarrek ez du hartarako bertsiorik oraindik.',
+    noBuild: 'Instalatzaile hauek ordenagailurako dira.', onPhone: 'Mugikorrean edo tabletan zaude? Ikusi Adar iPhone, iPad eta Androiderako.',
     sums: 'SHA-256 kontrol-baturak',
     steps: {
       mac: [
